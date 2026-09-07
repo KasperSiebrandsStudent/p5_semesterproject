@@ -5,6 +5,7 @@ import chromadb
 
 # other files
 from dataset import download_dataset
+from llm import start_llm, ask_llm
 
 MODEL_NAME = "paraphrase-multilingual-MiniLM-L12-v2"
 MAX_MOVIES = 5000
@@ -84,12 +85,31 @@ def search(vector_db, model, query, n_results=10):
 
     return results["documents"][0]
 
+def build_prompt(query, results):
+    # the movies found by the search become the context for the llm
+    context = ""
+    for text in results:
+        context = context + "- " + text + "\n"
+
+    prompt = (
+        "You are a movie assistant. Use only the movies listed below.\n"
+        "Describe the ones that fit the question and say why they fit.\n"
+        "If none of them fit, say so.\n\n"
+        "Movies:\n" + context + "\n"
+        "Question: " + query
+    )
+
+    return prompt
+
 
 if __name__ == "__main__":
     
-    print("experiment 1 now running")
+    print("experiment 2 now running")
 
-    # the pipeline from rag.py, no llm in this experiment
+    df = download_dataset()
+
+    # same pipeline as experiment 1, the llm answers on top of the results
+    start_llm()
     model = load_model()
     vector_db = open_vector_database()
 
@@ -108,6 +128,7 @@ if __name__ == "__main__":
         if query == "":
             break
 
-        for text in search(vector_db, model, query):
-            print("-", text[:120])
+        results = search(vector_db, model, query)
+        prompt = build_prompt(query, results)
+        ask_llm(prompt)
 
