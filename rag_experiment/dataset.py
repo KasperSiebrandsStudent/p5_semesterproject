@@ -1,20 +1,24 @@
-# Install dependencies as needed:
-# pip install kagglehub[pandas-datasets]
+import os
+import pandas as pd
 import kagglehub
-from kagglehub import KaggleDatasetAdapter
 
-# Set the path to the file you'd like to load
-file_path = ""
+dataset_dir = "./dataset"
+csv_file = os.path.join(dataset_dir, "movies_metadata.csv")
 
-# Load the latest version
-df = kagglehub.load_dataset(
-  KaggleDatasetAdapter.PANDAS,
-  "rounakbanik/the-movies-dataset",
-  file_path,
-  # Provide any additional arguments like 
-  # sql_query or pandas_kwargs. See the 
-  # documenation for more information:
-  # https://github.com/Kaggle/kagglehub/blob/main/README.md#kaggledatasetadapterpandas
-)
+# Download only if the dataset isn't already present
+if not os.path.exists(csv_file):
+    os.makedirs(dataset_dir, exist_ok=True)
 
-print("First 5 records:", df.head())
+    print("Dataset not found. Downloading...")
+    kagglehub.dataset_download(
+        "rounakbanik/the-movies-dataset",
+        output_dir=dataset_dir
+    )
+else:
+    print("Dataset already exists. Skipping download.")
+
+# Load the local CSV
+df = pd.read_csv(csv_file)
+
+print("First 5 records:")
+print(df.head())
