@@ -1,9 +1,16 @@
 #libaires 
 
 from sentence_transformers import SentenceTransformer
+import chromadb
 
 # other files
 from dataset import download_dataset
+
+MODEL_NAME = "paraphrase-multilingual-MiniLM-L12-v2"
+MAX_MOVIES = 5000
+CHUNK_SIZE = 120
+DB_PATH = "./chroma_db"
+COLLECTION = "movies"
 
 """"
 Documents
@@ -21,27 +28,61 @@ Vector database
 """
 
 def extract_text(df):
-    extracted_text = "test"
+    # a movie without a title or an overview has no text to search in
+    df = df.dropna(subset=["title", "overview"]).head(MAX_MOVIES)
+
+    extracted_text = []
+    for title, overview in zip(df["title"], df["overview"]):
+        extracted_text.append(title + ". " + overview)
 
     return extracted_text
 
 def clean(extracted_text):
-    cleaned_text = "test"
+    cleaned_text = []
+    for text in extracted_text:
+        # collapse line breaks and double spaces into single spaces
+        cleaned_text.append(" ".join(str(text).split()))
+
     return cleaned_text
 
 def chunk(cleaned_text):
-    chunks = ["test"]
+    # most overviews are shorter than CHUNK_SIZE and stay in one piece
+    chunks = []
+    for text in cleaned_text:
+        words = text.split()
+        for i in range(0, len(words), CHUNK_SIZE):
+            chunks.append(" ".join(words[i:i + CHUNK_SIZE]))
+
     return chunks
 
-def embed_chunks(chunks):
-    model = SentenceTransformer("paraphrase-multilingual-MiniLM-L12-v2", device="cpu")
+def load_model():
+    return SentenceTransformer(MODEL_NAME, device="cpu")
+
+def embed_chunks(model, chunks):
     embeddings = model.encode(chunks, show_progress_bar=True)
-    print(embeddings)
     return embeddings
 
-def create_vector_database(embeddings):
-    vector_db = "test"
+def open_vector_database():
+    # PersistentClient writes to disk, so the database survives a restart
+    client = chromadb.PersistentClient(path=DB_PATH)
+    return client.get_or_create_collection(COLLECTION)
+
+def create_vector_database(chunks, embeddings):
+    vector_db = open_vector_database()
+
+    ids = [str(i) for i in range(len(chunks))]
+    vector_db.add(ids=ids, documents=chunks, embeddings=embeddings.tolist())
+
     return vector_db
+
+def search(vector_db, model, query, n_results=10):
+    query_embedding = model.encode(query)
+    results = vector_db.query(
+        query_embeddings=[query_embedding.tolist()],
+        n_results=n_results
+    )
+
+    return results["documents"][0]
 
 
 if __name__ == "__main__":
@@ -64,8 +105,11 @@ if __name__ == "__main__":
 
     # 5. embed chunks
     print("starting to embed chunks")
-    embeddings = embed_chunks(chunks)
+    model = load_model()
+    embeddings = embed_chunks(model, chunks)
 
     # 6. create vector database
-    #vector_db = create_vector_database(embeddings)
+    print("starting to create vector database")
+    vector_db = create_vector_database(chunks, embeddings)
+    print("vector database holds", vector_db.count(), "chunks")
 

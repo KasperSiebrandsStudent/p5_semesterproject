@@ -4,10 +4,33 @@ import time
 #other files
 from dataset import download_dataset
 from llm import start_llm, ask_llm
+from rag import extract_text, clean, chunk, load_model, embed_chunks, open_vector_database, create_vector_database, search
 
 
 def experiment_1(df):
     print("experiment 1 now running")
+
+    # the pipeline from rag.py, no llm in this experiment
+    model = load_model()
+    vector_db = open_vector_database()
+
+    # the database is saved on disk, so we only build it the first time
+    if vector_db.count() == 0:
+        extracted_text = extract_text(df)
+        cleaned_text = clean(extracted_text)
+        chunks = chunk(cleaned_text)
+        embeddings = embed_chunks(model, chunks)
+        vector_db = create_vector_database(chunks, embeddings)
+
+    print("vector database holds", vector_db.count(), "chunks")
+
+    while True:
+        query = input("\nsearch (empty to stop): ")
+        if query == "":
+            break
+
+        for text in search(vector_db, model, query):
+            print("-", text[:120])
 
 
 def experiment_2(df):
@@ -29,11 +52,13 @@ if __name__ == "__main__":
     df = download_dataset()
     print(df.head())
 
-    print("starting llm")
-    start_llm()
-    print("llm has started")
-
     experiment_choice = input("choose experiment to run")
+
+    # experiment 1 is retrieval only and does not need the llm
+    if experiment_choice != "ex1":
+        print("starting llm")
+        start_llm()
+        print("llm has started")
 
     if experiment_choice == "ex1":
         print("running rag experiment ex1 ")
