@@ -86,30 +86,28 @@ def search(vector_db, model, query, n_results=10):
 
 
 if __name__ == "__main__":
+    
+    print("experiment 1 now running")
 
-    # 1. load dataset
-    print("starting to download dataset")
-    df = download_dataset()
-
-    # 2. extract text
-    print("starting to extract text")
-    extracted_text = extract_text(df)
-
-    # 3. clean text
-    print("starting to clean text")
-    cleaned_text = clean(extracted_text)
-
-    # 4. chunk text
-    print("starting to chunk text")
-    chunks = chunk(cleaned_text)
-
-    # 5. embed chunks
-    print("starting to embed chunks")
+    # the pipeline from rag.py, no llm in this experiment
     model = load_model()
-    embeddings = embed_chunks(model, chunks)
+    vector_db = open_vector_database()
 
-    # 6. create vector database
-    print("starting to create vector database")
-    vector_db = create_vector_database(chunks, embeddings)
+    # the database is saved on disk, so we only build it the first time
+    if vector_db.count() == 0:
+        extracted_text = extract_text(df)
+        cleaned_text = clean(extracted_text)
+        chunks = chunk(cleaned_text)
+        embeddings = embed_chunks(model, chunks)
+        vector_db = create_vector_database(chunks, embeddings)
+
     print("vector database holds", vector_db.count(), "chunks")
+
+    while True:
+        query = input("\nsearch (empty to stop): ")
+        if query == "":
+            break
+
+        for text in search(vector_db, model, query):
+            print("-", text[:120])
 

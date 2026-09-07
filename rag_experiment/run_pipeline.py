@@ -1,11 +1,11 @@
 # import libraries
 import time
+import ollama
 
 #other files
 from dataset import download_dataset
 from llm import start_llm, ask_llm
-from rag import extract_text, clean, chunk, load_model, embed_chunks, open_vector_database, create_vector_database, search
-
+from rag_experiment.rag_experiment_1 import extract_text, clean, chunk, load_model, embed_chunks, open_vector_database, create_vector_database, search
 
 def experiment_1(df):
     print("experiment 1 now running")
@@ -55,7 +55,7 @@ if __name__ == "__main__":
     experiment_choice = input("choose experiment to run")
 
     # experiment 1 is retrieval only and does not need the llm
-    if experiment_choice != "ex1":
+    if experiment_choice != "ex0":
         print("starting llm")
         start_llm()
         print("llm has started")
