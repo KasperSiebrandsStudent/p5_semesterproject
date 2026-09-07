@@ -130,5 +130,5 @@ if __name__ == "__main__":
 
         results = search(vector_db, model, query)
         prompt = build_prompt(query, results)
-        ask_llm(prompt)
+        ask_llm(prompt, think_effort=False)
 

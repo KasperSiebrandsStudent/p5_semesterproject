@@ -52,7 +52,7 @@ def ensure_model():
         print("Model downloaded.")
 
 
-def ask_llm(user_input, think_boolean=False):
+def ask_llm(user_input, think_effort=False):
     print(f"\nDEBUG INPUT: [{user_input!r}]")
     stream = chat(
         model=MODEL,
@@ -62,7 +62,7 @@ def ask_llm(user_input, think_boolean=False):
                 "content": user_input,
             },
         ],
-        think=think_boolean,
+        think=think_effort,
         stream=True,
     )
 
