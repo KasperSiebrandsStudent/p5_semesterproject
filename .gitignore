@@ -1,3 +1,6 @@
 .vscode
 
 rag_experiment/dataset/
+
+
+__pycache__/

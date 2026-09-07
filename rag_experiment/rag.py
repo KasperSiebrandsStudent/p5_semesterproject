@@ -1,56 +1,71 @@
-# import libraries
+#libaires 
+
+from sentence_transformers import SentenceTransformer
+
+# other files
 from dataset import download_dataset
-import time
 
+""""
+Documents
+   ↓
+Load / extract text
+   ↓
+Clean
+   ↓
+Chunk
+   ↓
+Embedding model
+   ↓
+Vector database
 
-def experiment_1(df):
-    print("experiment 1 now running")
+"""
 
+def extract_text(df):
+    extracted_text = "test"
 
-def experiment_2(df):
-    print("experiment 2 now running")
+    return extracted_text
 
-def experiment_3(df):
-    print("experiment 3 now running")
+def clean(extracted_text):
+    cleaned_text = "test"
+    return cleaned_text
 
+def chunk(cleaned_text):
+    chunks = ["test"]
+    return chunks
 
-def experiment_4(df):
-    print("experiment 4 now running")
+def embed_chunks(chunks):
+    model = SentenceTransformer("paraphrase-multilingual-MiniLM-L12-v2", device="cpu")
+    embeddings = model.encode(chunks, show_progress_bar=True)
+    print(embeddings)
+    return embeddings
 
-
-
-
-
-
-
-
-
-
-
-
-
+def create_vector_database(embeddings):
+    vector_db = "test"
+    return vector_db
 
 
 if __name__ == "__main__":
-    
-    # init dataset
+
+    # 1. load dataset
+    print("starting to download dataset")
     df = download_dataset()
-    print(df.head())
 
-    experiment_choice = input("choose experiment to run")
+    # 2. extract text
+    print("starting to extract text")
+    extracted_text = extract_text(df)
 
-    if experiment_choice == "ex1":
-        print("running rag experiment ex1 ")
-        experiment_1(df)
+    # 3. clean text
+    print("starting to clean text")
+    cleaned_text = clean(extracted_text)
 
-    elif experiment_choice == "ex2":
-        print("running rag experiment ex2 ")
-        experiment_2(df)
+    # 4. chunk text
+    print("starting to chunk text")
+    chunks = chunk(cleaned_text)
 
-    elif experiment_choice == "ex3":
-        print("running rag experiment ex3 ")
-        experiment_3(df)
+    # 5. embed chunks
+    print("starting to embed chunks")
+    embeddings = embed_chunks(chunks)
 
-    elif experiment_choice == "ex4":
-        print("running rag experiment ex4 ")
-        experiment_4(df)
+    # 6. create vector database
+    #vector_db = create_vector_database(embeddings)
+
