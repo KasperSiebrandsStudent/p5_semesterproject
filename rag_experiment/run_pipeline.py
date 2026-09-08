@@ -12,21 +12,78 @@ from rag_experiment_2 import build_prompt
 from rag_experiment_3 import rewrite_search_prompt, build_context, movie_assistant_prompt
 
 
+def build_database():
+    """
+    Download/merge the dataset and build the vector database.
+    Shared setup used by both the interactive pipeline and run_from_txt.py.
+    """
+    metadata_df, credits_df, keywords_df, links_df, ratings_df = download_dataset()
+    df = merge_datasets(metadata_df, credits_df, keywords_df, links_df, ratings_df)
+    print(df.head())
+
+    model = load_model()
+    vector_db = construct_rag(model, df)
+    return model, vector_db
+
+
+def query_experiment_1(query, model, vector_db):
+    """Core logic for experiment 1 (retrieval only) for a single query."""
+    results = search(vector_db, model, query)
+    return {"resultater": results, "antal_fundet": len(results)}
+
+
+def query_experiment_2(query, model, vector_db):
+    """Core logic for experiment 2 (retrieval + plain LLM prompt) for a single query."""
+    results = search(vector_db, model, query)
+    prompt = build_prompt(query, results)
+    llm_response = ask_llm(system_prompt=prompt, user_input=query)
+    return {
+        "resultater": results,
+        "antal_fundet": len(results),
+        "svar": llm_response,
+        "prompt": prompt,
+    }
+
+
+def query_experiment_3(query, model, vector_db):
+    """Core logic for experiment 3 (query rewrite + retrieval + movie assistant) for a single query."""
+    llm_rewrite = ask_llm(
+        system_prompt=rewrite_search_prompt(),
+        user_input=query,
+        think_effort=False,
+    )
+    results = search(vector_db, model, llm_rewrite)
+    movie_context = build_context(results)
+    llm_response = ask_llm(
+        system_prompt=movie_assistant_prompt(),
+        user_input=query,
+        llm_rewrite=llm_rewrite,
+        db_output=movie_context,
+    )
+    return {
+        "resultater": results,
+        "antal_fundet": len(results),
+        "svar": llm_response,
+        "ny_søgestreng": llm_rewrite,
+        "kontekst": movie_context,
+    }
+
+
 def experiment_1(model, vector_db):
     print("experiment 1 now running")
+    query_time = None
 
     while True:
-
         query = input("\nsearch (empty to stop): ")
         if query == "":
             break
 
         start_query_time = time.time()
-
-        for text in search(vector_db, model, query):
-            print("-", text[:120])
-
+        result = query_experiment_1(query, model, vector_db)
         query_time = time.time() - start_query_time
+
+        for text in result["resultater"]:
+            print("-", text[:120])
         print(f"Query time: {query_time:.2f} seconds")
 
     return query_time  # Return the query time for performance analysis
@@ -34,23 +91,19 @@ def experiment_1(model, vector_db):
 
 def experiment_2(model, vector_db):
     print("experiment 2 now running")
+    query_time = None
+    llm_response = None
 
     while True:
-
         query = input("\nsearch (empty to stop): ")
         if query == "":
             break
 
         start_query_time = time.time()
-
-        results = search(vector_db, model, query)
-        prompt = build_prompt(query, results)
-        llm_response = ask_llm(
-            system_prompt=prompt,
-            user_input=query,
-        )
-
+        result = query_experiment_2(query, model, vector_db)
         query_time = time.time() - start_query_time
+        llm_response = result["svar"]
+
         print(f"Query time: {query_time:.2f} seconds")
 
     return query_time, llm_response  # Return the query time for performance analysis
@@ -58,6 +111,8 @@ def experiment_2(model, vector_db):
 
 def experiment_3(model, vector_db):
     print("experiment 3 now running")
+    query_time = None
+    llm_response = None
 
     while True:
         user_query = input("\nsearch (empty to stop): ")
@@ -67,27 +122,13 @@ def experiment_3(model, vector_db):
         start_query_time = time.time()
 
         print("rewriting")
-        llm_rewrite = ask_llm(
-            system_prompt=rewrite_search_prompt(),
-            user_input=user_query,
-            think_effort=False
-        )
-        print("[DEBUG]llm rewrite:", llm_rewrite)
-
-        results = search(vector_db, model, llm_rewrite)
-        print("[DEBUG]search results:", results)
-
-        movie_context = build_context(results)
-        print("[DEBUG]context:", movie_context)
-
-        llm_response = ask_llm(
-            system_prompt=movie_assistant_prompt(),
-            user_input=user_query,
-            llm_rewrite=llm_rewrite,
-            db_output=movie_context
-        )
+        result = query_experiment_3(user_query, model, vector_db)
+        print("[DEBUG] llm rewrite:", result["ny_søgestreng"])
+        print("[DEBUG] search results:", result["resultater"])
+        print("[DEBUG] context:", result["kontekst"])
 
         query_time = time.time() - start_query_time
+        llm_response = result["svar"]
         print(f"Query time: {query_time:.2f} seconds")
 
     return query_time, llm_response  # Return the query time for performance analysis
@@ -101,12 +142,6 @@ if __name__ == "__main__":
 
     print("starting to download dataset")
 
-    # init dataset
-    metadata_df, credits_df, keywords_df, links_df, ratings_df = download_dataset()
-    df = merge_datasets(metadata_df, credits_df, keywords_df, links_df, ratings_df)
-
-    print(df.head())
-
     experiment_choice = input("choose experiment to run")
 
     # experiment 1 is retrieval only and does not need the llm
@@ -117,11 +152,8 @@ if __name__ == "__main__":
 
     startup_time = time.time()
 
-    print("loading embedding model")
-    model = load_model()
-
-    print("building / loading vector database")
-    vector_db = construct_rag(model, df)
+    print("loading embedding model / building vector database")
+    model, vector_db = build_database()
     print("vector database holds", vector_db.count(), "chunks")
 
     startup_time_end = time.time() - startup_time
