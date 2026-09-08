@@ -5,3 +5,5 @@ rag_experiment/dataset/
 
 __pycache__/
 rag_experiment/chroma_db/
+
+.DS_Store
