@@ -4,7 +4,7 @@ import requests
 
 from ollama import chat, pull, list
 
-MODEL = "qwen3.5:0.8b"
+MODEL = "qwen3.5:2b"
 # kasper has installed 0.8 and the 2b versions
 # pkill -f ollama TO stop ollama
 
@@ -52,14 +52,28 @@ def ensure_model():
         print("Model downloaded.")
 
 
-def ask_llm(user_input, think_effort=False):
-    print(f"\nDEBUG INPUT: [{user_input!r}]")
+def ask_llm(system_prompt, user_input, llm_rewrite=None, db_output=None, think_effort=False):
+
+    prompt_parts = [f"User input:\n{user_input}"]
+
+    if llm_rewrite:
+        prompt_parts.append(f"Rewritten query:\n{llm_rewrite}")
+
+    if db_output:
+        prompt_parts.append(f"Database results:\n{db_output}")
+
+    prompt = "\n\n".join(prompt_parts)
+
     stream = chat(
         model=MODEL,
         messages=[
             {
+                "role": "system",
+                "content": system_prompt,
+            },
+            {
                 "role": "user",
-                "content": user_input,
+                "content": prompt,
             },
         ],
         think=think_effort,
@@ -69,6 +83,8 @@ def ask_llm(user_input, think_effort=False):
     thinking_started = False
     answer_started = False
 
+    llm_response = ""
+
     for chunk in stream:
         thinking = chunk["message"].get("thinking", "")
         content = chunk["message"].get("content", "")
@@ -77,17 +93,18 @@ def ask_llm(user_input, think_effort=False):
             if not thinking_started:
                 print("\n[THINKING]")
                 thinking_started = True
-
             print(thinking, end="", flush=True)
 
         if content:
             if not answer_started:
                 print("\n\n[ANSWER]")
                 answer_started = True
-
             print(content, end="", flush=True)
+            llm_response += content
 
     print()
+
+    return llm_response
 
 def start_llm():
     ensure_ollama_running()
