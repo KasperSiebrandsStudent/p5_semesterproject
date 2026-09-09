@@ -8,6 +8,9 @@ MODEL = "qwen3.5:2b"
 # kasper has installed 0.8 and the 2b versions
 # pkill -f ollama TO stop ollama
 
+# hard limit on how many tokens the answer may use
+MAX_TOKENS = 300
+
 
 def ensure_ollama_running():
     try:
@@ -78,6 +81,7 @@ def ask_llm(system_prompt, user_input, llm_rewrite=None, db_output=None, think_e
         ],
         think=think_effort,
         stream=True,
+        options={"num_predict": MAX_TOKENS},
     )
 
     thinking_started = False
