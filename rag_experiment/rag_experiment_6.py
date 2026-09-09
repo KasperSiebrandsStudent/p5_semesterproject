@@ -2,30 +2,35 @@
 
 # Libraries
 from data_helpers import search_multi, count_documents
-from llm_4b import start_llm, ask_llm
+from llm import start_llm, ask_llm
 
 
 def rewrite_search_prompt():
     return (
-        "You are a search query rewriter for a keyword database of movie titles, "
-        "plots, genres, cast and keywords.\n\n"
+        "You are a search query rewriter for a keyword database of movie "
+        "titles, plots, genres, cast and keywords.\n\n"
 
-        "Rewrite the user's request into a short search query of maximum 5 useful "
-        "keywords optimized for keyword search.\n\n"
+        "Rewrite the user's request into a short search query optimized "
+        "for keyword search.\n\n"
 
         "IMPORTANT:\n"
         "- Exact words matter because the database uses keyword matching.\n"
-        "- Remove filler words such as 'movie', 'film', 'with', 'about', 'the', "
-        "'what', 'which', 'find', 'looking for', 'plot'.\n"
-        "- If the user describes something that has a well-known specific name, "
-        "use that specific name.\n"
-        "- 'black and white dogs' or 'black and white spotted dogs' means "
-        "'dalmatian'.\n"
-        "- 'spotted dog' means 'dalmatian'.\n"
+        "- Remove filler words such as 'movie', 'film', 'with', 'about', "
+        "'the', 'what', 'which', 'find', 'looking for', 'plot'.\n"
+        "- If the user describes something that has a well-known specific "
+        "name, use that specific name.\n"
         "- Do not add information that is not implied by the user's request.\n"
         "- Do not add genres unless the user explicitly asks for a genre.\n"
-        "- Do not add words such as 'plot' unless they are necessary to identify "
-        "the movie.\n\n"
+        "- Do not add words such as 'plot' unless they are necessary to "
+        "identify the movie.\n\n"
+
+        "FIELD-SPECIFIC SEARCH:\n"
+        "- If the user asks for a movie with a specific actor or actress, "
+        "output 'cast: Full Name'.\n"
+        "- If the user asks for movies starring a specific actor or actress, "
+        "output 'cast: Full Name'.\n"
+        "- If the user asks who is in a movie, use the cast field.\n"
+        "- Preserve the person's full name.\n\n"
 
         "Examples:\n"
         "'movie with black and white dogs' -> 'dalmatian dog'\n"
@@ -33,9 +38,13 @@ def rewrite_search_prompt():
         "'film about spotted dogs' -> 'dalmatian dog'\n"
         "'movie about a shark' -> 'shark'\n"
         "'movies with space travel' -> 'space travel'\n"
-        "'101 dalmatians' -> '101 dalmatians'\n\n"
+        "'101 dalmatians' -> '101 dalmatians'\n"
+        "'movie with Leonardo DiCaprio' -> 'cast: Leonardo DiCaprio'\n"
+        "'movies starring Leonardo DiCaprio' -> 'cast: Leonardo DiCaprio'\n"
+        "'a film with Tom Hanks' -> 'cast: Tom Hanks'\n"
+        "'movies with Brad Pitt' -> 'cast: Brad Pitt'\n\n"
 
-        "Output ONLY the search keywords. Nothing else."
+        "Output ONLY the search query. Nothing else."
     )
 
 
@@ -148,8 +157,6 @@ if __name__ == "__main__":
         print("per_term_limit: 50")
         print("max_results: 20")
 
-        # Increase per-term limit so relevant movies aren't lost
-        # simply because they were not in the first 5 keyword matches.
         results = search_multi(
             llm_rewrite,
             per_term_limit=50,
@@ -157,7 +164,7 @@ if __name__ == "__main__":
         )
 
         # ============================================================
-        # STEP 4 - RETRIEVED RESULTS
+        # STEP 4 - RETRIEVED DATABASE RESULTS
         # ============================================================
 
         print("\n" + "=" * 70)
@@ -213,7 +220,7 @@ if __name__ == "__main__":
         print(llm_response)
 
         # ============================================================
-        # SUMMARY
+        # PIPELINE SUMMARY
         # ============================================================
 
         print("\n" + "=" * 70)
@@ -223,4 +230,5 @@ if __name__ == "__main__":
         print(f"User input : {user_query}")
         print(f"Rewrite    : {llm_rewrite}")
         print(f"DB results : {len(results)}")
+
         print("=" * 70)

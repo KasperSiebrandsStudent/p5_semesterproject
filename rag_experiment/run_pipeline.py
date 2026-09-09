@@ -10,6 +10,7 @@ from build_rag import construct_rag, load_model
 from rag_helper import search
 from rag_experiment_2 import build_prompt
 from rag_experiment_3 import rewrite_search_prompt, build_context, movie_assistant_prompt
+from metrics import evaluate_query_result
 
 
 def build_database():
@@ -26,26 +27,32 @@ def build_database():
     return model, vector_db
 
 
-def query_experiment_1(query, model, vector_db):
+def query_experiment_1(query, model, vector_db, relevant_titles=None):
     """Core logic for experiment 1 (retrieval only) for a single query."""
     results = search(vector_db, model, query)
-    return {"resultater": results, "antal_fundet": len(results)}
+    result = {"resultater": results, "antal_fundet": len(results)}
+    if relevant_titles:
+        result = evaluate_query_result(result, relevant_titles)
+    return result
 
 
-def query_experiment_2(query, model, vector_db):
+def query_experiment_2(query, model, vector_db, relevant_titles=None):
     """Core logic for experiment 2 (retrieval + plain LLM prompt) for a single query."""
     results = search(vector_db, model, query)
     prompt = build_prompt(query, results)
     llm_response = ask_llm(system_prompt=prompt, user_input=query)
-    return {
+    result = {
         "resultater": results,
         "antal_fundet": len(results),
         "svar": llm_response,
         "prompt": prompt,
     }
+    if relevant_titles:
+        result = evaluate_query_result(result, relevant_titles)
+    return result
 
 
-def query_experiment_3(query, model, vector_db):
+def query_experiment_3(query, model, vector_db, relevant_titles=None):
     """Core logic for experiment 3 (query rewrite + retrieval + movie assistant) for a single query."""
     llm_rewrite = ask_llm(
         system_prompt=rewrite_search_prompt(),
@@ -60,13 +67,16 @@ def query_experiment_3(query, model, vector_db):
         llm_rewrite=llm_rewrite,
         db_output=movie_context,
     )
-    return {
+    result = {
         "resultater": results,
         "antal_fundet": len(results),
         "svar": llm_response,
         "ny_søgestreng": llm_rewrite,
         "kontekst": movie_context,
     }
+    if relevant_titles:
+        result = evaluate_query_result(result, relevant_titles)
+    return result
 
 
 def experiment_1(model, vector_db):

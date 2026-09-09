@@ -1,7 +1,7 @@
 """
 Metrics til at vurdere retrieval-resultater: precision, recall og F1.
 
-Precision: hvor mange af de FUNDNE chunks var faktisk relevante?
+Precision: hvor mange af de funde chunks var faktisk relevante?
 Recall:    hvor mange af de RELEVANTE film (facit) blev fundet?
 F1:        det harmoniske gennemsnit af precision og recall - straffer hårdt,
            hvis den ene af dem er meget lav, selv hvis den anden er høj.
@@ -58,9 +58,7 @@ def evaluate_query_result(result, relevant_titles):
     nøglen "resultater" = de fundne chunks), regner precision/recall/F1 ud,
     printer dem, og lægger dem ind i dict'et under "metrics".
 
-    Kaldestedet (run_pipeline.py) skal kun tilføje to linjer pr. funktion:
-        if relevant_titles:
-            result = evaluate_query_result(result, relevant_titles)
+    Kaldestedet (run_pipeline.py) 
     """
     metrics = evaluate_retrieval(result["resultater"], relevant_titles)
     result["metrics"] = metrics
