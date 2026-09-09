@@ -1,4 +1,3 @@
-#libaries
 from __future__ import annotations
 
 import inspect
@@ -10,16 +9,14 @@ from typing import Optional
 
 import pandas as pd
 
-# config
 DB_PATH = Path(__file__).parent / "chroma_db" / "chroma.sqlite3"
 DOC_KEY = "chroma:document"  # metadata key Chroma stores the raw text under
 
-
+# --- Original dataset config -------------------------------------------
 ORIGINAL_DATASET_PATH = Path(__file__).parent / "dataset" / "movies_metadata.csv"
 ORIGINAL_ID_COLUMN = "id"
 
 
-#helper of helpers
 def _connect(db_path: Path | str = DB_PATH) -> sqlite3.Connection:
     con = sqlite3.connect(str(db_path))
     con.row_factory = sqlite3.Row
@@ -31,7 +28,7 @@ def _extract_title(document: str) -> str:
     return document.split(". ", 1)[0]
 
 
-# 1. GROUND TRUTH - original dataset ID
+# 1. GROUND TRUTH - original dataset ID (NOT Chroma's embedding_id)
 @lru_cache(maxsize=1)
 def _load_original_dataset(
     path: Path | str = ORIGINAL_DATASET_PATH,
@@ -169,6 +166,7 @@ def search_by_title(name: str, limit: int = 10, db_path: Path | str = DB_PATH) -
 
 
 # 4. NO-VECTOR baseline - SQL FTS5 keyword search, zero embeddings
+
 def keyword_search(term: str, limit: int = 10, db_path: Path | str = DB_PATH) -> list[dict]:
     """
     Plain keyword/substring search over document text via Chroma's built-in
@@ -223,6 +221,34 @@ def search_no_vector(query: str, top_k: int = 5, db_path: Path | str = DB_PATH) 
     finally:
         con.close()
 
+STOPWORDS = {
+    "a", "an", "and", "the", "of", "in", "on", "at", "for", "to", "is",
+    "are", "with", "movie", "movies", "film", "films",
+}
+
+
+def search_multi(query: str, per_term_limit: int = 5, max_results: int = 10, db_path: Path | str = DB_PATH) -> list[dict]:
+    """
+    Runs keyword_search separately per term in the query (instead of one big
+    OR match) and merges the results, ranking documents that matched more
+    terms higher. Avoids search_no_vector's problem where a common word like
+    "and" matches most of the store and swamps the real matches.
+    """
+    terms = [t.strip(".,!?").lower() for t in query.split()]
+    terms = [t for t in terms if len(t) > 2 and t not in STOPWORDS]
+    if not terms:
+        terms = [query]
+
+    scores: dict[str, int] = {}
+    docs: dict[str, str] = {}
+    for term in terms:
+        for r in keyword_search(term, limit=per_term_limit, db_path=db_path):
+            eid = r["embedding_id"]
+            docs[eid] = r["document"]
+            scores[eid] = scores.get(eid, 0) + 1
+
+    ranked = sorted(scores.items(), key=lambda x: x[1], reverse=True)[:max_results]
+    return [{"embedding_id": eid, "document": docs[eid], "matches": n} for eid, n in ranked]
 
 # 5. Corpus utilities - eval-set building, sanity checks
 def list_all_ids(db_path: Path | str = DB_PATH) -> list[str]:
@@ -257,7 +283,7 @@ def random_sample(n: int = 5, seed: Optional[int] = None, db_path: Path | str = 
     return [{"embedding_id": i, "document": docs.get(i)} for i in sample_ids]
 
 
-# 6. LLM tool schemas + dispatcher (ready for when llm.py adds tool calling)
+# 6. LLM tool schemas + dispatcher
 TOOLS = [
     {
         "name": "search_by_original_id",
@@ -339,6 +365,22 @@ TOOLS = [
         },
     },
     {
+        "name": "search_multi",
+        "description": (
+            "Runs a separate keyword search per term in the query and merges "
+            "the results, ranked by how many terms each document matched."
+        ),
+        "input_schema": {
+            "type": "object",
+            "properties": {
+                "query": {"type": "string"},
+                "per_term_limit": {"type": "integer", "default": 5},
+                "max_results": {"type": "integer", "default": 10},
+            },
+            "required": ["query"],
+        },
+    },
+    {
         "name": "list_all_ids",
         "description": "List every Chroma embedding_id in the collection.",
         "input_schema": {"type": "object", "properties": {}},
@@ -366,6 +408,7 @@ _TOOL_FUNCTIONS = {
     "ids_exist": ids_exist,
     "keyword_search": keyword_search,
     "search_no_vector": search_no_vector,
+    "search_multi": search_multi,
     "list_all_ids": list_all_ids,
     "count_documents": count_documents,
     "random_sample": random_sample,
@@ -380,28 +423,43 @@ def call_tool(name: str, tool_input: dict):
     return fn(**tool_input)
 
 
-# Manual REPL for quick testing:  id / name / quit
+_HELP = """Commands:
+  id        search_by_original_id  - lookup by TMDB id from movies_metadata.csv
+  name      search_by_title        - title/name search, re-ranked
+  embid     get_by_id              - lookup by Chroma's internal embedding_id
+  embids    get_by_ids             - batch lookup, comma-separated embedding_ids
+  exists    ids_exist              - check which embedding_ids exist, comma-separated
+  keyword   keyword_search         - raw FTS5 keyword search
+  novec     search_no_vector       - no-vector baseline retriever (query, top_k)
+  multi     search_multi           - per-term fan-out search, merged and ranked
+  listids   list_all_ids           - print total count + first 10 embedding_ids
+  count     count_documents        - print total document count
+  sample    random_sample          - print a random sample of documents
+  help      show this list again
+  quit      exit
+"""
+
 if __name__ == "__main__":
     print(f"Loaded {count_documents()} documents from {DB_PATH}\n")
-    print("Commands: id / name / quit\n")
+    print(_HELP)
 
     while True:
-        mode = input("Search by (id/name/quit): ").strip().lower()
+        mode = input("Command: ").strip().lower()
 
         if mode in ("quit", "exit"):
             break
 
+        elif mode == "help":
+            print(_HELP)
+
         elif mode == "id":
-            query = input("  ID: ").strip()
+            query = input("  Original (TMDB) ID: ").strip()
             try:
                 result = search_by_original_id(query)
             except FileNotFoundError as e:
                 print(f"  ! {e}\n")
                 continue
-            if result:
-                print(f"  -> {result}\n")
-            else:
-                print("  -> No match found.\n")
+            print(f"  -> {result}\n" if result else "  -> No match found.\n")
 
         elif mode == "name":
             query = input("  Title: ").strip()
@@ -413,5 +471,70 @@ if __name__ == "__main__":
             else:
                 print("  -> No match found.\n")
 
+        elif mode == "embid":
+            query = input("  Chroma embedding_id: ").strip()
+            result = get_by_id(query)
+            print(f"  -> {result}\n" if result else "  -> No match found.\n")
+
+        elif mode == "embids":
+            raw = input("  Chroma embedding_ids (comma-separated): ").strip()
+            ids = [i.strip() for i in raw.split(",") if i.strip()]
+            results = get_by_ids(ids)
+            if results:
+                for eid, doc in results.items():
+                    print(f"  [{eid}] {_extract_title(doc)}")
+                print()
+            else:
+                print("  -> No matches found.\n")
+
+        elif mode == "exists":
+            raw = input("  Chroma embedding_ids to check (comma-separated): ").strip()
+            ids = [i.strip() for i in raw.split(",") if i.strip()]
+            print(f"  -> {ids_exist(ids)}\n")
+
+        elif mode == "keyword":
+            term = input("  Keyword: ").strip()
+            results = keyword_search(term, limit=5)
+            if results:
+                for r in results:
+                    print(f"  [{r['embedding_id']}] {_extract_title(r['document'])}")
+                print()
+            else:
+                print("  -> No match found.\n")
+
+        elif mode == "novec":
+            query = input("  Query: ").strip()
+            results = search_no_vector(query, top_k=5)
+            if results:
+                for r in results:
+                    print(f"  [{r['embedding_id']}] {_extract_title(r['document'])}")
+                print()
+            else:
+                print("  -> No match found.\n")
+
+        elif mode == "multi":
+            query = input("  Query: ").strip()
+            results = search_multi(query)
+            if results:
+                for r in results:
+                    print(f"  [{r['embedding_id']}] ({r['matches']} terms) {_extract_title(r['document'])}")
+                print()
+            else:
+                print("  -> No match found.\n")
+
+        elif mode == "listids":
+            ids = list_all_ids()
+            print(f"  -> {len(ids)} total. First 10: {ids[:10]}\n")
+
+        elif mode == "count":
+            print(f"  -> {count_documents()}\n")
+
+        elif mode == "sample":
+            n_raw = input("  How many? [5]: ").strip()
+            n = int(n_raw) if n_raw else 5
+            for r in random_sample(n):
+                print(f"  [{r['embedding_id']}] {_extract_title(r['document'])}")
+            print()
+
         else:
-            print("  Unknown command - type 'id', 'name', or 'quit'.\n")
+            print("  Unknown command - type 'help' to see the list.\n")
