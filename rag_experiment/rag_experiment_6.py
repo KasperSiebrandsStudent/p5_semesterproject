@@ -2,7 +2,7 @@
 
 # Libraries
 from data_helpers import search_multi, count_documents
-from llm import start_llm, ask_llm
+from llm_4b import start_llm, ask_llm
 
 
 def rewrite_search_prompt():
