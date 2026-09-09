@@ -15,9 +15,8 @@ import time
 
 from run_pipeline import build_database
 from rag_helper import search
+from llm_4b import start_llm, ask_llm
 from rag_exp_qwen4b import (
-    start_llm,
-    ask_llm,
     rewrite_search_prompt,
     movie_assistant_prompt,
     build_context,
