@@ -2,6 +2,7 @@
 import time
 import ollama
 import pandas as pd
+import sqlite3
 
 # other files
 from dataset import download_dataset, merge_datasets
@@ -10,6 +11,14 @@ from build_rag import construct_rag, load_model
 from rag_helper import search
 from rag_experiment_2 import build_prompt
 from rag_experiment_3 import rewrite_search_prompt, build_context, movie_assistant_prompt
+from rag_experiment_4 import run_agent
+from rag_experiment_6 import (
+    rewrite_search_prompt as rewrite_search_prompt_6,
+    build_context as build_context_6,
+    movie_assistant_prompt as movie_assistant_prompt_6,
+)
+from data_helpers import search_multi
+from build_db import DB_PATH
 from metrics import evaluate_query_result
 
 
@@ -70,6 +79,71 @@ def query_experiment_3(query, model, vector_db, relevant_titles=None):
     result = {
         "resultater": results,
         "antal_fundet": len(results),
+        "svar": llm_response,
+        "ny_søgestreng": llm_rewrite,
+        "kontekst": movie_context,
+    }
+    if relevant_titles:
+        result = evaluate_query_result(result, relevant_titles)
+    return result
+
+
+def query_experiment_4(query, model, vector_db, relevant_titles=None, con=None):
+    """Core logic for experiment 4 (agent with search/person/filter/details tools) for a single query."""
+    if not DB_PATH.exists():
+        raise RuntimeError("movies.db findes ikke - kør 'python build_db.py' først")
+
+    close_con = con is None
+    if con is None:
+        con = sqlite3.connect(DB_PATH)
+
+    answer, state = run_agent(query, model, vector_db, con)
+
+    if close_con:
+        con.close()
+
+    result = {
+        "resultater": state["retrieved"],
+        "antal_fundet": len(state["retrieved"]),
+        "svar": answer,
+        "trace": state["trace"],
+    }
+    if relevant_titles:
+        result = evaluate_query_result(result, relevant_titles)
+    return result
+
+
+def query_experiment_6(query, model, vector_db, relevant_titles=None):
+    """
+    Core logic for experiment 6 (no-vector: llm rewrite -> structured/keyword
+    search via data_helpers.search_multi -> llm answer) for a single query.
+    vector_db is accepted but unused, so the call signature matches the other
+    experiments and run_from_txt.py can call it the same way.
+    """
+    llm_rewrite = ask_llm(
+        system_prompt=rewrite_search_prompt_6(),
+        user_input=query,
+        think_effort=False,
+    ).strip()
+
+    raw_results = search_multi(llm_rewrite, per_term_limit=50, max_results=20)
+    movie_context = build_context_6(raw_results)
+
+    llm_response = ask_llm(
+        system_prompt=movie_assistant_prompt_6(),
+        user_input=query,
+        llm_rewrite=llm_rewrite,
+        db_output=movie_context,
+    )
+
+    # search_multi returns dicts with a "document" key, not plain strings like
+    # the vector search does - unpack to plain text so metrics.py can match
+    # facit-titler mod dem på samme måde som for de andre eksperimenter
+    documents = [r["document"] for r in raw_results]
+
+    result = {
+        "resultater": documents,
+        "antal_fundet": len(documents),
         "svar": llm_response,
         "ny_søgestreng": llm_rewrite,
         "kontekst": movie_context,
@@ -146,6 +220,52 @@ def experiment_3(model, vector_db):
 
 def experiment_4(model, vector_db):
     print("experiment 4 now running")
+    query_time = None
+    llm_response = None
+    con = sqlite3.connect(DB_PATH)
+
+    while True:
+        user_query = input("\nsearch (empty to stop): ")
+        if user_query == "":
+            break
+
+        start_query_time = time.time()
+        result = query_experiment_4(user_query, model, vector_db, con=con)
+        query_time = time.time() - start_query_time
+        llm_response = result["svar"]
+
+        print(f"\n[STEPS] {len(result['trace'])}")
+        for line in result["trace"]:
+            print(" -", line)
+        print(f"Query time: {query_time:.2f} seconds")
+
+    con.close()
+    return query_time, llm_response
+
+
+def experiment_6(model, vector_db):
+    print("experiment 6 now running")
+    query_time = None
+    llm_response = None
+
+    while True:
+        user_query = input("\nsearch (empty to stop): ")
+        if user_query == "":
+            break
+
+        start_query_time = time.time()
+
+        print("rewriting")
+        result = query_experiment_6(user_query, model, vector_db)
+        print("[DEBUG] llm rewrite:", result["ny_søgestreng"])
+        print("[DEBUG] search results:", result["resultater"])
+        print("[DEBUG] context:", result["kontekst"])
+
+        query_time = time.time() - start_query_time
+        llm_response = result["svar"]
+        print(f"Query time: {query_time:.2f} seconds")
+
+    return query_time, llm_response
 
 
 if __name__ == "__main__":
@@ -184,3 +304,7 @@ if __name__ == "__main__":
     elif experiment_choice == "ex4":
         print("running rag experiment ex4 ")
         experiment_4(model, vector_db)
+
+    elif experiment_choice == "ex6":
+        print("running rag experiment ex6 ")
+        experiment_6(model, vector_db)

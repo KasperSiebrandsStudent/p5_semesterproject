@@ -70,20 +70,15 @@ def keyword_search(
     db_path: Path | str = DB_PATH
 ) -> list[dict]:
 
-    """
-    Plain keyword search over the stored movie documents.
-
-    Uses Chroma's SQLite FTS5 index.
-
-    No embeddings.
-    No vector search.
-    """
-
     con = _connect(db_path)
 
     try:
 
         cur = con.cursor()
+
+        # pak søgeordet ind i anførselstegn, så FTS5 behandler det som en
+        # ren tekst-frase i stedet for at fortolke tegn som ':' som syntaks
+        safe_term = '"' + term.replace('"', '""') + '"'
 
         cur.execute(
             """
@@ -100,7 +95,7 @@ def keyword_search(
             LIMIT ?
             """,
             (
-                term,
+                safe_term,
                 DOC_KEY,
                 limit
             )
@@ -1308,3 +1303,24 @@ def search_multi(
         }
         for eid, score in ranked
     ]
+
+# ============================================================
+# NO-VECTOR ALIAS (bruges af rag_experiment_4.py's agent)
+# ============================================================
+
+def search_no_vector(
+    query: str,
+    top_k: int = 10,
+    db_path: Path | str = DB_PATH
+) -> list[dict]:
+
+    """
+    Alias for search_multi(), med parameternavnet 'top_k' i stedet for
+    'max_results' - det er det navn, rag_experiment_4.py kalder med.
+    """
+
+    return search_multi(
+        query,
+        max_results=top_k,
+        db_path=db_path
+    )
