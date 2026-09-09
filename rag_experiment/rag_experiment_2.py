@@ -17,6 +17,7 @@ def build_prompt(query, results):
     prompt = (
         "You are a movie assistant. Use only the movies listed below.\n"
         "Describe the ones that fit the question and say why they fit.\n"
+        "Be short and precise, one sentence per movie, at most four movies.\n"
         "If none of them fit, say so.\n\n"
         "Movies:\n" + context + "\n"
         "Question: " + query
