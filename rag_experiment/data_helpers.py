@@ -111,6 +111,73 @@ def keyword_search(
         con.close()
 
 
+def search_no_vector(
+    query: str,
+    top_k: int = 5,
+    db_path: Path | str = DB_PATH
+) -> list[dict]:
+
+    """
+    Simple no-vector keyword search.
+
+    Used by Experiment 4 when running:
+
+        python rag_experiment_4.py novector
+
+    Searches the Chroma SQLite FTS5 index directly.
+    No embeddings.
+    No vector similarity.
+    No agentic logic.
+
+    Returns results in the format expected by Experiment 4:
+
+        [
+            {"embedding_id": "...", "document": "..."},
+            ...
+        ]
+    """
+
+    query = query.strip()
+
+    if not query:
+        return []
+
+    con = _connect(db_path)
+
+    try:
+
+        cur = con.cursor()
+
+        cur.execute(
+            """
+            SELECT
+                e.embedding_id,
+                em.string_value AS document
+            FROM embedding_fulltext_search fts
+            JOIN embedding_metadata em
+                ON em.id = fts.rowid
+            JOIN embeddings e
+                ON e.id = fts.rowid
+            WHERE fts.embedding_fulltext_search MATCH ?
+              AND em.key = ?
+            LIMIT ?
+            """,
+            (
+                query,
+                DOC_KEY,
+                top_k
+            )
+        )
+
+        return [
+            dict(row)
+            for row in cur.fetchall()
+        ]
+
+    finally:
+
+        con.close()
+
 # ============================================================
 # LOAD ALL DOCUMENTS
 # ============================================================
