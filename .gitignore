@@ -7,3 +7,4 @@ __pycache__/
 rag_experiment/chroma_db/
 
 .DS_Store
+rag_experiment/movies.db
