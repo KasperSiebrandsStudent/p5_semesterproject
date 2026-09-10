@@ -1,4 +1,3 @@
-# import libraries
 import time
 import ollama
 import pandas as pd
@@ -17,6 +16,12 @@ from rag_experiment_6 import (
     build_context as build_context_6,
     movie_assistant_prompt as movie_assistant_prompt_6,
 )
+from rag_experiment_5 import (
+    rewrite_search_prompt as rewrite_search_prompt_5,
+    build_recommendation_context,
+    movie_assistant_prompt as movie_assistant_prompt_5,
+)
+from recommendation import load_profile, recommend_movies
 from data_helpers import search_multi
 from build_db import DB_PATH
 from metrics import evaluate_query_result, evaluate_query_result_ids
@@ -130,6 +135,66 @@ def query_experiment_4(query, model, vector_db, relevant_titles=None, con=None):
     return result
 
 
+def query_experiment_5(query, model, vector_db, relevant_titles=None):
+    """
+    Core logic for experiment 5 (no-vector: LLM rewrite -> retrieval ->
+    user preference profile -> recommendation scoring -> LLM answer).
+
+    vector_db is accepted but unused, so the call signature matches the
+    other experiments.
+    """
+    llm_rewrite = ask_llm(
+        system_prompt=rewrite_search_prompt_5(),
+        user_input=query,
+        think_effort=False,
+    ).strip()
+
+    raw_results = search_multi(
+        llm_rewrite,
+        per_term_limit=50,
+        max_results=50,
+    )
+
+    profile = load_profile()
+
+    recommended = recommend_movies(
+        raw_results,
+        profile,
+        limit=10,
+    )
+
+    recommendation_context = build_recommendation_context(
+        recommended
+    )
+
+    llm_response = ask_llm(
+        system_prompt=movie_assistant_prompt_5(),
+        user_input=query,
+        llm_rewrite=llm_rewrite,
+        db_output=(
+            "Recommended movies:\n"
+            + recommendation_context
+        ),
+    )
+
+    # search_multi returns dicts with a "document" key.
+    documents = [r["document"] for r in raw_results]
+
+    result = {
+        "resultater": documents,
+        "antal_fundet": len(documents),
+        "svar": llm_response,
+        "ny_søgestreng": llm_rewrite,
+        "kontekst": recommendation_context,
+        "anbefalinger": recommended,
+    }
+
+    if relevant_titles:
+        result = evaluate_query_result(result, relevant_titles)
+
+    return result
+
+
 def query_experiment_6(query, model, vector_db, relevant_titles=None):
     """
     Core logic for experiment 6 (no-vector: llm rewrite -> structured/keyword
@@ -187,7 +252,7 @@ def experiment_1(model, vector_db):
             print("-", text[:120])
         print(f"Query time: {query_time:.2f} seconds")
 
-    return query_time  # Return the query time for performance analysis
+    return query_time
 
 
 def experiment_2(model, vector_db):
@@ -207,7 +272,7 @@ def experiment_2(model, vector_db):
 
         print(f"Query time: {query_time:.2f} seconds")
 
-    return query_time, llm_response  # Return the query time for performance analysis
+    return query_time, llm_response
 
 
 def experiment_3(model, vector_db):
@@ -232,7 +297,7 @@ def experiment_3(model, vector_db):
         llm_response = result["svar"]
         print(f"Query time: {query_time:.2f} seconds")
 
-    return query_time, llm_response  # Return the query time for performance analysis
+    return query_time, llm_response
 
 
 def experiment_4(model, vector_db):
@@ -260,6 +325,56 @@ def experiment_4(model, vector_db):
         print(f"Query time: {query_time:.2f} seconds")
 
     con.close()
+    return query_time, llm_response
+
+
+def experiment_5(model, vector_db):
+    print("experiment 5 now running")
+    query_time = None
+    llm_response = None
+
+    profile = load_profile()
+
+    while True:
+        user_query = input("\nsearch (empty to stop): ")
+        if user_query == "":
+            break
+
+        start_query_time = time.time()
+
+        print("rewriting")
+
+        result = query_experiment_5(
+            user_query,
+            model,
+            vector_db,
+        )
+
+        print("[DEBUG] llm rewrite:", result["ny_søgestreng"])
+        print("[DEBUG] search results:", result["resultater"])
+        print("[DEBUG] recommendations:")
+
+        for i, recommendation in enumerate(
+            result["anbefalinger"],
+            1,
+        ):
+            title = recommendation["document"].split(". ", 1)[0]
+            print(
+                f"  {i}. {title}"
+                f" | score="
+                f"{recommendation['recommendation_score']:.3f}"
+            )
+
+        print("[DEBUG] recommendation context:")
+        print(result["kontekst"])
+
+        query_time = time.time() - start_query_time
+        llm_response = result["svar"]
+
+        print("\n[ANSWER]")
+        print(llm_response)
+        print(f"Query time: {query_time:.2f} seconds")
+
     return query_time, llm_response
 
 
@@ -324,6 +439,10 @@ if __name__ == "__main__":
     elif experiment_choice == "ex4":
         print("running rag experiment ex4 ")
         experiment_4(model, vector_db)
+
+    elif experiment_choice == "ex5":
+        print("running rag experiment ex5 ")
+        experiment_5(model, vector_db)
 
     elif experiment_choice == "ex6":
         print("running rag experiment ex6 ")
