@@ -8,7 +8,7 @@ import sqlite3
 from dataset import download_dataset, merge_datasets
 from llm import start_llm, ask_llm
 from build_rag import construct_rag, load_model
-from rag_helper import search
+from rag_helper import search, search_with_ids
 from rag_experiment_2 import build_prompt
 from rag_experiment_3 import rewrite_search_prompt, build_context, movie_assistant_prompt
 from rag_experiment_4 import run_agent
@@ -19,7 +19,7 @@ from rag_experiment_6 import (
 )
 from data_helpers import search_multi
 from build_db import DB_PATH
-from metrics import evaluate_query_result
+from metrics import evaluate_query_result, evaluate_query_result_ids
 
 
 def build_database(skip_rebuild=False):
@@ -51,39 +51,40 @@ def build_database(skip_rebuild=False):
     return model, vector_db
 
 
-def query_experiment_1(query, model, vector_db, relevant_titles=None):
+def query_experiment_1(query, model, vector_db, relevant_id_sets=None):
     """Core logic for experiment 1 (retrieval only) for a single query."""
-    results = search(vector_db, model, query)
-    result = {"resultater": results, "antal_fundet": len(results)}
-    if relevant_titles:
-        result = evaluate_query_result(result, relevant_titles)
+    results, movie_ids = search_with_ids(vector_db, model, query)
+    result = {"resultater": results, "movie_ids": movie_ids, "antal_fundet": len(results)}
+    if relevant_id_sets:
+        result = evaluate_query_result_ids(result, relevant_id_sets)
     return result
 
 
-def query_experiment_2(query, model, vector_db, relevant_titles=None):
+def query_experiment_2(query, model, vector_db, relevant_id_sets=None):
     """Core logic for experiment 2 (retrieval + plain LLM prompt) for a single query."""
-    results = search(vector_db, model, query)
+    results, movie_ids = search_with_ids(vector_db, model, query)
     prompt = build_prompt(query, results)
     llm_response = ask_llm(system_prompt=prompt, user_input=query)
     result = {
         "resultater": results,
+        "movie_ids": movie_ids,
         "antal_fundet": len(results),
         "svar": llm_response,
         "prompt": prompt,
     }
-    if relevant_titles:
-        result = evaluate_query_result(result, relevant_titles)
+    if relevant_id_sets:
+        result = evaluate_query_result_ids(result, relevant_id_sets)
     return result
 
 
-def query_experiment_3(query, model, vector_db, relevant_titles=None):
+def query_experiment_3(query, model, vector_db, relevant_id_sets=None):
     """Core logic for experiment 3 (query rewrite + retrieval + movie assistant) for a single query."""
     llm_rewrite = ask_llm(
         system_prompt=rewrite_search_prompt(),
         user_input=query,
         think_effort=False,
     )
-    results = search(vector_db, model, llm_rewrite)
+    results, movie_ids = search_with_ids(vector_db, model, llm_rewrite)
     movie_context = build_context(results)
     llm_response = ask_llm(
         system_prompt=movie_assistant_prompt(),
@@ -93,13 +94,14 @@ def query_experiment_3(query, model, vector_db, relevant_titles=None):
     )
     result = {
         "resultater": results,
+        "movie_ids": movie_ids,
         "antal_fundet": len(results),
         "svar": llm_response,
         "ny_søgestreng": llm_rewrite,
         "kontekst": movie_context,
     }
-    if relevant_titles:
-        result = evaluate_query_result(result, relevant_titles)
+    if relevant_id_sets:
+        result = evaluate_query_result_ids(result, relevant_id_sets)
     return result
 
 

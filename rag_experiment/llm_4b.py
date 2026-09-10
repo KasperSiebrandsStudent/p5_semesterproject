@@ -81,7 +81,7 @@ def ask_llm(system_prompt, user_input, llm_rewrite=None, db_output=None, think_e
         ],
         think=think_effort,
         stream=True,
-        options={"num_predict": MAX_TOKENS},
+        options={"num_predict": MAX_TOKENS, "temperature": 0},
     )
 
     thinking_started = False

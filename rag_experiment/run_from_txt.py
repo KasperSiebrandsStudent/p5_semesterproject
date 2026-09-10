@@ -27,6 +27,7 @@ import time
 
 from llm import start_llm
 from build_db import DB_PATH
+from ground_truth_ids import build_title_id_map, resolve_titles
 from run_pipeline import (
     build_database,
     query_experiment_1,
@@ -83,6 +84,10 @@ def run(exp, ground_truth, model, vector_db):
     # gang for hele kørslen i stedet for at åbne/lukke den for hvert spørgsmål
     con = sqlite3.connect(DB_PATH) if exp == "4" else None
 
+    # eksperiment 1, 2 og 3 matcher facit på movie_id. 4 og 6 kører stadig på
+    # titel-tekst, fordi deres søgeresultater ikke bærer et movie_id endnu
+    title_map = build_title_id_map(vector_db) if exp in ("1", "2", "3") else None
+
     for item in ground_truth:
         q = item["spørgsmål"]
         relevant_titles = item["relevant_titles"]
@@ -90,8 +95,11 @@ def run(exp, ground_truth, model, vector_db):
         start = time.time()
         if exp == "4":
             result = RUNNERS[exp](q, model, vector_db, relevant_titles=relevant_titles, con=con)
-        else:
+        elif exp == "6":
             result = RUNNERS[exp](q, model, vector_db, relevant_titles=relevant_titles)
+        else:
+            relevant_id_sets = resolve_titles(title_map, relevant_titles)
+            result = RUNNERS[exp](q, model, vector_db, relevant_id_sets=relevant_id_sets)
         elapsed = time.time() - start
 
         metrics = result.get("metrics") or {}
