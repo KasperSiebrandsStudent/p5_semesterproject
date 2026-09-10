@@ -1,0 +1,59 @@
+id,spørgsmål,antal_fundet,tid_sekunder,precision,recall,f1,ny_søgestreng,svar,trace,note
+1,romantisk komedie fra 90'erne,22,85.5,0.0,0.0,0.0,,"I found several romantic comedies from the 1990s in my database:
+
+**From the database:**
+- Forrest Gump (1994) - 8.2
+- Chungking Express (1994) - 7.9
+- Three Colors: Red (1994) - 7.8
+- Before","filter_movies {'genre': 'Romance', 'year_from': 1990, 'year_to': 1999} | search_movies {'query': 'romantisk komedie 1990'} | search_movies {'query': 'romantic comedy 1990 1995'} | search_movies {'query': 'American Pie 1999'} | search_movies {'query': 'Liar Liar 1997'} | filter_movies {'genre': 'Romance', 'year_from': 1990, 'year_to': 1999}",
+2,I would like to watch a movie with black and white dog,25,59.5,0.0,0.0,0.0,,,search_movies {'query': 'black and white dog movie'} | search_movies {'query': 'black and white dog'} | search_movies {'query': 'polar bear dog movie'} | search_movies {'query': 'polar bear'} | search_movies {'query': 'black'},101 Dalmatians findes både som 1961 og 1996 udgave
+3,I would like to watch a movie Leonardo DeCaprio,1,18.8,5.0,1.0,1.6666666666666667,,"Here are some movies Leonardo DiCaprio appeared in:
+
+1. **Titanic** (1997)
+2. **Romeo + Juliet** (1996)
+3. **The Beach** (2000)
+4. **The Man in the Iron Mask** (1998)
+5. **What's Eating Gilbert Grape** (1993)
+6. **The Basketball Diaries** (1995)
+7. **The Quick and the Dead** (1995)
+8. **Marvin's Room** (1996)
+9. **Celebrity** (1998)
+10. **Total Eclipse** (1995)
+
+Would you like more details about any specific movie, or would you prefer to see films from a particular year, genre, or rating?",find_by_person {'name': 'Leonardo DiCaprio'},DeCaprio stavet forkert
+4,Movie with sinking ship,6,25.4,0.5,0.6,0.5454545454545454,,"The movie you're looking for is **""A Night to Remember""** (1958). 
+
+This British drama depicts the sinking of the Titanic from the perspective of its second officer, Charles Lightoller. The film presents the disaster in a highly realistic fashion and explores what happens when the crew lacks enough lifeboats before the doomed vessel hits an iceberg.
+
+**Key Details:**
+- **Director:** Roy Ward Baker
+- **Cast:** Kenneth More, Ronald Allen, Robert Ayres, Honor Blackman, Anthony Bushell
+- **Genre:** Drama, Action, History
+- **Release Date:** December 16, 1958
+- **Average Rating:** 7.5/10
+
+This film captures the dramatic and tragic elements of one of cinema's most famous maritime disasters.",search_movies {'query': 'sinking ship'} | get_movie_details {'title': 'A Night to Remember'},
+5,Time Traveling in a car,5,22.9,0.0,0.0,0.0,,,search_movies {'query': 'time traveling in a car'},
+6,Girl who falls down a rabbit hole,6,31.0,0.6666666666666666,1.0,0.8,,"The movie you're looking for is **Alice in Wonderland** (1951).
+
+According to the details:
+- **Plot**: On a golden afternoon, young Alice follows a White Rabbit who disappears down a nearby rabbit hole, quickly tumbling into the burrow and entering the topsy-turvy world of Wonderland!
+- **Director**: Hamilton Luske
+- **Cast**: Kathryn Beaumont, Verna Felton, Ed Wynn, Richard Haydn, Sterling Holloway
+- **Genres**: Animation, Adventure, Family, Fantasy
+- **Release Date**: July 3, 1951
+- **Average Rating**: 7",search_movies {'query': 'Girl who falls down a rabbit hole'} | get_movie_details {'title': 'Alice in Wonderland'},
+7,Toys that become alive,5,20.7,0.8,0.8,0.8000000000000002,,"Here are movies from the database about toys that become alive:
+
+1. **Small Soldiers** - When missile technology is used to enhance toy action figures, the toys soon begin to take their battle programming too seriously. This combines Comedy, Adventure, Fantasy, and Science Fiction elements.
+
+2. **Toys** - Leslie Zevo is a fun-loving inventor who must save his late father's toy factory from his evil uncle Leland, a war-mongering general who rules the operation with an iron fist and builds weapons.
+
+3. **The Indian in the Cupboard** - A nine-year-old boy gets a plastic Indian and a cupboard for his birthday and finds himself involved in adventure when the Indian comes to life and befriends him. This is marked as Fantasy.
+
+4. **Toy Story 2**",search_movies {'query': 'toys become alive'},
+8,Musical in Greece,17,62.5,,,,,,"search_movies {'query': 'Greek musical movie'} | get_movie_details {'title': ""Captain Corelli's Mandolin""} | search_movies {'query': 'Greek musical'} | search_movies {'query': 'Greece Greek island'} | filter_movies {'genre': 'Music'}","NEGATIV TEST: Mamma Mia! er fra 2008 og er ikke i indekset, systemet bør melde at det ikke kan finde noget"
+9,Girls parents become pigs,30,77.3,,,,,"Based on my searches, I found movies involving pigs and animals. None of them match exactly what you're looking for about girls' parents becoming pigs. The closest results were:
+
+- **Babe: Pig in the City**",search_movies {'query': 'parents become pigs movie'} | search_movies {'query': 'girls animated parents pigs Pixar'} | search_movies {'query': 'pig movie animation girls parents'} | search_movies {'query': 'girls pig movie'} | search_movies {'query': 'pig movie'} | search_movies {'query': 'Disney pigs movie animation'},"NEGATIV TEST: svaret er Spirited Away, som ikke er i indekset, ingen af de indekserede film passer"
+10,"I would like to watch a movie horror movie, where the killer wears a mask",5,31.1,0.4,0.4,0.4000000000000001,,,search_movies {'query': 'masked killer horror movie'},grammatikfejl fra det oprindelige sæt

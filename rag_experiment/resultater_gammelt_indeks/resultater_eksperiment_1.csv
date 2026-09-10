@@ -1,0 +1,101 @@
+id,spørgsmål,antal_fundet,tid_sekunder,precision,recall,f1,ny_søgestreng,svar,note
+1,romantisk komedie fra 90'erne,10,0.2,0.0,0.0,0.0,,,
+2,I would like to watch a movie with black and white dog,10,0.0,0.0,0.0,0.0,,,101 Dalmatians findes både som 1961 og 1996 udgave
+3,I would like to watch a movie Leonardo DeCaprio,10,0.0,0.0,0.0,0.0,,,DeCaprio stavet forkert
+4,Movie with sinking ship,10,0.0,0.3,0.6,0.4,,,
+5,Time Traveling in a car,10,0.0,0.0,0.0,0.0,,,
+6,Girl who falls down a rabbit hole,10,0.0,0.4,1.0,0.5714285714285715,,,
+7,Toys that become alive,10,0.0,0.4,0.8,0.5333333333333333,,,
+8,Musical in Greece,10,0.0,,,,,,"NEGATIV TEST: Mamma Mia! er fra 2008 og er ikke i indekset, systemet bør melde at det ikke kan finde noget"
+9,Girls parents become pigs,10,0.0,,,,,,"NEGATIV TEST: svaret er Spirited Away, som ikke er i indekset, ingen af de indekserede film passer"
+10,"I would like to watch a movie horror movie, where the killer wears a mask",10,0.0,0.2,0.4,0.26666666666666666,,,grammatikfejl fra det oprindelige sæt
+11,a big shark keeps attacking swimmers at the beach,10,0.0,0.3,1.0,0.4615384615384615,,,
+12,moive about dinosaurs in a theme park,10,0.0,0.2,0.6666666666666666,0.30769230769230765,,,moive
+13,a computre hacker finds out that reality is not real,10,0.0,0.2,0.4,0.26666666666666666,,,computre
+14,a man is stuck living the same day over and over,10,0.0,0.0,0.0,0.0,,,
+15,italian mafia family in new york,10,0.0,0.2,0.5,0.28571428571428575,,,
+16,aliens invade earth and blow up the whitehouse,10,0.0,0.0,0.0,0.0,,,whitehouse i ét ord
+17,a prisoner who spends years planning his escape,10,0.0,0.2,0.4,0.26666666666666666,,,
+18,a boy wizard who starts at a school of magic,10,0.0,0.1,0.5,0.16666666666666669,,,
+19,cowboy standoff in the desert with three gunfighters,10,0.0,0.0,0.0,0.0,,,
+20,war movie about the landning in normandy,10,0.0,0.0,0.0,0.0,,,landning
+21,somthing scary set in a haunted hotel,10,0.0,0.1,0.5,0.16666666666666669,,,somthing
+22,a boy befriends an alien and hides him at home,10,0.0,0.1,0.3333333333333333,0.15384615384615383,,,
+23,kids searching for a dead boddy in the woods,10,0.0,0.1,0.5,0.16666666666666669,,,boddy
+24,gladiator fights in ancient rome,10,0.0,0.1,0.3333333333333333,0.15384615384615383,,,
+25,hitman with a briefcase and very long conversations,10,0.0,0.0,0.0,0.0,,,
+26,thriller where the main character has a spilt personality,10,0.0,0.1,0.2,0.13333333333333333,,,spilt
+27,the twist is that he was dead all along,10,0.0,0.0,0.0,0.0,,,
+28,a lawyer defending an innocent man in court,10,0.0,0.0,0.0,0.0,,,
+29,a car that seems to have a mind of its own,10,0.0,0.3,0.6,0.4,,,
+30,clint eastwood as a tough cop in san francisco,10,0.0,0.2,0.4,0.26666666666666666,,,
+31,somthing with vampires and blood,10,0.0,0.3,0.6,0.4,,,somthing
+32,a serial killer who eats his victims,10,0.0,0.0,0.0,0.0,,,
+33,a coatch who turns a losing team around,10,0.0,0.0,0.0,0.0,,,coatch
+34,true story about surviving in the wilderness,10,0.0,0.2,0.5,0.28571428571428575,,,
+35,a film that makes you cry about a dying friend,10,0.0,0.0,0.0,0.0,,,
+36,disney cartoon with a mermaid,10,0.0,0.1,0.5,0.16666666666666669,,,
+37,hiding people from the nazis during the war,10,0.0,0.1,0.3333333333333333,0.15384615384615383,,,
+38,a spaceship crew fights an alien creature onboard,10,0.0,0.2,0.6666666666666666,0.30769230769230765,,,
+39,space adventiure with laser sword fights,10,0.0,0.0,0.0,0.0,,,adventiure
+40,a scottish warrior fights the english king,10,0.0,0.1,0.5,0.16666666666666669,,,
+41,comedy about a guy who cannot lie anymore,10,0.0,0.0,0.0,0.0,,,
+42,a slow film about nature and animals with almost no dialogue,10,0.0,0.0,0.0,0.0,,,
+43,a bus that cannot slow down or it explodes,10,0.0,0.0,0.0,0.0,,,
+44,romance betwen a rich girl and a poor boy,10,0.0,0.0,0.0,0.0,,,betwen
+45,a film about a chess prodigy,10,0.0,0.2,0.6666666666666666,0.30769230769230765,,,
+46,machines take over the world,10,0.0,0.1,0.25,0.14285714285714288,,,
+47,a detective hunts a killer who uses the seven deadly sins,10,0.0,0.1,1.0,0.18181818181818182,,,
+48,movie about surfing and big waves,10,0.0,0.3,0.75,0.4285714285714285,,,
+49,an old man and a young boy on a road trip,10,0.0,0.0,0.0,0.0,,,"spørgsmålet er skrevet om fra The Straight Story, som ikke har en dreng med"
+50,wich movie has a talking pig on a farm,10,0.0,0.4,1.0,0.5714285714285715,,,wich
+51,a titanic movie that is not the one from 1997,10,0.0,0.2,0.4,0.26666666666666666,,,Titanic findes både som 1953 og 1997 udgave
+52,a group of friends plan a casino heist,10,0.0,0.0,0.0,0.0,,,
+53,black and white detective film with a femme fatale,10,0.0,0.0,0.0,0.0,,,
+54,a musician who becomes famous and then falls apart,10,0.0,0.0,0.0,0.0,,,
+55,somone gets superpowers after an accident,10,0.0,0.0,0.0,0.0,,,somone
+56,a man shipwrecked alone on an island,10,0.0,0.0,0.0,0.0,,,
+57,a story told backwards in time,10,0.0,0.0,0.0,0.0,,,
+58,movie about aids in the eighties,10,0.0,0.1,0.25,0.14285714285714288,,,
+59,cartoon where the mother of the animal dies,10,0.0,0.0,0.0,0.0,,,
+60,a bank robery that goes wrong,10,0.0,0.0,0.0,0.0,,,robery
+61,japanese samurai movie with sword fights,10,0.0,0.3,0.6,0.4,,,
+62,animals that play sports,10,0.0,0.1,0.25,0.14285714285714288,,,
+63,a robot sent back in time to kill someone,10,0.0,0.1,0.5,0.16666666666666669,,,
+64,a girl who wants to become a ballet dancer,10,0.0,0.4,0.8,0.5333333333333333,,,
+65,old horror movie with a monster made from dead bodies,10,0.0,0.0,0.0,0.0,,,
+66,a plane highjacking,10,0.0,0.3,0.6,0.4,,,highjacking
+67,i whant a movie about food and cooking,10,0.0,0.1,0.2,0.13333333333333333,,,whant
+68,a comedy about a wedding that goes wrong,10,0.0,0.3,0.6,0.4,,,
+69,a teacher who inspires his students,10,0.0,0.3,0.6,0.4,,,
+70,dancing and a summer romance,10,0.0,0.0,0.0,0.0,,,
+71,a man wakes up and evrybody is gone,10,0.0,0.0,0.0,0.0,,,evrybody
+72,a movie about a haunted doll,10,0.0,0.3,0.6,0.4,,,
+73,a mission to mars that goes wrong,10,0.0,0.3,0.75,0.4285714285714285,,,
+74,the mafia in chicago during prohibition,10,0.0,0.0,0.0,0.0,,,
+75,a man who talks to an imaginary friend nobody else can see,10,0.0,0.0,0.0,0.0,,,
+76,a young girl and her hourse,10,0.0,0.0,0.0,0.0,,,hourse
+77,a car chase through the streets of san francisco,10,0.0,0.0,0.0,0.0,,,
+78,somthing funny with monty python,10,0.0,0.1,0.3333333333333333,0.15384615384615383,,,somthing
+79,nuclear war and the end of the world,10,0.0,0.3,0.75,0.4285714285714285,,,
+80,a kid who saves a whale,10,0.0,0.2,1.0,0.33333333333333337,,,
+81,a family moves into a haunted house,10,0.0,0.1,0.2,0.13333333333333333,,,
+82,film hvor en mand bliver fanget inde i et compterspil,10,0.0,0.0,0.0,0.0,,,compterspil
+83,en film om en dreng der er alene hjemme i julen,10,0.0,0.1,0.3333333333333333,0.15384615384615383,,,
+84,jeg leder efter en film om rumfard hvor der går noget galt,10,0.0,0.0,0.0,0.0,,,rumfard
+85,en gammel sort hvid film om kærlighed under krigen,10,0.0,0.0,0.0,0.0,,,
+86,en film om en mand der bygger en baseballbane på sin mark,10,0.0,0.1,1.0,0.18181818181818182,,,
+87,jeg vil se en dansk film om en midag der går helt galt,10,0.0,0.0,0.0,0.0,,,"midag, Festen står som The Celebration i datasættet"
+88,film om en ung mand der viser sig at være et matematisk geni,10,0.0,0.0,0.0,0.0,,,
+89,en sjov tegnefilm som mindre børn kan se,10,0.0,0.0,0.0,0.0,,,
+90,en film med masser af eksplosioner og biljagt,10,0.0,0.0,0.0,0.0,,,
+91,film om en sørøver der leder efter en skat,10,0.0,0.0,0.0,0.0,,,
+92,en gyser hvor unge menesker bliver dræbt i en hytte i skoven,10,0.0,0.3,0.75,0.4285714285714285,,,menesker
+93,en film om anden verdenskrig set fra tyskernes side,10,0.0,0.0,0.0,0.0,,,
+94,romantisk film hvor de to ikke kan få hinanden til sidst,10,0.0,0.0,0.0,0.0,,,
+95,film om et fængsel hvor fangerne bliver behandlet dårligt,10,0.0,0.1,0.2,0.13333333333333333,,,
+96,en aktionfilm fra 80erne med mange muskler,10,0.0,0.0,0.0,0.0,,,aktionfilm
+97,film om en gammel mand der ser tilbage på sit liv,10,0.0,0.0,0.0,0.0,,,
+98,jeg leder efter en film med musik og dans fra 80erne,10,0.0,0.1,0.2,0.13333333333333333,,,
+99,film om en detektiv der løsser et mord i london,10,0.0,0.1,0.2,0.13333333333333333,,,løsser
+100,en film hvor hovedpersonen bliver forfulgt af politiet uden at have gjort noget,10,0.0,0.0,0.0,0.0,,,

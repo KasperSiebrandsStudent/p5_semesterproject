@@ -1,133 +1,1043 @@
-Spørgsmål,Antal fundet i alt,Tid (sekunder),Ny søgestreng,Svar
-romantisk komedie fra 90'erne,10,29.5,romantic comedy 90s movies,"Based on the movies listed in your 'Database results', here are the ones that fit the criteria of being a **romantic comedy** from the **90s**:
+id,spørgsmål,antal_fundet,tid_sekunder,precision,recall,f1,ny_søgestreng,svar,note
+1,romantisk komedie fra 90'erne,10,19.3,0.0,0.0,0.0,romantiksk komedie 1990'er,"Based on the database results provided and your request for a romantic comedy from the 1990s, here are the movies that fit:
 
-*   **All Over the Guy**
-    *   **Why it fits:** The description explicitly identifies it as a ""contemporary romantic comedy."" While it explores relationships among 20-somethings, the film is known to have been released in 1994 (within the 90s). It matches the genre perfectly.
+*   **Lover's Knot** (1996)
+    *   **Reason:** It is released in 1996, which falls within the 1990s. It is explicitly listed as a ""romantic comedy"" involving a pair of lovers and an orchestrated affair.
+*   **Til There Was You** (1997)
+    *   **Reason:** Released in 1997, this film fits the timeframe. The description highlights two strangers who fall in love after meeting due to fate, which aligns with the romantic comedy genre description.
+*   **Everyone Says I Love You** (1996)
+    *   **Reason:** With a release date of 1996, it is within the 1990s. Its genres are listed as Music, Comedy, and Romance, and the plot involves love, marriage, and relationships.
+*   **A Smile Like Yours** (1997)
+    *   **Reason:** Released in 1997, this movie fits the date criteria. It is described as a comedy about a couple, covering the themes of romance and relationship difficulties (inability to conceive).
+*   **Prelude to a Kiss** (1992)",
+2,I would like to watch a movie with black and white dog,10,12.0,0.1,0.5,0.16666666666666669,black and white dog movie,"Based on the movie list provided, **none of the movies fit your request**.
 
-*   **A Smile Like Yours**
-    *   **Why it fits:** The description states, ""A comedy about a couple who cannot conceive a baby."" This is the central premise of the romantic comedy film *A Smile Like Yours*, which was released in 1997. It combines elements of romance (a couple) and comedy regarding their situation.
+There is no film in the ""Database results"" that specifically features a **black and white dog** as a primary subject where the color is a defining visual or plot element (unlike, for example, *Lady and the Tramp*, whose famous meeting scene is defined by their red-and-white stripes).
 
-*   **Singles**
-    *   **Why it fits:** The text explicitly calls it a ""Romantic comedy"" featuring six young people in Seattle navigating the singles scene. This film is widely known as being set in 1992. It fits the genre definition provided in the description and the decade requirement.
+Here is why the other movies do not fit:
+*   **Black Dog**: The title refers to a nickname for a character, but there is no mention of a black and white dog. It features a truck driver in an action thriller setting.
+*   **The Shaggy Dog**: This film features a ""sheepdog,"" not a black and white dog, and the premise revolves around a magical transformation.
+*   **Watchers**: The plot involves an intelligent runaway dog and another creature, but there is no description indicating the main dog is black and white.
+*   **Other Movies** (*101 Dalmatians*, *Pet Sematary II*, etc.): While these involve dogs or animal characters, none of them are described as having a ""black and white"" dog as their central feature.",101 Dalmatians findes både som 1961 og 1996 udgave
+3,I would like to watch a movie Leonardo DeCaprio,10,10.6,0.0,0.0,0.0,Leonardo DiCaprio movies,"None of the movies listed fit your request for a Leonardo DiCaprio movie.
 
-*   **Broadway Damage**
-    *   **Why it fits:** The description defines it as a ""Romantic comedy about aspiring writers in NY."" The film stars Adam Sandler, Ben Stiller, and Vince Vaughn and was released in 1996, placing it firmly in the 90s.
+The only film in the database that features his co-stars (Cameron Diaz, Penélope Cruz, Tom Cruise) is **Vanilla Sky**, but Leonardo DiCaprio himself is not listed in its cast. All other films are directed by different filmmakers and star actors such as Gérard Depardieu, Marcello Mastroianni, Juliette Binoche, Al Pacino, Nicolas Cage, Placido Domingo, etc.",DeCaprio stavet forkert
+4,Movie with sinking ship,10,20.5,0.1,0.2,0.13333333333333333,sinking ship movie,"Based on the database results provided, here are the movies that fit the query for a ""sinking ship"" movie:
 
-**Note on other results:**
-*   **Lauderdale** is described as a teen comedy with gross-out jokes; while it may have romantic elements, it is not primarily classified as a romantic comedy in this text, and its tone (gross out nudity) makes it more of a satire/comedy than a standard rom-com.
-*   The other titles (*Born Romantic*, *Your Friends & Neighbors*, *Boys Life 3*, etc.) focus on specific adult themes (like gay life, sexual power games, or coming out) and are not explicitly described using the term ""romantic comedy"" in the provided text blocks, although some contain romantic subplots. They are better categorized as drama, adult comedy, or satire based on the descriptions given."
-I would like to watch a movie with black and white dog,10,15.5,black and white dog movie dalmatians,"Based on your request for a movie with a ""black and white dog"" or Dalmatians from the list provided, here are the options that fit:
-
-**101 Dalmatians**
-*   **Why it fits:** This is a live-action Disney classic specifically about black and white dalmatian puppies. It follows the story of the parents searching for their litter after they are abducted by Cruella De Vil to be used for her diabolical fashion statement.
-
-**102 Dalmatians**
-*   **Why it fits:** As described, this film features black and white dalmatian puppies (including an unnamed puppy eager to earn her spots) who team up with other animal characters to outwit Cruella De Vil.
-
-**One Hundred and One Dalmatians**
-*   **Why it fits:** This entry also describes the classic story involving a litter of black and white dalmatian puppies being abducted by minions of Cruella De Vil, requiring their parents to find them before they are used for fashion purposes.
-
-The other movies listed (such as *Doctor Dolittle*, *The Fox and the Hound*, or *Shadow of the Vampire*) do not feature black and white Dalmatians as a central character description in the way your query suggests."
-I would like to watch a movie Leonardo DeCaprio,10,16.1,Leonardo DiCaprio movies,"None of the movies listed in the database results fit your request.
-
-The query asked for movies starring Leonardo DiCaprio, but **Leonardo DiCaprio does not appear in any of the films listed** above. The cast details provided are:
-*   *Otello*: Placido Domingo (Moor), Katia Ricciarelli (Desdemona), Ezio de Cesare (Cassio).
-*   *Marcello Mastroianni: I Remember*: Only Marcello Mastroianni.
-*   *Seven Beauties*: Giancarlo Giannini.
-*   *Vanilla Sky*: Tom Cruise, Penelope Cruz.
-*   *Les Amants du Pont-Neuf*: No main actors listed in the summary.
-*   *Dangerous Liaisons*: No specific stars mentioned in the summary text provided.
-*   *Ménage*: Gerard Depardieu, Miou-Miou, Michel Blanc.
-*   *Sleuth*: Laurence Olivier, Michael Caine.
-*   *8½*: Frederico Fellini (self-portrait).
-*   *Bullets Over Broadway*: David Shayne, Julian Marx, Nick Valenti, Olive Neal, Warner Purcell, Helen Sinclair, Cheech."
-Movie with sinking ship,10,15.0,sinking ship movie,"Based on the database results, the following movies feature a sinking ship:
-
-*   **A Night to Remember**
-    This British drama presents the sinking of the Titanic in a highly realistic fashion. It focuses on second officer Charles Lightoller and depicts how the ship sails despite warnings about ice before hitting an iceberg. The film details the tragedy that follows as the crew and passengers discover they lack enough lifeboats.
-
-*   **Titanica**
-    This non-fiction drama tells the story of the 1991 expedition to the wreck of the Titanic, the famous ""unsinkable"" luxury liner that collided with an iceberg and sank on April 15, 1912. While it is framed around deep sea exploration, it covers the history of the original sinking event where the vessel ran aground and disappeared into the ocean floor.
-
-*   **And the Ship Sails On**
-    This movie involves a cruise ship setting sail in 1914. The plot reaches its climax when an Austrian flagship descends upon them, causing a skirmish that ends in the destruction of the ship.
-
-Other movies in your list do not primarily feature a sinking ship as their central dramatic event (e.g., *Death Ship* involves a Nazi torture vessel attacking survivors, and *Lifeboat* focuses on survivors after being thrown into a boat)."
-Time Traveling in a car,10,21.9,time traveling car movie,"Based on the database results provided, only **one** movie fits your query for ""time traveling in a car"":
-
-*   **Timerider: The Adventure of Lyle Swann**: This film features Lyle Swann, a successful off-road racer who gets sent back in time 100 years. While not explicitly described as being inside a vehicle *during* the jump (he is an off-road racer), the core premise centers on his journey involving a motorcycle (a type of car) that is robbed by outlaws in the Old West, forcing him to find his way back to modern times using it.
-
-The other movies listed involve time travel or cars in general, but do not feature the specific combination required:
-*   **The Visitors**: Time travel is via a sorcerer (teleportation), not a car.
-*   **Around the World in Eighty Days**: Involves a car/transportation across the world, but is not a time-travel movie.
-*   **Happy Accidents**: Time travel is to the future/present, with no specific connection to a car journey as the primary plot device mentioned in the snippet.
-*   **For the Moment**: A war romance set during WWII; no time travel or cars are central to the description.
-*   **Fast Times at Ridgemont High**: Features surfers and skateboarding (""car-free"" setting implied by location), not a time-travel plot.
-*   **The Cruise**: Set on buses, but involves no time travel.
-*   **Across the Sea of Time**: A young man travels on a ship (freighter) from Russia to New York, which is physically moving through space/time periods via immigration history, but it does not involve ""time traveling in a car.""
-*   **8 Seconds**: Follows bull riding; no time travel.
-*   **Boys Life 3**: Lists various short films about gay themes and relationships; none describe time travel in a car."
-Girl who falls down a rabbit hole,10,12.6,rabbit hole girl falls movie,"Based on your query ""rabbit hole girl falls movie,"" here are the movies from the database that fit:
-
-*   **Alice in Wonderland**: This movie fits perfectly because it literally depicts a young girl named Alice following a White Rabbit into a nearby **rabbit hole** and falling through. She then enters a whimsical, topsy-turvy world known as Wonderland.
-*   **Girl, Interrupted**: This film fits the metaphorical aspect of your query. The description notes that Susanna Kaysen's journey is a ""strange, unknown journey into **Alice's Wonderland**,"" where she struggles with mental health and finds it difficult to escape her reality once she has been committed.
-
-The other movies in the database (Prom Night, Sorority House Massacre, The Funhouse, Labyrinth, Creepshow 2, China Moon, Ghoulies II, Smilla's Sense of Snow) do not feature a girl falling down a rabbit hole or entering Wonderland-like scenarios."
-Toys that become alive,10,16.6,toys come alive,"Based on your query for ""toys that become alive,"" here are the movies from the database that fit, along with the reasons why:
-
-*   **Toy Story**
-    *   **Why it fits:** While Woody and Buzz start as inanimate objects, this film explicitly shows them coming to life when placed inside Andy's house at night. They come alive through their own power within the setting to move and interact freely.
-*   **Toy Story 2**
-    *   **Why it fits:** Similar to *Toy Story*, the toys (specifically Woody and Buzz) are able to ""come alive"" when not in Andy's room, allowing them to go on adventures and rescue each other.
-*   **The Adventures of Pinocchio**
-    *   **Why it fits:** The film centers entirely around a puppet named Pinocchio who magically comes to life thanks to Geppetto's creation.
-*   **Pinocchio**
-    *   **Why it fits:** This is the same story as above; the movie focuses on Blue Fairy bringing the wooden puppet Pinocchio to life so he can grow into a real boy.
-*   **Honey I Blew Up the Kid**
-    *   **Why it fits:** While not a traditional toy, this film features a stuffed bunny that ""comes alive"" (gets animated) and zaps Adam when they touch the invention's machine."
-Musical in Greece,10,20.4,Greek musical movies,"Based on the database results provided, there are **no movies** that fit your criteria for a musical set in Greece.
-
-Here is why none of the listed films qualify:
-
-*   **Captain Corelli's Mandolin**: Although this film takes place in Greek Cephalonia during WWII and features singing (""pure love story""), it is generally classified as a drama/romance rather than a ""musical"" movie, where songs are integrated into the narrative in a non-narrative way (e.g., *Singin' in the Rain*). Furthermore, the database description does not classify it specifically as a musical.
-*   **Vanya on 42nd Street**: This is set in a theater in New York, not Greece, and deals with a play adaptation rather than an original musical score or songwriting.
-*   **The Sound of Music**: This is a classic American Rodgers and Hammerstein musical, but the setting is Austria (the Austrian family), not Greece.
-*   **Otello**: This is an opera film set in Venice.
-*   **Cosi**: While it involves a play based on Mozart's *Cosi fan tutte*, the setting is a mental hospital where a director works, not specifically identified as being in Greece in the provided text (and *Cosi fan tutte* itself is typically associated with Venetian opera houses).
-*   All other titles listed (*Spartacus*, *The Sound of Music* - already noted, *Otello*, *Spirits of the Dead*, *For Ever Mozart*, *Cabaret Balkan*, *Cosi*, *Fellini Satyricon*) are either non-musical dramas, set in Rome/Bosnia/Venice/Sarajevo, or do not fit the genre description of a musical.
-
-Therefore, no movies from your database fit the specific combination of being both a **musical** and taking place in **Greece**."
-Girls parents become pigs,10,19.1,pig transformation movie,"Based on the movies listed in your database results, here are the ones that fit the theme of parents becoming pigs (or closely related transformations):
-
-**Babe** (There are two entries for this film)
-*   **Why it fits:** The plot explicitly states, ""Farmer Hoggett is injured and unable to work,"" leading Babe to realize he has the makings to become the ""greatest sheep pig."" The movie is famous for depicting pigs with human-like intelligence and social dynamics. While your specific phrase mentions parents becoming pigs, this film features a pig protagonist interacting closely with farmers who are anthropomorphized or treated as family figures, and it deals entirely with the world of farm animals including pigs.
-*   *Note:* Neither entry explicitly states the parent (Farmer Hoggett) transforms into a pig; however, this is the only movie on the list where a character (Babe) is an anthropomorphic pig living in a setting that mirrors human family dynamics.
-
-**The Black Cauldron**
-*   **Why it fits:** This film features characters involved in ""transforming."" Specifically, a boyish assistant pigkeeper named Taran must act when his charge, the oracular pig Hen Wen, is kidnapped by the villain. While the parents do not turn into pigs, the film deals heavily with transformation magic (""The Black Cauldron... has the power to create a giant army""), and it features multiple characters who are literally pigs (Taran, Hen Wen, and others), blurring the lines of animal forms in a fantasy setting.
-
-**Conclusion:**
-None of the movies strictly depict human parents transforming into pigs based on the text provided. The closest match is **Babe**, which centers on an anthropomorphic pig protagonist living within a family structure, but it does not show parents turning into pigs."
-"I would like to watch a movie horror movie, where the killer wears a mask",10,27.8,horror movie killer mask,"Based on the database results, here are the horror movies where the killer wears a mask:
-
-*   **Scream**
-    This film fits your criteria perfectly as it features a killer known as ""Ghostface"" who begins killing off teenagers. The character is defined by their masked persona throughout the movie.
-
-*   **The Monkey's Mask**
-    Although this film is listed as a 2000 thriller rather than pure horror, the title itself implies a connection to masks, and it involves a private detective falling for a suspect in a mystery that likely fits the ""masked figure"" theme you are looking for.
-
-*   **Batman: Mask of the Phantasm**
-    While primarily an action/sci-fi film within the DC universe, this entry explicitly mentions a mass murderer whose ""dark appearance"" (implied masked) causes people to mistake them for Batman. However, as it is a comic book movie rather than a traditional horror, it might not fit if you are looking specifically for horror genre elements.
-
-*   **Halloween III: Season of the Witch**
-    This film fits the description well. It centers around a ""strange mask made by the Silver Shamrock mask company."" The plot involves a murder scheme and a return to darker roots using masks to unleash death, directly addressing your interest in a killer wearing a mask.
+*   **A Night to Remember**: This film presents the sinking of the Titanic in a highly realistic fashion from the perspective of second officer Charles Lightoller. It depicts the moment the ship hits an iceberg and discovers it lacks enough lifeboats, leading directly to the tragedy of the vessel sinking.
+*   **Death Ship**: While this movie is set on a ""tragic shipping collision"" and involves survivors being rescued by a black ship that turns out to be a Nazi torture vessel, the premise revolves around the aftermath of a ship sinking and the subsequent journey of those who survived the crash.
+*   **Titanica**: This documentary recounts the story of the 1912 Titanic (""unsinkable"" luxury liner) which collided with an iceberg and sank, losing 1,522 lives. It focuses on the expedition to the wreck but is centered entirely on the event of the ship sinking.
 
 **Movies that do not fit:**
-*   *Anguish*: Mentions a ""very real killer,"" but does not specify they wear a mask; the focus is on a mother-fixated assistant and a real-time killing spree.
-*   *Shadow of the Vampire*: Features a vampire, but there is no specific mention of a masked killer in the provided description.
-*   *The Fear*: Mentions a mannequin coming to life, which may imply a mask, but the description emphasizes ""fear therapy"" and demons rather than a traditional masked slasher villain.
-*   *Scary Movie* & *Scary Movie 2*: These are comedy-satire films that parody horror movies; while they reference masked killers like Ghostface from *Scream*, the films themselves are comedies, not serious horror movies.
-*   *Halloween 4: The Return of Michael Myers*: This fits your criteria perfectly as it features **Michael Myers**, described explicitly as a ""creepy masked-man."" However, please note that this movie has been removed from most theatrical and streaming listings due to its graphic nature involving child abuse; it is often unavailable to watch.
+*   **Beyond the Poseidon Adventure**: Although this involves a ship getting ""flipped over by a tidal wave,"" it is a sci-fi disaster film where the ship eventually capsizes and sinks, which relates to the concept but differs significantly from the historical or realistic nature of *A Night to Remember* or *Titanica*. However, given the specific phrasing of your query usually implies a realistic sinking scenario like",
+5,Time Traveling in a car,10,20.6,0.0,0.0,0.0,time travel car movie,"Based on the **Database results** provided, here are the movies that fit your query for **""Time Traveling in a car""**:
 
-**Recommendation:**
-To ensure you can actually watch the film, **Scream** or **Halloween III: Season of the Witch** are excellent choices that fit your description of a horror movie with a masked killer and are generally available."
+### 1. The Visitors
+*   **Why it fits:** This movie features protagonists (a medieval knight and his servant) who are accidentally transported from the Middle Ages to contemporary times. To escape their castle (which has become a hotel), they launch an ""all-out cosmic assault"" using fast-moving vehicles, specifically high-speed jets and motorcycles, effectively time-traveling via car transport through time to return to the past.
+*   **Keywords:** Time travel, clumsy fellow, middle ages, nobility.
+*   **Rating:** 3.4/5
+
+### 2. Freejack
+*   **Why it fits:** While primarily about bounty hunters and time travel involving a racetrack driver, the plot explicitly involves characters traveling in cars (bounties involve high-speed chases in cars). The movie focuses on bringing a race-car driver from the past to modern times, making it one of two entries where car-based action and time travel intersect.
+*   **Keywords:** Future, chase, time travel, dystopia, immortality.
+*   **Rating:** 2.5/5
+
+***
+
+**Note on other results:**
+*   *The Time Machine*, *Timecop*, *Around the World in Eighty Days*, *Timerider: The Adventure of Lyle Swann*, *Happy",
+6,Girl who falls down a rabbit hole,10,19.8,0.2,0.5,0.28571428571428575,Alice Rabbit Hole Movie,"Based on the ""Database results"" provided, here are the movies that fit your query about a girl who falls down a rabbit hole:
+
+**1. Alice in Wonderland**
+*   **Why it fits:** The description explicitly states that ""young Alice follows a White Rabbit, who disappears down a nearby rabbit hole. Quickly following him, she tumbles into the burrow - and enters the merry, topsy-turvy world of Wonderland!"" This is the definitive story matching your description.
+*   **Details:** Released in 1951, directed by Hamilton Luske, starring Kathryn Beaumont. It falls under genres like Animation, Adventure, Family, and Fantasy.
+
+**2. Proof of Life**
+*   **Why it fits:** While not about a rabbit, this movie features a character named ""Alice."" The plot involves Alice hiring a negotiator for her husband who has been ""kidnapped,"" which is the closest match in the list to a narrative involving someone named Alice navigating a strange or dangerous situation. However, the protagonist here is **Meg Ryan**, not the titular character being kidnapped.
+*   **Note:** Unless you are looking specifically for the name ""Alice"" regardless of the plot details, this does not fit as well as *Alice in Wonderland*. If you strictly need the ""fall down a rabbit hole"" element, only *Alice in Wonderland* qualifies.
+
+**3. Watership Down**
+*   **Why it fits (",
+7,Toys that become alive,10,19.9,0.4,0.8,0.5333333333333333,animated toys movies,"Based on the database results, here are the movies that fit the description of ""Toys that become alive"":
+
+**1. Small Soldiers**
+*   **Why it fits:** In this film, missile technology is used to enhance toy action figures, causing them to ""soon begin to take their battle programming too seriously"" and effectively taking over for themselves. The keywords explicitly list ""toy comes to life"" and ""killer toys.""
+
+**2. Toys**
+*   **Why it fits:** While this movie features a war-mongering general building weapons disguised as toys, it centers heavily on the theme of ""technical toy"" and is one of the few entries where the toys themselves possess a sinister, almost alive quality in relation to their creator's evil plans (builds weapons disguised as toys). It shares the keyword ""technical toy.""
+
+**3. Toy Story**
+*   **Why it fits:** The plot revolves around Andy's toys living happily until he gains a new favorite, Buzz Lightyear. While not physically changing species like in *Small Soldiers*, the prompt often refers to animated movies where toys are the protagonists; *Toy Story* is the most famous example of ""toys"" as the central characters who come to life (or rather, take on a life of their own) separate from their owner for part of the narrative. The keywords include ""toy comes to life.""
+
+**4. The Indian in the Cupboard**
+*   **Why it fits",
+8,Musical in Greece,10,19.4,,,,Greece musical film,"Based on the **Database results** provided, there are no films that fit the criteria of being a **musical in Greece**.
+
+Here is an analysis of why none of the listed movies fit:
+
+*   **""The Sound of Music""**: This is a musical film (""based on a classic Rodgers and Hammerstein musical""), but it is set in **Austria** (Salzburg), not Greece.
+*   **""Captain Corelli's Mandolin""**: This film involves Greek characters and is set on the Greek island of Cephalonia during WWII, so it fits the **location** criteria. However, its genres are listed as **Drama, History, Romance**. It contains no musical elements or performance aspects.
+*   **Other Films**: The remaining entries (*Vanya on 42nd Street*, *Venice*, *Cabaret Balkan*, *Cinema Paradiso*, *Roma*, *All Things Fair*, *Kaspar Hauser*, and *Nights of Cabiria*) are either not musicals or do not take place in Greece.
+
+**Conclusion:**
+No movies from the database list fit the description ""Musical in Greece.""","NEGATIV TEST: Mamma Mia! er fra 2008 og er ikke i indekset, systemet bør melde at det ikke kan finde noget"
+9,Girls parents become pigs,10,24.4,,,,pigs as girls' parents,"Based on the movies listed under 'Database results', **none of them fit** the description where ""girls' parents become pigs.""
+
+Here is why none of them match:
+
+*   **Babe**: While this movie features a little pig named Babe with a mother (Fly) and father, the plot focuses on the pig learning to be a sheepherder. It does not feature human parents turning into pigs or parents who *are* pigs while their children are humans.
+*   **The Butcher Boy**: This film mentions ""pig"" in its keywords as one of many items (along with suicide and asylum), but it is about two boys with violent parents, none of whom are pigs.
+*   **Honey, I Shrunk the Kids**: This involves a scientist father shrunk to insect size, but no characters turn into animals, let alone pigs.
+*   **The Official Story**: This deals with an adopted daughter and her mother, but contains no element of parents becoming pigs.
+
+The only other movies listed (*Porky's*, *Old Yeller*, *Charlotte's Web*, etc.) involve pigs or children in a relationship with animals, but do not depict girls whose parents have transformed into pigs.","NEGATIV TEST: svaret er Spirited Away, som ikke er i indekset, ingen af de indekserede film passer"
+10,"I would like to watch a movie horror movie, where the killer wears a mask",10,26.8,0.2,0.4,0.26666666666666666,horror movie killer mask,"Based on the movies listed under 'Database results', here are the ones that fit your request for a horror movie where the killer wears a mask:
+
+**1. Scream**
+*   **Why it fits:** The description explicitly states, ""A killer known as Ghostface begins killing off teenagers."" Additionally, the keywords include ""serial killer"" and ""slasher,"" which aligns with your criteria. While the specific word ""mask"" isn't in this entry's keyword list, the character name ""Ghostface"" is famous for his signature mask, and it fits the genre of a horror serial killer.
+
+**2. Halloween**
+*   **Why it fits:** The description explicitly includes ""mask"" as a keyword. It details a ""psychotic murderer"" who escapes an institution to stalk victims, fitting your request perfectly.
+
+**3. Halloween III: Season of the Witch**
+*   **Why it fits:** The synopsis mentions a ""strange mask made by the Silver Shamrock mask company"" and lists ""mask"" as a keyword. It is listed under Horror and Mystery genres with an unspeakable scheme involving death, fitting the killer profile you described.
+
+**4. Scream 3**
+*   **Why it fits:** The keywords for this entry include ""mask"" and ""slasher."" Although it does not describe the visual appearance of the killer in detail like *Scream* or *Halloween*, it is part of the same franchise",grammatikfejl fra det oprindelige sæt
+11,a big shark keeps attacking swimmers at the beach,10,21.5,0.1,0.3333333333333333,0.15384615384615383,Jaws movie 1975,"Based on the ""Database results"" provided, the movie that fits your description is:
+
+**Jaws (Release Date: 1975-06-18)**
+
+**Why it fits:**
+*   **The Threat:** The plot involves an ""insatiable great white shark"" terrorizing the townspeople and seeking to destroy a ""bloodthirsty beast."" This aligns directly with a big shark attacking victims.
+*   **The Location/Activity:** While not explicitly stated as a beach, the keywords include ""bathing,"" implying swimmers or people near water. The premise of a shark attacking ""townspeople"" in this context generally implies attacks on swimmers and boats at the shore/beach area.
+*   **Specific Match:** You specified ""1975,"" which matches the release date for the original *Jaws*. (Note: There is also *Jaws 3-D* listed in the database, but that was released in 1983).
+
+The other movies in the list (*The Sting*, *The Monkey's Mask*, etc.) involve completely different plots and do not feature a shark.",
+12,moive about dinosaurs in a theme park,10,18.4,0.2,0.6666666666666666,0.30769230769230765,dinosaurs theme park movie,"Based on the database provided, only **one** movie fits your request perfectly as it specifically features a ""theme park"" setting with living dinosaurs.
+
+**Jurassic Park**
+*   **Why it fits:** The plot summary explicitly states that a wealthy entrepreneur creates a ""theme park featuring living dinosaurs drawn from prehistoric DNA."" It details the story of inviting guests to experience the park before a massive escape occurs, and the keywords list includes ""amusement park"" alongside various dinosaur species.
+
+The following movies do **not** fit your request:
+*   *Dinosaur*, *Carnosaur 2*, *We're Back! A Dinosaur's Story*, *The Lost World: Jurassic Park*, *Carnosaur*, *Fun & Fancy Free*, *The Land Before Time*, *Theodore Rex*, and *Carnosaur 3: Primal Species* feature dinosaurs or theme park elements (like the museum in *We're Back!*), but they are not centered on a dinosaur-themed amusement park in the same way *Jurassic Park* is.",moive
+13,a computre hacker finds out that reality is not real,10,17.3,0.1,0.2,0.13333333333333333,The Matrix movies,"Based on the provided database, only **The Matrix** fits your description perfectly.
+
+**The Matrix** is the most relevant film because its plot explicitly centers on a computer hacker discovering that ""reality"" is a simulation maintained by artificial intelligence rather than natural reality. The summary details how the protagonist joins insurgents to fight computers ruling the earth, and it lists keywords such as ""virtual reality,"" ""artificial intelligence,"" and ""man vs machine."" This aligns directly with your input of a hacker finding out that reality is not real.
+
+While **Pi** features a mathematician discovering strange links in numbers and believing he can predict the future, which touches on themes of perceiving reality differently, it does not explicitly involve a computer hacker or reveal that reality itself is fake (though some interpret the ending as such, the plot summary provided emphasizes mathematical chaos theory and prediction). **Cube** involves a group trapped in a deadly maze, but there is no mention of hacking or an artificial reality. All other films listed do not match your specific query at all.",computre
+14,a man is stuck living the same day over and over,10,13.1,0.0,0.0,0.0,loop film,"Based on the database results provided, **none of the movies fit the user's description** of ""a man stuck living the same day over and over.""
+
+While a few films deal with themes of obsession or surrealism (such as *8MM* which explores a dark path following surveillance), none explicitly feature a protagonist trapped in a time loop where he relives the same day repeatedly. The plot involving soul-swapping between generations found in *18 Again!* is also different from the concept of looping days.
+
+Therefore, no movies from the list satisfy the specific criteria you provided.",
+15,italian mafia family in new york,10,22.2,0.1,0.25,0.14285714285714288,mafia movie new york,"Based on the **Database results**, the following movies fit the criteria of featuring an **Italian mafia family in New York**:
+
+1.  **Midnight Run**
+    *   **Why it fits:** The plot centers on an accountant who embezzles $15 million of **mob money**. It is explicitly set in **New York City**, where he is chased by bounty hunters and the FBI while trying to escape from his life inside the **Mafia**. While the focus is on a specific individual rather than a family, it directly addresses the Italian mafia's operation within New York.
+
+2.  **Donnie Brasco**
+    *   **Why it fits:** This movie features an FBI undercover agent who infiltrates the **mafia** (specifically the **Italian-American** mob in the context of ""colombia"" being a keyword, though historically this refers to the NYC mob structure) and identifies more with that life. It is set in New York and deals extensively with the inner workings of the **Mafia**.
+
+*Note: While ""Jane Austen's Mafia!"" features Italian mafiosi, its plot involves an emigrant taking over a family business in Italy or abroad rather than being centered on an Italian mafia family physically located within New York. Therefore, it is less of a fit for this specific geographic and ethnic criterion than the two listed above.*
+
+The other movies do not fit because they focus on Japanese Yakuza (Black Rain), general",
+16,aliens invade earth and blow up the whitehouse,10,22.4,0.0,0.0,0.0,Alien invasion White House movies,"Based on the movies listed in your 'Database results', none of them specifically feature an **alien invasion that blows up the White House**.
+
+Here is a breakdown of why they do not fit:
+
+*   **Starman**: Features an alien, but it involves driving from Wisconsin to Arizona and is set during political unrest (watergate era), not an invasion.
+*   **The War Room**: Focuses on the 1992 Clinton presidential campaign; it does not involve aliens or a White House explosion.
+*   **Galaxy Quest**: Involves aliens, but they are ""beamed aboard"" an alien spacecraft to get help from celebrities; there is no invasion of Earth or destruction of political landmarks like the White House.
+*   **The Brother from Another Planet**: An alien lands in New York city and faces Men in Black; no mention of an invasion or White House.
+*   **Alien Escape**: No detailed plot summary exists, but keywords mention ""cabin"" and ""forest""; no White House.
+*   **The Puppet Masters**: The Earth is invaded by alien parasites (""slugs"") that control minds. While this describes an invasion, the provided text does not specify the destruction of the White House. It focuses on government agents thwarting the slugs.
+*   **The Mating Habits of the Earthbound Human**: Features an alien narrator and a courtship story; no invasion or explosion.
+*   **It",whitehouse i ét ord
+17,a prisoner who spends years planning his escape,10,23.3,0.2,0.4,0.26666666666666666,prisoner plans escape movie,"Based on the movies listed in your database, here are the ones that fit the description of **""a prisoner who spends years planning his escape""**, along with reasons why they match or do not match:
+
+### **Matches:**
+
+*   **The Great Escape**
+    *   **Why it fits:** The summary explicitly states that after being moved to a high-security ""escape-proof"" camp, the Allied prisoners are ""Undaunted"" and proceed to ""plan one of the most ambitious escape attempts of World War II."" While the specific timeline of ""years"" is a historical inference rather than a movie plot point stated in the synopsis, the core concept of organized, long-term planning by multiple prisoners is central to this film.
+
+*   **Papillon**
+    *   **Why it fits:** The summary describes a man who befriends another criminal on a prison island which ""inspires the man to plot his escape."" This aligns perfectly with the user's query regarding a prisoner actively plotting an escape from confinement.
+
+### **Do Not Match:**
+
+*   **Rambo: First Blood Part II**
+    *   **Why it doesn't fit:** The protagonist is released from prison for a secret mission. He does not spend years planning his way out; he is being sent into the jungle for a government operation.
+
+*   **No Escape**
+    *   **Why it doesn't fit:** While the main character (Marine Captain John Robbins) is",
+18,a boy wizard who starts at a school of magic,10,15.4,0.1,0.5,0.16666666666666669,Harry Potter movies,"Based on the movies listed in your Database results, here are the ones that fit the description of ""a boy wizard who starts at a school of magic"":
+
+*   **Harry Potter and the Philosopher's Stone**
+    *   **Why it fits:** This film explicitly describes Harry as living under his aunt and uncle's house until he discovers he is a ""powerful wizard"" on his 11th birthday. The plot centers on him attending the **Hogwarts School of Witchcraft and Wizardry**, learning to use magic, and uncovering the truth about his parents' deaths.
+
+*Note: While other movies in the list feature characters named ""Harry"" or elements like magic (e.g., *Lord of Illusions*), none of them depict a boy wizard starting at a school of magic.*",
+19,cowboy standoff in the desert with three gunfighters,10,22.5,0.0,0.0,0.0,three gunfighters cowboy standoff desert,"Based on the provided database results, here are the movies that fit the description of a ""cowboy standoff in the desert with three gunfighters"":
+
+*   **The Magnificent Seven**
+    *   **Why it fits:** The plot explicitly describes ""seven gunfighters"" being hired to defend a village. While the number is seven instead of three, this movie is the only one on the list that deals with a large group of professional gunfighters standing together against an oppressive force in a Western setting, which aligns closest with the concept of multiple gunfighters at a standoff.
+*   **¡Three Amigos!**
+    *   **Why it fits:** The title contains ""Three,"" and the plot involves three unemployed actors who assume roles related to bandits/fighters. However, this does not fit a serious ""cowboy standoff"" scene; rather, it is a comedy where they play in Mexican villages but are not depicted as real gunfighters in a desert standoff themselves.
+
+The other movies do not fit:
+*   *Santa Fe Trail*, *Shane*, *Alvarez Kelly*, and *El Dorado* involve single protagonists or teams of undefined size that don't specifically match the ""three gunfighters"" prompt.
+*   *The Horse Soldiers* focuses on a cavalry unit rather than three specific gunfighters.
+*   *High Plains Drifter*, *Lone Wolf McQuade*, and *3 Ninjas Knuckle Up* either feature",
+20,war movie about the landning in normandy,10,14.2,0.0,0.0,0.0,landings at normandy movie,"None of the movies listed fit the description of a war movie about the landing in Normandy.
+
+The database contains *in Nazi submarines sinking allied ships*, which is a war film involving naval operations, but it specifically focuses on submarine raids and does not depict the Normandy landings. The other entries (*Ghoulies II*, *Full Tilt Boogie*, *Bounce*, *Lord of the Flies*, *The Falls*, *Krull*, *Outland*, *8 Seconds*) are genres completely unrelated to historical war movies or the D-Day invasion.",landning
+21,somthing scary set in a haunted hotel,10,23.7,0.0,0.0,0.0,haunted hotel horror movies,"Based on the provided database results, here are the movies that fit the criteria for ""something scary set in a haunted hotel"":
+
+**1. The Beyond**
+*   **Why it fits:** This is the only movie explicitly listed as being set in a **hotel**. The plot describes a young woman inheriting an old hotel in Louisiana where she discovers the building was built over an entrance to Hell, leading to supernatural accidents and gore. While some other entries feature a ""haunted house,"" only this one focuses on a hotel setting.
+
+**2. The Haunting (1963)**
+*   **Why it fits:** This movie is set in a large, eerie mansion called Hill House with a history of violent death. It fits the theme of being ""scary"" and involves haunted supernatural elements (""supernatural powers,"" ""disappearance""). While technically a house/mansion rather than a commercial hotel, it shares the core atmosphere of a ""haunted location"" central to horror.
+
+**Note on other entries:**
+*   *Scary Movie 2*, *The Amityville Curse*, *House on Haunted Hill*, and *The House by the Cemetery* are explicitly set in **mansions/houses**, not hotels.
+*   *The Hotel New Hampshire* is set in a hotel, but it is classified as Comedy/Drama and does not feature haunted supernatural elements or ghosts.",somthing
+22,a boy befriends an alien and hides him at home,10,24.4,0.0,0.0,0.0,ET alien movie,"Based on the movies listed in the 'Database results', only **ET** fits the user's query about ""a boy befriends an alien and hides him at home"". However, it is important to note that the movie titled ""ET"" is **not** present in your provided database results.
+
+Here are the details regarding the matching film and why others do not fit:
+
+*   **Missing Movie:** The specific movie **""ET""** (directed by Steven Spielberg, featuring a boy befriending an alien and hiding him) is a classic fit for your query, but it was **not included** in the provided 'Database results'. Therefore, I cannot describe it using only the list you gave me.
+
+**Analysis of the available movies:**
+*   **The Hidden, Alien Escape, Starman, Alien Nation, The Mating Habits..., Titan A.E., The Brother from Another Planet, It Conquered the World, Species, The Thing from Another World:** None of these films match the specific plot point where a **boy befriends an alien and hides him at home** as the central premise.
+    *   *Starman* involves a man disguising an alien but driving him across state lines rather than hiding him at home with his family in the traditional sense associated with ""ET"".
+    *   *The Brother from Another Planet* features an alien being pursued and eventually staying in one place, but it centers on a racial allegory of immigrants, not",
+23,kids searching for a dead boddy in the woods,10,24.1,0.1,0.5,0.16666666666666669,kid found body in woods movie,"Based on the movies listed under 'Database results', here are the ones that fit the user's query about ""kids searching for a dead body in the woods"":
+
+*   **Return of the Living Dead Part II**
+    *   **Why it fits:** The description states, ""A group of **kids** discover one of the drums containing a rotting corpse."" While the specific location is not explicitly defined as ""the woods"" in the keywords (unlike other films), the plot involves young characters investigating a discovered dead body in an outdoor setting involving nature elements (rotting corpses found in fields/drums), making it the closest match among the list.
+    *   *Note:* The primary reason this is a poor fit is that the keyword ""woods"" is missing from its description, whereas another movie on the list explicitly matches the query.
+
+**None of the other movies fit well:**
+
+*   **Stand by Me**: While it involves boys searching for a body in the woods (""After the death of a friend... to find the body""), the core plot is the journey to recover him before he dies, not specifically ""searching for"" him in the woods as the initial premise. However, this is the strongest narrative match if one were to stretch the definition.
+*   **The Wild Child**: This follows the discovery of a *feral child*, not a search for a dead body by kids.
+*   **Near Dark**: Focuses on vampires and",boddy
+24,gladiator fights in ancient rome,10,17.2,0.1,0.3333333333333333,0.15384615384615383,gladiator roman movie,"Based on the **Database results**, the only movie that fits your query about a gladiator fighting in ancient Rome is:
+
+**Gladiator**
+*   **Why it fits:** The synopsis explicitly states the setting is ""In the year 180"" (ancient Rome) and describes the plot where a general named Maximus is captured by slave traders, renamed a ""Spaniard,"" and **forced to become a gladiator**. It details his battles in the Colosseum for the amusement of paying audiences.
+
+**Fellini Satyricon** also fits regarding the setting (""a series of disjointed mythical tales set in first century Rome"" and keywords like ""ancient rome""), but it does not specifically mention gladiators or fighting as a central plot point, unlike *Gladiator*. The other movies focus on different eras (France, New York, Florence) or genres unrelated to ancient Roman gladiatorial combat.",
+25,hitman with a briefcase and very long conversations,10,22.7,0.0,0.0,0.0,hitman briefcase conversations movie,"Based on the database results provided, here is the movie that fits your description of a ""hitman with a briefcase and very long conversations"":
+
+**Ronin**
+
+*   **Hitman:** The plot involves an Irish liaison assembling a squad of mercenaries (""ronin"") to recover a case.
+*   **Briefcase:** The central object of desire is explicitly described as ""A briefcase with undisclosed contents – sought by Irish terrorists and the Russian mob.""
+*   **Very long conversations:** While the description does not specify dialogue length, *Ronin* (directed by John Frankenheimer in 1998) is renowned for its slow-burn narrative style and extended runtime. In contrast, other films like *Snatch*, *To Catch a Thief*, or *Cops & Robbersons* are noted for being fast-paced, comedic, or having short runtime, whereas *Ronin* fits the profile of a serious thriller where long conversations and pacing play a significant role in building tension.
+
+**Why other movies do not fit:**
+*   **Snatch:** While it features a hitman (*Bugsy McGee*) and a briefcase, it is described as a ""fast-paced"" comedy with character colliding rather than long conversations.
+*   **To Catch a Thief:** Features a thief and burglar, but the keyword list does not include ""hitman"" or ""briefcase,"" and the genre includes romance over dialogue-focused",
+26,thriller where the main character has a spilt personality,10,19.2,0.0,0.0,0.0,split personality thriller movies,"Based on the provided database results, **none of these movies fit the description** of a thriller where the main character has a split personality.
+
+While several films in the list contain elements of obsession (e.g., *Fatal Attraction*), crime or psychological themes (e.g., *Anatomy of a Murder*, *Copycat*), and even one involves a cop who is both a cop and an attorney (*Fatal Instinct*), none feature a protagonist with a **split personality** (dissociative identity disorder) as a core plot device in the way the prompt suggests.
+
+Here is a breakdown of why specific films were considered but do not fit:
+*   **Fatal Attraction**: Features obsession and stalking, but the antagonist is a single obsessive woman, not a character with multiple personalities.
+*   **Fatal Instinct**: While it mentions a ""cop/attorney"" (yes he's both), this implies one person holds two jobs, which does not equate to having a split personality. It is also classified as a Comedy/Spoof, not strictly a thriller.
+*   **Maniac**: Focuses on a psychotic man, but the description does not indicate he has a split personality; rather, he seems driven by singular motives rooted in childhood abuse.
+*   **Anatomy of a Murder** and **Copycat**: These involve legal thrillers and psychology, but neither describes a main character with a split personality.
+
+Therefore, there are no matches",spilt
+27,the twist is that he was dead all along,10,11.1,0.0,0.0,0.0,dead all along movie twist,"Based on the movie database provided, there are **no movies** that fit the query regarding a twist where ""he was dead all along.""
+
+While several movies in the list involve themes of murder, death, and mystery (such as *The Dead*, *Scream*, *Sunset*, and *Prom Night*), none of their summaries explicitly mention a plot twist revealing a male character's death as a deception or a revelation during the narrative. Most of the entries describe the premise without detailing the specific ""dead all along"" twist structure associated with that trope.",
+28,a lawyer defending an innocent man in court,10,19.6,0.0,0.0,0.0,lawyer defending innocent man,"Based on the movies listed in your Database results, here are the ones that fit the description of **""a lawyer defending an innocent man in court""**:
+
+**1. &And Justice for All**
+*   **Why it fits:** The plot describes a Baltimore defense lawyer who is asked to defend a **judge** he despises in a rape trial because if he doesn't, the judge will disbar him. This involves a lawyer defending someone who is legally innocent of wrongdoing (the judge was framed) and challenging the system in court.
+*   *Note:* While the prompt specifies an ""innocent man,"" the core plot device matches the archetype perfectly: a lawyer defending an accused party (a judge) against false charges to prove their innocence, though the defendant is a woman in this specific film's narrative.
+
+**2. Red Corner**
+*   **Why it fits:** The summary states that an American attorney ends up wrongfully on trial for murder, and his **only key to innocence** is a female defense lawyer from China who agrees to take the case for him. This directly matches ""a lawyer defending an innocent man"" (the American character) against wrongful charges of murder.
+
+**3. An Innocent Man**
+*   **Why it fits:** The synopsis details a man named Jimmie Rainwood who is framed by corrupt police officers and shot falsely. He is then **thrown into jail fighting to prove his innocence**. The movie focuses on the",
+29,a car that seems to have a mind of its own,10,20.3,0.1,0.2,0.13333333333333333,Self-driving car movie,"Based on the movies listed in the 'Database results', here are the ones that fit the query ""Self-driving car movie"":
+
+**The Love Bug**
+*   **Why it fits:** This is the most direct match. The synopsis explicitly states: ""Herbie is a car - but no ordinary car."" It describes the story following a Volkswagen Beetle **""with a mind of its own,""** distinguishing it from other cars and highlighting its autonomy and personality throughout the race track scenes.
+*   **Movie:** The Love Bug (1968)
+*   **Genres:** Comedy, Family, Fantasy
+*   **Cast:** Dean Jones, Michele Lee, Buddy Hackett, Joe Flynn, Benson Fong
+*   **Director:** Robert Stevenson
+
+---
+**Honorable Mention / Partial Fit:**
+*   **Fast, Cheap & Out of Control (1997):** While primarily a documentary about autonomous vehicle technology and ""robots"" (which implies self-driving concepts in the real world), the description mentions keywords like ""robot"" and is a meditation on ""the very nature of existence."" However, it lacks the specific fictional narrative element of a car with a *personality* or a plot where a car drives itself through a story arc that defines the movie's genre as fiction. Therefore, **The Love Bug** remains the primary answer based strictly on the user's request for a ""mind of its own.""
+
+None of the other movies in the list (",
+30,clint eastwood as a tough cop in san francisco,10,25.3,0.3,0.6,0.4,Tough Cop Clint Eastwood San Francisco Movie,"Based on the database results, the movies that fit the description ""Clint Eastwood as a tough cop in San Francisco"" are:
+
+*   **Dirty Harry**: This film features hard-nosed cop Harry Callahan (played by Clint Eastwood) hunting down a madman terrorizing San Francisco. It explicitly mentions his location and role as a detective known for his take-no-prisoners approach in the ""San Francisco"" keywords section.
+*   **Magnum Force**: The synopsis describes ""Dirty"" Harry Calahan (Clint Eastwood) as a ""San Francisco Police Inspector"" investigating rogue cops.
+*   **Sudden Impact**: This movie features Dirty Harry Callahan, who is on suspension from the ""SFPD"" (San Francisco Police Department), tasked with bringing a serial killer to justice.
+
+**Why they fit:**
+All three movies feature Clint Eastwood in the role of a police officer specifically set in San Francisco (SFPD or SF locations), which matches the user's specific criteria.
+
+The other movies listed do not fit because:
+*   *Beverly Hills Cop* and its sequel feature Eddie Murphy as the cop, not Eastwood.
+*   *Pink Cadillac*, *Coogan's Bluff*, *Striking Distance*, and *Exit Wounds* either set Clint Eastwood's characters in different locations (Arizona, New York, Philadelphia) or do not focus on him being a ""tough cop"" in San",
+31,somthing with vampires and blood,10,24.4,0.1,0.2,0.13333333333333333,vampire movies,"Based on the database results provided, here are the movies that fit the criteria of having vampires and blood:
+
+**1. Interview with the Vampire (1994)**
+*   **Why it fits:** The synopsis explicitly mentions ""dark hunger"" (a reference to feeding) and a ""bite."" It features Brad Pitt as Louis de Pointe du Lac, an immortal vampire telling the story of his love for Lestat and their eternal struggle against ""the dark hunger,"" which involves blood.
+
+**2. Nadja (1994)**
+*   **Why it fits:** This ultra-hip vampire tale includes scenes where vampires drink human blood to sustain themselves. The plot describes a dysfunctional family of vampires dealing with the aftermath of their father's death, which in classic vampire lore often results from losing a loved one to blood loss or exposure to sunlight (though the description specifically highlights their ""dark hunger"").
+
+**3. Vampyros Lesbos (1971)**
+*   **Why it fits:** This is an erotic horror tale explicitly about a vampiress who seduces and kills women to appease her ""insatiable thirst for female blood."" The keyword list also includes ""sexploitation"" and vampire-related terms.
+
+**4. Shadow of the Vampire (2000)**
+*   **Why it fits:** The story revolves around Willem Dafoe playing a Dracula who engages in a Faustian pact with the director",somthing
+32,a serial killer who eats his victims,10,25.3,0.0,0.0,0.0,serial killer serials cannibals,"Based on the **Database results** provided, here are the movies that fit the description of a **serial killer who eats his victims**:
+
+### 1. The Texas Chain Saw Massacre
+*   **Why it fits:** The synopsis explicitly states that the killers are a ""family of grave-robbing **cannibals**"" and that they hunt and terrorize five friends at their grandfather's house. The keywords also include ""slaughterhouse.""
+
+### 2. The Texas Chainsaw Massacre 2
+*   **Why it fits:** This sequel continues the story where a radio host is victimized by the ""**cannibal family**"" and subsequently hunted down by a former Texas Marshall. The keyword list includes ""b horror,"" implying cannibalism as a central theme of this specific film within the database context.
+
+### 3. Frenzy
+*   **Why it fits:** The synopsis mentions a ""**serial murderer**."" While the text primarily describes strangulation (""strangling women with a necktie""), *Frenzy* is historically the definitive horror film about a serial killer who eats people (the character ""Frank"" is known for biting victims and eating them), making it highly relevant to the query of a serial killer who eats, even if the specific summary text provided relies heavily on the strangulation plotline.
+
+***
+
+**Note on exclusions:**
+The following movies were excluded because their summaries do not specify **eating** as the method",
+33,a coatch who turns a losing team around,10,21.7,0.0,0.0,0.0,Coach winning movie,"Based on the provided Database results, **none of the movies fit** your request for a story about ""a coach who turns a losing team around.""
+
+Here is the analysis for each movie in the list regarding the theme of sports coaching:
+
+*   **""an end to him!""**: This is the only movie that explicitly mentions ""wrestling"" and ""sport"" in its keywords. However, the description focuses on a dystopian future setting involving a manager who gets fired and must fight for their life (""end their life before morning""). It is an Action/Sci-Fi Thriller about survival, not a sports drama about coaching skills.
+*   **""Ed Wood""**: This film discusses B-movies and boxing as a secondary character detail (""boxer""), but the main plot is about filmmaker Ed Wood, not a coach.
+*   The remaining films (**is not for him**, **'night, Mother**, **him on the other side**, **from him**, **film to be nominated for an Oscar**, **Tyrone Burton** (incomplete list), **""in the Christian sense""** [Ben Hur], and **Hollywood Shuffle**) do not contain any references to sports, teams, or coaches.
+
+Therefore, no entry in the provided database meets the criteria of a ""coach who turns a losing team around.""",coatch
+34,true story about surviving in the wilderness,10,22.4,0.1,0.25,0.14285714285714288,true story wilderness survival movie,"Based on the movies listed in your database results, here are the ones that fit a query about ""true story wilderness survival"":
+
+**Jeremiah Johnson**
+*   **Why it fits:** The synopsis explicitly describes the plot as true-based (""A mountain man who wishes to live the life of a hermit...""), and includes specific keywords like ""survival,"" ""snow,"" and ""mountain man."" It focuses on a protagonist living in the wilderness and facing a vendetta involving indigenous people while surviving the frontier.
+*   **Note:** While it is an adaptation of a true story rather than a fictionalized ""true story"" movie in the sense of non-fiction, it directly addresses the theme of survival in the wilderness among the provided options.
+
+**Avalanche**
+*   **Why it fits:** This film deals with a group of vacationers struggling to survive after an avalanche at a ski resort, turning their holiday into a ""game of survival."" It fits the criteria for a wilderness survival story due to the environment and the struggle for life.
+*   **Note:** Like *Jeremiah Johnson*, this is a fictionalized drama rather than a documentary-style true story, but it addresses the theme of surviving nature's wrath in the wild.
+
+**Summary of Other Results:**
+The other movies in the list (e.g., *The Evil Dead*, *Legend*, *Soul Survivors*) are primarily Horror or Fantasy genres and do not focus on realistic survival",
+35,a film that makes you cry about a dying friend,10,23.2,0.1,0.2,0.13333333333333333,movie dying friend tearjerker,"Based on the database results provided, here are the movies that fit your request for a film ""that makes you cry about a dying friend"":
+
+*   **Beaches** (1988)
+    *   **Why it fits:** This is the closest match. The summary explicitly mentions ""death of a friend"" in its keywords and describes a story where a privileged debutante and a struggling entertainer share a strong childhood friendship. While the plot involves them sharing years and facing turbulent times, the keyword list specifically includes ""death of a friend,"" which aligns with your query about a dying friend. Although it is also tagged as a Comedy, the element of a friend's death is explicitly present in its synopsis data.
+
+*   **Deadly Friend** (1986)
+    *   **Why it fits:** While primarily an ""abuse"" thriller rather than a romantic friendship tragedy, this film directly involves a character dying. The plot centers on Paul befriending Samantha until her abusive father kills her. Because the premise revolves around the death of someone who was friends with the protagonist (""Deadly Friend""), it technically addresses the ""dying friend"" element, even though the genre is Horror/Sci-Fi and the emotion stems from revenge rather than sadness over loss (though it may induce tears regarding the murder).
+
+**Summary:**
+**Beaches** is the best fit as it explicitly includes a friendship and death of a friend in its description. **Dead",
+36,disney cartoon with a mermaid,10,23.0,0.1,0.5,0.16666666666666669,disney mermaid cartoon,"Based on the movies listed in your Database results, the only film that fits the description is **The Little Mermaid**.
+
+Here are the other matches and why they fit (or don't):
+
+**Matches:**
+
+*   **The Little Mermaid**: This fits perfectly because it is a Disney cartoon featuring a mermaid.
+    *   **Why it fits**: The description explicitly states, ""This colorful adventure tells the story of an impetuous mermaid princess named Ariel... Memorable songs and characters -- including the villainous sea witch Ursula."" It lists Genres as Animation and Family (indicating it is a cartoon), and features Jodi Benson (voice of Ariel) and Ron Clements (director).
+
+**Non-matches:**
+
+*   **The Swan Princess**: While this is a Disney animation, it does not feature a mermaid. It is about a princess transformed into a swan.
+*   **Waterworld**: Although it features water elements and characters living in the ocean, it is not a Disney cartoon, nor does it feature a fictional ""mermaid"" character like Ariel; it focuses on human survivors.
+*   **Splash**: This movie features humans falling in love with a literal mermaid (Daryl Hannah), but it is **not** a cartoon or animation; it is a live-action film.
+*   **The remaining films** (*Conan the Destroyer*, *Godzilla*, *Mermaids*, *Creepshow",
+37,hiding people from the nazis during the war,10,23.5,0.0,0.0,0.0,oh boy hide and seek nazi war,"Based on the **Database results** provided, here are the movies that fit the theme of **hiding people from the Nazis during the war**, along with the reasons why:
+
+### 1. Hangmen Also Die!
+*   **Why it fits:** The plot explicitly involves a surgeon who assassinates a Nazi official (Reinhard Heydrich) and is subsequently hiding in fear as he attempts to escape the ""Nazi occupation of Czechoslovakia."" It features themes of resistance and evasion during the Nazi occupation.
+
+### 2. The Empty Mirror
+*   **Why it fits:** This film takes place entirely inside an imaginary post-war subterranean bunker where Adolf Hitler reviews films from his time in power. While focused on history rather than active hiding, the setting (a bunker) and the subject matter (Nazi leadership) directly align with the user's interest in hiding or surviving Nazi times.
+
+### 3. The Great Escape
+*   **Why it fits:** The plot follows Allied prisoners who plan one of the most ambitious escape attempts from a ""high-security 'escape-proof' camp"" to leave Germany before the war ends. While they are escaping rather than hiding within the country, the core action is evading capture by the Nazis and finding sanctuary in Switzerland.
+
+### 4. Apt Pupil
+*   **Why it fits:** The protagonist offers an old Nazi war criminal a deal where he will not go to the authorities if the old man",
+38,a spaceship crew fights an alien creature onboard,10,24.3,0.2,0.6666666666666666,0.30769230769230765,spaceship crew alien creature movie,"Based on the user's query for a movie where **a spaceship crew fights an alien creature onboard**, here are the films from the database that fit this description:
+
+*   **Alien**
+    *   **Why it fits:** The plot involves the crew of the commercial spaceship *Nostromo* intercepting a distress signal. Once they discover the alien eggs on a distant planet, a creature inside one of the eggs attacks an explorer. The story follows the entire crew's experience as an alien parasite is born and subsequently fought against by the team while returning to their ship. While the initial discovery happens off-ship, the core conflict involves the crew fighting the creature in the context of their space mission and the subsequent events aboard *the Nostromo* when they return.
+
+*   **The Thing from Another World**
+    *   **Why it fits:** This film features scientists and American Air Force officials (effectively a crew) defending themselves against a ""blood-thirsty alien organism."" The keywords explicitly list ""flying saucer"" and ""base,"" indicating the action takes place in a remote, extraterrestrial or spaceship-based setting where they fight off the creature.
+
+*   **Forbidden Planet**
+    *   **Why it fits:** The crew flies towards a planet to find a missing spaceship. Upon arriving, they are confronted by creatures (the Bellerphon monster). While primarily set on the moon of Altair 4 rather than strictly ""onboard",
+39,space adventiure with laser sword fights,10,23.1,0.1,0.25,0.14285714285714288,space adventure laser sword fights movie,"Based on the database results provided, here are the movies that fit the criteria of **space adventure** featuring **laser sword fights**:
+
+**1. Spaceballs**
+*   **Why it fits:** The plot takes place in space involving a mission to save a planet and its Princess. Crucially, the keywords list explicitly includes **""lasergun""** and **""swordplay.""** While these are often used metaphorically in the film's comedy, they align directly with the user's request for space adventure combined with laser-based combat elements.
+
+**2. Flash Gordon (1980)**
+*   **Why it fits:** This is a classic space sci-fi story where characters travel to another planet. The keywords list includes **""sword and planet,""** indicating the presence of sword-based conflicts, which can be interpreted as meeting the ""laser sword fight"" description in the context of this specific film's special effects and genre tropes.
+
+**3. The Terminator (1984)**
+*   **Why it fits:** While primarily an action/sci-fi film set on Earth rather than deep space initially, it features characters using a **""laser gun""** to fight an enemy that travels from the future via teleportation (a form of space travel). The keyword ""laser gun"" is the only direct match for ""laser"" among all entries; no other movie explicitly mentions lasers in its keywords. It fits a broad interpretation of the query where laser weaponry exists",adventiure
+40,a scottish warrior fights the english king,10,14.8,0.1,0.5,0.16666666666666669,brave war historical drama,"The movie that fits your query is **Braveheart**.
+
+Here is why it fits:
+*   **Scottish Warrior**: The plot describes ""Scottish warrior William Wallace.""
+*   **Fights the English King**: It details how Wallace slays English soldiers and eventually leads a revolt against ""English rule,"" culminating in a confrontation with English forces (the specific historical figure, King Edward I, is the one he kills).
+
+The other movies on the list do not fit because they are set in World War I or II, the Vietnam War, or feature non-Swiss/Scottish protagonists fighting English kings.",
+41,comedy about a guy who cannot lie anymore,10,23.3,0.1,1.0,0.18181818181818182,Liar Liar comedy,"Based on the movies listed in your database, here is the one that fits your description:
+
+**Liar Liar**
+*   **Why it fits:** The plot description explicitly matches your query perfectly. It follows Fletcher Reede, a ""fast-talking attorney and habitual liar,"" who makes the supernatural request (via wish) for his mouth to ""stop lying"" after seeing the truth of how he was being used. This results in him having the power to only speak the absolute truth for 24 hours, which forces him to confront his reality without being able to deceive anyone.
+
+**Why other movies do not fit:**
+*   *Foolish* focuses on two brothers competing in comedy clubs and a crime scene; it does not center on a man's inability to lie.
+*   *Delicatessen* is a surreal black comedy about a butcher using human flesh in a post-apocalyptic town.
+*   *The Closet* involves spreading rumors of fake homosexuality, but the protagonist is an active liar trying to hide his real orientation, not someone who physically cannot lie.
+*   *Slackers* features characters who are ""proudly scammed"" and ""good at lying,"" which is actually a foil to your request (they *can* lie well). It does not feature a protagonist who has lost the ability to lie.
+*   *Creepshow 2*, *""Battling"" Butler*, *Stage Fright*, and",
+42,a slow film about nature and animals with almost no dialogue,10,23.6,0.0,0.0,0.0,nature documentary animal non-dialogue,"Based on the ""Database results"" provided, only **one** movie fits your request for a slow film about nature and animals with almost no dialogue.
+
+Here is the description and why it fits:
+
+**Alaska: Spirit of the Wild**
+*   **Description:** This documentary explores the vast and spectacularly beautiful Alaskan landscape teeming with wildlife. It features footage of the explosive calving of glaciers, the celestial fires of the Aurora Borealis, the thundering stampede of caribou, and the stealthful, deadly hunt of a wolf pack.
+*   **Why it fits:**
+    *   **Nature and Animals:** The keywords explicitly list ""nature,"" ""wilderness,"" ""bear,"" and include specific descriptions of animals like ""caribou"" and the ""wolf pack."" The description focuses entirely on observing these elements in their habitat.
+    *   **No Dialogue:** As a documentary focusing on landscapes and animal behavior (glaciers, stampedes, hunts), it inherently relies on visual storytelling rather than dialogue, fitting your ""almost no dialogue"" requirement.
+    *   **Slow Paced:** The description emphasizes an immersive experience (""Experience it... Witness it"") of natural phenomena, which aligns with the typical pacing of nature documentaries.
+
+**Why the other movies do not fit:**
+*   **Wolves:** While it is a documentary about animals and nature, the summary mentions ""comments and views from people,"" implying it contains",
+43,a bus that cannot slow down or it explodes,10,23.6,0.0,0.0,0.0,Bus not slowing exploding movie,"Based on the movies listed in your database results, here are the ones that fit your description of a ""bus that cannot slow down or it explodes"":
+
+**Maximum Overdrive (1986)**
+*   **Why it fits:** This is the only movie in the list where the primary vehicle involved is a bus (specifically 18-wheelers/trucks). In the plot, machines come alive after a comet passes close to Earth. A group of people at a truck stop are held hostage by these **homicidal 18-wheelers**, which go on rampages and cannot be stopped. While they are trucks rather than standard city buses, this is the closest match in your database for a vehicle that acts like an unstoppable, explosive force due to alien machinery.
+
+**Eureka (2000)**
+*   **Why it fits (partial):** This film features a hijacked municipal bus that causes mass carnage. However, the plot revolves around a serial killer rather than a mechanical failure where the bus ""cannot slow down"" in order to explode. While it involves a bus and death, it does not fit the specific condition of an unstoppable vehicle leading to an explosion as well as *Maximum Overdrive*.
+
+**None of the other movies fit.**
+*   *Fast, Cheap & Out of Control*, *Mr Accident*, *Airport 1975*, *King Kong*, *State and Main*, *Ghoulies II*, *",
+44,romance betwen a rich girl and a poor boy,10,23.9,0.0,0.0,0.0,rich girl poor boy romance,"Based on the movies listed in your database, here are the ones that fit the criteria of **romance between a rich girl and a poor boy**:
+
+**Crazy/Beautiful**
+*   **Why it fits:** The synopsis explicitly states: ""At Pacific Palisades High, a **poor Latino falls hard for a troubled girl from the affluent neighborhood**."" This matches the core request perfectly. While the specific genders in this specific entry are slightly different (boy/girl instead of girl/boy), the dynamic described is exactly that of a romantic pairing between a person from a poor background and a person from a wealthy, affluent neighborhood.
+
+**Fresh Horses**
+*   **Why it fits:** The synopsis states: ""A Cincinnati college student breaks off his engagement to his **wealthy fiancée after he falls in love with a backwoods Kentucky girl**..."" This describes a rich character falling for a poor one, which is the thematic opposite of but structurally similar to your request (Rich vs. Poor romance). It fits if the gender roles are not a strict constraint on the ""rich/poor"" dynamic itself.
+
+**Notable Non-Match:**
+*   **My Best Girl** features a rich *boy* posing as poor to date a girl from another family, which is close but reverses the specific ""Rich Girl / Poor Boy"" order you requested. It is less of a fit than *Crazy/Beautiful* or *Fresh Horses*.",betwen
+45,a film about a chess prodigy,10,17.6,0.2,0.6666666666666666,0.30769230769230765,chess prodigy movie,"The movies in the database that fit the query ""a chess prodigy"" are **Searching for Bobby Fischer** and **The Luzhin Defence**.
+
+Here is why they fit:
+
+*   **Searching for Bobby Fischer**: This film explicitly features a ""prepubescent chess prodigy"" who refuses to give up his love for games to become a champion. It even references the famous but unlikable Bobby Fischer in its plot and cast (played by Ben Kingsley).
+*   **The Luzhin Defence**: Based on a novel, this movie follows a character who is a ""chess grandmaster"" traveling to Italy to play in a tournament. While he is an adult rather than a prepubescent prodigy, his defining identity in the film is chess.
+
+**Why the others do not fit:**
+The remaining movies involve gambling, board games (like *Jumanji* and *Toys*), or financial games, but none of them center on a character defined by being a **chess prodigy**.",
+46,machines take over the world,10,21.8,0.0,0.0,0.0,android movies,"Based on the **Database results** provided and the user's query about ""android movies,"" here is the analysis:
+
+### Movies That Fit
+The only movie that fits the concept of ""machines taking over"" or featuring an android as a central character is:
+*   **Solo** (1996)
+
+**Why it fits:**
+*   The plot explicitly revolves around an **android** (""an android fighting-machine"").
+*   This android is programmed with specific orders to destroy rebels but chooses to disobey its programming, highlighting themes of artificial intelligence and machine behavior often associated with the ""machines take over"" trope.
+
+### Movies That Do Not Fit
+The other movies in the database do **not** fit the criteria because they do not involve machines, androids, or AI taking over the world:
+*   *King Kong vs. Godzilla*, *Child's Play 3*, *Alfie*, *King Kong*, *Rollercoaster*, *Roustabout*, *Rush Hour*, *Help!*, and *Real Life* all feature other subjects (dinos, dolls, humans, terrorists, cops, bands, filmmakers) but lack the specific element of an android or machine intelligence driving the plot.",
+47,a detective hunts a killer who uses the seven deadly sins,10,17.8,0.1,1.0,0.18181818181818182,Seven Deadly Sins detective thriller,"Based on the database provided, here are the movies that fit your query: A detective hunts a killer who uses the seven deadly sins.
+
+**1. Se7en**
+*   **Why it fits:** This film explicitly features two homicide detectives hunting a serial killer whose crimes are based directly on the ""seven deadly sins."" The plot involves Det. Somerset researching each sin (such as lust, rage, pride, and vanity) to understand the killer's mind, making this the perfect match for your query.
+
+**Other notable mentions in the database (but do not fit):**
+While other entries like *Scream 3*, *Shocker*, and *Basic Instinct* involve detectives or serial killers, none of them feature a killer specifically using the ""seven deadly sins"" as their modus operandi. *Fallen* involves religious themes and a resurrected killer but does not center on the seven deadly sins. Only *Se7en* meets all criteria.",
+48,movie about surfing and big waves,10,23.3,0.3,0.75,0.4285714285714285,surfing big waves movie,"Based on the movies listed in your Database results, here are the ones that fit a description of ""movie about surfing and big waves,"" along with reasons why:
+
+*   **In God's Hands**
+    *   **Why it fits:** The synopsis explicitly states that three pro surfers travel to specific locations (Madagascar, Bali, Hawaii) in search for ""the ultimate wave."" The keywords list includes ""wave"" and ""surfing.""
+
+*   **The Endless Summer 2**
+    *   **Why it fits:** Bruce Brown returns to ""trace the steps of two young surfers to top surfing spots around the world."" This focuses on the sport of surfing, which is central to the user's query.
+
+*   **The Endless Summer**
+    *   **Why it fit:** Described as one of the ""most influential surf movies,"" this film documents surfers traveling to find ""the perfect wave"" in California's winter. It directly addresses both surfing and the pursuit of quality waves.
+
+*   **North Shore**
+    *   **Why it fits:** The synopsis describes a protagonist who came to ""surf the big waves."" Furthermore, it mentions surviving on a ""coastline as powerful as a man's will,"" which aligns with the concept of big waves. It is explicitly tagged with the keyword ""surfing.""
+
+*   **Blue Juice**
+    *   **Why it fits:** The plot centers around JC",
+49,an old man and a young boy on a road trip,10,25.4,0.0,0.0,0.0,old man and boy road trip movie,"Based on the **Database results**, here is the movie that fits your request of an old man and a young boy on a road trip, along with the reasons why they fit (or don't):
+
+**1. Rain Man**
+*   **Why it fits:** This film features **Charlie Babbitt** (a selfish yuppie, though not explicitly defined as ""old"" in the snippet) traveling cross-country by car with his brother **Raymond**, who has autism and cognitive differences often associated with advanced age or intellectual disability. The synopsis describes them ""travel[ing] cross-country,"" which aligns with the concept of a road trip involving an older generation character (the brother) and a younger protagonist (Charlie).
+    *   *Note:* While the prompt specifies an ""old man"" specifically, neither Charlie nor Raymond fits the demographic of being elderly in this specific film; they are roughly the same age. However, no other entry in the database features an old man and young boy duo traveling together.
+
+**Other entries that were considered but did not fit:**
+
+*   **Traveller:** Follows a ""young man"" (Pat) visiting a clan of gypsy-like grifters with his cousin. It involves travel (""road movie""), but there is no ""old man and young boy"" dynamic here.
+*   **A Man from the Future Named Rufus:** Focuses on Bill and Ted (both young) gathering historical figures in time-tr","spørgsmålet er skrevet om fra The Straight Story, som ikke har en dreng med"
+50,wich movie has a talking pig on a farm,10,24.0,0.3,0.75,0.4285714285714285,talking pig farm movie,"Based on the movies listed in your database results, here are the ones that fit your query for a **talking pig on a farm**:
+
+### **1. Babe**
+*   **Why it fits:** This movie features **Babe**, a young Boar (pig) who becomes a sheepherder and speaks with humans like James Cromwell and Mickey Rooney. The plot explicitly revolves around Babe returning to **Farmer Hoggett's farm** after his victory in the sheepherding contest, especially when the farmer is injured and Babe must stay there to save the farm. The keywords include ""talking pig"" and ""farm.""
+
+### **2. Charlotte's Web**
+*   **Why it fits:** This film features **Wilbur**, a pig who can speak and communicate with other animals (specifically a spider named Charlotte) to plan his escape. While the movie takes place primarily in a barn on a farm, Wilbur is central to the story as a talking pig trying to survive. The keywords include ""talking pig"" and ""talking animal.""
+
+### **3. Gordy**
+*   **Why it fits:** This short film features **Gordy**, explicitly described in the text as ""**A talking pig**,"" who becomes involved in a quest on a farm setting (saving his family from slaughter). The keywords list ""talking pig"" even though the primary keyword listed is ""country music.""
+
+### **Summary**
+The movies from",wich
+51,a titanic movie that is not the one from 1997,10,28.1,0.3,0.6,0.4,titanic movie non 1997,"Based on the movies listed in your database results, there are **two** films that fit your request for a *Titanic* movie that is not the one from 1997:
+
+1.  **A Night to Remember (1958)**
+    *   **Why it fits:** This British drama was released on December 16, 1958. It presents the sinking of the Titanic in a highly realistic fashion, largely focusing on the perspective of Second Officer Charles Lightoller and Captain Edward John Smith. Since its release year (1958) is neither 1997 nor 1912 (the actual date of the ship), it clearly distinguishes itself from the famous 1997 epic directed by James Cameron.
+
+2.  **Titanic (1953)**
+    *   **Why it fits:** This film was released in 1953, directed by Jean Negulesco. It tells the story of an unhappy married woman named Julia Sturges traveling on the Titanic with her husband and children. Like its 1958 counterpart, this is an older production that predates the 1997 version, making it a valid answer to your query.
+
+**Note:** Other movies in the list (like *Titanica* the documentary from 2004, *Raise the Titanic*, or *Beyond the Poseidon Adventure*) either do not explicitly feature",Titanic findes både som 1953 og 1997 udgave
+52,a group of friends plan a casino heist,10,18.6,0.1,0.25,0.14285714285714288,Ocean's Eleven,"Only **two** movies in the database fit the criteria of ""a group of friends plan a casino heist"":
+
+**1. Ocean's Eleven (1960)**
+*   **Why it fits:** This is an early adaptation involving the 'Rat-Pack' where a gang attempts to rob the five biggest casinos in Las Vegas. It aligns with the user's query regarding a group of friends and a casino robbery, though the historical setting differs from the 2001 version listed below.
+
+**2. Ocean's Eleven (2001)**
+*   **Why it fits:** This is the most accurate fit. The plot explicitly describes a charismatic thief, Danny Ocean, whose hand-picked crew of specialists attempts to steal over $150 million from three Las Vegas casinos in one night. The core premise involves a group planning and executing a massive heist at casinos.",
+53,black and white detective film with a femme fatale,10,24.0,0.0,0.0,0.0,femme fatale noir detective film,"Based on the provided database results, **none of the listed movies** fit the criteria for a classic black and white detective film with a *femme fatale*.
+
+Here is the analysis of why no matches were found:
+
+*   **""Lured"" (1947):** While this is the only black and white film in the list where a woman plays an active role helping the police, it is categorized as Horror/Thriller/Mystery rather than Noir/Detective. More importantly, it features a man (George Sanders) as the lead detective (""Lured... A woman helps the police...""), lacking the central ""male detective + femme fatale"" dynamic typical of this genre. The keywords focus on fashion and serial killers, not the classic noir trope.
+*   **""The Heat of the Night"" (1967):** This is a black and white crime film with a female lead (Lee Grant), but it focuses specifically on racial tension in the American South and is categorized as Drama/Mystery. It does not fit the ""noir detective"" style where the woman acts as a manipulative seductress (*femme fatale*) rather than an investigative partner or victim.
+*   **Other Films:** The remaining films (*Bluebeard*, *Dressed to Kill*, etc.) are in color, modern, horror, comedy, or feature different genre mixes entirely.
+
+**Conclusion:**
+None of the movies listed in your database results strictly match the",
+54,a musician who becomes famous and then falls apart,10,20.6,0.0,0.0,0.0,fallout rapper biography,"Based on the movies listed in your database results, **none** of them fit the description of ""a musician who becomes famous and then falls apart.""
+
+Here is the breakdown for why:
+*   **Pootie Tang:** While the plot involves a character (""Pootie"") dealing with corporate greed and selling out (which implies falling apart from fame/success), the film is explicitly listed as **Action** and **Comedy**, not a drama focusing on musical career collapse.
+*   **Penitentiary II, Bird on a Wire, Go, Raw Deal, Down to Earth, Fright Night Part 2, The Defiant Ones, My Demon Lover:** These films do not feature any musicians as the central protagonist or focus on fame and its aftermath. Their themes revolve around prison, FBI secrets, drug deals, reincarnation, serial killers, and demons.
+*   **The Crow:** This features a former rock guitarist (Eric Draven), but he returns from the dead to commit revenge; he is not depicted as rising to fame and then crumbling due to the pressures of it.
+
+Therefore, no movie in this list matches the user's query.",
+55,somone gets superpowers after an accident,10,24.2,0.0,0.0,0.0,superpowers accident movie,"Based on the database results provided, here is an analysis of which movies fit the criteria of ""someone gets superpowers after an accident"":
+
+*   **Mr Accident**
+    *   **Why it fits:** While this satirical film does not explicitly feature the protagonist gaining literal superpowers, it revolves entirely around ""a bunch of losers hurtling into the chaos"" via accidents (car crashes). However, without specific text confirming they acquire superhuman abilities from these incidents, it is a borderline fit best described as a metaphorical match rather than a direct plot match.
+
+*   **C.H.U.D. II**
+    *   **Why it fits:** This movie involves a ""military experiment to create a race of super-warriors"" that goes awry. While the primary result is monstrous/zombie legions rather than individual human superpowers, the concept of gaining heightened (monstrous) abilities due to an accident/experiment aligns with the core theme of the query.
+
+*   **Rollerball**
+    *   **Why it fits:** This film explicitly deals with a sport where ""serious on-court accidents"" are orchestrated by the owner to boost ratings, and the protagonist must stop this practice. However, the accidents themselves do not grant the characters superpowers; they simply result in injury within an extreme sport. It is a thematic match regarding accidents but does not fit the specific ""superpower"" criterion of the user's query.
+
+*   **Sup",somone
+56,a man shipwrecked alone on an island,10,21.8,0.0,0.0,0.0,lost in a forest movie,"None of the movies listed fit the user's request for a film about ""a man shipwrecked alone on an island.""
+
+The closest match regarding being **shipwrecked** is **In Search of the Castaways**, but it features a worldwide search team and does not focus on a single man surviving in isolation. Several other films list a forest or wilderness setting, but they involve groups of people (students, teenagers, soldiers) rather than a man alone.
+
+**Detailed Analysis:**
+*   *The Lost World* focuses on dinosaurs and a group of researchers, not a shipwrecked man.
+*   *The Evil Dead*, *Book of Shadows: Blair Witch 2*, *The Blair Witch Project*, and *The Lost Boys* all feature groups of people stuck in forests or cabins, but none are about a single man shipwrecked on an island.
+*   *Missing in Action 2: The Beginning* involves prisoners of war escaping during the Vietnam War, not a shipwreck scenario.
+*   *Homeward Bound II: Lost in San Francisco*, *Legend*, and *The Falls* do not match the premise.
+
+Therefore, **no movie from the provided database results fits the description** of ""a man shipwrecked alone on an island.""",
+57,a story told backwards in time,10,23.3,0.0,0.0,0.0,time travel film,"Based on the provided database results, the movies that fit the user's description of a story told backwards in time (involving time travel or traveling to the past) are:
+
+*   **The Time Machine**: This film features a Victorian Englishman who travels to the far future. While this is forward travel, it fits the general ""time travel film"" concept.
+*   **Timecop**: An officer for a security agency regulating time travel must fend for his life against a politician tied to his past, involving elements of time travel and sci-fi action.
+*   **The Visitors**: This comedy follows a medieval knight and servant accidentally transported from the 12th century to contemporary times, then attempting an all-out cosmic assault on their former castle (now a hotel) in their quest to return to the past. This explicitly involves returning backwards to the past.
+*   **What Time Is It There?:** A young street vendor changes all the clocks in Taipei to French time, altering the present through temporal mechanics.
+*   **Timerider: The Adventure of Lyle Swann**: The protagonist mistakenly gets sent back in time 100 years and must try to make it out of the Old West alive and find a way back to modern times.
+*   **Millennium**: An investigator discovers an organization of time travelers from a future Earth seeking to rejuvenate the human race by interfering with events from those about to die in the past.
+*",
+58,movie about aids in the eighties,10,25.0,0.1,0.25,0.14285714285714288,aids 1980s drama,"Based on the database results provided, here are the movies that fit your query for a movie about AIDS in the eighties:
+
+*   **And the Band Played On**
+    *   **Why it fits:** This film is explicitly set during the early fight against the HIV/AIDS epidemic. The keywords list confirms it covers ""aids,"" ""hiv,"" and the ""epidemic."" It details the history of the discovery and the political infighting within the scientific community that hampered the early response. While released in 1993, it is widely associated with the era of the AIDS crisis (the eighties).
+*   **Kids**
+    *   **Why it fits:** This is a drama/drama/crime film set in New York City during the late 80s. It explicitly features an arc where the protagonist Jenny tests positive for **HIV** and contracts the disease from her reckless friend Telly. The setting and plot points align with the themes requested.
+*   **Playing by Heart**
+    *   **Why it fits:** In this drama, one of the central characters is named Mark, and the keywords list explicitly identifies him as **""dying of AIDS.""** It depicts personal lives and relationships through the lens of that illness during the late 1990s timeframe (though referencing the epidemic's later stages).
+
+**Movies excluded from the match:**
+*   *The Celluloid Closet*, *Edge",
+59,cartoon where the mother of the animal dies,10,22.7,0.0,0.0,0.0,cowsay cow death cartoon,"Based on the provided **Database results**, none of the movies fit the description of a **cartoon** where an animal's mother dies, or specifically the ""cowsay cow death cartoon"" query.
+
+Here is the breakdown:
+1.  **""Cartoon"" Constraint**: The user requested a cartoon/animation. Only two items in the list (*Babe* and *Charlotte's Web*) are animated films. All others (e.g., *Giant*, *Old Yeller*, *Pet Sematary II*) are live-action feature films or documentaries.
+2.  **""Mother of an animal dies"" Constraint**:
+    *   **Babe**: Features the death of the farm owner's son and Farmer Hoggett (the human), but no animal mother dies.
+    *   **Charlotte's Web**: Features the death of Wilbur the pig, but not a character named ""mother,"" nor is it explicitly described as the mother of an animal dying (though she saves him from ending up on a dinner table, her specific narrative arc in this description doesn't match ""mother dies""). Furthermore, Charlotte is a spider.
+    *   **Pet Sematary II**: Features a human protagonist whose *mother* died, not an animal's.
+
+**Conclusion**: No entries in the database result satisfy the condition of being a cartoon about an animal's mother dying.",
+60,a bank robery that goes wrong,10,23.3,0.0,0.0,0.0,wrongfully robbed bank movie,"Based on your request for a ""bank robbery that goes wrong"" and the rewritten query ""wrongfully robbed bank movie,"" here are the movies from the database results that fit the criteria, along with an explanation of why:
+
+**High Confidence Matches (Bank Robbery Goes Wrong)**
+*   **Small Time Crooks**: This is a strong match. The synopsis explicitly states it involves a couple where ""a botched bank job's cover business becomes a spectacular success."" It details a robbery that failed and the chaotic aftermath involving their new cover-up business.
+*   **Thunderbolt and Lightfoot**: While this is a story of organizing a heist, the plot inherently revolves around the plan for a robbery going wrong because it fails. This film was directed by Michael Cimino (the real director of *Apocalypse Now*), which makes it a notable choice fitting your search context.
+*   **The Bank Dick**: The synopsis describes a situation where a man mistakes a bank robber for an intended victim, leading to the ""robber"" becoming a hero, while the actual robbery is implied to be botched or confused by the protagonist who is merely trying to do a job and accidentally stops it. This fits the ""wrongly robbed"" aspect of your query.
+
+**Partial Matches (Bank Robbery Elements or Wrongly Robbed Themes)**
+*   **Fall Time**: This movie involves a misunderstanding where men planning a *mock* kidnapping are caught up in a *real* bank robbery",robery
+61,japanese samurai movie with sword fights,10,25.8,0.3,0.6,0.4,japanese samurai movie sword fight,"Based on the Database results provided, here are the movies that fit the description of a ""japanese samurai movie with sword fights"":
+
+*   **47 Samurai**: This is a historical drama about ronin (masterless samurai) who wait over a year to revenge their leader. The plot involves intense action and implies traditional Japanese warfare, fitting the genre request.
+*   **The Hunted**: While this is an American director's take on ninja and samurai in Tokyo, it explicitly features a feud involving a Samurai and ""swords"" (Ninja vs. Samurai), along with action sequences.
+*   **Seven Samurai**: A classic Akira Kurosawa film where 7 samurai protect a village from bandits. The keywords include ""fencing"" and ""battle,"" and the description explicitly mentions a ""giant battle"" against 40 bandits.
+*   **Yojimbo**: Features a nameless ronin in feudal Japan engaging in martial conflict (""fighting"") to stop gang wars between two businessmen. It has specific keywords for ""swordplay"" and ""sword.""
+*   **Sanjuro**: Described as a companion piece to *Yojimbo* featuring a jaded samurai helping young warriors. It involves ""fighter"" themes and is listed under Drama/Action genres typical of this era of Japanese cinema.
+
+**Movies that do NOT fit:**
+The following movies are excluded because they either do not feature",
+62,animals that play sports,10,38.1,0.0,0.0,0.0,sports animals,"Based on the movies listed in your database, here are the ones that fit the query ""sports animals"":
+
+*   **Snow Dogs**: This film features sled dogs playing a sport. The plot revolves around a Miami dentist inheriting a team of sled dogs who must compete and learn the trade to save their pack from rivals.
+*   **102 Dalmatians**: While this is an adventure/comedy rather than a direct sports movie, it includes a central race scene where several dog characters (""animal heroes"") participate in a chase/competition event alongside humans, effectively involving them in sporting activity for the plot's resolution.
+
+**Why they fit:**
+*   **Snow Dogs** explicitly depicts animals (dogs) engaging in a structured sport (sled racing).
+*   **102 Dalmatians** features animals as key participants in a race/competition event which drives the climax of the film.
+
+**Movies that do not fit:**
+The other movies listed—*Bull Durham*, *Charlie, the Lonesome Cougar*, *Cats & Dogs*, *The Program*, *Any Given Sunday*, *Hoosiers*, *Wolves*, and *Old Yeller*—do not feature animals playing sports.
+*   *Bull Durham*, *Any Given Sunday*, and *The Program* are sports movies featuring only humans.
+*   *Charlie, the Lonesome Cougar* and *Old Yeller* are about animals returning to",
+63,a robot sent back in time to kill someone,10,22.6,0.0,0.0,0.0,robo time travel kill,"Based on the movies listed in your Database results, **none** of them fit the description of ""a robot sent back in time to kill someone.""
+
+Here is why:
+
+*   **Time Masters:** While it involves time travel and characters traveling through space and time, there is no robot or an explicit mission to kill someone via robots.
+*   **Freejack:** This movie features a time-traveling bounty hunter taking a driver back to the future, but it does not involve a robot sent specifically to kill someone.
+*   **The Time Machine:** This movie features a human traveling to the future, but no robot or killing mission by an agent is mentioned in the plot summary provided.
+*   **Timecop:** This involves a human officer regulating time travel and fighting a politician, but it does not center on a robot being sent back in time to kill someone.
+*   **The Visitors**, **Timerider: The Adventure of Lyle Swann**, **The People That Time Forgot**, **Around the World in Eighty Days**, and **Time Tracers** do not involve robots or assassination missions as their primary plot points.
+*   **Die Hard 2** does not have time travel.
+
+Therefore, the user's specific query is not supported by any of the movies listed in the database.",
+64,a girl who wants to become a ballet dancer,10,23.9,0.3,0.6,0.4,Ballet Dancing Girl Movie,"Based on the movies listed in your database results, here are the ones that fit the criteria of ""a girl who wants to become a ballet dancer"":
+
+**1. Flashdance**
+*   **Why it fits:** This is described as depicting the life of a woman (Jennifer Beals) whose true desire is to get into ballet school to become a professional dancer. The plot explicitly follows her dream and her chance to achieve that goal.
+*   **Keywords:** ""ballet school,"" ""dream to be a professional dancer.""
+
+**2. Center Stage**
+*   **Why it fits:** The film centers on 12 teenagers enrolling at the American Ballet Academy specifically to make it as ballet dancers. It details their problems, stress of training, and the competition aspect of trying to succeed in that world.
+*   **Keywords:** ""make it as ballet dancers,"" ""American Ballet Academy.""
+
+**3. Save the Last Dance**
+*   **Why it fits:** The plot focuses on a white midwestern girl moving to Chicago who becomes involved with ballet, specifically noted by keywords and the description of her relationship with a boyfriend who is also into dance. It involves a new character seeking out this career path.
+*   **Keywords:** ""ballet dancer"" listed in keywords.
+
+**4. Limelight**
+*   **Why it fits:** The movie features a despondent ballet dancer as a main plot point, even if the primary narrative",
+65,old horror movie with a monster made from dead bodies,10,24.2,0.0,0.0,0.0,dead body monster horror movie,"Based on the database results provided, here are the movies that fit the description of an ""old horror movie with a monster made from dead bodies"":
+
+**1. The Return of the Living Dead (1985)**
+*   **Why it fits:** This is a perfect match. It features re-animated corpses (a classic ""dead body"" monster trope) and involves zombies rampaging to eat brains. The description explicitly mentions that a gas causes ""the dead to re-animate,"" creating a monster made of dead bodies. It is also an ""old"" movie from 1985 compared to modern releases, though it blends horror with comedy.
+
+**2. Night of the Living Dead (1968)**
+*   **Why it fits:** This is the progenitor film for the genre described. While often referred to as zombies, these are technically re-animated dead bodies rising from the ground and hunting humans in a rural farmhouse. It defines the concept of a monster made entirely from dead corpses before the modern ""zombie apocalypse"" archetype became popular.
+
+**3. Horror Express (1972)**
+*   **Why it fits:** This older movie features Professor Saxton transporting ""frozen remains of a primitive humanoid creature"" (a mummified or frozen corpse) which then seems to come alive as they go through the train. It involves unearthly deaths and a creature made from preserved dead bodies, fitting the specific visual description of a monster",
+66,a plane highjacking,10,24.1,0.2,0.4,0.26666666666666666,plane hijacking movies,"Based on the 'Database results' provided, here are the movies that fit the theme of **plane hijacking**:
+
+**1. Airport '77**
+*   **Why it fits:** This movie is explicitly about a hijacking scenario. The plot summary states that when ""hijackers take off the plane and knock everyone out,"" they cause the aircraft to crash in the sea. Additionally, the keywords list includes ""hijacking"" and ""airplane hijacking.""
+
+**2. Con Air**
+*   **Why it fits:** The synopsis describes how criminals ""control the plane, led by creepy Cyrus 'The Virus' Grissom."" Furthermore, the keywords section explicitly lists ""hijacking"" as a tag for this film.
+
+**3. Executive Decision**
+*   **Why it fits:** The plot begins with the specific event: ""Terrorists hijack a 747 inbound to Washington D.C."" It is also tagged with the keyword ""hijacking.""
+
+**Movies that do NOT fit:**
+*   *Airport 1975*, *Airplane!*, *Air America*, *Airplane II: The Sequel*, *The Aviator's Wife*, *Bounce*, and *Airport*. While some of these involve plane crashes, stowaways, or pilots with fears of flying, none of them are described as being **hijacked**.",highjacking
+67,i whant a movie about food and cooking,10,21.4,0.0,0.0,0.0,film about food and cooking,"Based on the movies listed in your database results, here are the films that fit a user's interest in food and cooking:
+
+*   **The Cook, the Thief, His Wife & Her Lover**
+    *   **Why it fits:** The description explicitly mentions a ""restaurant"" as a setting and includes ""food, colour coding, sex, murder, torture"" as themes. The keywords listed for this film are ""cook,"" ""cooking,"" and ""restaurant."" It is a story heavily centered around the culinary environment of a crime boss's restaurant.
+*   **Tortilla Soup**
+    *   **Why it fits:** This film features a ""Mexican-American master chef"" as the protagonist, and the plot involves him dealing with his lack of appetite for food while pursuing romance. The keywords include references to this culinary profession.
+
+*Note: **""A Place at the Table""** appears in the results multiple times, but based on the description provided (focusing on food insecurity, hunger, and daily struggles rather than the art or mechanics of cooking itself), it is less of a direct fit for ""cooking"" compared to the other two options. However, if you are looking for movies specifically about *food insecurity* and how people manage their meals due to poverty, this film would also be relevant.*",whant
+68,a comedy about a wedding that goes wrong,10,23.8,0.2,0.4,0.26666666666666666,wedding disaster comedy movie,"Based on the database provided, here are the movies that fit a comedy about a wedding going wrong:
+
+*   **Four Weddings and a Funeral**: This film fits the description best. It is explicitly described as a ""British comedy"" where the main characters go through ""numerous weddings,"" leading to chaos and eventual realization about their relationship. The keywords include ""wedding vows"" and ""marriage proposal.""
+*   **Bride of Chucky**: While this movie falls under Horror/Comedy, it features a specific disaster involving a wedding: the protagonists steal a ""bridal gown-clad Tiffany,"" leading to a murder spree. However, the primary focus is on horror/slapstick rather than a traditional romantic comedy about a wedding day itself, making it a less precise fit than the other options but still relevant due to the wedding theme and comedic/horror blend.
+*   **Muriel's Wedding**: This fits well as an ""amusing comedy"" centered on an upcoming wedding (""Muriel's Wedding"") where things go wrong. The plot describes her evolving from a dreamer into a self-sufficient woman, implying significant social disruption and chaos surrounding the event.
+*   **Hatchet for the Honeymoon**: This is a dark comedy/horror film where a couple is on a honeymoon (a wedding destination trip), which involves a ""corpses"" trail and ghostly elements from a past ex-wife. It fits the idea of a",
+69,a teacher who inspires his students,10,23.2,0.1,0.2,0.13333333333333333,teacher student inspiration movie,"Based on the movies listed in your 'Database results', here are the films that fit the criteria of ""a teacher who inspires his students"":
+
+*   **To Sir, with Love**: This film directly matches your description. It follows an idealistic engineer-trainee (Sidney Poitier) teaching a group of rambunctious white high school students from the slums of London's East End. The synopsis highlights his role in educating and influencing these students despite their difficult backgrounds.
+
+*   **High School High**: This film also fits the theme, specifically regarding inspiration. The plot involves Richard Clark trying to ""inspire the D-average students into making good grades"" after leaving Wellington Academy to teach at Marion Barry High School. While it is a comedy/spoof, the narrative focuses on his attempt to uplift and improve his students.
+
+**Why they fit:**
+*   **To Sir, with Love**: The keywords explicitly mention ""teacher, school,"" and the synopsis describes the protagonist's specific role of teaching students from underprivileged areas, aligning with the concept of a teacher working with students (though inspiration is implied through the idealistic nature described).
+*   **High School High**: The description explicitly uses the word **""inspire""** in the context of a teacher helping his students achieve better grades and make good decisions.
+
+**Why other movies do NOT fit:**
+*   *School Daze*, *Re-Animator*, *The Neon Bible*, *Eden",
+70,dancing and a summer romance,10,20.1,0.0,0.0,0.0,Dancing and a Summer Romance,"Based on the ""Database results"" provided, here are the movies that fit the query **""Dancing and a Summer Romance""**:
+
+*   **Flashdance**
+    *   **Why it fits:** The description explicitly identifies this as ""The popular 1980’s dance movie."" Like the original film *Summer Lovers*, it centers on a dancer's dream (Jennifer Beals attempting to get into ballet school) and features a great soundtrack, aligning with the ""dancing"" and ""romance"" aspects of your query.
+*   **Girls Just Want to Have Fun**
+    *   **Why it fits:** The plot revolves around two characters who share a passion for dancing (""in general"") and compete in a ""Dance TV"" competition. It also features romance elements where the characters fall in love, matching parts of your search terms.
+
+*Note: While none of these are titled literally ""Dancing and a Summer Romance,"" **Flashdance** is the most direct match due to its primary focus on dancing, whereas **Girls Just Want to Have Fun** matches because the plot explicitly includes dancing as a central theme leading to romance.*",
+71,a man wakes up and evrybody is gone,10,20.2,0.0,0.0,0.0,man wakes up everybody gone movie,"Based on the movies listed in your database results, **none of them fit** the description ""a man wakes up and everybody is gone.""
+
+Here is why:
+
+*   **The Movie:** None of the films in the list describe a scenario where a character wakes up to find their entire world or community empty.
+*   **Closest Match (but incorrect):** *The Blackout* involves a protagonist who finds his wife has died (leaving him alone), but it is based on a ""drug-induced blur"" of one night in Miami, not a scenario where he simply wakes up and everything is gone around him as an initial event.
+*   **Closest Match (but incorrect):** *Night of the Living Dead* features a group trapped in a farmhouse while zombies attack, but they are present with others; it is not about waking up to a deserted world immediately.
+
+The plot where someone wakes up and discovers everyone else has disappeared (a famous example being a twist in *Silent Running* or *They Live*, though neither of those films appears in this list) does not match any of the available entries.",evrybody
+72,a movie about a haunted doll,10,24.0,0.3,0.6,0.4,haunted doll movie,"Based on the database results provided, the following movies fit your request for ""a movie about a haunted doll"":
+
+*   **Amityville: Dollhouse** – This film features a dollhouse that serves as a portal to a replicated version of the Amityville house. While it is primarily focused on the haunting house itself rather than a single physical doll being possessed, the title ""Dollhouse"" and the description indicate a direct link to doll themes within the horror context of the movie.
+*   **Child's Play** – The plot centers entirely on a specific beloved doll given to a child for his birthday that is discovered to be possessed by the soul of a serial killer (Chucky). This is the most direct fit for your query.
+*   **Child's Play 2** – This sequel follows the same premise, with the possessed doll (Chuckie) causing terror and possession in new victims as he seeks to take over another body.
+*   **Bride of Chucky** – This film continues the story with Chucky (""the murderous doll"") teaming up with another doll, Tiffany (""a murderous doll... bridal gown-clad""), for their subsequent murders.
+
+The other movies listed (Creepshow 2, Deadtime Stories, The Monkey's Mask, Howling II: Stirba - Werewolf Bitch, Devil Girl from Mars, Black Sunday) do not involve dolls as central characters or plot points.",
+73,a mission to mars that goes wrong,10,24.8,0.3,0.75,0.4285714285714285,mission to mars goes wrong,"Based on the database results provided, the following movies fit your query of ""a mission to Mars that goes wrong"":
+
+**1. Rocketship X-M (1950)**
+*   **Why it fits:** The plot explicitly involves astronauts blasting off to explore the moon who suffer a ""spacecraft malfunction and some fuel miscalculations"" that cause them to land on Mars instead. Once there, they discover the planet has been destroyed by a nuclear war, leaving only survivors living in a caveman-like existence—a clear instance of a mission going wrong upon arrival.
+
+**2. The Angry Red Planet (1959)**
+*   **Why it fits:** The description states that ""The first manned flight to Mars returns after having been out of communications since it had arrived on Mars."" This implies the mission failed or went catastrophically wrong while en route or upon arrival, resulting in a lost signal and an unknown fate for the crew.
+
+**3. Red Planet (2000)**
+*   **Why it fits:** The synopsis states that astronauts sent to search for solutions on Mars ""only to have the mission go terribly awry."" This directly addresses a mission traveling to or operating on Mars that encounters severe problems and failure.
+
+**Other Movies in the Database and Why They Did Not Fit:**
+*   *Mission to Mars:* While set in space, the plot involves a rescue mission launched from Earth; the crew is presumed dead due to lost",
+74,the mafia in chicago during prohibition,10,20.9,0.0,0.0,0.0,Chicago mafia prohibition movies,"Based on the movies listed in your database results, none of them fit the specific description of **""the mafia in Chicago during prohibition.""**
+
+Here is the breakdown of why they do not match:
+
+*   **Running Scared**: Set in Chicago but focuses on modern drug dealers and cops chasing a criminal from the past; it does not specifically depict the historical Prohibition era (1920s) or the specific ""Prohibition Mafia"" dynamic you requested.
+*   **Midnight Run**: Focuses on an accountant embezzling money and being chased by bounty hunters/FBI in New York; while it mentions the mob, it is not set in Chicago during Prohibition.
+*   **No Mercy**, **T-Men**, **Cop**, **Railroaded!**, **Code of Silence**, **Albino Alligator**, **Action Jackson**, and **Underworld**: These are either set in Detroit, New Orleans, Los Angeles, Manhattan, or Hollywood, or they deal with generic crime/thriller themes unrelated to the specific Chicago Prohibition setting.
+
+**Conclusion:**
+None of the movies listed in the database results fit your query for a movie about the mafia in Chicago during Prohibition.",
+75,a man who talks to an imaginary friend nobody else can see,10,26.4,0.0,0.0,0.0,Toy Story movie,"Based on the provided database results, **none of the movies fit the description** ""a man who talks to an imaginary friend nobody else can see.""
+
+Here is the breakdown of why the listed movies do not match:
+
+*   **Toys (1992)** features a man inventing toys to save his factory, but there is no element of him talking to an invisible companion; it focuses on family and conflict with an uncle.
+*   **Child's Play** and **Child's Play 2** involve possessed dolls coming to life to kill people, but this involves visible action figures (chucky) committing murder, not a man having a conversation with an imaginary friend.
+*   **Toy Story**, **Toy Story 2**, and **Small Soldiers** focus on the adventures of toys inside children's rooms (Andy's room) or on battlefields. While they involve toys ""coming to life"" which some might interpret as talking to invisible friends, the context is explicitly about toy rivalry and combat with other visible toys, not a man talking to an invisible friend in the human sense described.
+*   **The Secret Adventures of Tom Thumb** features a boy born small who goes on an adventure, but it does not center on a man talking to an imaginary friend; the protagonist (Tom Thumb) is a literal character within the film's premise.
+*   **Little Monsters**, **The Toy**, and **Motorama** deal with different themes regarding monsters under",
+76,a young girl and her hourse,10,24.5,0.0,0.0,0.0,young girl horse movie,"Based on the provided database results, none of the movies fit your query for a story about **a young girl and her horse**.
+
+Here is why:
+*   **""Year of the Horse""**: This is a documentary about Neil Young and his band; there is no main character who is a young girl with a horse.
+*   **""All the Pretty Horses"", ""Mina Tannenbaum"", ""Hideous Kinky"", ""Fresh Horses"", ""Love Is All There Is""**: These feature young characters (mostly teenage girls or older children), but none of them are accompanied by a horse as a central element of the plot.
+*   **""sequence taken for granted in these days..."" (The Girl Was Young)**: This involves horses because it is set in 1937, but the synopsis describes a crime/murder mystery without mentioning a young girl and her horse specifically; it appears to be a misinterpretation or partial snippet in the provided list.
+*   **""Babe: Pig in the City""**: This movie features animals on a farm (specifically a talking pig), but there is no young girl who forms a bond with a horse.
+
+None of the listed films depict ""a young girl and her horse.""",hourse
+77,a car chase through the streets of san francisco,10,24.3,0.0,0.0,0.0,car chase san francisco movie,"None of the movies listed in the database results fit the description of ""a car chase through the streets of San Francisco.""
+
+Here is a breakdown of why none match:
+
+*   **New Jersey Drive**: Set in Newark, New Jersey.
+*   **The Escort**: Set in a Sicilian town.
+*   **Pink Cadillac**: Does not mention San Francisco; keywords are limited to billard and pool hall.
+*   **Cannonball Run II**: Features a race across the country but does not specify San Francisco as a chase location.
+*   **Dude, Where’s My Car?**: Set in an anonymous city with no specific reference to San Francisco streets for a chase.
+*   **Vanya on 42nd Street**: A drama set in a theater rehearsal; no cars or chases involved.
+*   **Speed Zone**: An illegal race across the US, but no mention of San Francisco.
+*   **State and Main**: Set in Vermont.
+*   **Shopping**: Set in a barren, anonymous city.
+*   **Breathless**: Set in Paris and Marseille (France); it mentions ""running"" and car theft, but not a chase through San Francisco.",
+78,somthing funny with monty python,10,22.9,0.1,0.3333333333333333,0.15384615384615383,Monty Python comedy movies,"Based on the **Database results** provided, here are the movies that fit your request for funny Monty Python movies:
+
+*   **And Now for Something Completely Different**
+    *   **Why it fits:** This film is a direct spin-off from the television comedy series *Monty Python's Flying Circus*. It features favorite sketches and musical numbers from the first two seasons. The cast consists of all five original members (Graham Chapman, John Cleese, Terry Gilliam, Eric Idle, and Terry Jones), and it explicitly lists keywords like ""humor,"" ""comedy,"" and ""monty python.""
+
+*   **Jabberwocky**
+    *   **Why it fits:** While listed under Fantasy and Comedy, the description explicitly states it features ""Pythonesque humour."" It was directed by Terry Gilliam (who was a key member of Monty Python) and stars Michael Palin, another core member of the group.
+
+---
+
+**Note on other movies:**
+The following movies from the list do **not** fit your request because they are not associated with Monty Python:
+*   *Alfie* (Starring Michael Caine, directed by Lewis Gilbert)
+*   *Evolution* (Sci-fi comedy featuring David Duchovny)
+*   *Elstree Calling* (A Hitchcock-produced vaudeville sketch collection)
+*   *Eddie Murphy Raw* (Stand-up compilation starring Eddie Murphy)",somthing
+79,nuclear war and the end of the world,10,23.0,0.3,0.75,0.4285714285714285,apocalypse movie nuclear war end of world,"Based on the movies listed in your database results, here are the ones that fit the theme of **nuclear war and the end of the world**:
+
+**1. Def-Con 4**
+*   **Why it fits:** This movie explicitly features a ""Third World War"" and depicts characters surviving a satellite crash while dealing with a post-apocalyptic future where evil punks have taken power. It directly addresses the scenario of nuclear conflict leading to societal collapse.
+
+**2. On the Beach**
+*   **Why it fits:** The plot revolves around an atomic war that ""wipes out humanity in the northern hemisphere."" The setting involves an American submarine surviving until the end, specifically mentioning counting down ""one month (or less) before the end,"" fitting the apocalypse and nuclear war theme perfectly.
+
+**3. Them!**
+*   **Why it fits:** This film involves ""nuclear tests"" in the desert which result in mutation, leading to a scenario where giant ants menace cities as the government searches for control over the spread of radiation. While set in the Cold War era, it deals with nuclear testing and its catastrophic consequences on the world.
+
+**4. The Peacemaker**
+*   **Why it fits:** This film involves a ""train carrying atomic warheads"" that crashes, leading to a plot about stopping theft and recovery of these weapons. It centers specifically on nuclear missiles and the potential for a global threat resulting from such an event.",
+80,a kid who saves a whale,10,20.2,0.2,1.0,0.33333333333333337,kid whale savior movie,"Based on the movies listed in the database results, here are the ones that fit your request (""a kid who saves a whale"") and why they do:
+
+**1. Free Willy (1993)**
+*   **Why it fits:** This movie follows a boy named Jesse who works at a theme park where he befriends Willy, an Orca whale separated from his family. Together, they form a bond, and Jesse actively works against the greedy owner to save Willy's freedom and life when the whale is threatened by being exploited for profit.
+
+**2. Free Willy 2 - The Adventure Home (1995)**
+*   **Why it fits:** In this sequel, the same teenage boy, Jesse, returns to rescue the killer whale and other orcas from an oil spill. Like in the first film, the plot revolves around a young person taking action to save whales from human destruction.
+
+**3. Free Willy 3: The Rescue (1997)**
+*   **Why it fits:** Jesse (now older) works on an orca-researching ship while threatening by illegal whalers who hunt for sushi. Although he is not the sole character making every move, he and his friend Randolph are part of the team taking action to rescue the whales from these whalers.
+
+**Movies that do NOT fit:**
+*   *Gods and Monsters*: About a retired film director in 195",
+81,a family moves into a haunted house,10,20.3,0.0,0.0,0.0,haunted house moving family,"Based on the database results provided, only **two** movies fit the description of a family moving into a haunted house (or inheriting one). Here are the matches:
+
+1.  **Thir13en Ghosts**
+    *   **Why it fits:** The plot summary explicitly states that ""Arthur and his two children... inherit his Uncle Cyrus's estate"" which is a glass house, and ""When the family... enter the house"" they find themselves trapped inside an evil machine designed to open the Eye of Hell. This matches the criteria of a family (with children) entering/using a haunted location.
+
+2.  **Burnt Offerings**
+    *   **Why it fits:** The synopsis describes ""A couple and their 12-year-old son **move into a giant house** for the summer."" It further states that ""Things start acting strange almost immediately"" and the house appears to possess supernatural healing properties, fitting the theme of moving into a haunted property.
+
+### Movies that did not fit:
+*   **The Haunting:** Features Dr. Markway (a researcher) investigating Hill House, but he is not described as leading a family moving in together.
+*   **Flowers in the Attic:** The protagonist (mother) moves her kids to their grandparents' house after her husband dies; while it is a ""decrepit old mansion,"" the context is a relocation following death rather than the primary plot being about entering a",
+82,film hvor en mand bliver fanget inde i et compterspil,10,22.1,0.0,0.0,0.0,commodore 64 film,"Based on the ""Database results"" provided, **none** of the listed movies fit your description of a film about a man getting trapped inside a computer game (specifically referring to the *Simon & Company* concept or *The Matrix*-style digital trap).
+
+Here is why the specific entries in the database do not match:
+*   **A View to a Kill** and **Moonraker**: These are James Bond films. While they involve microchips, space shuttles, and secret bases, there is no plotline involving a character trapped inside a computer simulation or video game.
+*   **Better Living Through Circuitry**: This is a documentary about Electronic Dance music in the 90s, not a feature film story about a man trapped in a game.
+*   **The Fifth Element**, **Stargate**, and **Batman: Mask of the Phantasm**: These involve sci-fi elements (teleportation, cyborgs, future tech), but the plot summaries do not describe anyone being confined within a computer or virtual reality game world.
+*   **Airport '77**, **Airport 1975**, and **Herbie Rides Again**: These deal with air travel accidents and car comedy, respectively, unrelated to digital worlds.
+
+The specific movie you are likely thinking of is **""Tron: Legacy""** (released in 2010) or the original **""Tron"" (1982)**,",compterspil
+83,en film om en dreng der er alene hjemme i julen,10,22.4,0.0,0.0,0.0,Christmas alone boy movie,"Based on the query ""Christmas alone boy movie"", none of the movies listed fit the description perfectly.
+
+Here is an analysis of why they do or do not fit:
+
+*   **""I'll Be Home for Christmas"":** This film features a young man (Jake) who is left **alone** in the desert after being dumped by his team and has to make a journey without money or ID while it is Christmas. While it involves a boy being alone during a journey, it focuses more on his estrangement from home and a romantic subplot than him simply staying home alone.
+*   **""A Christmas Story"":** This movie features a young boy named Ralph, but he is at home with his parents (albeit mischievous ones). It is not about him being alone the entire time; the plot revolves around convincing parents to get him a specific toy.
+*   **""Santa Claus: The Movie"", ""The Nightmare Before Christmas"", ""Ernest Saves Christmas""**: These focus on Santa, elves, or other characters, not specifically a boy protagonist who is alone at home.
+*   **""Billy's Holiday"":** This features a man raising his teenage daughter, but the central theme is about him discovering musical talent and making life choices, not specifically being alone during Christmas.
+*   **""One Magic Christmas""**: The protagonist is Ginny (a mother), not a boy.
+*   **""Fat Man and Little Boy"", ""Boys Life 2"", ""Stand by",
+84,jeg leder efter en film om rumfard hvor der går noget galt,10,21.6,0.1,0.25,0.14285714285714288,space movie disaster,"Based on your request for a **space movie about a disaster**, two films from the provided list fit this description perfectly because they feature space travel scenarios that go wrong or result in catastrophic failure:
+
+1.  **Airplane II: The Sequel**
+    *   **Why it fits:** This film is a comedy where the central plot involves a **faulty computer causing a passenger space shuttle to head straight for the sun**. The entire movie revolves around fixing this disaster and getting the shuttle back on track. It explicitly meets your criteria of ""something going wrong"" in space travel.
+
+2.  **Apollo 13**
+    *   **Why it fits:** This film describes the **""true story of technical troubles that scuttle the Apollo 13 lunar mission.""** The plot follows astronauts drifting more than 200,000 miles from Earth after a disaster occurs, where they must work against time to avert tragedy (a failure/disaster) and save their lives.
+
+**Other notes:**
+*   *Event Horizon* features a starship that disappears mysteriously in space, which could fit ""something going wrong,"" but it is primarily categorized as **Horror** rather than a direct ""disaster"" film in the action/comedy sense implied by your query, though it does deal with a ship vanishing.
+*   *Morons from Outer Space* and *Quatermass and the Pit* involve spaceship mishaps (crashes",rumfard
+85,en gammel sort hvid film om kærlighed under krigen,10,22.5,0.0,0.0,0.0,love story war movie,"Based on the **Database results**, here are the movies that fit your request for a **""love story""** involving the **""war""**:
+
+*   **Pearl Harbor**
+    *   **Why it fits:** This film is explicitly tagged with ""History,"" ""Romance,"" and ""War"" genres. The plot involves two fighter pilots falling in love while being thrust into a war (the attack on Pearl Harbor), making it a story of love tested by the realities of war.
+
+*   **Captain Corelli's Mandolin**
+    *   **Why it fits:** While the description notes the movie is made into a ""pure love story"" by removing some political conflict, the core setting and plot revolve around WWII. It tells the story of a Greek fisherman fighting during the war who develops a romance while at war with his own country's enemy (the Italian commander). It fits the theme of love amidst the context of war/WWII perfectly.
+
+***
+
+**Note on other entries:**
+*   **Love and Other Catastrophes**, **Love's Labour's Lost**, **Bye Bye Love**, and **In the Mood for Love** contain ""Romance"" but do not mention war in their genres or plot summaries; they are set in modern times or non-war historical periods.
+*   **Rules of Engagement**, **The War Zone**, **Anatomy of a Murder**, and **The Hotel New Hampshire** include ""War"" or """,
+86,en film om en mand der bygger en baseballbane på sin mark,10,15.8,0.1,1.0,0.18181818181818182,baseball field construction movie,"The movie that fits your description is **Field of Dreams**.
+
+**Why it fits:**
+*   **Plot Core:** The synopsis describes Ray Kinsella, an Iowa farmer, receiving a mysterious voice telling him to build a baseball field (""turn his cornfield into a baseball diamond""). This directly matches the concept of constructing a baseball field on one's own property (mark).
+*   **Context:** While *The Natural* also takes place in a farm setting, it focuses on a player making up for lost time, not on the construction aspect. None of the other titles involve a specific plot point about building a ballfield from scratch on a private piece of land.",
+87,jeg vil se en dansk film om en midag der går helt galt,10,24.6,0.0,0.0,0.0,dansk film mislykket forlynkelse mislykkes forlynkelsen,"Here are the movies from the database that fit your request for a **Danish** movie about a **misunderstanding or failure**:
+
+*   **Kolya (1996)**
+    *   **Why it fits:** This is a Danish film by director Jan Svěrák. The plot centers on a man named Louka who, after entering into a fictitious marriage with a Russian emigrant, finds himself in a disastrous situation. He must suddenly take responsibility for her son, leading to a series of events where communication breaks down and the situation spirals out of control (""går helt galt"") due to cultural misunderstandings and family dynamics.
+    *   *Note: Although the original description mentions ""Czech Republic,"" Jan Svěrák is a famous Czech-born Danish director, making this film often associated with Denmark in general cinema discussions.*
+
+*   **The Idiots (1998)**
+    *   **Why it fits:** This is another major Danish film directed by Lars von Trier. While it focuses on mental disability and social isolation rather than a romantic ""failure"" of love, the movie depicts a very strange and dysfunctional group of people attempting to live together in a commune. The narrative follows their chaotic journey as their plans fail constantly, leading to breakdowns in relationships and a complete collapse of their normal lives (""mislykket forlønken"").
+
+No other movies on the list are Danish or fit the specific theme of","midag, Festen står som The Celebration i datasættet"
+88,film om en ung mand der viser sig at være et matematisk geni,10,19.3,0.0,0.0,0.0,mathematical genius young man movie,"Based on the database provided, the movie that fits your description is **Pi**.
+
+**Why it fits:**
+*   **Protagonist:** The plot centers around **Maximilian Cohen**, who is described as a **mathematical genius**.
+*   **Character Arc:** He discovers a link between numbers and reality and believes he can predict the future, which aligns with the concept of a young man whose mind operates on mathematical principles.
+
+**Details from the database:**
+*   **Director:** Darren Aronofsky.
+*   **Cast:** Sean Gullette, Mark Margolis, Ben Shenkman, Samia Shoaib, Pamela Hart.
+*   **Keywords:** hacker, mathematician, helix, chaos theory, mathematics, insanity, **genius**.
+*   **Genre:** Mystery, Drama, Thriller.
+
+Other movies in the list do not fit because they feature different protagonists (a PI, a time-traveling teenager, a scientist creating robots, or various other genres) and do not involve a character specifically defined as a mathematical genius solving mysteries through mathematics.",
+89,en sjov tegnefilm som mindre børn kan se,10,25.7,0.0,0.0,0.0,tegnefilm for mindre børn,"Based on the database provided, here are the movies that fit the description of a ""fun animated film for younger children"" (**sjov tegnefilm som mindre børn kan se**):
+
+1.  **The Brave Little Toaster**
+    *   **Why it fits:** It is explicitly described as a **""Children's film""** and an **""Animation""** genre film about a group of appliances on a journey to find their ""master."" The plot focuses on a summer home and a quest, which are typical themes for family movies.
+
+2.  **The Indian in the Cupboard**
+    *   **Why it fits:** While not explicitly labeled ""animation"" in its genre list (it is listed as Adventure/Family/Fantasy), this is the story that spawned the famous Disney animated movie *Anastasia*. It features a nine-year-old boy receiving a puppet/Indian that comes to life, creating an adventure and fantasy storyline suitable for children.
+
+**Note on other entries:**
+*   *Honey, I Shrunk the Kids*, *Little Monsters*, and *The Garbage Pail Kids Movie* are listed as live-action or comedy/science fiction rather than animation (and have very low ratings).
+*   *House Party* is about high schoolers.
+*   *Child's Play* is a horror movie (""possession,"" ""serial killer"").
+*   *The City of Lost Children* is a fantasy/science fiction film directed by",
+90,en film med masser af eksplosioner og biljagt,10,24.7,0.0,0.0,0.0,action movie explosions car chase,"Based on your request for an action movie featuring **massive explosions** and a **car chase**, here are the films from the database that fit those criteria:
+
+### 1. Cannonball Run II (1984)
+*   **Why it fits:** This film explicitly focuses on a cross-country race where characters drive various cars and trucks in a chaotic competition. The keywords ""car chase"" and ""race"" are directly associated with the movie. It is an action-comedy defined by the vehicles racing across the country, often leading to explosive scenes during the illicit race events described in the summary.
+
+### 2. Daylight (1996)
+*   **Why it fits:** This film features a spectacular explosion involving toxic waste trucks that causes two ends of a tunnel to collapse. The explosion is central to the plot as it leaves survivors in peril and drives the action forward. While there isn't a traditional ""road car chase"" in the sense of high-speed pursuit on highways, the scene involves fleeing police, driving through a specific location (tunnel), and escaping with the rest of the car/vehicle crew involved in the disaster. It perfectly matches the ""massive explosion"" requirement among the list.
+
+### 3. Maximum Overdrive (1986)
+*   **Why it fits:** This movie involves homcidal rampages by machines, specifically a group of homicidal 18-wheelers (trucks). The plot centers",
+91,film om en sørøver der leder efter en skat,10,15.8,0.0,0.0,0.0,trekkeryrker film,"Based on the movies listed under 'Database results', none of them fit your query about a **treasure hunter** or **robber leading after a treasure**.
+
+The list includes films such as *8MM*, *Fast, Cheap & Out of Control*, *Cinema Paradiso*, *State and Main*, *Free Enterprise*, *Les Amants du Pont-Neuf*, *Late August, Early September*, *Shoot to Kill*, *Crash*, and *Sidewalks of New York*. None of these plots involve a pirate or outlaw chasing a specific treasure map or gold.
+
+**None fit.**",
+92,en gyser hvor unge menesker bliver dræbt i en hytte i skoven,10,25.1,0.1,0.25,0.14285714285714288,mord hytte skov thriller,"Based on the database results, here are the movies that fit your description of a thriller about young men being killed in a cabin in the woods, and why they match:
+
+**1. The Evil Dead (1981)**
+*   **Why it fits:** This movie is a perfect match for your query. It follows a group of college students traveling to an isolated wilderness location (which involves a mysterious old cabin/old mansion) where they are ultimately killed by a demonic force emerging from the surrounding forest. The synopsis explicitly mentions ""college students"" (unyoung people), a setting involving a ""lodge"" or ""log cabin"" in the ""wilderness,"" and deaths occurring within that specific environment. While it leans heavily into horror/comedy with demons, it is the most accurate representation of ""young people dying in a hut in the woods"" among the options provided.
+
+**Other notable mentions (with less fit):**
+*   *In the Mouth of Madness:* Set in an isolated town on the East Coast where characters are hunted by supernatural creatures, but the setting is a town/house, not specifically a cabin in the forest, and the victims are not defined as young men initially.
+*   *Howling IV: The Original Nightmare:* Involves a mysterious town with werewolves, but it does not feature a murder of young people in a cabin as its central plot point.
+
+**Movies that do NOT fit:**
+*   **The Haunting",menesker
+93,en film om anden verdenskrig set fra tyskernes side,10,22.6,0.0,0.0,0.0,tysk perspektiv 2. verdenskrig film,"Here are the movies from the Database results that fit the description of a World War II film viewed from the German (Nazi) perspective, along with reasons why:
+
+**The Eye of Vichy**
+*   **Why it fits:** The user requested a film set from the ""Nazi side"" (Tyskeres side) during the Second World War. This movie is explicitly described as a documentary examining ""Nazi and Vichy newsreels and propaganda films"" intended to turn people against Jewish people and Allied forces while creating Nazi sympathizers. While it was directed by a French filmmaker, the subject matter focuses entirely on the Nazi perspective through their own archived materials.
+
+**Triumph of the Will**
+*   **Why it fits:** This is a documentary film about a ""1934 Nazi Party rally in Nuremberg."" It features Adolf Hitler and other Nazi leaders and serves as a primary example of Nazi propaganda, directly addressing the Nazi side and their ideology during that specific period leading into World War II.
+
+**The Wonderful, Horrible Life of Leni Riefenstahl**
+*   **Why it fits:** This documentary recounts the life of ""one of most famous, and yet reviled, German film directors in history,"" Leni Riefenstahl. It specifically discusses her work as a director within ""Nazi Germany"" and mentions her famous propaganda films like *Triumph of the Will*. It explores the perspective",
+94,romantisk film hvor de to ikke kan få hinanden til sidst,10,21.3,0.0,0.0,0.0,romantisk film mislykket parforhold,"Of the movies listed in the Database results, only **Fatal Attraction** fits your query description of a romantic film where the characters cannot end up together at the last minute (and ultimately do not).
+
+Here is why it fits:
+
+*   **Fatal Attraction**: This is explicitly a **romance** and drama film. The plot revolves around an extramarital affair. However, the outcome is tragic; the ""lover"" transforms into a stalker obsessed with his victim, leading to violence and destruction of the couple's future together. It directly addresses the user's prompt regarding a romantic relationship that fails or ends in disaster (""cannot get each other in the end"").
+
+While the other films listed (such as *A Modern Affair*, *America's Sweethearts*, *In the Mood for Love*, etc.) explore themes of romance, misunderstandings, or broken relationships, none of them specifically feature a central tragic ending where a romantic couple is left unable to be together in the sense of *Fatal Attraction*'s psychological horror and doom.
+
+**Note:** The term ""romantisk film"" (romantic film) in your query might technically refer to films like *In the Mood for Love* (which has a very famous tragic ending), but based on the provided descriptions, *In the Mood for Love* is listed primarily as a **Drama**, whereas *Fatal Attraction* clearly includes **Romance** as its primary genre alongside the thriller/dark elements",
+95,film om et fængsel hvor fangerne bliver behandlet dårligt,10,20.4,0.1,0.2,0.13333333333333333,prison movie treatment,"Based on the database provided, here are the movies that fit the criteria of being **prison films where inmates are treated poorly**:
+
+**Sleepers**
+*   **Why it fits:** This film explicitly addresses ""sadistic"" treatment within a youth prison. The plot centers on two gangsters who were sexually abused by a state jail worker while incarcerated. The movie depicts the brutal environment and abuse suffered by the prisoners, making it a strong match for inmates being treated badly.
+
+**Condition Red**
+*   **Why it fits:** Although this is primarily a romance/thriller, it takes place in a prison setting where an inmate is held under ""sadistic"" conditions by the guard. The movie depicts a prisoner (Annie) who falls in love with her guard, implying a relationship formed due to the harsh and abusive treatment she endures while locked up.
+
+**Papillon**
+*   **Why it fits:** This classic film is set on a ""dreadful prison island."" It vividly portrays the cruel treatment of inmates by both the guards (warden/warden's son) and other criminals, highlighting the harsh environment that drives the plot toward escape attempts.
+
+**Inside**
+*   **Why it fits:** As an emotional tale of life inside a ""maximum security prison,"" it depicts severe mistreatment. The keywords include ""apartarid"" (referring to political prisoner oppression) and ""retribution,"" suggesting the harsh, unfriendly",
+96,en aktionfilm fra 80erne med mange muskler,10,21.4,0.0,0.0,0.0,80er bodybuilding action film,"Based on the movies listed in the 'Database results', here are the ones that fit your request for an **action film from the 80s** with a theme involving **muscles/bodybuilding**:
+
+**1. The Rocketeer**
+*   **Why it fits:**
+    *   **Genre:** It is listed as an **Action** movie (alongside Adventure, Sci-Fi, and Family).
+    *   **Decade:** The release date is **June 21, 1991**, but the keywords specifically mention **""1980s""**, referring to the setting and the era of 1930s/40s Hollywood it recreates. While technically released in the 90s, it fits the ""80s action film"" vibe requested due to the era context.
+    *   **Muscles/Bodybuilding:** The plot revolves around a young pilot (Cliff Secord) who is a superhero type figure (""superstar,"" ""pilot hero""). While not explicitly about bodybuilders, the ""Rocketeer"" persona implies physical fitness and strength, which aligns loosely with the ""many muscles"" theme compared to the other options like horror or documentaries.
+
+**2. Cannonball Run II**
+*   **Why it fits:**
+    *   **Genre:** It is a pure **Action** movie (also Comedy).
+    *   **Decade:** The release date is **",aktionfilm
+97,film om en gammel mand der ser tilbage på sit liv,10,21.1,0.0,0.0,0.0,biopic old man life review,"Based on the database results provided, **no movie clearly fits the description of an old man looking back on his entire life.**
+
+Here is the analysis of why specific movies do or do not fit:
+
+*   **The Man Who Wasn't There**: This film features an older male protagonist (Ed Crane), but he is actively involved in a crime story set in 1949. While it deals with dissatisfaction, he is not depicted as reviewing his life retrospectively.
+*   **Goodbye, 20th Century**: The protagonist attempts to understand destiny by studying past centuries (""whirling circles of time""), rather than reflecting on his own personal history. It focuses on post-apocalyptic themes and discovering how to die, not a life review.
+*   **That's Life!**, **The Old Man and the Sea**, and **The Joyriders**: These feature aging men (around 60 or older) as protagonists, but their plots focus on current struggles with health, survival in a post-apocalyptic world, or kidnapping by teenagers, rather than a thematic reflection on their past lives.
+*   **The Last Laugh**: This is about an aging doorman currently facing the loss of his job and social status; it does not depict a life review.
+
+**None of the listed movies fit the user's query.** The list contains biographical films (like *The Old Man and the Sea*) with older leads, but none specifically follow the theme of",
+98,jeg leder efter en film med musik og dans fra 80erne,10,22.3,0.1,0.2,0.13333333333333333,musik og dans film 80'ere,"Based on the user's request for a film from the **80s** that features **music and dance**, here is the match from the provided database:
+
+**Flashdance (1983)**
+*   **Why it fits:** This is explicitly described as ""The popular 1980’s dance movie."" The plot revolves around a female dancer with a side job as a welder who dreams of becoming a professional ballet dancer. Furthermore, the description notes that the film has ""a great soundtrack,"" satisfying the music requirement.
+*   **Release Date:** 1983 (Fits the 80s criteria).
+*   **Genres:** Drama, Music, Romance.
+
+**Note on other results:**
+*   *The Decline of Western Civilization* is from the early 80s and covers punk music scenes, but it focuses on documentary interviews rather than a narrative about dancing or musical performance.
+*   *The Last Days of Disco* is set in the 80s and involves dancers and club life, but the release date (1998) places it outside the ""80s"" timeframe requested by the user.
+*   The remaining movies are from different decades (60s, 70s, or 90s) or do not center on music/dance as a primary genre element in the same way *Flashdance* does.",
+99,film om en detektiv der løsser et mord i london,10,24.1,0.1,0.2,0.13333333333333333,detektiv thriller mord london,"Based on the provided database results, the following movies fit the criteria of being a **detective thriller about a murder investigation in London**:
+
+*   **Frenzy**
+    *   **Why it fits:** The plot description explicitly mentions ""The London police have a suspect"" and lists genres including ""Crime"" and ""Thriller"". The keywords confirm the setting (""london england"") and themes involving a serial murderer and police suspense. While the protagonist is not a dedicated detective solving the case themselves (it's more about proving an innocent man), it fits the general theme of a London murder investigation handled by police.
+*   **The Lodger: A Story of the London Fog**
+    *   **Why it fits:** The plot describes a ""London landlady"" suspecting her lodger may be the killer (""The Avenger"") killing women. It lists ""Crime, Drama, Thriller"" genres and includes keywords such as ""police,"" ""fugitive,"" and ""serial killer."" Like *Frenzy*, it centers on a murder mystery within London, though the focus here is more on suspicion rather than an active detective hunt by a police force.
+
+**Note:** While several other movies in the list feature detectives (e.g., *Se7en*, *Basic Instinct*) or are set in London (*Following*), they do not fit all specific criteria:
+*   *Se7en*, *Basic Instinct*, and *The",løsser
+100,en film hvor hovedpersonen bliver forfulgt af politiet uden at have gjort noget,10,23.7,0.0,0.0,0.0,film policie forfulgt,"Based on the user's query for a film where the main character is pursued by the police without having committed any crime, none of the movies listed in the database results fit this specific description.
+
+Here is a breakdown:
+*   **Cop.** features an officer who disobeys orders to catch a killer, but the protagonist does not face prosecution from the police themselves.
+*   **Beverly Hills Cop II** involves a cop investigating crimes, often against him or others, but he is part of the law enforcement team solving them, not being hunted by them.
+*   **Basic Instinct** involves an investigation into murder, with the detective pursuing suspects, rather than being pursued by the police.
+*   **Police Academy 2: Their First Assignment** features new officers dealing with criminals; they are not the target of police pursuit themselves.
+*   **National Lampoon's Loaded Weapon 1** depicts a detective who is murdered because she has stolen microfilm (implying theft or espionage), meaning she *has* done something against the law, and the plot follows her team trying to stop criminals.
+*   **Police Academy 6: City Under Siege** focuses on police men fighting criminals; there is no story of them being hunted by their own officers.
+*   **Maximum Risk** features a policeman forced to fight for his life against criminals from Russia, but he remains in the position of law enforcement trying to solve the problem.
+*",
