@@ -4,7 +4,7 @@ import requests
 
 from ollama import chat, pull, list
 
-MODEL = "qwen3.5:4b"
+MODEL = "qwen3.5:4b-mlx"
 # kasper has installed 0.8 and the 2b versions
 # pkill -f ollama TO stop ollama
 

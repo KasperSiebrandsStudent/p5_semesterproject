@@ -64,3 +64,59 @@ def evaluate_query_result(result, relevant_titles):
     result["metrics"] = metrics
     print(f"Precision: {metrics['precision']:.2f}  Recall: {metrics['recall']:.2f}  F1: {metrics['f1']:.2f}")
     return result
+
+
+# ---------------------------------------------------------------------------
+# Id-baserede metrics.
+#
+# Titel-matchningen ovenfor tæller et chunk som relevant, hvis facit-titlen indgår
+# som delstreng i teksten. Det giver massevis af falske positiver: titlen "Ed"
+# matcher 75% af alle chunks, "Ran" matcher 20%. Funktionerne herunder matcher i
+# stedet på filmens TMDB-id, som ligger i chunk-metadata (se build_rag.py).
+#
+# Alt regnes på UNIKKE film, ikke på chunks: en film der er delt i tre chunks
+# tæller én gang, og to ens resultatsæt scorer ikke forskelligt bare fordi den ene
+# films overview var længere.
+# ---------------------------------------------------------------------------
+
+
+def get_relevant_found_ids(retrieved_ids, relevant_id_sets):
+    """Returnerer de facit-film (som id-mængder), der rent faktisk blev hentet."""
+    unique_ids = set(retrieved_ids)
+
+    found = []
+    for id_set in relevant_id_sets:
+        if unique_ids & id_set:
+            found.append(id_set)
+
+    return found
+
+
+def precision_ids(retrieved_ids, relevant_id_sets):
+    unique_ids = set(retrieved_ids)
+    if not unique_ids:
+        return 0.0
+    found = get_relevant_found_ids(retrieved_ids, relevant_id_sets)
+    return len(found) / len(unique_ids)
+
+
+def recall_ids(retrieved_ids, relevant_id_sets):
+    if not relevant_id_sets:
+        return 0.0
+    found = get_relevant_found_ids(retrieved_ids, relevant_id_sets)
+    return len(found) / len(relevant_id_sets)
+
+
+def evaluate_retrieval_ids(retrieved_ids, relevant_id_sets):
+    p = precision_ids(retrieved_ids, relevant_id_sets)
+    r = recall_ids(retrieved_ids, relevant_id_sets)
+    f1 = f1_score(p, r)
+    return {"precision": p, "recall": r, "f1": f1}
+
+
+def evaluate_query_result_ids(result, relevant_id_sets):
+    """Som evaluate_query_result, men matcher på result["movie_ids"] i stedet for titler."""
+    metrics = evaluate_retrieval_ids(result["movie_ids"], relevant_id_sets)
+    result["metrics"] = metrics
+    print(f"Precision: {metrics['precision']:.2f}  Recall: {metrics['recall']:.2f}  F1: {metrics['f1']:.2f}")
+    return result
