@@ -22,17 +22,32 @@ from build_db import DB_PATH
 from metrics import evaluate_query_result
 
 
-def build_database():
+def build_database(skip_rebuild=False):
     """
     Download/merge the dataset and build the vector database.
     Shared setup used by both the interactive pipeline and run_from_txt.py.
+
+    skip_rebuild is a placeholder for now - it doesn't do anything yet.
+    Wiring it up to actually skip re-embedding requires knowing how
+    construct_rag/load_model talk to Chroma (persistent client + collection
+    name), which lives in build_rag.py. Once that's shared this can check
+    if the collection is already populated and skip straight past the
+    embedding step.
     """
+    t0 = time.time()
     metadata_df, credits_df, keywords_df, links_df, ratings_df = download_dataset()
     df = merge_datasets(metadata_df, credits_df, keywords_df, links_df, ratings_df)
     print(df.head())
+    print(f"[TIMING] dataset download/merge: {time.time() - t0:.2f}s")
 
+    t1 = time.time()
     model = load_model()
+    print(f"[TIMING] embedding model load: {time.time() - t1:.2f}s")
+
+    t2 = time.time()
     vector_db = construct_rag(model, df)
+    print(f"[TIMING] vector db construct (incl. embedding all rows): {time.time() - t2:.2f}s")
+
     return model, vector_db
 
 
@@ -237,6 +252,9 @@ def experiment_4(model, vector_db):
         print(f"\n[STEPS] {len(result['trace'])}")
         for line in result["trace"]:
             print(" -", line)
+
+        print("\n[ANSWER]")
+        print(llm_response)
         print(f"Query time: {query_time:.2f} seconds")
 
     con.close()

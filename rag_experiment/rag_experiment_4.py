@@ -276,7 +276,7 @@ def run_agent(user_query, model, vector_db, con):
             model=MODEL,
             messages=messages,
             tools=TOOLS,
-            options={"num_predict": MAX_TOKENS, "num_ctx": NUM_CTX},
+            options={"num_predict": MAX_TOKENS, "num_ctx": NUM_CTX, "temperature": 0},
         )
 
         message = response["message"]
@@ -305,7 +305,7 @@ def run_agent(user_query, model, vector_db, con):
     response = chat(
         model=MODEL,
         messages=messages,
-        options={"num_predict": MAX_TOKENS, "num_ctx": NUM_CTX},
+        options={"num_predict": MAX_TOKENS, "num_ctx": NUM_CTX, "temperature": 0},
     )
 
     return response["message"].content, state
