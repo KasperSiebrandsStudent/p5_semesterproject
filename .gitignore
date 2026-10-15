@@ -2,6 +2,9 @@
 
 rag_experiment/dataset/
 
+bm25/dataset/
+bm25/movies_dvb-i.xml
+
 
 __pycache__/
 rag_experiment/chroma_db/
