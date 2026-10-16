@@ -12,7 +12,8 @@ desktopapp med samme projektmappe.
 ## Mapper
 
 - `rag_experiment/`: oprindelige RAG-eksperimenter og en lokal kopi af Kaggle-data.
-- `bm25/`: oprindelig BM25-pipeline; uændret af arbejdet med syntetiske data.
+- `bm25/`: oprindelig BM25-pipeline, nu med indgående ændringer til PSM-kilder,
+  tracing og søgeorkestrering. Den separate syntetiske pipeline er bevaret.
 - `bm25_med_syntetisk_data/`: separat kopi af scripts, med egne originale
   CSV-filer i `dataset/`, append-filer i `syntetisk_data/` og eget XML-katalog.
 
@@ -78,3 +79,12 @@ Brugeren skal derfor vælge samme lokale mappe i desktopappen.
 Lav et større, separat testsæt med nye temaer og kombinationer af filtre,
 hvis næste opgave er evaluering. Der er ikke oprettet en webapp eller
 publiceret et online miljø; ønsket blev præciseret til desktopsamarbejde.
+
+## Git-integration
+
+En igangværende merge af tre indgående commits fra `origin/bm25` havde én
+konflikt i `.gitignore`. Konflikten er løst ved at beholde begge siders regler:
+den syntetiske pipelines datasæt/XML og den oprindelige pipelines traces og
+PSM-kataloger er alle ignoreret. De indgående ændringer omfatter også
+`advanced_rag/` og `requirements.txt`. Den eksisterende lokale commit med
+syntetiske data bevares; historikken omskrives ikke.

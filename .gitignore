@@ -6,6 +6,9 @@ bm25/dataset/
 bm25/movies_dvb-i.xml
 bm25_med_syntetisk_data/dataset/
 bm25_med_syntetisk_data/movies_dvb-i.xml
+bm25/traces
+bm25/psm1.xml
+bm25/psm2.xml
 
 
 __pycache__/
