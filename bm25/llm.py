@@ -4,7 +4,7 @@ import requests
 
 from ollama import chat, pull, list
 
-MODEL = "qwen3.5:2b"
+MODEL = "ministral-3:3b"
 # kasper has installed 0.8 and the 2b versions
 # pkill -f ollama TO stop ollama
 
@@ -122,5 +122,5 @@ if __name__ == "__main__":
         if user_input.lower() in ["exit", "quit"]:
             break
 
-        print("Qwen: ", end="", flush=True)
+        print("Mistral: ", end="", flush=True)
         ask_llm(system_prompt="You are a helpful assistant.", user_input=user_input)

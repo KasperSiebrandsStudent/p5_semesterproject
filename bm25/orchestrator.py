@@ -1,9 +1,13 @@
-"""Connect DVB-I XML, BM25 retrieval, and the Ollama LLM."""
-
 from pathlib import Path
 
 from bm25 import create_index
 from llm import ask_llm, start_llm
+from query_builder import build_system_prompt, load_template, parse_filled_query, run_query
+
+RECOMMEND_PROMPT = (
+    "You recommend movies using only the provided database results. "
+    "If there are no results, say so clearly."
+)
 
 
 def format_results(results):
@@ -21,8 +25,9 @@ def format_results(results):
 
 
 def main():
-    catalogue = Path(__file__).parent / "movies_dvb-i.xml"
-    index = create_index(catalogue)
+    index = create_index(Path(__file__).parent / "movies_dvb-i.xml")
+    template = load_template()
+    system_prompt = build_system_prompt(template)
     start_llm()
 
     print("Movie search ready. Type 'exit' to quit.")
@@ -33,23 +38,18 @@ def main():
         if not query:
             continue
 
-        rewrite = ask_llm(
-            system_prompt=(
-                "Turn the user's request into 5-10 search keywords for a movie catalogue. "
-                "Include synonyms and related genres. Output only the keywords, space-separated."
-            ),
-            user_input=query,
-        )
+        filled_xml = ask_llm(system_prompt=system_prompt, user_input=query)
+        filled = parse_filled_query(filled_xml, template)
 
-        results = index.search(rewrite, limit=5)
-        database_results = format_results(results)
+        if not filled:
+            print("[Could not parse template, searching raw query]")
+            filled = [(template["keywords"], query)]
+
+        results = run_query(index, filled, limit=5)
         ask_llm(
-            system_prompt=(
-                "You recommend movies using only the provided database results. "
-                "If there are no results, say so clearly."
-            ),
+            system_prompt=RECOMMEND_PROMPT,
             user_input=query,
-            db_output=database_results,
+            db_output=format_results(results),
         )
 
 
