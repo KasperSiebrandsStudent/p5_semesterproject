@@ -4,6 +4,9 @@ rag_experiment/dataset/
 
 bm25/dataset/
 bm25/movies_dvb-i.xml
+bm25/traces
+bm25/psm1.xml
+bm25/psm2.xml
 
 
 __pycache__/
@@ -18,3 +21,6 @@ rag_experiment/resultater_eksperiment_3.csv
 rag_experiment/movies.db
 
 Modelfile
+
+
+
