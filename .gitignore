@@ -4,6 +4,8 @@ rag_experiment/dataset/
 
 bm25/dataset/
 bm25/movies_dvb-i.xml
+bm25_med_syntetisk_data/dataset/
+bm25_med_syntetisk_data/movies_dvb-i.xml
 
 
 __pycache__/

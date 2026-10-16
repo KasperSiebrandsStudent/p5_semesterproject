@@ -1,0 +1,80 @@
+# Fælles projektstatus
+
+Senest opdateret: 16. oktober 2026.
+
+## Projekt og mål
+
+Semesterprojekt om filmsøgning og anbefalinger. Den aktuelle udvikling vedrører
+en separat BM25-pipeline med 1.000 syntetiske DAKI-film oven i det eksisterende
+filmkatalog. Brugeren ønsker at arbejde videre fra både VS Code og ChatGPTs
+desktopapp med samme projektmappe.
+
+## Mapper
+
+- `rag_experiment/`: oprindelige RAG-eksperimenter og en lokal kopi af Kaggle-data.
+- `bm25/`: oprindelig BM25-pipeline; uændret af arbejdet med syntetiske data.
+- `bm25_med_syntetisk_data/`: separat kopi af scripts, med egne originale
+  CSV-filer i `dataset/`, append-filer i `syntetisk_data/` og eget XML-katalog.
+
+## Aktuel pipeline
+
+`import_data.py` indlæser egne originaldata og syntetiske append-filer.
+`links_small_append.csv` kombineres med den indlæste `links.csv`.
+Der kontrolleres for ID-kollisioner og matchende syntetiske relationer.
+Originalfilerne ændres ikke; tilføjelsen sker i hukommelsen.
+
+`transform_to_dvbi.py` fletter data, fjerner dubletter på film-ID og skriver
+`movies_dvb-i.xml`. `orchestrator.py` indlæser kataloget og kører
+LLM → XML-søgefelter → BM25 og filtre → LLM-anbefalinger.
+
+Kataloget indeholder 46.430 søgbare film, heraf 1.000 syntetiske.
+Tre originale film-ID'er mangler titel og springes over ved XML-konvertering.
+Syntetiske film har hverken ratings eller instruktørkrediteringer.
+
+## Kørsel fra projektets rod
+
+```sh
+# Genbyg kataloget efter dataændringer.
+conda run --no-capture-output -n p5 python bm25_med_syntetisk_data/transform_to_dvbi.py
+
+# Start interaktiv søgning med den model, der blev testet lokalt.
+OLLAMA_MODEL=qwen3.5:4b conda run --no-capture-output -n p5 python bm25_med_syntetisk_data/orchestrator.py
+
+# Gentag LLM-evalueringen.
+OLLAMA_MODEL=qwen3.5:4b OLLAMA_NUM_PREDICT=1500 conda run --no-capture-output -n p5 python bm25_med_syntetisk_data/evaluate.py
+```
+
+Standardmodellen er fortsat `ministral-3:3b`, men den var ikke installeret ved
+testen. `qwen3.5:4b` var installeret og blev brugt i stedet via miljøvariablen.
+
+## Verifikation
+
+Fem foruddefinerede cases er kørt både med manuelle søgefelter og gennem hele
+LLM-pipelinen. Den afsluttende kørsel bestod 5/5 for søgning, gyldige XML-tags
+og bevarelse af krævede filtre. Interaktiv opstart og `exit` er også testet.
+
+Observerede problemer med XML-tags, engelske søgeord og ændrede personnavne
+er håndteret i den separate pipeline. Parseren kan rette små navneændringer
+tilbage til næsten identiske fraser i brugerens spørgsmål.
+
+Se `bm25_med_syntetisk_data/PLAN_OG_RESULTATER.md` for resultater og begrænsninger.
+Fem cases brugt under fejlretning er en funktionskontrol, ikke en uafhængig
+evaluering af generel kvalitet. Genererede svar kan stadig have små fejl.
+
+## Samarbejde mellem desktop og VS Code
+
+Åbn samme lokale projektmappe i begge programmer, og brug Codex i desktopappen
+for synkronisering med Codex-udvidelsen. Slå IDE context til efter behov.
+Adgang til delte filer og adgang til en bestemt chats historik er forskellige
+ting. Denne fil giver et fælles udgangspunkt til nye chats; den synkroniserer
+ikke beskeder eller styrer andre aktive chats.
+
+Desktopopsætningen er endnu ikke verificeret. Forsøg på at tilgå appens
+brugerflade via computerstyring fejlede, før appen kunne inspiceres.
+Brugeren skal derfor vælge samme lokale mappe i desktopappen.
+
+## Muligt næste faglige arbejde
+
+Lav et større, separat testsæt med nye temaer og kombinationer af filtre,
+hvis næste opgave er evaluering. Der er ikke oprettet en webapp eller
+publiceret et online miljø; ønsket blev præciseret til desktopsamarbejde.

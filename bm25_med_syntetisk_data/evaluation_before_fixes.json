@@ -1,0 +1,449 @@
+{
+  "mode": "end_to_end",
+  "model": "qwen3.5:4b",
+  "num_predict": "1500",
+  "catalogue_movies": 46430,
+  "baseline_movies": 45430,
+  "baseline_note": "Same BM25 code and same filled query; synthetic IDs removed before rebuilding baseline index.",
+  "answer_review": "Answers are saved for manual review; retrieval pass does not validate generated answer quality.",
+  "cases": [
+    {
+      "id": "peter_sauce",
+      "query": "Find a movie starring Peter Gravgaard about a sauce-making robot that reviews his cooking.",
+      "expected_ids": [
+        "900000001",
+        "900000002",
+        "900000003",
+        "900000004",
+        "900000005",
+        "900000006",
+        "900000007",
+        "900000008",
+        "900000009",
+        "900000010"
+      ],
+      "filled_xml": "<movieQuery>\n  <actors>Peter Gravgaard</actors>\n  <keywords>sauce making robot review cooking</keywords>\n</movieQuery>",
+      "parsed_xml": true,
+      "used_fields": [
+        [
+          "keywords",
+          "sauce making robot review cooking"
+        ]
+      ],
+      "with_synthetic": {
+        "returned_ids": [
+          "900000010",
+          "900000008",
+          "900000007",
+          "900000005",
+          "900000002"
+        ],
+        "relevant_hits": 5,
+        "precision_at_5": 1.0,
+        "passed": true
+      },
+      "without_synthetic": {
+        "returned_ids": [
+          "240268",
+          "10640",
+          "32058",
+          "81460",
+          "9928"
+        ],
+        "relevant_hits": 0,
+        "precision_at_5": 0.0,
+        "passed": false
+      },
+      "retrieved_movies": [
+        {
+          "score": 27.639719825363574,
+          "id": "900000010",
+          "title": "The Sauce That Reviewed Its Chef: The Silent Demonstration",
+          "description": "Peter trains a sauce-making robot for an AAU demonstration, but the sauce begins grading his cooking aloud. His dog Lasse receives the only perfect review, despite contributing nothing except an enthusiastic sneeze. The machine has confused applause with nutritional value, and every compliment makes the gravy expand. Peter and Kasper must demonstrate the situation in a library room where speaking is forbidden. Gestures, drawings and badly timed sound effects replace their carefully prepared narration. Every misunderstanding has to be corrected visibly, forcing them to distinguish what the audience can see from what they merely assume. Kasper treats the investigation as a small expedition and produces a surprisingly useful item from his outdoor bag. Their final wordless demonstration succeeds so clearly that the accompanying explanation becomes a single drawing. The story follows Peter and fellow DAKI student Kasper from Aalborg University (AAU).",
+          "releaseDate": "2005-02-02",
+          "rating": "",
+          "director": "",
+          "genres": "Science Fiction Comedy",
+          "keywords": "synthetic fiction DAKI Aalborg University student life sentient food cooking feedback silent comedy peter kasper",
+          "cast": "Peter Gravgaard Kasper Siebrands Lasse (Peter's dog)"
+        },
+        {
+          "score": 27.4797484381717,
+          "id": "900000008",
+          "title": "The Sauce That Reviewed Its Chef: The Parallel Rehearsal",
+          "description": "Peter trains a sauce-making robot for an AAU demonstration, but the sauce begins grading his cooking aloud. His dog Lasse receives the only perfect review, despite contributing nothing except an enthusiastic sneeze. The machine has confused applause with nutritional value, and every compliment makes the gravy expand. Peter and Jonas reproduce the incident inside a DAKI simulation. Their virtual doubles insist on continuing the rehearsal after the real pair want to stop. Comparing the two versions reveals an assumption that seemed harmless on screen but makes the physical experiment behave very differently. Jonas sketches a handball-style plan, assigning everyone a position and a reason to stop running in circles. The doubles settle for a recorded encore while the real students revise the assumption and document what the simulation missed. The story follows Peter and fellow DAKI student Jonas from Aalborg University (AAU).",
+          "releaseDate": "2026-05-29",
+          "rating": "",
+          "director": "",
+          "genres": "Science Fiction Comedy",
+          "keywords": "synthetic fiction DAKI Aalborg University student life sentient food cooking feedback simulation peter jonas",
+          "cast": "Peter Gravgaard Jonas Holm Ingvorsen Lasse (Peter's dog)"
+        },
+        {
+          "score": 27.24335343149484,
+          "id": "900000007",
+          "title": "The Sauce That Reviewed Its Chef: The Manual Nobody Read",
+          "description": "Peter trains a sauce-making robot for an AAU demonstration, but the sauce begins grading his cooking aloud. His dog Lasse receives the only perfect review, despite contributing nothing except an enthusiastic sneeze. The machine has confused applause with nutritional value, and every compliment makes the gravy expand. Kasper finds three contradictory instruction manuals while helping Peter. One describes an early prototype, one is a translation of a joke and one consists mostly of warnings about the other two. The pair test one claim at a time, refusing to let a confident heading count as proof. Kasper treats the investigation as a small expedition and produces a surprisingly useful item from his outdoor bag. A small handwritten correction reveals the useful instruction, and the rejected manuals become props in the final presentation. The story follows Peter and fellow DAKI student Kasper from Aalborg University (AAU).",
+          "releaseDate": "2011-05-07",
+          "rating": "",
+          "director": "",
+          "genres": "Science Fiction Comedy Mystery",
+          "keywords": "synthetic fiction DAKI Aalborg University student life sentient food cooking feedback instruction manual peter kasper",
+          "cast": "Peter Gravgaard Kasper Siebrands Lasse (Peter's dog)"
+        },
+        {
+          "score": 27.165487574524047,
+          "id": "900000005",
+          "title": "The Sauce That Reviewed Its Chef: The Sleepover Committee",
+          "description": "Peter trains a sauce-making robot for an AAU demonstration, but the sauce begins grading his cooking aloud. His dog Lasse receives the only perfect review, despite contributing nothing except an enthusiastic sneeze. The machine has confused applause with nutritional value, and every compliment makes the gravy expand. Peter asks Jonas to stay overnight and observe what changes when nobody is supposedly watching. Staying awake leads to a committee, a snack rota and an increasingly absurd system of passwords. The pair realise their observation routine is causing some of the behaviour they were trying to explain. Jonas sketches a handball-style plan, assigning everyone a position and a reason to stop running in circles. They repeat the experiment without the elaborate routine and discover that a quiet conversation is more useful than another alarm. The story follows Peter and fellow DAKI student Jonas from Aalborg University (AAU).",
+          "releaseDate": "2024-07-01",
+          "rating": "",
+          "director": "",
+          "genres": "Science Fiction Comedy Family",
+          "keywords": "synthetic fiction DAKI Aalborg University student life sentient food cooking feedback sleepover peter jonas",
+          "cast": "Peter Gravgaard Jonas Holm Ingvorsen Lasse (Peter's dog)"
+        },
+        {
+          "score": 27.08808086245139,
+          "id": "900000002",
+          "title": "The Sauce That Reviewed Its Chef: The Budget of One Krone",
+          "description": "Peter trains a sauce-making robot for an AAU demonstration, but the sauce begins grading his cooking aloud. His dog Lasse receives the only perfect review, despite contributing nothing except an enthusiastic sneeze. The machine has confused applause with nutritional value, and every compliment makes the gravy expand. With only one krone left in the demonstration budget, Peter recruits Jonas to barter for everything they need. Each exchange brings a new favour to repay, and the cheapest repair becomes the most complicated. They must decide which promises are actually necessary and which were invented by an overhelpful planning assistant. Jonas sketches a handball-style plan, assigning everyone a position and a reason to stop running in circles. A borrowed pencil and an honest explanation finally accomplish what the impressive shopping list could not. The story follows Peter and fellow DAKI student Jonas from Aalborg University (AAU).",
+          "releaseDate": "2009-01-04",
+          "rating": "",
+          "director": "",
+          "genres": "Science Fiction Comedy",
+          "keywords": "synthetic fiction DAKI Aalborg University student life sentient food cooking feedback student budget peter jonas",
+          "cast": "Peter Gravgaard Jonas Holm Ingvorsen Lasse (Peter's dog)"
+        }
+      ],
+      "answer": "Based on the database results provided, here is the movie recommendation:\n\n**The Sauce That Reviewed Its Chef: The Silent Demonstration** (2005)\n\nThis film fits your criteria perfectly. It stars **Peter Gravgaard** (as Peter) and features a plot about a **sauce-making robot** that begins **reviewing his cooking aloud**. In this specific story, the machine confuses applause with nutritional value, causing the gravy to expand with every compliment, while Peter's dog Lasse accidentally receives the only perfect review.",
+      "seconds": 17.46
+    },
+    {
+      "id": "jonas_handball",
+      "query": "Find a movie starring Jonas Holm Ingvorsen about handball.",
+      "expected_ids": [
+        "900000501",
+        "900000502",
+        "900000503",
+        "900000504",
+        "900000505",
+        "900000506",
+        "900000507",
+        "900000508",
+        "900000509",
+        "900000510",
+        "900000511",
+        "900000512",
+        "900000513",
+        "900000514",
+        "900000515",
+        "900000516",
+        "900000517",
+        "900000518",
+        "900000519",
+        "900000520",
+        "900000541",
+        "900000542",
+        "900000543",
+        "900000544",
+        "900000545",
+        "900000546",
+        "900000547",
+        "900000548",
+        "900000549",
+        "900000550",
+        "900000591",
+        "900000592",
+        "900000593",
+        "900000594",
+        "900000595",
+        "900000596",
+        "900000597",
+        "900000598",
+        "900000599",
+        "900000600",
+        "900000611",
+        "900000612",
+        "900000613",
+        "900000614",
+        "900000615",
+        "900000616",
+        "900000617",
+        "900000618",
+        "900000619",
+        "900000620",
+        "900000641",
+        "900000642",
+        "900000643",
+        "900000644",
+        "900000645",
+        "900000646",
+        "900000647",
+        "900000648",
+        "900000649",
+        "900000650",
+        "900000661",
+        "900000662",
+        "900000663",
+        "900000664",
+        "900000665",
+        "900000666",
+        "900000667",
+        "900000668",
+        "900000669",
+        "900000670",
+        "900000711",
+        "900000712",
+        "900000713",
+        "900000714",
+        "900000715",
+        "900000716",
+        "900000717",
+        "900000718",
+        "900000719",
+        "900000720",
+        "900000731",
+        "900000732",
+        "900000733",
+        "900000734",
+        "900000735",
+        "900000736",
+        "900000737",
+        "900000738",
+        "900000739",
+        "900000740"
+      ],
+      "filled_xml": "<movieQuery>\n  <keywords>handball sport</keywords>\n  <actor>Jonas Holm Ingvorsen</actor>\n</movieQuery>",
+      "parsed_xml": true,
+      "used_fields": [
+        [
+          "keywords",
+          "handball sport"
+        ],
+        [
+          "actor",
+          "Jonas Holm Ingvorsen"
+        ]
+      ],
+      "with_synthetic": {
+        "returned_ids": [
+          "900000560",
+          "900000557",
+          "900000558",
+          "900000510",
+          "900000508"
+        ],
+        "relevant_hits": 2,
+        "precision_at_5": 0.4,
+        "passed": true
+      },
+      "without_synthetic": {
+        "returned_ids": [],
+        "relevant_hits": 0,
+        "precision_at_5": 0.0,
+        "passed": false
+      },
+      "retrieved_movies": [
+        {
+          "score": 6.191631743468177,
+          "id": "900000560",
+          "title": "The Elevator Promotion Battle: The Silent Demonstration",
+          "description": "The elevator in Jonas's building introduces a league system and allows only winning teams to reach the upper floors. Carrying groceries becomes a competitive sport with live standings. Jonas applies handball tactics to secure promotion while his neighbours argue about the away-goals rule. Jonas and Kasper must demonstrate the situation in a library room where speaking is forbidden. Gestures, drawings and badly timed sound effects replace their carefully prepared narration. Every misunderstanding has to be corrected visibly, forcing them to distinguish what the audience can see from what they merely assume. Kasper treats the investigation as a small expedition and produces a surprisingly useful item from his outdoor bag. Their final wordless demonstration succeeds so clearly that the accompanying explanation becomes a single drawing. The story follows Jonas and fellow DAKI student Kasper from Aalborg University (AAU).",
+          "releaseDate": "2023-02-02",
+          "rating": "",
+          "director": "",
+          "genres": "Fantasy Comedy",
+          "keywords": "synthetic fiction DAKI Aalborg University student life elevator league Hasseris silent comedy jonas kasper",
+          "cast": "Jonas Holm Ingvorsen Kasper Siebrands"
+        },
+        {
+          "score": 6.079839307271445,
+          "id": "900000557",
+          "title": "The Elevator Promotion Battle: The Manual Nobody Read",
+          "description": "The elevator in Jonas's building introduces a league system and allows only winning teams to reach the upper floors. Carrying groceries becomes a competitive sport with live standings. Jonas applies handball tactics to secure promotion while his neighbours argue about the away-goals rule. Kasper finds three contradictory instruction manuals while helping Jonas. One describes an early prototype, one is a translation of a joke and one consists mostly of warnings about the other two. The pair test one claim at a time, refusing to let a confident heading count as proof. Kasper treats the investigation as a small expedition and produces a surprisingly useful item from his outdoor bag. A small handwritten correction reveals the useful instruction, and the rejected manuals become props in the final presentation. The story follows Jonas and fellow DAKI student Kasper from Aalborg University (AAU).",
+          "releaseDate": "2008-07-05",
+          "rating": "",
+          "director": "",
+          "genres": "Fantasy Comedy Mystery",
+          "keywords": "synthetic fiction DAKI Aalborg University student life elevator league Hasseris instruction manual jonas kasper",
+          "cast": "Jonas Holm Ingvorsen Kasper Siebrands"
+        },
+        {
+          "score": 6.079839307271445,
+          "id": "900000558",
+          "title": "The Elevator Promotion Battle: The Parallel Rehearsal",
+          "description": "The elevator in Jonas's building introduces a league system and allows only winning teams to reach the upper floors. Carrying groceries becomes a competitive sport with live standings. Jonas applies handball tactics to secure promotion while his neighbours argue about the away-goals rule. Jonas and Katrine reproduce the incident inside a DAKI simulation. Their virtual doubles insist on continuing the rehearsal after the real pair want to stop. Comparing the two versions reveals an assumption that seemed harmless on screen but makes the physical experiment behave very differently. Katrine checks the labels and insists that a convincing name is not evidence that something belongs in a category. The doubles settle for a recorded encore while the real students revise the assumption and document what the simulation missed. The story follows Jonas and fellow DAKI student Katrine from Aalborg University (AAU).",
+          "releaseDate": "2013-04-17",
+          "rating": "",
+          "director": "",
+          "genres": "Fantasy Comedy Science Fiction",
+          "keywords": "synthetic fiction DAKI Aalborg University student life elevator league Hasseris simulation jonas katrine",
+          "cast": "Jonas Holm Ingvorsen Katrine Mie Thomsen"
+        },
+        {
+          "score": 6.076421166415966,
+          "id": "900000510",
+          "title": "The Flat-Pack Handball Arena: The Silent Demonstration",
+          "description": "Jonas uses his IKEA experience to assemble a portable handball arena in his Hasseris apartment. The instructions produce an extra goal every time he tightens the final screw. His training session becomes a tactical nightmare in which scoring is easy but choosing the correct goal is impossible. Jonas and Katrine must demonstrate the situation in a library room where speaking is forbidden. Gestures, drawings and badly timed sound effects replace their carefully prepared narration. Every misunderstanding has to be corrected visibly, forcing them to distinguish what the audience can see from what they merely assume. Katrine checks the labels and insists that a convincing name is not evidence that something belongs in a category. Their final wordless demonstration succeeds so clearly that the accompanying explanation becomes a single drawing. The story follows Jonas and fellow DAKI student Katrine from Aalborg University (AAU).",
+          "releaseDate": "2009-03-20",
+          "rating": "",
+          "director": "",
+          "genres": "Comedy",
+          "keywords": "synthetic fiction DAKI Aalborg University student life handball IKEA flat pack silent comedy jonas katrine",
+          "cast": "Jonas Holm Ingvorsen Katrine Mie Thomsen"
+        },
+        {
+          "score": 6.062307810201206,
+          "id": "900000508",
+          "title": "The Flat-Pack Handball Arena: The Parallel Rehearsal",
+          "description": "Jonas uses his IKEA experience to assemble a portable handball arena in his Hasseris apartment. The instructions produce an extra goal every time he tightens the final screw. His training session becomes a tactical nightmare in which scoring is easy but choosing the correct goal is impossible. Jonas and Peter reproduce the incident inside a DAKI simulation. Their virtual doubles insist on continuing the rehearsal after the real pair want to stop. Comparing the two versions reveals an assumption that seemed harmless on screen but makes the physical experiment behave very differently. Peter offers to keep the improvised team fed, then insists that testing deserves the same care as tasting. The doubles settle for a recorded encore while the real students revise the assumption and document what the simulation missed. The story follows Jonas and fellow DAKI student Peter from Aalborg University (AAU).",
+          "releaseDate": "2021-04-19",
+          "rating": "",
+          "director": "",
+          "genres": "Comedy Science Fiction",
+          "keywords": "synthetic fiction DAKI Aalborg University student life handball IKEA flat pack simulation jonas peter",
+          "cast": "Jonas Holm Ingvorsen Peter Gravgaard"
+        }
+      ],
+      "answer": "Based on the database results provided, here is a movie recommendation starring Jonas Holm Ingvorsen about handball:\n\n**The Flat-Pack Handball Arena: The Silent Demonstration** (2009-03-20)\n*   **Plot:** Jonas uses his IKEA experience to assemble a portable handball arena in his Hasseris apartment. His training session becomes a tactical nightmare where scoring is easy but choosing the correct goal is impossible. He must demonstrate this situation in a library room where speaking is forbidden, relying on gestures and drawings instead.\n*   **Relevance:** This film directly addresses your request as it features Jonas Holm Ingvorsen (as \"Jonas\") and centers entirely around a handball arena and tactics.",
+      "seconds": 12.29
+    },
+    {
+      "id": "kasper_danish",
+      "query": "Find en komedie med Kasper Siebrands om et kompas, der viser vej til kaffe i stedet for nord.",
+      "expected_ids": [
+        "900000261",
+        "900000262",
+        "900000263",
+        "900000264",
+        "900000265",
+        "900000266",
+        "900000267",
+        "900000268",
+        "900000269",
+        "900000270"
+      ],
+      "filled_xml": "<movieQuery>\n  <keywords>kompas kaffe retning vejfinding humor</keywords>\n  <actor>Kasper Siebrandt</actor>\n  <genre>Comedy</genre>\n</movieQuery>",
+      "parsed_xml": true,
+      "used_fields": [
+        [
+          "keywords",
+          "kompas kaffe retning vejfinding humor"
+        ],
+        [
+          "actor",
+          "Kasper Siebrandt"
+        ],
+        [
+          "genre",
+          "Comedy"
+        ]
+      ],
+      "with_synthetic": {
+        "returned_ids": [],
+        "relevant_hits": 0,
+        "precision_at_5": 0.0,
+        "passed": false
+      },
+      "without_synthetic": {
+        "returned_ids": [],
+        "relevant_hits": 0,
+        "precision_at_5": 0.0,
+        "passed": false
+      },
+      "retrieved_movies": [],
+      "answer": "Der blev ikke fundet nogen film, der matcher din beskrivelse af en komedie med Kasper Siebrands om et kompas, der viser vej til kaffe.",
+      "seconds": 5.28
+    },
+    {
+      "id": "original_titanic",
+      "query": "Find a movie starring Leonardo DiCaprio and Kate Winslet about the sinking of the Titanic.",
+      "expected_ids": [
+        "597"
+      ],
+      "filled_xml": "<movieQuery>\n  <keywords>Titanic sinking ship ocean disaster</keywords>\n  <actor>Leonardo DiCaprio</actor>\n  <actor>Kate Winslet</actor>\n</movieQuery>",
+      "parsed_xml": true,
+      "used_fields": [
+        [
+          "keywords",
+          "Titanic sinking ship ocean disaster"
+        ],
+        [
+          "actor",
+          "Leonardo DiCaprio"
+        ],
+        [
+          "actor",
+          "Kate Winslet"
+        ]
+      ],
+      "with_synthetic": {
+        "returned_ids": [
+          "597"
+        ],
+        "relevant_hits": 1,
+        "precision_at_5": 0.2,
+        "passed": true
+      },
+      "without_synthetic": {
+        "returned_ids": [
+          "597"
+        ],
+        "relevant_hits": 1,
+        "precision_at_5": 0.2,
+        "passed": true
+      },
+      "retrieved_movies": [
+        {
+          "score": 25.27966784782415,
+          "id": "597",
+          "title": "Titanic",
+          "description": "84 years later, a 101-year-old woman named Rose DeWitt Bukater tells the story to her granddaughter Lizzy Calvert, Brock Lovett, Lewis Bodine, Bobby Buell and Anatoly Mikailavich on the Keldysh about her life set in April 10th 1912, on a ship called Titanic when young Rose boards the departing ship with the upper-class passengers and her mother, Ruth DeWitt Bukater, and her fiancé, Caledon Hockley. Meanwhile, a drifter and artist named Jack Dawson and his best friend Fabrizio De Rossi win third-class tickets to the ship in a game. And she explains the whole story from departure until the death of Titanic on its first and last voyage April 15th, 1912 at 2:20 in the morning.",
+          "releaseDate": "1997-11-18",
+          "rating": "3.398033272240237",
+          "director": "James Cameron",
+          "genres": "Drama Romance Thriller",
+          "keywords": "shipwreck iceberg ship panic titanic ocean liner epic rich woman - poor man love disaster tragic love class differences imax star crossed lovers steerage salvage rich snob 3d 1910s",
+          "cast": "Kate Winslet Leonardo DiCaprio Frances Fisher Billy Zane Kathy Bates Gloria Stuart Bill Paxton Bernard Hill David Warner Victor Garber"
+        }
+      ],
+      "answer": "Based on the database results provided, here is the movie you are looking for:\n\n**Titanic (1997)**\n*   **Starring:** Leonardo DiCaprio and Kate Winslet.\n*   **Plot:** The film depicts the sinking of the Titanic on April 15th, 1912, narrated by a 101-year-old woman named Rose DeWitt Bukater who tells the story to her granddaughter. It follows young Rose's life aboard the ship with her mother and fiancé, as well as the journey of artist Jack Dawson and his friend Fabrizio De Rossi, covering the events from departure until the ship's final voyage ends in tragedy.",
+      "seconds": 10.12
+    },
+    {
+      "id": "missing_ratings",
+      "query": "Find a movie starring Peter Gravgaard with a minimum average rating of 4 out of 5.",
+      "expected_ids": [],
+      "filled_xml": "<movieQuery>\n  <actor>Peter Gravgaard</actor>\n  <minRating>4</minRating>\n</movieQuery>",
+      "parsed_xml": true,
+      "used_fields": [
+        [
+          "actor",
+          "Peter Gravgaard"
+        ],
+        [
+          "minRating",
+          "4"
+        ]
+      ],
+      "with_synthetic": {
+        "returned_ids": [],
+        "relevant_hits": 0,
+        "precision_at_5": null,
+        "passed": true
+      },
+      "without_synthetic": {
+        "returned_ids": [],
+        "relevant_hits": 0,
+        "precision_at_5": null,
+        "passed": true
+      },
+      "retrieved_movies": [],
+      "answer": "I cannot recommend any movies starring Peter Gravgaard because the database results indicate that no matching movies were found.",
+      "seconds": 3.84
+    }
+  ],
+  "retrieval_passed": 4,
+  "total_cases": 5
+}

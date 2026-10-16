@@ -1,0 +1,530 @@
+{
+  "mode": "retrieval_only",
+  "model": null,
+  "num_predict": null,
+  "catalogue_movies": 46430,
+  "baseline_movies": 45430,
+  "baseline_note": "Same BM25 code and same filled query; synthetic IDs removed before rebuilding baseline index.",
+  "answer_review": "Answers are saved for manual review; retrieval pass does not validate generated answer quality.",
+  "cases": [
+    {
+      "id": "peter_sauce",
+      "query": "Find a movie starring Peter Gravgaard about a sauce-making robot that reviews his cooking.",
+      "expected_ids": [
+        "900000001",
+        "900000002",
+        "900000003",
+        "900000004",
+        "900000005",
+        "900000006",
+        "900000007",
+        "900000008",
+        "900000009",
+        "900000010"
+      ],
+      "filled_xml": "",
+      "parsed_xml": null,
+      "schema_valid": true,
+      "required_filters_preserved": true,
+      "used_fields": [
+        [
+          "keywords",
+          "sauce robot cooking"
+        ],
+        [
+          "actor",
+          "Peter Gravgaard"
+        ]
+      ],
+      "with_synthetic": {
+        "returned_ids": [
+          "900000010",
+          "900000008",
+          "900000007",
+          "900000005",
+          "900000002"
+        ],
+        "relevant_hits": 5,
+        "precision_at_5": 1.0,
+        "passed": true
+      },
+      "without_synthetic": {
+        "returned_ids": [],
+        "relevant_hits": 0,
+        "precision_at_5": 0.0,
+        "passed": false
+      },
+      "retrieved_movies": [
+        {
+          "score": 20.050825971392616,
+          "id": "900000010",
+          "title": "The Sauce That Reviewed Its Chef: The Silent Demonstration",
+          "description": "Peter trains a sauce-making robot for an AAU demonstration, but the sauce begins grading his cooking aloud. His dog Lasse receives the only perfect review, despite contributing nothing except an enthusiastic sneeze. The machine has confused applause with nutritional value, and every compliment makes the gravy expand. Peter and Kasper must demonstrate the situation in a library room where speaking is forbidden. Gestures, drawings and badly timed sound effects replace their carefully prepared narration. Every misunderstanding has to be corrected visibly, forcing them to distinguish what the audience can see from what they merely assume. Kasper treats the investigation as a small expedition and produces a surprisingly useful item from his outdoor bag. Their final wordless demonstration succeeds so clearly that the accompanying explanation becomes a single drawing. The story follows Peter and fellow DAKI student Kasper from Aalborg University (AAU).",
+          "releaseDate": "2005-02-02",
+          "rating": "",
+          "director": "",
+          "genres": "Science Fiction Comedy",
+          "keywords": "synthetic fiction DAKI Aalborg University student life sentient food cooking feedback silent comedy peter kasper",
+          "cast": "Peter Gravgaard Kasper Siebrands Lasse (Peter's dog)"
+        },
+        {
+          "score": 19.94431155129544,
+          "id": "900000008",
+          "title": "The Sauce That Reviewed Its Chef: The Parallel Rehearsal",
+          "description": "Peter trains a sauce-making robot for an AAU demonstration, but the sauce begins grading his cooking aloud. His dog Lasse receives the only perfect review, despite contributing nothing except an enthusiastic sneeze. The machine has confused applause with nutritional value, and every compliment makes the gravy expand. Peter and Jonas reproduce the incident inside a DAKI simulation. Their virtual doubles insist on continuing the rehearsal after the real pair want to stop. Comparing the two versions reveals an assumption that seemed harmless on screen but makes the physical experiment behave very differently. Jonas sketches a handball-style plan, assigning everyone a position and a reason to stop running in circles. The doubles settle for a recorded encore while the real students revise the assumption and document what the simulation missed. The story follows Peter and fellow DAKI student Jonas from Aalborg University (AAU).",
+          "releaseDate": "2026-05-29",
+          "rating": "",
+          "director": "",
+          "genres": "Science Fiction Comedy",
+          "keywords": "synthetic fiction DAKI Aalborg University student life sentient food cooking feedback simulation peter jonas",
+          "cast": "Peter Gravgaard Jonas Holm Ingvorsen Lasse (Peter's dog)"
+        },
+        {
+          "score": 19.786704672705262,
+          "id": "900000007",
+          "title": "The Sauce That Reviewed Its Chef: The Manual Nobody Read",
+          "description": "Peter trains a sauce-making robot for an AAU demonstration, but the sauce begins grading his cooking aloud. His dog Lasse receives the only perfect review, despite contributing nothing except an enthusiastic sneeze. The machine has confused applause with nutritional value, and every compliment makes the gravy expand. Kasper finds three contradictory instruction manuals while helping Peter. One describes an early prototype, one is a translation of a joke and one consists mostly of warnings about the other two. The pair test one claim at a time, refusing to let a confident heading count as proof. Kasper treats the investigation as a small expedition and produces a surprisingly useful item from his outdoor bag. A small handwritten correction reveals the useful instruction, and the rejected manuals become props in the final presentation. The story follows Peter and fellow DAKI student Kasper from Aalborg University (AAU).",
+          "releaseDate": "2011-05-07",
+          "rating": "",
+          "director": "",
+          "genres": "Science Fiction Comedy Mystery",
+          "keywords": "synthetic fiction DAKI Aalborg University student life sentient food cooking feedback instruction manual peter kasper",
+          "cast": "Peter Gravgaard Kasper Siebrands Lasse (Peter's dog)"
+        },
+        {
+          "score": 19.734736670664564,
+          "id": "900000005",
+          "title": "The Sauce That Reviewed Its Chef: The Sleepover Committee",
+          "description": "Peter trains a sauce-making robot for an AAU demonstration, but the sauce begins grading his cooking aloud. His dog Lasse receives the only perfect review, despite contributing nothing except an enthusiastic sneeze. The machine has confused applause with nutritional value, and every compliment makes the gravy expand. Peter asks Jonas to stay overnight and observe what changes when nobody is supposedly watching. Staying awake leads to a committee, a snack rota and an increasingly absurd system of passwords. The pair realise their observation routine is causing some of the behaviour they were trying to explain. Jonas sketches a handball-style plan, assigning everyone a position and a reason to stop running in circles. They repeat the experiment without the elaborate routine and discover that a quiet conversation is more useful than another alarm. The story follows Peter and fellow DAKI student Jonas from Aalborg University (AAU).",
+          "releaseDate": "2024-07-01",
+          "rating": "",
+          "director": "",
+          "genres": "Science Fiction Comedy Family",
+          "keywords": "synthetic fiction DAKI Aalborg University student life sentient food cooking feedback sleepover peter jonas",
+          "cast": "Peter Gravgaard Jonas Holm Ingvorsen Lasse (Peter's dog)"
+        },
+        {
+          "score": 19.683048543301684,
+          "id": "900000002",
+          "title": "The Sauce That Reviewed Its Chef: The Budget of One Krone",
+          "description": "Peter trains a sauce-making robot for an AAU demonstration, but the sauce begins grading his cooking aloud. His dog Lasse receives the only perfect review, despite contributing nothing except an enthusiastic sneeze. The machine has confused applause with nutritional value, and every compliment makes the gravy expand. With only one krone left in the demonstration budget, Peter recruits Jonas to barter for everything they need. Each exchange brings a new favour to repay, and the cheapest repair becomes the most complicated. They must decide which promises are actually necessary and which were invented by an overhelpful planning assistant. Jonas sketches a handball-style plan, assigning everyone a position and a reason to stop running in circles. A borrowed pencil and an honest explanation finally accomplish what the impressive shopping list could not. The story follows Peter and fellow DAKI student Jonas from Aalborg University (AAU).",
+          "releaseDate": "2009-01-04",
+          "rating": "",
+          "director": "",
+          "genres": "Science Fiction Comedy",
+          "keywords": "synthetic fiction DAKI Aalborg University student life sentient food cooking feedback student budget peter jonas",
+          "cast": "Peter Gravgaard Jonas Holm Ingvorsen Lasse (Peter's dog)"
+        }
+      ],
+      "answer": null,
+      "passed": true,
+      "seconds": 0.43
+    },
+    {
+      "id": "jonas_handball",
+      "query": "Find a movie starring Jonas Holm Ingvorsen about handball.",
+      "expected_ids": [
+        "900000501",
+        "900000502",
+        "900000503",
+        "900000504",
+        "900000505",
+        "900000506",
+        "900000507",
+        "900000508",
+        "900000509",
+        "900000510",
+        "900000511",
+        "900000512",
+        "900000513",
+        "900000514",
+        "900000515",
+        "900000516",
+        "900000517",
+        "900000518",
+        "900000519",
+        "900000520",
+        "900000541",
+        "900000542",
+        "900000543",
+        "900000544",
+        "900000545",
+        "900000546",
+        "900000547",
+        "900000548",
+        "900000549",
+        "900000550",
+        "900000591",
+        "900000592",
+        "900000593",
+        "900000594",
+        "900000595",
+        "900000596",
+        "900000597",
+        "900000598",
+        "900000599",
+        "900000600",
+        "900000611",
+        "900000612",
+        "900000613",
+        "900000614",
+        "900000615",
+        "900000616",
+        "900000617",
+        "900000618",
+        "900000619",
+        "900000620",
+        "900000641",
+        "900000642",
+        "900000643",
+        "900000644",
+        "900000645",
+        "900000646",
+        "900000647",
+        "900000648",
+        "900000649",
+        "900000650",
+        "900000661",
+        "900000662",
+        "900000663",
+        "900000664",
+        "900000665",
+        "900000666",
+        "900000667",
+        "900000668",
+        "900000669",
+        "900000670",
+        "900000711",
+        "900000712",
+        "900000713",
+        "900000714",
+        "900000715",
+        "900000716",
+        "900000717",
+        "900000718",
+        "900000719",
+        "900000720",
+        "900000731",
+        "900000732",
+        "900000733",
+        "900000734",
+        "900000735",
+        "900000736",
+        "900000737",
+        "900000738",
+        "900000739",
+        "900000740"
+      ],
+      "filled_xml": "",
+      "parsed_xml": null,
+      "schema_valid": true,
+      "required_filters_preserved": true,
+      "used_fields": [
+        [
+          "keywords",
+          "handball"
+        ],
+        [
+          "actor",
+          "Jonas Holm Ingvorsen"
+        ]
+      ],
+      "with_synthetic": {
+        "returned_ids": [
+          "900000510",
+          "900000508",
+          "900000505",
+          "900000502",
+          "900000507"
+        ],
+        "relevant_hits": 5,
+        "precision_at_5": 1.0,
+        "passed": true
+      },
+      "without_synthetic": {
+        "returned_ids": [],
+        "relevant_hits": 0,
+        "precision_at_5": 0.0,
+        "passed": false
+      },
+      "retrieved_movies": [
+        {
+          "score": 6.076421166415966,
+          "id": "900000510",
+          "title": "The Flat-Pack Handball Arena: The Silent Demonstration",
+          "description": "Jonas uses his IKEA experience to assemble a portable handball arena in his Hasseris apartment. The instructions produce an extra goal every time he tightens the final screw. His training session becomes a tactical nightmare in which scoring is easy but choosing the correct goal is impossible. Jonas and Katrine must demonstrate the situation in a library room where speaking is forbidden. Gestures, drawings and badly timed sound effects replace their carefully prepared narration. Every misunderstanding has to be corrected visibly, forcing them to distinguish what the audience can see from what they merely assume. Katrine checks the labels and insists that a convincing name is not evidence that something belongs in a category. Their final wordless demonstration succeeds so clearly that the accompanying explanation becomes a single drawing. The story follows Jonas and fellow DAKI student Katrine from Aalborg University (AAU).",
+          "releaseDate": "2009-03-20",
+          "rating": "",
+          "director": "",
+          "genres": "Comedy",
+          "keywords": "synthetic fiction DAKI Aalborg University student life handball IKEA flat pack silent comedy jonas katrine",
+          "cast": "Jonas Holm Ingvorsen Katrine Mie Thomsen"
+        },
+        {
+          "score": 6.062307810201206,
+          "id": "900000508",
+          "title": "The Flat-Pack Handball Arena: The Parallel Rehearsal",
+          "description": "Jonas uses his IKEA experience to assemble a portable handball arena in his Hasseris apartment. The instructions produce an extra goal every time he tightens the final screw. His training session becomes a tactical nightmare in which scoring is easy but choosing the correct goal is impossible. Jonas and Peter reproduce the incident inside a DAKI simulation. Their virtual doubles insist on continuing the rehearsal after the real pair want to stop. Comparing the two versions reveals an assumption that seemed harmless on screen but makes the physical experiment behave very differently. Peter offers to keep the improvised team fed, then insists that testing deserves the same care as tasting. The doubles settle for a recorded encore while the real students revise the assumption and document what the simulation missed. The story follows Jonas and fellow DAKI student Peter from Aalborg University (AAU).",
+          "releaseDate": "2021-04-19",
+          "rating": "",
+          "director": "",
+          "genres": "Comedy Science Fiction",
+          "keywords": "synthetic fiction DAKI Aalborg University student life handball IKEA flat pack simulation jonas peter",
+          "cast": "Jonas Holm Ingvorsen Peter Gravgaard"
+        },
+        {
+          "score": 6.034276870069382,
+          "id": "900000505",
+          "title": "The Flat-Pack Handball Arena: The Sleepover Committee",
+          "description": "Jonas uses his IKEA experience to assemble a portable handball arena in his Hasseris apartment. The instructions produce an extra goal every time he tightens the final screw. His training session becomes a tactical nightmare in which scoring is easy but choosing the correct goal is impossible. Jonas asks Peter to stay overnight and observe what changes when nobody is supposedly watching. Staying awake leads to a committee, a snack rota and an increasingly absurd system of passwords. The pair realise their observation routine is causing some of the behaviour they were trying to explain. Peter offers to keep the improvised team fed, then insists that testing deserves the same care as tasting. They repeat the experiment without the elaborate routine and discover that a quiet conversation is more useful than another alarm. The story follows Jonas and fellow DAKI student Peter from Aalborg University (AAU).",
+          "releaseDate": "2009-06-19",
+          "rating": "",
+          "director": "",
+          "genres": "Comedy Family",
+          "keywords": "synthetic fiction DAKI Aalborg University student life handball IKEA flat pack sleepover jonas peter",
+          "cast": "Jonas Holm Ingvorsen Peter Gravgaard"
+        },
+        {
+          "score": 6.020358383026974,
+          "id": "900000502",
+          "title": "The Flat-Pack Handball Arena: The Budget of One Krone",
+          "description": "Jonas uses his IKEA experience to assemble a portable handball arena in his Hasseris apartment. The instructions produce an extra goal every time he tightens the final screw. His training session becomes a tactical nightmare in which scoring is easy but choosing the correct goal is impossible. With only one krone left in the demonstration budget, Jonas recruits Peter to barter for everything they need. Each exchange brings a new favour to repay, and the cheapest repair becomes the most complicated. They must decide which promises are actually necessary and which were invented by an overhelpful planning assistant. Peter offers to keep the improvised team fed, then insists that testing deserves the same care as tasting. A borrowed pencil and an honest explanation finally accomplish what the impressive shopping list could not. The story follows Jonas and fellow DAKI student Peter from Aalborg University (AAU).",
+          "releaseDate": "2013-07-13",
+          "rating": "",
+          "director": "",
+          "genres": "Comedy",
+          "keywords": "synthetic fiction DAKI Aalborg University student life handball IKEA flat pack student budget jonas peter",
+          "cast": "Jonas Holm Ingvorsen Peter Gravgaard"
+        },
+        {
+          "score": 6.006503956177767,
+          "id": "900000507",
+          "title": "The Flat-Pack Handball Arena: The Manual Nobody Read",
+          "description": "Jonas uses his IKEA experience to assemble a portable handball arena in his Hasseris apartment. The instructions produce an extra goal every time he tightens the final screw. His training session becomes a tactical nightmare in which scoring is easy but choosing the correct goal is impossible. Katrine finds three contradictory instruction manuals while helping Jonas. One describes an early prototype, one is a translation of a joke and one consists mostly of warnings about the other two. The pair test one claim at a time, refusing to let a confident heading count as proof. Katrine checks the labels and insists that a convincing name is not evidence that something belongs in a category. A small handwritten correction reveals the useful instruction, and the rejected manuals become props in the final presentation. The story follows Jonas and fellow DAKI student Katrine from Aalborg University (AAU).",
+          "releaseDate": "2003-07-24",
+          "rating": "",
+          "director": "",
+          "genres": "Comedy Mystery",
+          "keywords": "synthetic fiction DAKI Aalborg University student life handball IKEA flat pack instruction manual jonas katrine",
+          "cast": "Jonas Holm Ingvorsen Katrine Mie Thomsen"
+        }
+      ],
+      "answer": null,
+      "passed": true,
+      "seconds": 0.58
+    },
+    {
+      "id": "kasper_danish",
+      "query": "Find en komedie med Kasper Siebrands om et kompas, der viser vej til kaffe i stedet for nord.",
+      "expected_ids": [
+        "900000261",
+        "900000262",
+        "900000263",
+        "900000264",
+        "900000265",
+        "900000266",
+        "900000267",
+        "900000268",
+        "900000269",
+        "900000270"
+      ],
+      "filled_xml": "",
+      "parsed_xml": null,
+      "schema_valid": true,
+      "required_filters_preserved": true,
+      "used_fields": [
+        [
+          "keywords",
+          "compass coffee north"
+        ],
+        [
+          "actor",
+          "Kasper Siebrands"
+        ],
+        [
+          "genre",
+          "Comedy"
+        ]
+      ],
+      "with_synthetic": {
+        "returned_ids": [
+          "900000270",
+          "900000268",
+          "900000265",
+          "900000262",
+          "900000267"
+        ],
+        "relevant_hits": 5,
+        "precision_at_5": 1.0,
+        "passed": true
+      },
+      "without_synthetic": {
+        "returned_ids": [],
+        "relevant_hits": 0,
+        "precision_at_5": 0.0,
+        "passed": false
+      },
+      "retrieved_movies": [
+        {
+          "score": 24.94795711943651,
+          "id": "900000270",
+          "title": "The Compass That Wanted Coffee: The Silent Demonstration",
+          "description": "Kasper tests an AI compass that always points toward the nearest cup of excellent coffee. A short navigation exercise becomes a zigzag expedition through Aalborg's kitchens and cafés. The compass refuses to acknowledge north until somebody explains why north has no espresso machine. Kasper and Katrine must demonstrate the situation in a library room where speaking is forbidden. Gestures, drawings and badly timed sound effects replace their carefully prepared narration. Every misunderstanding has to be corrected visibly, forcing them to distinguish what the audience can see from what they merely assume. Katrine checks the labels and insists that a convincing name is not evidence that something belongs in a category. Their final wordless demonstration succeeds so clearly that the accompanying explanation becomes a single drawing. The story follows Kasper and fellow DAKI student Katrine from Aalborg University (AAU).",
+          "releaseDate": "2021-07-24",
+          "rating": "",
+          "director": "",
+          "genres": "Comedy",
+          "keywords": "synthetic fiction DAKI Aalborg University student life compass hiking coffee silent comedy kasper katrine",
+          "cast": "Kasper Siebrands Katrine Mie Thomsen"
+        },
+        {
+          "score": 24.89103956911202,
+          "id": "900000268",
+          "title": "The Compass That Wanted Coffee: The Parallel Rehearsal",
+          "description": "Kasper tests an AI compass that always points toward the nearest cup of excellent coffee. A short navigation exercise becomes a zigzag expedition through Aalborg's kitchens and cafés. The compass refuses to acknowledge north until somebody explains why north has no espresso machine. Kasper and Peter reproduce the incident inside a DAKI simulation. Their virtual doubles insist on continuing the rehearsal after the real pair want to stop. Comparing the two versions reveals an assumption that seemed harmless on screen but makes the physical experiment behave very differently. Peter offers to keep the improvised team fed, then insists that testing deserves the same care as tasting. The doubles settle for a recorded encore while the real students revise the assumption and document what the simulation missed. The story follows Kasper and fellow DAKI student Peter from Aalborg University (AAU).",
+          "releaseDate": "2023-01-12",
+          "rating": "",
+          "director": "",
+          "genres": "Comedy Science Fiction",
+          "keywords": "synthetic fiction DAKI Aalborg University student life compass hiking coffee simulation kasper peter",
+          "cast": "Kasper Siebrands Peter Gravgaard"
+        },
+        {
+          "score": 24.777996128143982,
+          "id": "900000265",
+          "title": "The Compass That Wanted Coffee: The Sleepover Committee",
+          "description": "Kasper tests an AI compass that always points toward the nearest cup of excellent coffee. A short navigation exercise becomes a zigzag expedition through Aalborg's kitchens and cafés. The compass refuses to acknowledge north until somebody explains why north has no espresso machine. Kasper asks Peter to stay overnight and observe what changes when nobody is supposedly watching. Staying awake leads to a committee, a snack rota and an increasingly absurd system of passwords. The pair realise their observation routine is causing some of the behaviour they were trying to explain. Peter offers to keep the improvised team fed, then insists that testing deserves the same care as tasting. They repeat the experiment without the elaborate routine and discover that a quiet conversation is more useful than another alarm. The story follows Kasper and fellow DAKI student Peter from Aalborg University (AAU).",
+          "releaseDate": "2011-11-08",
+          "rating": "",
+          "director": "",
+          "genres": "Comedy Family",
+          "keywords": "synthetic fiction DAKI Aalborg University student life compass hiking coffee sleepover kasper peter",
+          "cast": "Kasper Siebrands Peter Gravgaard"
+        },
+        {
+          "score": 24.72186649657886,
+          "id": "900000262",
+          "title": "The Compass That Wanted Coffee: The Budget of One Krone",
+          "description": "Kasper tests an AI compass that always points toward the nearest cup of excellent coffee. A short navigation exercise becomes a zigzag expedition through Aalborg's kitchens and cafés. The compass refuses to acknowledge north until somebody explains why north has no espresso machine. With only one krone left in the demonstration budget, Kasper recruits Peter to barter for everything they need. Each exchange brings a new favour to repay, and the cheapest repair becomes the most complicated. They must decide which promises are actually necessary and which were invented by an overhelpful planning assistant. Peter offers to keep the improvised team fed, then insists that testing deserves the same care as tasting. A borrowed pencil and an honest explanation finally accomplish what the impressive shopping list could not. The story follows Kasper and fellow DAKI student Peter from Aalborg University (AAU).",
+          "releaseDate": "2022-03-31",
+          "rating": "",
+          "director": "",
+          "genres": "Comedy",
+          "keywords": "synthetic fiction DAKI Aalborg University student life compass hiking coffee student budget kasper peter",
+          "cast": "Kasper Siebrands Peter Gravgaard"
+        },
+        {
+          "score": 24.665995793711474,
+          "id": "900000267",
+          "title": "The Compass That Wanted Coffee: The Manual Nobody Read",
+          "description": "Kasper tests an AI compass that always points toward the nearest cup of excellent coffee. A short navigation exercise becomes a zigzag expedition through Aalborg's kitchens and cafés. The compass refuses to acknowledge north until somebody explains why north has no espresso machine. Katrine finds three contradictory instruction manuals while helping Kasper. One describes an early prototype, one is a translation of a joke and one consists mostly of warnings about the other two. The pair test one claim at a time, refusing to let a confident heading count as proof. Katrine checks the labels and insists that a convincing name is not evidence that something belongs in a category. A small handwritten correction reveals the useful instruction, and the rejected manuals become props in the final presentation. The story follows Kasper and fellow DAKI student Katrine from Aalborg University (AAU).",
+          "releaseDate": "2024-07-13",
+          "rating": "",
+          "director": "",
+          "genres": "Comedy Mystery",
+          "keywords": "synthetic fiction DAKI Aalborg University student life compass hiking coffee instruction manual kasper katrine",
+          "cast": "Kasper Siebrands Katrine Mie Thomsen"
+        }
+      ],
+      "answer": null,
+      "passed": true,
+      "seconds": 0.54
+    },
+    {
+      "id": "original_titanic",
+      "query": "Find a movie starring Leonardo DiCaprio and Kate Winslet about the sinking of the Titanic.",
+      "expected_ids": [
+        "597"
+      ],
+      "filled_xml": "",
+      "parsed_xml": null,
+      "schema_valid": true,
+      "required_filters_preserved": true,
+      "used_fields": [
+        [
+          "keywords",
+          "Titanic sinking ship"
+        ],
+        [
+          "actor",
+          "Leonardo DiCaprio"
+        ],
+        [
+          "actor",
+          "Kate Winslet"
+        ]
+      ],
+      "with_synthetic": {
+        "returned_ids": [
+          "597"
+        ],
+        "relevant_hits": 1,
+        "precision_at_5": 0.2,
+        "passed": true
+      },
+      "without_synthetic": {
+        "returned_ids": [
+          "597"
+        ],
+        "relevant_hits": 1,
+        "precision_at_5": 0.2,
+        "passed": true
+      },
+      "retrieved_movies": [
+        {
+          "score": 18.150406665538043,
+          "id": "597",
+          "title": "Titanic",
+          "description": "84 years later, a 101-year-old woman named Rose DeWitt Bukater tells the story to her granddaughter Lizzy Calvert, Brock Lovett, Lewis Bodine, Bobby Buell and Anatoly Mikailavich on the Keldysh about her life set in April 10th 1912, on a ship called Titanic when young Rose boards the departing ship with the upper-class passengers and her mother, Ruth DeWitt Bukater, and her fiancé, Caledon Hockley. Meanwhile, a drifter and artist named Jack Dawson and his best friend Fabrizio De Rossi win third-class tickets to the ship in a game. And she explains the whole story from departure until the death of Titanic on its first and last voyage April 15th, 1912 at 2:20 in the morning.",
+          "releaseDate": "1997-11-18",
+          "rating": "3.398033272240237",
+          "director": "James Cameron",
+          "genres": "Drama Romance Thriller",
+          "keywords": "shipwreck iceberg ship panic titanic ocean liner epic rich woman - poor man love disaster tragic love class differences imax star crossed lovers steerage salvage rich snob 3d 1910s",
+          "cast": "Kate Winslet Leonardo DiCaprio Frances Fisher Billy Zane Kathy Bates Gloria Stuart Bill Paxton Bernard Hill David Warner Victor Garber"
+        }
+      ],
+      "answer": null,
+      "passed": true,
+      "seconds": 0.49
+    },
+    {
+      "id": "missing_ratings",
+      "query": "Find a movie starring Peter Gravgaard with a minimum average rating of 4 out of 5.",
+      "expected_ids": [],
+      "filled_xml": "",
+      "parsed_xml": null,
+      "schema_valid": true,
+      "required_filters_preserved": true,
+      "used_fields": [
+        [
+          "actor",
+          "Peter Gravgaard"
+        ],
+        [
+          "minRating",
+          "4"
+        ]
+      ],
+      "with_synthetic": {
+        "returned_ids": [],
+        "relevant_hits": 0,
+        "precision_at_5": null,
+        "passed": true
+      },
+      "without_synthetic": {
+        "returned_ids": [],
+        "relevant_hits": 0,
+        "precision_at_5": null,
+        "passed": true
+      },
+      "retrieved_movies": [],
+      "answer": null,
+      "passed": true,
+      "seconds": 0.15
+    }
+  ],
+  "retrieval_passed": 5,
+  "checks_passed": 5,
+  "total_cases": 5
+}
