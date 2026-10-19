@@ -25,6 +25,11 @@ class Dense:
         if missing:
             self.build(missing)
 
+        # movies that are no longer in the catalogue are removed, otherwise search can return them
+        removed = list(stored - set(self.movies))
+        if removed:
+            self.collection.delete(ids=removed)
+
     def build(self, movies):
         ids = [movie["id"] for movie in movies]
         # e5 expects "passage: " in front of documents and "query: " in front of queries

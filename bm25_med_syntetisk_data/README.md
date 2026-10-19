@@ -1,6 +1,6 @@
 # BM25 med syntetisk data
 
-Separat pipeline med egne scripts, originale CSV-filer i `dataset/`,
+Separat pipeline med egne scripts, originale CSV-filer i den fælles `dataset/` i projektroden,
 1.000 syntetiske film i `syntetisk_data/` og eget `movies_dvb-i.xml`.
 Pipelinen læser og skriver ikke i `bm25/` eller `rag_experiment/`.
 Den bruger samme lokale Ollama-model som den oprindelige pipeline.
@@ -13,6 +13,7 @@ conda run --no-capture-output -n p5 python bm25_med_syntetisk_data/orchestrator.
 ```
 
 Første kommando bygger kataloget. Anden kommando starter den interaktive søgning.
+Pipelinen kan også køres fra roden med `python orchestrator.py bm25_syntetisk`.
 Kør første kommando igen efter ændringer i CSV-filerne, og genstart søgningen.
 Begge scripts bruger som standard stier relativt til denne mappe, uanset hvorfra
 kommandoen køres.
@@ -75,7 +76,7 @@ ratings. Pakken beskrives nærmere i `syntetisk_data/README.md`.
 Med de nuværende filer forventes 46.433 unikke film-ID'er og 46.430 søgbare film;
 tre originale poster mangler titel og springes over ved XML-konverteringen.
 
-Originaldata og genereret XML er gitignored. `dataset/` er ved oprettelsen
-kopieret fra `rag_experiment/dataset/`. På en ny checkout kan de fem originale
+Originaldata og genereret XML er gitignored. Originaldata ligger i den fælles
+`dataset/` i projektroden, som alle eksperimenter bruger. På en ny checkout kan de fem originale
 CSV-filer kopieres ind igen, eller `import_data.py` kan hente Kaggle-datasættet,
 hvis det mangler. De syntetiske append-filer ligger separat og kan følge koden.

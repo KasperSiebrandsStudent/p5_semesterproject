@@ -17,11 +17,11 @@ import kagglehub
 ROOT = Path(__file__).parent
 DATASET_DIR = ROOT / "dataset"
 
-# experiment name -> folder and the script that evaluates it
+# experiment name -> folder, the catalogue file the search reads and the script that evaluates it
 EXPERIMENTS = {
-    "bm25": {"folder": "bm25", "evaluate": None},
-    "bm25_syntetisk": {"folder": "bm25_med_syntetisk_data", "evaluate": "evaluate"},
-    "advanced_rag": {"folder": "advanced_rag", "evaluate": "metrics"},
+    "bm25": {"folder": "bm25", "catalogue": "psm1.xml", "evaluate": None},
+    "bm25_syntetisk": {"folder": "bm25_med_syntetisk_data", "catalogue": "movies_dvb-i.xml", "evaluate": "evaluate"},
+    "advanced_rag": {"folder": "advanced_rag", "catalogue": "movies_dvb-i.xml", "evaluate": "metrics"},
 }
 
 
@@ -62,7 +62,7 @@ def main():
     sys.argv = [sys.argv[0]] + rest
 
     download_dataset()
-    if args.build or not (folder / "movies_dvb-i.xml").exists():
+    if args.build or not (folder / experiment["catalogue"]).exists():
         build_catalogue(args.experiment, folder)
 
     if args.evaluate:
