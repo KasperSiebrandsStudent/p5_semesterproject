@@ -10,6 +10,10 @@ bm25/traces
 bm25/psm1.xml
 bm25/psm2.xml
 
+advanced_rag/dataset/
+advanced_rag/movies_dvb-i.xml
+advanced_rag/chroma_db/
+
 
 __pycache__/
 rag_experiment/chroma_db/

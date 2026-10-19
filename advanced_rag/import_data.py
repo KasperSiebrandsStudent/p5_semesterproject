@@ -22,10 +22,8 @@ def download_dataset():
     metadata_df = pd.read_csv(csv_file, low_memory=False)
     credits_df = pd.read_csv(os.path.join(dataset_dir, "credits.csv"))
     keywords_df = pd.read_csv(os.path.join(dataset_dir, "keywords.csv"))
-    links_df = pd.read_csv(os.path.join(dataset_dir, "links.csv"))
-    ratings_df = pd.read_csv(os.path.join(dataset_dir, "ratings.csv"))
 
-    return metadata_df, credits_df, keywords_df, links_df, ratings_df
+    return metadata_df, credits_df, keywords_df
 
 def parse_names(json_like_str, key="name", top_n=None):
     try:
@@ -44,7 +42,7 @@ def get_director(crew_str):
         pass
     return None
 
-def merge_datasets(metadata_df, credits_df, keywords_df, links_df, ratings_df):
+def merge_datasets(metadata_df, credits_df, keywords_df):
     metadata_df = metadata_df.copy()
     metadata_df["id"] = pd.to_numeric(metadata_df["id"], errors="coerce")
     metadata_df = metadata_df.dropna(subset=["id"])
@@ -56,31 +54,17 @@ def merge_datasets(metadata_df, credits_df, keywords_df, links_df, ratings_df):
     keywords_df["id"] = keywords_df["id"].astype(int)
 
     df = metadata_df.merge(credits_df, on="id", how="left")
-    df = df.merge(keywords_df, on="id", how="left")
-
-    # ratings -> movieId -> tmdbId -> id
-    links_df = links_df.dropna(subset=["tmdbId"]).copy()
-    links_df["tmdbId"] = links_df["tmdbId"].astype(int)
-
-    rating_stats = ratings_df.groupby("movieId")["rating"].agg(["mean", "count"]).reset_index()
-    rating_stats = rating_stats.merge(links_df[["movieId", "tmdbId"]], on="movieId", how="left")
-    rating_stats = rating_stats.dropna(subset=["tmdbId"])
-    rating_stats["tmdbId"] = rating_stats["tmdbId"].astype(int)
-    rating_stats = rating_stats.rename(
-        columns={"tmdbId": "id", "mean": "avg_rating", "count": "rating_count"}
-    )
-
-    return df.merge(rating_stats[["id", "avg_rating", "rating_count"]], on="id", how="left")
+    return df.merge(keywords_df, on="id", how="left")
 
 
 if __name__ == "__main__":
 
     print("Downloading datasets...")
 
-    metadata_df, credits_df, keywords_df, links_df, ratings_df = download_dataset()
+    metadata_df, credits_df, keywords_df = download_dataset()
     
     print("Datasets downloaded. Merging datasets...")
-    df = merge_datasets(metadata_df, credits_df, keywords_df, links_df, ratings_df)
+    df = merge_datasets(metadata_df, credits_df, keywords_df)
 
     print("Merged dataset preview:")
     

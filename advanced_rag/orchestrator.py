@@ -1,8 +1,13 @@
 from pathlib import Path
 
 from bm25 import create_index
+from dense import create_dense_index
+from hybrid import Hybrid
 from llm import ask_llm, start_llm
 from query_builder import build_system_prompt, load_template, parse_filled_query, run_query
+from rerank import create_reranker
+
+CANDIDATES = 30
 
 RECOMMEND_PROMPT = (
     "You recommend movies using only the provided database results. "
@@ -18,14 +23,17 @@ def format_results(results):
     for score, movie in results:
         lines.append(
             f"- {movie['title']} ({movie['releaseDate'] or 'unknown year'}) "
-            f"[BM25 score: {score:.2f}]\n"
+            f"[rerank score: {score:.2f}]\n"
             f"  {movie['description'] or 'No description available.'}"
         )
     return "\n".join(lines)
 
 
 def main():
-    index = create_index(Path(__file__).parent / "movies_dvb-i.xml")
+    bm25_index = create_index(Path(__file__).parent / "movies_dvb-i.xml")
+    dense_index = create_dense_index(bm25_index.movies)
+    index = Hybrid(bm25_index, dense_index)
+    reranker = create_reranker()
     template = load_template()
     system_prompt = build_system_prompt(template)
     start_llm()
@@ -45,7 +53,8 @@ def main():
             print("[Could not parse template, searching raw query]")
             filled = [(template["keywords"], query)]
 
-        results = run_query(index, filled, limit=5)
+        candidates = run_query(index, filled, limit=CANDIDATES)
+        results = reranker.rerank(query, candidates, limit=5)
         ask_llm(
             system_prompt=RECOMMEND_PROMPT,
             user_input=query,

@@ -1,0 +1,26 @@
+many files:
+
+steps:
+1, import the kaggle dataset (import_data.py, without ratings.csv and links.csv)
+
+2, transform it to a relevant datasource (transform_to_dvbi.py -> movies_dvb-i.xml)
+
+3, inject the synthetic data from Peter (inject_synthetic.py, waiting for the format)
+
+4, set up bm25 (bm25.py) and dense search with multilingual e5 + chroma (dense.py)
+
+5, merge bm25 and dense with rrf (hybrid.py)
+
+6, filter with the query template (query_builder.py, movie_query_template.xml)
+
+7, rerank the top 30 with a multilingual cross-encoder (rerank.py)
+
+8, set up the llm (llm.py)
+
+9, merge in orchestrator (orchestrator.py)
+
+10, evaluate (metrics.py)
+
+run:
+python transform_to_dvbi.py --input-dir ../rag_experiment/dataset
+python orchestrator.py

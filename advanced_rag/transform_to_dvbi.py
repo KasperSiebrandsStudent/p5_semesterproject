@@ -1,32 +1,12 @@
 """Transform the downloaded movie dataset into a simple DVB-I XML catalogue."""
 
 import argparse
-import ast
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
 import pandas as pd
 
-from import_data import merge_datasets
-
-
-def parse_names(value, key="name"):
-    """Return names from the dataset's stringified list of dictionaries."""
-    try:
-        items = ast.literal_eval(value)
-        return [item[key] for item in items if item.get(key)]
-    except (ValueError, SyntaxError, TypeError):
-        return []
-
-
-def parse_director(value):
-    try:
-        for member in ast.literal_eval(value):
-            if member.get("job") == "Director":
-                return member.get("name", "")
-    except (ValueError, SyntaxError, TypeError):
-        pass
-    return ""
+from import_data import get_director, merge_datasets, parse_names
 
 
 def load_dataset(dataset_dir):
@@ -35,9 +15,7 @@ def load_dataset(dataset_dir):
     metadata = pd.read_csv(dataset_dir / "movies_metadata.csv", low_memory=False)
     credits = pd.read_csv(dataset_dir / "credits.csv")
     keywords = pd.read_csv(dataset_dir / "keywords.csv")
-    links = pd.read_csv(dataset_dir / "links.csv")
-    ratings = pd.read_csv(dataset_dir / "ratings.csv")
-    return merge_datasets(metadata, credits, keywords, links, ratings)
+    return merge_datasets(metadata, credits, keywords)
 
 
 def add_text(parent, tag, value):
@@ -64,10 +42,8 @@ def transform_to_dvb_i(dataframe, output_file):
         add_text(item, "description", movie.get("overview"))
         add_text(item, "releaseDate", movie.get("release_date"))
         add_text(item, "durationMinutes", movie.get("runtime"))
-        add_text(item, "rating", movie.get("avg_rating"))
-        add_text(item, "ratingCount", movie.get("rating_count"))
         add_text(item, "poster", movie.get("poster_path"))
-        add_text(item, "director", parse_director(movie.get("crew", "")))
+        add_text(item, "director", get_director(movie.get("crew", "")))
 
         genres = ET.SubElement(item, "genres")
         for genre in parse_names(movie.get("genres", "")):
@@ -78,7 +54,7 @@ def transform_to_dvb_i(dataframe, output_file):
             ET.SubElement(keywords, "keyword").text = keyword
 
         cast = ET.SubElement(item, "cast")
-        for actor in parse_names(movie.get("cast", ""))[:10]:
+        for actor in parse_names(movie.get("cast", ""), top_n=10):
             ET.SubElement(cast, "actor").text = actor
 
     tree = ET.ElementTree(root)

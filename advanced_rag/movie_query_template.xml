@@ -1,0 +1,9 @@
+<?xml version="1.0" encoding="utf-8"?>
+<movieQuery>
+  <keywords  field="text"        mode="search"   hint="Plot/theme words and synonyms, e.g. sinking ship ocean disaster. No actor names here."/>
+  <actor     field="cast"        mode="contains" hint="Full actor name, e.g. Tom Cruise. Repeat the tag for several actors."/>
+  <director  field="director"    mode="contains" hint="Full director name."/>
+  <genre     field="genres"      mode="contains" hint="One genre, e.g. Drama, Comedy, Science Fiction. Repeat the tag for several."/>
+  <yearFrom  field="releaseDate" mode="year_min" hint="Earliest release year, 4 digits."/>
+  <yearTo    field="releaseDate" mode="year_max" hint="Latest release year, 4 digits."/>
+</movieQuery>
