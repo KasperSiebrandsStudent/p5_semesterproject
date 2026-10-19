@@ -69,7 +69,7 @@ def main():
     parser.add_argument(
         "--input-dir",
         type=Path,
-        default=Path(__file__).parent / "dataset",
+        default=Path(__file__).parent.parent / "dataset",
         help="Directory containing the Kaggle CSV files.",
     )
     parser.add_argument(

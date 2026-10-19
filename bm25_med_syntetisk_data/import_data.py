@@ -5,7 +5,7 @@ import ast
 
 def download_dataset(dataset_dir=None):
     pipeline_dir = os.path.dirname(os.path.abspath(__file__))
-    dataset_dir = dataset_dir or os.path.join(pipeline_dir, "dataset")
+    dataset_dir = dataset_dir or os.path.join(pipeline_dir, "..", "dataset")
     csv_file = os.path.join(dataset_dir, "movies_metadata.csv")
 
     # Download only if the dataset isn't already present

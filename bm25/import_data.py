@@ -4,7 +4,8 @@ import kagglehub
 import ast
 
 def download_dataset():
-    dataset_dir = "./dataset"
+    # the dataset is shared by all experiments and lies in the project root
+    dataset_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "dataset")
     csv_file = os.path.join(dataset_dir, "movies_metadata.csv")
 
     # Download only if the dataset isn't already present
