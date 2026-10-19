@@ -5,7 +5,7 @@ steps:
 
 2, transform it to a relevant datasource (transform_to_dvbi.py -> movies_dvb-i.xml)
 
-3, inject the synthetic data from Peter (inject_synthetic.py, waiting for the format)
+3, inject the synthetic data from Peter (inject_synthetic.py, reads the csv files in bm25_med_syntetisk_data/syntetisk_data)
 
 4, set up bm25 (bm25.py) and dense search with multilingual e5 + chroma (dense.py)
 
@@ -19,8 +19,21 @@ steps:
 
 9, merge in orchestrator (orchestrator.py)
 
-10, evaluate (metrics.py)
+10, evaluate (metrics.py, peters cases without the llm: bm25 vs hybrid vs hybrid + rerank -> metrics_results.json)
 
 run:
 python transform_to_dvbi.py --input-dir ../rag_experiment/dataset
 python orchestrator.py
+python metrics.py
+
+results 19/10 (4 cases, missing_ratings skipped since there is no rating field):
+fields = the filled template from the case, raw = the whole request and no filters
+fields bm25           P@5 0.80  MRR 1.00
+fields hybrid         P@5 0.75  MRR 1.00
+fields hybrid_rerank  P@5 0.80  MRR 1.00
+raw    bm25           P@5 0.40  MRR 0.75
+raw    hybrid         P@5 0.65  MRR 0.81
+raw    hybrid_rerank  P@5 0.70  MRR 0.88
+the danish kasper request finds nothing with bm25 raw, but all 5 with hybrid
+the cast had to be added to the rerank text, before that titanic was lost in raw
+only 4 cases, so this is a check that it works, not a real evaluation

@@ -15,9 +15,10 @@ class Reranker:
             return []
 
         # the cross-encoder reads the user's own request and each movie together,
-        # so it also works when the request is in danish and the catalogue in english
+        # so it also works when the request is in danish and the catalogue in english.
+        # the cast is included, otherwise it can not see the actors the user asks for
         pairs = [
-            (query, f"{movie['title']}. {movie['description']} {movie['genres']}")
+            (query, f"{movie['title']}. {movie['description']} {movie['genres']} {movie['cast']}")
             for _, movie in results
         ]
         scores = self.model.predict(pairs)

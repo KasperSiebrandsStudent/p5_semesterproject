@@ -1,0 +1,326 @@
+[
+  {
+    "case": "peter_sauce",
+    "mode": "fields",
+    "setup": "bm25",
+    "returned_ids": [
+      "900000010",
+      "900000008",
+      "900000007",
+      "900000005",
+      "900000002"
+    ],
+    "precision_at_5": 1.0,
+    "reciprocal_rank": 1.0
+  },
+  {
+    "case": "peter_sauce",
+    "mode": "fields",
+    "setup": "hybrid",
+    "returned_ids": [
+      "900000008",
+      "900000010",
+      "900000005",
+      "900000004",
+      "900000002"
+    ],
+    "precision_at_5": 1.0,
+    "reciprocal_rank": 1.0
+  },
+  {
+    "case": "peter_sauce",
+    "mode": "fields",
+    "setup": "hybrid_rerank",
+    "returned_ids": [
+      "900000003",
+      "900000006",
+      "900000005",
+      "900000001",
+      "900000009"
+    ],
+    "precision_at_5": 1.0,
+    "reciprocal_rank": 1.0
+  },
+  {
+    "case": "peter_sauce",
+    "mode": "raw",
+    "setup": "bm25",
+    "returned_ids": [
+      "900000007",
+      "900000001",
+      "900000010",
+      "900000008",
+      "900000003"
+    ],
+    "precision_at_5": 1.0,
+    "reciprocal_rank": 1.0
+  },
+  {
+    "case": "peter_sauce",
+    "mode": "raw",
+    "setup": "hybrid",
+    "returned_ids": [
+      "900000010",
+      "900000001",
+      "900000004",
+      "900000003",
+      "900000007"
+    ],
+    "precision_at_5": 1.0,
+    "reciprocal_rank": 1.0
+  },
+  {
+    "case": "peter_sauce",
+    "mode": "raw",
+    "setup": "hybrid_rerank",
+    "returned_ids": [
+      "900000003",
+      "900000006",
+      "900000005",
+      "900000001",
+      "900000009"
+    ],
+    "precision_at_5": 1.0,
+    "reciprocal_rank": 1.0
+  },
+  {
+    "case": "jonas_handball",
+    "mode": "fields",
+    "setup": "bm25",
+    "returned_ids": [
+      "900000510",
+      "900000508",
+      "900000505",
+      "900000502",
+      "900000507"
+    ],
+    "precision_at_5": 1.0,
+    "reciprocal_rank": 1.0
+  },
+  {
+    "case": "jonas_handball",
+    "mode": "fields",
+    "setup": "hybrid",
+    "returned_ids": [
+      "900000502",
+      "900000510",
+      "900000507",
+      "900000504",
+      "900000602"
+    ],
+    "precision_at_5": 0.8,
+    "reciprocal_rank": 1.0
+  },
+  {
+    "case": "jonas_handball",
+    "mode": "fields",
+    "setup": "hybrid_rerank",
+    "returned_ids": [
+      "900000503",
+      "900000506",
+      "900000508",
+      "900000614",
+      "900000501"
+    ],
+    "precision_at_5": 1.0,
+    "reciprocal_rank": 1.0
+  },
+  {
+    "case": "jonas_handball",
+    "mode": "raw",
+    "setup": "bm25",
+    "returned_ids": [
+      "900000501",
+      "900000507",
+      "900000777",
+      "900000771",
+      "900000551"
+    ],
+    "precision_at_5": 0.4,
+    "reciprocal_rank": 1.0
+  },
+  {
+    "case": "jonas_handball",
+    "mode": "raw",
+    "setup": "hybrid",
+    "returned_ids": [
+      "54506",
+      "198185",
+      "31223",
+      "900000501",
+      "900000507"
+    ],
+    "precision_at_5": 0.4,
+    "reciprocal_rank": 0.25
+  },
+  {
+    "case": "jonas_handball",
+    "mode": "raw",
+    "setup": "hybrid_rerank",
+    "returned_ids": [
+      "900000551",
+      "900000501",
+      "900000611",
+      "900000731",
+      "900000311"
+    ],
+    "precision_at_5": 0.6,
+    "reciprocal_rank": 0.5
+  },
+  {
+    "case": "kasper_danish",
+    "mode": "fields",
+    "setup": "bm25",
+    "returned_ids": [
+      "900000270",
+      "900000268",
+      "900000265",
+      "900000262",
+      "900000267"
+    ],
+    "precision_at_5": 1.0,
+    "reciprocal_rank": 1.0
+  },
+  {
+    "case": "kasper_danish",
+    "mode": "fields",
+    "setup": "hybrid",
+    "returned_ids": [
+      "900000262",
+      "900000265",
+      "900000268",
+      "900000270",
+      "900000261"
+    ],
+    "precision_at_5": 1.0,
+    "reciprocal_rank": 1.0
+  },
+  {
+    "case": "kasper_danish",
+    "mode": "fields",
+    "setup": "hybrid_rerank",
+    "returned_ids": [
+      "900000265",
+      "900000263",
+      "900000267",
+      "900000269",
+      "900000261"
+    ],
+    "precision_at_5": 1.0,
+    "reciprocal_rank": 1.0
+  },
+  {
+    "case": "kasper_danish",
+    "mode": "raw",
+    "setup": "bm25",
+    "returned_ids": [
+      "53019",
+      "16884",
+      "60769",
+      "45064",
+      "37730"
+    ],
+    "precision_at_5": 0.0,
+    "reciprocal_rank": 0.0
+  },
+  {
+    "case": "kasper_danish",
+    "mode": "raw",
+    "setup": "hybrid",
+    "returned_ids": [
+      "900000261",
+      "900000268",
+      "900000262",
+      "900000266",
+      "900000270"
+    ],
+    "precision_at_5": 1.0,
+    "reciprocal_rank": 1.0
+  },
+  {
+    "case": "kasper_danish",
+    "mode": "raw",
+    "setup": "hybrid_rerank",
+    "returned_ids": [
+      "900000265",
+      "900000263",
+      "900000267",
+      "900000269",
+      "900000261"
+    ],
+    "precision_at_5": 1.0,
+    "reciprocal_rank": 1.0
+  },
+  {
+    "case": "original_titanic",
+    "mode": "fields",
+    "setup": "bm25",
+    "returned_ids": [
+      "597"
+    ],
+    "precision_at_5": 0.2,
+    "reciprocal_rank": 1.0
+  },
+  {
+    "case": "original_titanic",
+    "mode": "fields",
+    "setup": "hybrid",
+    "returned_ids": [
+      "597"
+    ],
+    "precision_at_5": 0.2,
+    "reciprocal_rank": 1.0
+  },
+  {
+    "case": "original_titanic",
+    "mode": "fields",
+    "setup": "hybrid_rerank",
+    "returned_ids": [
+      "597"
+    ],
+    "precision_at_5": 0.2,
+    "reciprocal_rank": 1.0
+  },
+  {
+    "case": "original_titanic",
+    "mode": "raw",
+    "setup": "bm25",
+    "returned_ids": [
+      "597",
+      "4148",
+      "149911",
+      "1587",
+      "10474"
+    ],
+    "precision_at_5": 0.2,
+    "reciprocal_rank": 1.0
+  },
+  {
+    "case": "original_titanic",
+    "mode": "raw",
+    "setup": "hybrid",
+    "returned_ids": [
+      "597",
+      "56164",
+      "10971",
+      "149911",
+      "102041"
+    ],
+    "precision_at_5": 0.2,
+    "reciprocal_rank": 1.0
+  },
+  {
+    "case": "original_titanic",
+    "mode": "raw",
+    "setup": "hybrid_rerank",
+    "returned_ids": [
+      "597",
+      "10971",
+      "45929",
+      "2699",
+      "4148"
+    ],
+    "precision_at_5": 0.2,
+    "reciprocal_rank": 1.0
+  }
+]
