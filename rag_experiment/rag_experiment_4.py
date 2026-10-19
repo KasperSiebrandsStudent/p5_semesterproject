@@ -263,6 +263,40 @@ def run_tool(call, model, vector_db, con, state):
     return output
 
 
+def stream_chat(messages, tools=None):
+    # the answer is printed while it arrives, and the tool calls are collected
+    # so the assistant turn can be put back into the history afterwards
+    stream = chat(
+        model=MODEL,
+        messages=messages,
+        tools=tools,
+        stream=True,
+        options={"num_predict": MAX_TOKENS, "num_ctx": NUM_CTX, "temperature": 0},
+    )
+
+    content = ""
+    tool_calls = []
+    answer_started = False
+
+    for part in stream:
+        message = part["message"]
+
+        if message.content:
+            if not answer_started:
+                print("\n[ANSWER]")
+                answer_started = True
+            print(message.content, end="", flush=True)
+            content = content + message.content
+
+        if message.tool_calls:
+            tool_calls.extend(message.tool_calls)
+
+    if answer_started:
+        print()
+
+    return content, tool_calls
+
+
 def run_agent(user_query, model, vector_db, con):
     messages = [
         {"role": "system", "content": movie_agent_prompt()},
@@ -272,21 +306,14 @@ def run_agent(user_query, model, vector_db, con):
     state = {"queries": [], "trace": [], "retrieved": []}
 
     for step in range(MAX_STEPS):
-        response = chat(
-            model=MODEL,
-            messages=messages,
-            tools=TOOLS,
-            options={"num_predict": MAX_TOKENS, "num_ctx": NUM_CTX, "temperature": 0},
-        )
-
-        message = response["message"]
-        messages.append(message)
+        content, tool_calls = stream_chat(messages, TOOLS)
+        messages.append({"role": "assistant", "content": content, "tool_calls": tool_calls})
 
         # no tool call means the model is done looking and this is the answer
-        if not message.tool_calls:
-            return message.content, state
+        if not tool_calls:
+            return content, state
 
-        for call in message.tool_calls:
+        for call in tool_calls:
             print("[DEBUG]step", step + 1, call.function.name, call.function.arguments)
             state["trace"].append(call.function.name + " " + str(call.function.arguments))
 
@@ -302,13 +329,9 @@ def run_agent(user_query, model, vector_db, con):
         "content": "You are out of tool calls. Answer now with the movies you have found.",
     })
 
-    response = chat(
-        model=MODEL,
-        messages=messages,
-        options={"num_predict": MAX_TOKENS, "num_ctx": NUM_CTX, "temperature": 0},
-    )
+    content, tool_calls = stream_chat(messages)
 
-    return response["message"].content, state
+    return content, state
 
 
 if __name__ == "__main__":
@@ -344,13 +367,11 @@ if __name__ == "__main__":
         if user_query == "":
             break
 
+        # the answer is printed by stream_chat while the model writes it
         answer, state = run_agent(user_query, model, vector_db, con)
 
         print("\n[STEPS]", len(state["trace"]))
         for line in state["trace"]:
             print(" -", line)
-
-        print("\n[ANSWER]")
-        print(answer)
 
     con.close()
