@@ -1,0 +1,119 @@
+OLLAMA ON JENKINS - CHEATSHEET
+==============================
+
+Server:         http://172.24.198.45:11434   (daki-worker-3, the IP is printed at the end of every START/STATUS build)
+Container name: ebu-ollama   (models are stored in docker volume ebu-ollama-models)
+
+
+TO RUN
+------
+Jenkins -> pipeline -> Build with Parameters
+  ACTION           = START
+  MODEL            = pick from the dropdown
+  CUSTOM_MODEL     = leave empty (type any Ollama tag here to override the dropdown)
+  CONTEXT_LENGTH   = pick from the dropdown (tokens the model can remember per request)
+  KEEP_ALIVE       = 30m   (idle model leaves the GPU after 30 min; -1 = never)
+  PORT             = 11434
+  REMOVE_CONTAINER = unticked
+Then read the box at the end of the console output.
+The first START of a model downloads it. START recreates the container (few seconds of downtime).
+After the first run of a new Jenkinsfile, new parameters only show up on the NEXT build.
+
+
+TO STOP
+-------
+Free the GPU now (port stays open):
+  ACTION = STOP, MODEL = the model you started, REMOVE_CONTAINER unticked
+
+Free the GPU and close the port (downloaded models are kept):
+  ACTION = STOP, MODEL = the model you started, REMOVE_CONTAINER TICKED
+
+
+OTHER ACTIONS
+-------------
+  STATUS        container state + what is loaded in the GPU
+  LIST          models on disk + docker disk usage
+  DELETE_MODEL  deletes the selected model from disk
+
+
+MODELS AND VRAM (RTX 4000 Ada, 20 GB)
+-------------------------------------
+  qwen3:4b / qwen3:4b-instruct   ~2.5 GB   lots of room, high context is fine
+  qwen3:8b                       ~5 GB     lots of room
+  qwen3:14b                      ~9 GB     comfortable
+  qwen3.8:27b                    ~18 GB    very tight, use CONTEXT_LENGTH 4096 or 8192 only
+After START, look at the "/api/ps" line in the console:
+  size_vram equal to size  = fully on the GPU (fast)
+  size_vram smaller        = part runs on the CPU (slow). Lower CONTEXT_LENGTH or pick a smaller model.
+Only one model at a time. Higher CONTEXT_LENGTH uses more VRAM.
+qwen3.8:27b needs a recent Ollama. If START says the model is unsupported, run on the worker:
+  docker pull ollama/ollama:latest      then START again.
+
+
+DISK SPACE
+----------
+Re-running START does NOT make copies. The old container is removed and replaced,
+and the models stay in the same volume and are only downloaded once.
+Different models add up (each one stays on disk until you delete it).
+Run LIST to see them, DELETE_MODEL to remove one.
+
+
+AUTOMATIC OFFLOAD
+-----------------
+KEEP_ALIVE decides how long an idle model stays in the GPU. After that Ollama unloads it by itself.
+The next request loads it again automatically (a few seconds, longer for big models).
+The container keeps running, so the port stays open and costs almost nothing.
+
+
+COMING BACK TOMORROW
+--------------------
+No need to run Jenkins again. The container keeps running after the build and restarts
+by itself if the machine reboots. Just send requests to the server.
+Run START again only if you removed the container or want another model/context.
+
+
+EXAMPLE USE IN PYTHON (interactive chat, streaming)
+---------------------------------------------------
+pip install requests
+python3 chat.py
+
+Pick another model:
+  OLLAMA_MODEL=qwen3:4b-instruct python3 chat.py
+See the reasoning of thinking models too:
+  SHOW_THINKING=1 python3 chat.py
+
+Minimal code:
+
+import json, requests
+r = requests.post("http://172.24.198.45:11434/api/chat", stream=True, json={
+    "model": "qwen3:4b",
+    "messages": [{"role": "user", "content": "Hello!"}],
+})
+for line in r.iter_lines():
+    if line:
+        print(json.loads(line)["message"]["content"], end="", flush=True)
+
+Without streaming: add "stream": False and read r.json()["message"]["content"]
+Per request context: add "options": {"num_ctx": 4096} to the json.
+
+
+EXAMPLE USE FROM THE TERMINAL
+-----------------------------
+  curl -N http://172.24.198.45:11434/api/generate -d '{"model":"qwen3:4b","prompt":"Say hi"}'
+  curl http://172.24.198.45:11434/api/tags      (downloaded models)
+  curl http://172.24.198.45:11434/api/ps        (loaded in the GPU right now)
+
+
+QWEN3 THINKS A LOT
+------------------
+qwen3:4b, qwen3:8b etc. are "thinking" models. They reason before answering, even for "hi".
+Reasoning comes in message["thinking"], the answer in message["content"].
+For short fast answers use MODEL = qwen3:4b-instruct.
+
+
+IF SOMETHING IS WRONG
+---------------------
+"model not found"        -> run START with that model (it downloads it)
+no answer / timeout      -> run STATUS, check the IP in the output box
+different IP than before -> use the IP from the output box
+Port has no password, only use it inside the cluster network.
