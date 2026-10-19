@@ -19,9 +19,11 @@ class Dense:
         client = chromadb.PersistentClient(path=str(DB_PATH))
         self.collection = client.get_or_create_collection(COLLECTION)
 
-        # the database is saved to disk, so the movies are only embedded the first time
-        if self.collection.count() == 0:
-            self.build(movies)
+        # the database is saved to disk, so only movies that are not in it yet are embedded
+        stored = set(self.collection.get(include=[])["ids"])
+        missing = [movie for movie in movies if movie["id"] not in stored]
+        if missing:
+            self.build(missing)
 
     def build(self, movies):
         ids = [movie["id"] for movie in movies]

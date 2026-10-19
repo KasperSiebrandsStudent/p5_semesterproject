@@ -7,6 +7,7 @@ from xml.etree import ElementTree as ET
 import pandas as pd
 
 from import_data import get_director, merge_datasets, parse_names
+from inject_synthetic import add_synthetic
 
 
 def load_dataset(dataset_dir):
@@ -15,6 +16,7 @@ def load_dataset(dataset_dir):
     metadata = pd.read_csv(dataset_dir / "movies_metadata.csv", low_memory=False)
     credits = pd.read_csv(dataset_dir / "credits.csv")
     keywords = pd.read_csv(dataset_dir / "keywords.csv")
+    metadata, credits, keywords = add_synthetic(metadata, credits, keywords)
     return merge_datasets(metadata, credits, keywords)
 
 
