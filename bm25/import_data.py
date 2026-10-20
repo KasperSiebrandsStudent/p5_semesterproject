@@ -1,14 +1,26 @@
 import os
 import pandas as pd
-import kagglehub
+# import kagglehub  # not used in data pipeline
 import ast
 
-def download_dataset():
-    # the dataset is shared by all experiments and lies in the project root
-    dataset_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "dataset")
+def download_dataset(dataset_dir=None):
+    # Ensure dataset directory path
+    if dataset_dir is None:
+        dataset_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "dataset")
     csv_file = os.path.join(dataset_dir, "movies_metadata.csv")
 
-    # Load synthetic data if present
+    # Load original dataset files
+    if not os.path.exists(csv_file):
+        # If the main dataset is missing, raise an error – the script expects it to be present
+        raise FileNotFoundError(f"Required dataset {csv_file} not found. Please ensure the Kaggle dataset is downloaded into {dataset_dir}.")
+
+    metadata_df = pd.read_csv(csv_file, low_memory=False)
+    credits_df = pd.read_csv(os.path.join(dataset_dir, "credits.csv"))
+    keywords_df = pd.read_csv(os.path.join(dataset_dir, "keywords.csv"))
+    links_df = pd.read_csv(os.path.join(dataset_dir, "links.csv"))
+    ratings_df = pd.read_csv(os.path.join(dataset_dir, "ratings.csv"))
+
+    # Append synthetic data if present
     synthetic_dir = os.path.join(dataset_dir, "synthetic_data")
     if os.path.isdir(synthetic_dir):
         synthetic_metadata = pd.read_csv(os.path.join(synthetic_dir, "movies_metadata_append.csv"))
@@ -16,7 +28,6 @@ def download_dataset():
         synthetic_keywords = pd.read_csv(os.path.join(synthetic_dir, "keywords_append.csv"))
         synthetic_links = pd.read_csv(os.path.join(synthetic_dir, "links_small_append.csv"))
 
-        # Basic validation similar to synthetic import_data
         synthetic_ids = set(synthetic_metadata["id"])  # Note: synthetic_metadata ids are ints
         if synthetic_metadata["id"].duplicated().any():
             raise ValueError("Duplicate synthetic movie IDs.")
@@ -26,32 +37,15 @@ def download_dataset():
         if synthetic_links["tmdbId"].duplicated().any() or set(synthetic_links["tmdbId"]) != synthetic_ids:
             raise ValueError("Synthetic links must match the movie IDs.")
 
-        # Append synthetic data
+        # Append synthetic data to the original frames
         metadata_df = pd.concat([metadata_df, synthetic_metadata], ignore_index=True)
         credits_df = pd.concat([credits_df, synthetic_credits], ignore_index=True)
         keywords_df = pd.concat([keywords_df, synthetic_keywords], ignore_index=True)
         links_df = pd.concat([links_df, synthetic_links], ignore_index=True)
         print(f"Added {len(synthetic_metadata)} synthetic movies. No synthetic ratings added.")
 
-    # Download only if the dataset isn't already present
-    if not os.path.exists(csv_file):
-        os.makedirs(dataset_dir, exist_ok=True)
-
-        print("Dataset not found. Downloading...")
-        kagglehub.dataset_download(
-            "rounakbanik/the-movies-dataset",
-            output_dir=dataset_dir
-        )
-    else:
-        print("Dataset already exists. Skipping download.")
-
-    metadata_df = pd.read_csv(csv_file, low_memory=False)
-    credits_df = pd.read_csv(os.path.join(dataset_dir, "credits.csv"))
-    keywords_df = pd.read_csv(os.path.join(dataset_dir, "keywords.csv"))
-    links_df = pd.read_csv(os.path.join(dataset_dir, "links.csv"))
-    ratings_df = pd.read_csv(os.path.join(dataset_dir, "ratings.csv"))
-
     return metadata_df, credits_df, keywords_df, links_df, ratings_df
+
 
 def parse_names(json_like_str, key="name", top_n=None):
     try:
