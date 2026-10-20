@@ -8,6 +8,31 @@ def download_dataset():
     dataset_dir = os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "dataset")
     csv_file = os.path.join(dataset_dir, "movies_metadata.csv")
 
+    # Load synthetic data if present
+    synthetic_dir = os.path.join(dataset_dir, "synthetic_data")
+    if os.path.isdir(synthetic_dir):
+        synthetic_metadata = pd.read_csv(os.path.join(synthetic_dir, "movies_metadata_append.csv"))
+        synthetic_credits = pd.read_csv(os.path.join(synthetic_dir, "credits_append.csv"))
+        synthetic_keywords = pd.read_csv(os.path.join(synthetic_dir, "keywords_append.csv"))
+        synthetic_links = pd.read_csv(os.path.join(synthetic_dir, "links_small_append.csv"))
+
+        # Basic validation similar to synthetic import_data
+        synthetic_ids = set(synthetic_metadata["id"])  # Note: synthetic_metadata ids are ints
+        if synthetic_metadata["id"].duplicated().any():
+            raise ValueError("Duplicate synthetic movie IDs.")
+        for frame in [synthetic_credits, synthetic_keywords]:
+            if frame["id"].duplicated().any() or set(frame["id"]) != synthetic_ids:
+                raise ValueError("Synthetic credits and keywords must match the movie IDs.")
+        if synthetic_links["tmdbId"].duplicated().any() or set(synthetic_links["tmdbId"]) != synthetic_ids:
+            raise ValueError("Synthetic links must match the movie IDs.")
+
+        # Append synthetic data
+        metadata_df = pd.concat([metadata_df, synthetic_metadata], ignore_index=True)
+        credits_df = pd.concat([credits_df, synthetic_credits], ignore_index=True)
+        keywords_df = pd.concat([keywords_df, synthetic_keywords], ignore_index=True)
+        links_df = pd.concat([links_df, synthetic_links], ignore_index=True)
+        print(f"Added {len(synthetic_metadata)} synthetic movies. No synthetic ratings added.")
+
     # Download only if the dataset isn't already present
     if not os.path.exists(csv_file):
         os.makedirs(dataset_dir, exist_ok=True)
