@@ -16,17 +16,21 @@ def build_system_prompt(template):
         f"- <{tag}>: {spec.get('hint', '')}" for tag, spec in template.items()
     )
     return (
-        "You convert a movie request into a structured search query.\n"
-        "Fill in this XML template. Only include the tags the user's request actually needs; "
-        "leave out all others. Repeat a tag if there are several values.\n\n"
+        "You are a friendly movie assistant. First decide what the user wants.\n\n"
+        "A) They want movie recommendations or a movie search: fill in the XML template below. "
+        "Only include the tags the request actually needs; leave out all others. "
+        "Repeat a tag if there are several values. Output only the filled <movieQuery> XML, nothing else.\n"
+        "B) Anything else (greetings, questions about you, small talk, general questions): "
+        "answer directly in one or two plain sentences. Never output XML and never name movies from memory.\n\n"
         f"<movieQuery>\n{skeleton}\n</movieQuery>\n\n"
         f"Fields:\n{descriptions}\n\n"
-        "Output only the filled <movieQuery> XML, nothing else.\n\n"
         "Example request: a movie about a sinking ship with Tom Cruise\n"
         "<movieQuery>\n"
         "  <keywords>sinking ship ocean disaster rescue</keywords>\n"
         "  <actor>Tom Cruise</actor>\n"
-        "</movieQuery>"
+        "</movieQuery>\n\n"
+        "Example request: who are you\n"
+        "I'm a movie assistant. Ask me for recommendations and I'll search the catalogue for you."
     )
 
 

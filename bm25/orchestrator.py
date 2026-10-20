@@ -29,53 +29,55 @@ def year_of(movie):
 
 
 def understand(query, template, system_prompt, trace):
-    trace.step("Understand intent: LLM fills the query template")
-    raw = ask_llm(system_prompt=system_prompt, user_input=query)
-    filled = parse_filled_query(raw, template)
+    """One LLM call decides: movie request -> filled query, anything else -> direct answer."""
+    trace.step("Understand intent")
+    raw = ask_llm(system_prompt=system_prompt, user_input=query, quiet=True)
 
+    if "<movieQuery>" not in raw and raw.strip():
+        trace.add(route="direct", llm_output=raw)
+        return None, raw.strip()
+
+    filled = parse_filled_query(raw, template)
     if not filled:
-        print("\nTemplate could not be parsed, using the raw query as keywords.")
         filled = [(template["keywords"], query)]
 
     parsed = [
         {"field": spec.tag, "mode": spec.get("mode"), "value": value} for spec, value in filled
     ]
-    print("\nParsed query:")
-    for item in parsed:
-        print(f"  {item['field']:<10} [{item['mode']}]  {item['value']}")
-
-    trace.add(llm_output=raw, parsed=parsed)
-    return filled
+    print("Searching: " + ", ".join(f"{p['field']}={p['value']}" for p in parsed))
+    trace.add(route="search", llm_output=raw, parsed=parsed)
+    return filled, None
 
 
-def search(indexes, filled, trace, title):
-    trace.step(title)
-    per_source = {}
-    record = {}
-
-    for name, index in indexes.items():
-        hits = run_query(index, filled, RESULTS_PER_SOURCE)
-        per_source[name] = hits
-        record[name] = [
+def hits_record(per_source):
+    return {
+        name: [
             {"uid": movie["uid"], "title": movie["title"], "score": round(score, 3)}
             for score, movie in hits
         ]
-        print(f"\n{name}: {len(hits)} hit(s)")
-        for rank, (score, movie) in enumerate(hits, start=1):
-            print(f"  {rank}. [{movie['uid']}] {movie['title']} ({year_of(movie)})  score={score:.2f}")
+        for name, hits in per_source.items()
+    }
 
-    trace.add(hits=record)
+
+def search(indexes, filled, trace):
+    trace.step("Search every source")
+    per_source = {name: run_query(index, filled, RESULTS_PER_SOURCE) for name, index in indexes.items()}
+
+    if not any(per_source.values()):
+        relaxed = [(spec, value) for spec, value in filled if spec.get("mode") == "search"]
+        if len(relaxed) < len(filled):
+            print("No hits with the filters, searching again without them.")
+            per_source = {
+                name: run_query(index, relaxed, RESULTS_PER_SOURCE) for name, index in indexes.items()
+            }
+
+    trace.add(hits=hits_record(per_source))
     return per_source
 
 
-def relax(filled):
-    return [(spec, value) for spec, value in filled if spec.get("mode") == "search"]
-
-
 def fuse(per_source, trace):
-    trace.step("Merge sources (reciprocal rank fusion)")
-    print("BM25 scores from different sources are not comparable, so results are merged by rank.")
-
+    """BM25 scores from different sources are not comparable, so merge by rank (RRF)."""
+    trace.step("Merge sources")
     entries = []
     for hits in per_source.values():
         for rank, (score, movie) in enumerate(hits, start=1):
@@ -83,16 +85,6 @@ def fuse(per_source, trace):
 
     entries.sort(key=lambda entry: entry["rrf"], reverse=True)
     entries = entries[:FINAL_RESULTS]
-
-    print()
-    for position, entry in enumerate(entries, start=1):
-        movie = entry["movie"]
-        print(
-            f"  {position}. [{movie['uid']}] {movie['title']} ({year_of(movie)})  "
-            f"source rank={entry['rank']}  rrf={entry['rrf']:.4f}"
-        )
-    if not entries:
-        print("  No results from any source.")
 
     trace.add(
         merged=[
@@ -104,9 +96,6 @@ def fuse(per_source, trace):
 
 
 def format_for_llm(entries):
-    if not entries:
-        return "No matching movies were found."
-
     lines = []
     for entry in entries:
         movie = entry["movie"]
@@ -120,7 +109,7 @@ def format_for_llm(entries):
 
 
 def write_answer(query, context, trace, feedback=""):
-    trace.step("Write answer: LLM uses the results only")
+    trace.step("Write answer")
     answer = ask_llm(
         system_prompt=ANSWER_PROMPT + feedback,
         user_input=query,
@@ -131,7 +120,7 @@ def write_answer(query, context, trace, feedback=""):
 
 
 def verify(answer, entries, trace):
-    trace.step("Check citations (no LLM)")
+    trace.step("Check citations")
     valid = {entry["movie"]["uid"] for entry in entries}
     cited = set(re.findall(r"\[(\w+:\d+)\]", answer))
     invalid = sorted(cited - valid)
@@ -141,41 +130,44 @@ def verify(answer, entries, trace):
         if entry["movie"]["title"].lower() in answer.lower()
         and entry["movie"]["uid"] not in cited
     ]
-
-    print(f"Cited ids:                  {sorted(cited) or 'none'}")
-    print(f"Ids not in the results:     {invalid or 'none'}")
-    print(f"Mentioned without citation: {uncited or 'none'}")
-
     report = {"cited": sorted(cited), "invalid": invalid, "uncited": uncited}
     trace.add(**report)
     return report
 
 
 def critique(answer, context, trace):
-    trace.step("Reflect: LLM fact-checks the answer against the results")
+    trace.step("Fact-check")
     verdict = ask_llm(
         system_prompt=CRITIC_PROMPT,
         user_input=f"ANSWER:\n{answer}",
         db_output=context,
+        quiet=True,
     )
     trace.add(verdict=verdict)
+    return verdict.strip()
 
 
-def show_sources(report, entries, trace):
-    trace.step("Traceability: where each cited movie came from")
+def show_summary(report, verdict, entries, trace):
     by_uid = {entry["movie"]["uid"]: entry["movie"] for entry in entries}
     sources = []
 
+    print("\nSources:")
     for uid in report["cited"]:
         movie = by_uid.get(uid)
         if movie is None:
-            print(f"  [{uid}]  NOT FOUND in retrieved results")
+            print(f"  [{uid}] NOT in the retrieved results")
             continue
-        print(f"  [{uid}]  {movie['title']}  <-  {movie['file']} (source {movie['source']}, id {movie['id']})")
+        print(f"  [{uid}] {movie['title']} <- {movie['file']}")
         sources.append({"uid": uid, "title": movie["title"], "file": movie["file"]})
-
     if not report["cited"]:
-        print("  No citations in the answer.")
+        print("  none cited")
+
+    citation_check = "citations OK"
+    if report["invalid"] or report["uncited"]:
+        citation_check = f"citation problems (unknown ids: {report['invalid'] or 'none'}, uncited: {report['uncited'] or 'none'})"
+    fact_check = "fact-check OK" if verdict.upper().startswith("OK") else f"fact-check: {verdict}"
+    print(f"Checks: {citation_check} | {fact_check}")
+
     trace.add(sources=sources)
 
 
@@ -183,15 +175,12 @@ def main():
     template = load_template()
     system_prompt = build_system_prompt(template)
 
-    indexes = {}
-    for name in SOURCES:
-        movies = load_source(name)
-        indexes[name] = BM25(movies)
-        print(f"Loaded {name}: {len(movies)} movies from {SOURCES[name]['file'].name}")
+    indexes = {name: BM25(load_source(name)) for name in SOURCES}
+    print("Loaded: " + ", ".join(f"{name} ({len(index.movies)} movies)" for name, index in indexes.items()))
 
     start_llm()
 
-    print("Movie search ready. Type 'exit' to quit.")
+    print("Ready. Type 'exit' to quit.")
     while True:
         query = input("\nYou: ").strip()
         if query.lower() in {"exit", "quit"}:
@@ -200,17 +189,26 @@ def main():
             continue
 
         trace = Trace(query)
-        filled = understand(query, template, system_prompt, trace)
-        per_source = search(indexes, filled, trace, "Search every source")
+        filled, direct = understand(query, template, system_prompt, trace)
 
-        if not any(per_source.values()):
-            relaxed = relax(filled)
-            if len(relaxed) < len(filled):
-                per_source = search(indexes, relaxed, trace, "No hits: search again without filters")
+        if direct is not None:
+            print(f"\n{direct}")
+            trace.save()
+            continue
 
+        per_source = search(indexes, filled, trace)
         entries = fuse(per_source, trace)
-        context = format_for_llm(entries)
 
+        if not entries:
+            print("\nNo matching movies found.")
+            trace.save()
+            continue
+
+        print(f"Found {len(entries)}: " + "; ".join(
+            f"[{e['movie']['uid']}] {e['movie']['title']} ({year_of(e['movie'])})" for e in entries
+        ))
+
+        context = format_for_llm(entries)
         answer = write_answer(query, context, trace)
         report = verify(answer, entries, trace)
 
@@ -222,8 +220,8 @@ def main():
             answer = write_answer(query, context, trace, feedback)
             report = verify(answer, entries, trace)
 
-        critique(answer, context, trace)
-        show_sources(report, entries, trace)
+        verdict = critique(answer, context, trace)
+        show_summary(report, verdict, entries, trace)
         trace.save()
 
 

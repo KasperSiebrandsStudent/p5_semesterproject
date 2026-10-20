@@ -15,7 +15,7 @@ class Trace:
 
     def step(self, title):
         number = len(self.record["steps"]) + 1
-        print(f"\n{'=' * 70}\nSTEP {number}: {title}\n{'=' * 70}")
+        print(f"\n[{number}] {title}")
         self.record["steps"].append({"step": number, "title": title, "data": {}})
 
     def add(self, **data):
@@ -25,4 +25,4 @@ class Trace:
         TRACE_DIR.mkdir(exist_ok=True)
         path = TRACE_DIR / f"trace_{time.strftime('%Y%m%d_%H%M%S')}.json"
         path.write_text(json.dumps(self.record, indent=2, default=str, ensure_ascii=False), encoding="utf-8")
-        print(f"\nTrace saved to {path}")
+        print(f"(trace: {path.name})")
