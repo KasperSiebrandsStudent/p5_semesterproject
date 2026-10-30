@@ -1,7 +1,7 @@
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
-BASE = Path(__file__).parent
+BASE = Path(__file__).parent.parent / "data" / "bm25"
 SOURCE_FILE = BASE / "movies_dvb-i.xml"
 PARTS = 2
 

@@ -2,7 +2,7 @@ import requests
 
 from ollama import Client
 
-HOST = "http://172.24.198.45:11434"
+HOST = "http://172.24.198.45:8000"
 client = Client(host=HOST)
 
 MODEL = "gpt-oss:20b"

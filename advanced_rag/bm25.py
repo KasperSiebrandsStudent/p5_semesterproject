@@ -82,5 +82,5 @@ class BM25:
 
 
 def create_index(xml_file=None):
-    xml_file = xml_file or Path(__file__).parent / "movies_dvb-i.xml"
+    xml_file = xml_file or Path(__file__).parent.parent / "data" / "advanced_rag" / "movies_dvb-i.xml"
     return BM25(load_movies(xml_file))

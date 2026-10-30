@@ -29,7 +29,7 @@ def score(results, expected_ids):
 
 def main():
     cases = json.loads(CASES_FILE.read_text())
-    bm25_index = create_index(Path(__file__).parent / "movies_dvb-i.xml")
+    bm25_index = create_index(Path(__file__).parent.parent / "data" / "advanced_rag" / "movies_dvb-i.xml")
     hybrid_index = Hybrid(bm25_index, create_dense_index(bm25_index.movies))
     reranker = create_reranker()
     template = load_template()

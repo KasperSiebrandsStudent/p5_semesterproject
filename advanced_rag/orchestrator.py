@@ -30,7 +30,7 @@ def format_results(results):
 
 
 def main():
-    bm25_index = create_index(Path(__file__).parent / "movies_dvb-i.xml")
+    bm25_index = create_index(Path(__file__).parent.parent / "data" / "advanced_rag" / "movies_dvb-i.xml")
     dense_index = create_dense_index(bm25_index.movies)
     index = Hybrid(bm25_index, dense_index)
     reranker = create_reranker()

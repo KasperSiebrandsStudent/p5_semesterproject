@@ -75,7 +75,7 @@ def main():
     parser.add_argument(
         "--output",
         type=Path,
-        default=Path(__file__).parent / "movies_dvb-i.xml",
+        default=Path(__file__).parent.parent / "data" / "advanced_rag" / "movies_dvb-i.xml",
         help="XML file to create.",
     )
     args = parser.parse_args()

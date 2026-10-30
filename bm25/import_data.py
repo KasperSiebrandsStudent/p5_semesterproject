@@ -1,6 +1,6 @@
 import os
 import pandas as pd
-# import kagglehub  # not used in data pipeline
+import kagglehub
 import ast
 
 def download_dataset(dataset_dir=None):
@@ -11,8 +11,18 @@ def download_dataset(dataset_dir=None):
 
     # Load original dataset files
     if not os.path.exists(csv_file):
-        # If the main dataset is missing, raise an error – the script expects it to be present
-        raise FileNotFoundError(f"Required dataset {csv_file} not found. Please ensure the Kaggle dataset is downloaded into {dataset_dir}.")
+        # Attempt to download the dataset automatically using kagglehub
+        try:
+            kagglehub.dataset_download(
+                "rounakbanik/the-movies-dataset",
+                output_dir=dataset_dir
+            )
+        except Exception as e:
+            raise RuntimeError(f"Failed to download dataset with kagglehub: {e}")
+        if not os.path.exists(csv_file):
+            raise FileNotFoundError(
+                f"Dataset still missing after download attempt. Expected file: {csv_file}"
+            )
 
     metadata_df = pd.read_csv(csv_file, low_memory=False)
     credits_df = pd.read_csv(os.path.join(dataset_dir, "credits.csv"))
