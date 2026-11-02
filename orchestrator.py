@@ -13,14 +13,14 @@ Building blocks:
 * :mod:`data.downloader` - download and prepare the dataset.
 * :mod:`retrieval.bm25` - BM25 search and the answer/check helpers.
 * :mod:`retrieval.bm25_core` - per-field BM25 index, configured by search_fields.yaml.
-* :class:`models.decision.DecisionModel` - FunctionGemma router and search builder.
+* :mod:`models.decision` - FunctionGemma or Jev router (DECISION_MODEL in .env) and search builder.
 * :mod:`models.generation` - LLM answer generation.
 """
 
 import json
 
 from data.downloader import download_and_prepare
-from models.decision import DecisionModel
+from models.decision import load_decision_model
 from models.generation import generate_llm_answer, start_llm
 from models.query_builder import matches
 from models.tool import LLM_ANSWER
@@ -193,7 +193,7 @@ def main():
 
     1. Prepare the dataset (downloads if missing).
     2. Load the per-field BM25 indices.
-    3. Create the decision model (FunctionGemma router).
+    3. Create the decision model (FunctionGemma or Jev router, see .env).
     4. Start the LLM runtime.
     5. Loop: read query -> route -> run chosen tool -> print answer.
     """
@@ -205,8 +205,8 @@ def main():
     # 2. Initialise the BM25 searcher.
     bm25_search = BM25Search()
 
-    # 3. Initialise the decision model (loads FunctionGemma).
-    decision_model = DecisionModel()
+    # 3. Initialise the decision model (FunctionGemma or Jev, set in .env).
+    decision_model = load_decision_model()
 
     # 4. Start the LLM runtime.
     start_llm()

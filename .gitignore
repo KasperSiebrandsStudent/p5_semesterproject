@@ -30,3 +30,5 @@ rag_experiment/resultater_eksperiment_3.csv
 rag_experiment/movies.db
 
 Modelfile
+
+.env
