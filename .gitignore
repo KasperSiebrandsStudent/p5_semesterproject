@@ -3,6 +3,7 @@
 dataset/
 data/indexes/
 rag_experiment/dataset/
+traces/
 
 bm25/dataset/
 bm25/movies_dvb-i.xml
