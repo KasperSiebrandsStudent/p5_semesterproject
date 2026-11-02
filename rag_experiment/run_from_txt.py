@@ -25,7 +25,7 @@ import sqlite3
 import sys
 import time
 
-from llm import start_llm
+from models.generation import generate_llm_answer as ask_llm, start_llm
 from build_db import DB_PATH
 from ground_truth_ids import build_title_id_map, resolve_titles
 from run_pipeline import (

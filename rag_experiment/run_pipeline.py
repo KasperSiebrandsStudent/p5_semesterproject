@@ -5,7 +5,7 @@ import sqlite3
 
 # other files
 from dataset import download_dataset, merge_datasets
-from llm import start_llm, ask_llm
+from models.generation import generate_llm_answer as ask_llm, start_llm
 from build_rag import construct_rag, load_model
 from rag_helper import search, search_with_ids
 from rag_experiment_2 import build_prompt

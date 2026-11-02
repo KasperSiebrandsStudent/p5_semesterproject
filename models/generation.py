@@ -1,0 +1,28 @@
+"""
+Convenience wrapper for the LLM calls used by the project.
+
+The underlying implementation lives in ``bm25.llm``.  Importing here
+provides a clean public API and isolates the rest of the code from
+changes in the low‑level ``bm25.llm`` module.
+"""
+
+from bm25.llm import ask_llm, start_llm
+
+
+def generate_llm_answer(system_prompt, user_input, db_output=None):
+    """Return an LLM answer.
+
+    Parameters
+    ----------
+    system_prompt:
+        The prompt that sets the LLM context.
+    user_input:
+        The raw query or question.
+    db_output:
+        Optional text that contains database results.  It is passed to the
+        underlying ``ask_llm`` call.
+    """
+    return ask_llm(system_prompt=system_prompt, user_input=user_input, db_output=db_output)
+
+
+__all__ = ["generate_llm_answer", "start_llm"]

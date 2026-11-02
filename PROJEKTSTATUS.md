@@ -81,8 +81,8 @@ Lav et større, separat testsæt med nye temaer og kombinationer af filtre,
 ## Ny strukturelt layout og nye filer
 
 - `data/`: indeholder en downloader‑wrapper der henter og forbereder dataen.
-- `llm/`: pakker LLM‑logik og et interface til at generere svar.
-- `llm/model.py`: grundskabelon for en beslutningsmodel – du kan udvide.
+- `models/`: pakker LLM‑logik og et interface til at generere svar.
+- `models/decision.py`: grundskabelon for en beslutningsmodel – du kan udvide.
 - `retrieval/`: indeholder en minimal BM25‑wrapper for de to PSM‑kilder.
 - `orchestrator.py`: en interaktiv chat‑loop der kombinerer alle ovenstående moduler og har et hook til beslutningsmodellen.
 

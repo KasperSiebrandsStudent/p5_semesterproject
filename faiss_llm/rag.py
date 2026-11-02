@@ -1,4 +1,4 @@
-from bm25.llm import ask_llm, start_llm
+from models.generation import generate_llm_answer as ask_llm, start_llm
 
 # Ensure the local LLM server is running before any calls
 start_llm()

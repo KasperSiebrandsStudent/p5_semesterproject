@@ -1,7 +1,7 @@
 import re
 
 from bm25 import BM25
-from llm import ask_llm, start_llm
+from models.generation import generate_llm_answer as ask_llm, start_llm
 from query_builder import build_system_prompt, load_template, parse_filled_query, run_query
 from sources import SOURCES, load_source
 from tracing import Trace

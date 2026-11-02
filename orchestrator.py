@@ -1,72 +1,124 @@
-# Root orchestrator: builds and runs the experiments.
-# faiss: `python orchestrator.py faiss`  -> interactive terminal loop (same steps as bm25)
-#        `python orchestrator.py faiss --build --psm1 ... --psm2 ...`  -> (re)build the index, then exit
+"""
+Top‑level interactive orchestrator for the project.
 
-import argparse
-import importlib
-import sys
-from pathlib import Path
+The script stitches together the following building blocks:
 
-try:
-    import kagglehub
-except ImportError:
-    kagglehub = None
+* :mod:`data.downloader` – download and prepare the dataset.
+* :mod:`retrieval.bm25.BM25Search` – pre‑indexed BM25 over the two PSM sources.
+* :class:`models.decision.DecisionModel` – user‑supplied logic that decides which
+  hits to keep.
+* :mod:`models.generation` – LLM answer generation.
 
-ROOT = Path(__file__).parent
-DATASET_DIR = ROOT / "dataset"
+All of the heavy lifting for understanding the user query, running the
+BM25 search and formatting results is still handled by the original
+``bm25.orchestrator`` code.  We simply inject the decision‑model step
+between the raw BM25 results and the final answer.
+"""
 
-EXPERIMENTS = {
-    "faiss": {"folder": "faiss_llm", "catalogue": "index.faiss", "evaluate": None},
-    "bm25": {"folder": "bm25", "catalogue": "psm1.xml", "evaluate": None},
-    "advanced_rag": {"folder": "advanced_rag", "catalogue": "movies_dvb-i.xml", "evaluate": "metrics"},
-}
+# Import public interfaces from the new packages.
+from data.downloader import download_and_prepare
+from retrieval.bm25 import BM25Search
+from models.decision import DecisionModel
+from models.generation import generate_llm_answer, start_llm
 
+# Import the original BM25 orchestrator helpers.  We keep the
+# implementation largely unchanged but add a hook for the decision
+# model.
+from bm25.orchestrator import (
+    understand,
+    fuse,
+    format_for_llm,
+    write_answer,
+    verify,
+    critique,
+    show_summary,
+    Trace,
+    build_system_prompt,
+    load_template,
+)
 
-def download_dataset():
-    if (DATASET_DIR / "movies_metadata.csv").exists():
-        return
-    print("Dataset not found. Downloading...")
-    DATASET_DIR.mkdir(exist_ok=True)
-    kagglehub.dataset_download("rounakbanik/the-movies-dataset", output_dir=str(DATASET_DIR))
+# ---------------------------------------------------------------------------
+# Configuration – can be tweaked by the user if needed.
+# ---------------------------------------------------------------------------
 
+# Number of hits per source that the BM25 wrapper will fetch.
+# Matches the constant used in the original orchestrator.
+BM25_LIMIT_PER_SOURCE = 5
+
+# ---------------------------------------------------------------------------
+# Main entry point
+# ---------------------------------------------------------------------------
 
 
 def main():
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("experiment", choices=EXPERIMENTS)
-    parser.add_argument("--build", action="store_true")
-    parser.add_argument("--evaluate", action="store_true")
-    parser.add_argument("--psm1", help="Path to psm1.xml", required=False)
-    parser.add_argument("--psm2", help="Path to psm2.xml", required=False)
-    args, rest = parser.parse_known_args()
+    """Run an interactive chat loop.
 
-    experiment = EXPERIMENTS[args.experiment]
-    folder = ROOT / experiment["folder"]
+    The flow is:
 
-    sys.path.insert(0, str(folder))
-    sys.argv = [sys.argv[0]] + rest
+    1. Start the LLM runtime.
+    2. Load the BM25 indices.
+    3. Create a DecisionModel instance.
+    4. Loop: read user query → parse → BM25 search → decide → answer.
+    """
 
-    download_dataset()
-    if args.build or not (folder / experiment["catalogue"]).exists():
-        if args.experiment == "faiss":
-            import faiss_llm.ingestion as ingestion
-            ingestion.main(args.psm1, args.psm2)
-            if not args.evaluate:
-                return  # build only; run again without --build to start the chat
-        else:
-            importlib.import_module("orchestrator").main()
+    # 1. Prepare the dataset (downloads if missing).  The returned DataFrame
+    #    is not used directly by this script – the original BM25 indices
+    #    already point to the CSV files in ``data/bm25``.
+    download_and_prepare()
 
-    if args.evaluate:
-        if experiment["evaluate"] is None:
-            print(f"{args.experiment} has no evaluation yet.")
-            return
-        importlib.import_module(experiment["evaluate"]).main()
-    else:
-        if args.experiment == "faiss":
-            import faiss_llm.chat as chat
-            chat.main()
-        else:
-            importlib.import_module("orchestrator").main()
+    # 2. Initialise the BM25 searcher.
+    bm25_search = BM25Search()
+
+    # 3. Initialise the decision model.  Subclass :class:`DecisionModel`
+    #    in another module and replace this line to change behaviour.
+    decision_model = DecisionModel()
+
+    # 4. Start the LLM runtime.
+    start_llm()
+
+    # Load the query template and build the system prompt.
+    template = load_template()
+    system_prompt = build_system_prompt(template)
+
+    print("Ready. Type 'exit' to quit.")
+
+    while True:
+        query = input("\nYou: ").strip()
+        if query.lower() in {"exit", "quit"}:
+            break
+        if not query:
+            continue
+
+        trace = Trace(query)
+
+        # Understand the query – returns either a filled query or a direct answer.
+        filled, direct = understand(query, template, system_prompt, trace)
+        if direct is not None:
+            print(f"\n{direct}")
+            trace.save()
+            continue
+
+        # Run BM25 against all sources.
+        per_source = bm25_search.search(filled, limit_per_source=BM25_LIMIT_PER_SOURCE)
+
+        # Decision‑model hook – user can filter/transform the raw hits.
+        per_source = decision_model.decide(per_source)
+
+        # Fuse the sources into a single ranked list.
+        entries = fuse(per_source, trace)
+
+        # Prepare a text snippet of the results for the LLM.
+        context = format_for_llm(entries)
+
+        # Generate the answer.
+        answer = write_answer(query, context, trace, feedback="")
+
+        # Post‑processing checks.
+        report = verify(answer, entries, trace)
+        verdict = critique(answer, context, trace)
+        show_summary(report, verdict, entries, trace)
+
+        trace.save()
 
 
 if __name__ == "__main__":
