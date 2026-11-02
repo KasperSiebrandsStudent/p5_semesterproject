@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<movieQueryTemplate>
+    <title mode="search" field="title" hint="The movie title or part of it"/>
+    <description mode="contains" field="description" hint="Brief summary"/>
+    <releaseDate mode="year_min" field="releaseDate" hint="Year of release"/>
+    <rating mode="min" field="rating" hint="Minimum rating"/>
+    <director mode="contains" field="director" hint="Director name"/>
+    <genres mode="contains" field="genres" hint="Genre keywords"/>
+    <keywords mode="contains" field="keywords" hint="Search terms"/>
+    <cast mode="contains" field="cast" hint="Actor or actress"/>
+</movieQueryTemplate>

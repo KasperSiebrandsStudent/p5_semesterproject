@@ -1,7 +1,7 @@
 .vscode
 
 dataset/
-
+data/indexes/
 rag_experiment/dataset/
 
 bm25/dataset/
