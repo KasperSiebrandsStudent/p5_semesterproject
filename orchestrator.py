@@ -24,7 +24,7 @@ from models.generation import generate_llm_answer, start_llm
 # Import the original BM25 orchestrator helpers.  We keep the
 # implementation largely unchanged but add a hook for the decision
 # model.
-from bm25.orchestrator import (
+from retrieval.bm25 import (
     understand,
     fuse,
     format_for_llm,
