@@ -5,22 +5,22 @@ Pipeline:
 
     user query
       -> FunctionGemma picks a tool (search_db or llm_answer)
-      -> search_db:  BM25 search -> decide -> fuse -> LLM rewrite -> checks
+      -> search_db:  BM25 search + typed filters -> decide -> fuse -> LLM rewrite -> checks
       -> llm_answer: LLM answers directly, no search
 
 Building blocks:
 
 * :mod:`data.downloader` - download and prepare the dataset.
 * :mod:`retrieval.bm25` - BM25 search and the answer/check helpers.
-* :class:`models.decision.DecisionModel` - FunctionGemma router plus the
-  user-supplied filter hook ``decide``.
+* :class:`models.decision.DecisionModel` - FunctionGemma router, builds the
+  structured search, and the filter hook ``decide``.
 * :mod:`models.generation` - LLM answer generation.
 """
 
 from data.downloader import download_and_prepare
 from models.decision import DecisionModel
 from models.generation import generate_llm_answer, start_llm
-from models.query_builder import build_system_prompt, load_template
+from models.tool import LLM_ANSWER
 from retrieval.bm25 import (
     BM25Search,
     fuse,
@@ -56,16 +56,16 @@ def handle_direct(query, trace):
     """Answer with the LLM only, without touching the database."""
     trace.step("Direct answer")
     answer = generate_llm_answer(system_prompt=DIRECT_PROMPT, user_input=query)
-    trace.add(answer=answer, route="llm_answer")
+    trace.add(answer=answer, route=LLM_ANSWER)
     print(f"\n{answer}")
 
 
-def handle_search(query, keywords, bm25_search, decision_model, trace):
-    """Run BM25 over the database, then rewrite the results with the LLM."""
+def handle_search(query, keywords, filters, bm25_search, decision_model, trace):
+    """Run BM25 with typed filters, then rewrite the results with the LLM."""
     trace.step("Search database")
-    print(f"Searching: {keywords}")
+    print(f"Searching: {keywords}" + (f" | filters: {filters}" if filters else ""))
 
-    filled = decision_model.build_filled(keywords)
+    filled = decision_model.build_filled(keywords, filters)
     per_source = bm25_search.search(filled, limit_per_source=BM25_LIMIT_PER_SOURCE)
 
     # Decision-model hook: filter or transform raw hits before fusion.
@@ -130,12 +130,13 @@ def main():
         # 5a. FunctionGemma decides which tool handles the query.
         route = decision_model.route(query, trace)
 
-        if route["tool"] == "llm_answer":
+        if route["tool"] == LLM_ANSWER:
             handle_direct(query, trace)
         else:
             handle_search(
                 query,
                 keywords=route["query"],
+                filters=route.get("filters") or {},
                 bm25_search=bm25_search,
                 decision_model=decision_model,
                 trace=trace,

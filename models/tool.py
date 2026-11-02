@@ -3,6 +3,9 @@ Tool definitions for the movie assistant.
 
 FunctionGemma picks one of these tools per query. decision.py imports the
 schemas from here, and the orchestrator runs the matching action.
+
+search_db takes a free-text query (ranked by BM25) plus optional typed
+filters that map to the field modes in movie_query_template.xml.
 """
 
 SEARCH_DB = "search_db"
@@ -19,9 +22,29 @@ SEARCH_TOOL = {
                 "query": {
                     "type": "string",
                     "description": (
-                        "Keywords describing the movie the user wants, "
-                        "such as genre, plot, actor, or director."
+                        "Main topic or keywords describing the movie the user wants, "
+                        "such as a plot, theme, or type of film."
                     ),
+                },
+                "genres": {
+                    "type": "string",
+                    "description": "Genre the user asked for, e.g. documentary, thriller.",
+                },
+                "director": {
+                    "type": "string",
+                    "description": "Director's name, if the user names one.",
+                },
+                "cast": {
+                    "type": "string",
+                    "description": "Actor's name, if the user names one.",
+                },
+                "releaseDate": {
+                    "type": "string",
+                    "description": "Earliest release year the user asked for, e.g. 2010.",
+                },
+                "rating": {
+                    "type": "string",
+                    "description": "Minimum rating the user asked for, e.g. 7.",
                 },
             },
             "required": ["query"],
