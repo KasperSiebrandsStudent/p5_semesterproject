@@ -1,20 +1,49 @@
 """
-Small BM25 search engine for the generated DVB-I movie catalogue.
+Field-aware BM25 search for the DVB-I movie catalogue.
+
+Each field in retrieval/search_fields.yaml with method "bm25" gets its own
+BM25 index. A row's score is the weighted sum of its per-field scores.
+Fields with any other method are not indexed; they are only used as typed
+filters in models/query_builder.py.
 """
 
 import math
 import re
+from collections import Counter, defaultdict
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
+import yaml
+
 
 TOKEN_RE = re.compile(r"\w+", re.UNICODE)
+FIELD_CONFIG_PATH = Path(__file__).parent / "search_fields.yaml"
 
+# Some loaders store a field under a different key. Try these in order.
+FIELD_ALIASES = {
+    "cast": ["cast", "castList"],
+}
 
 
 def tokenize(text):
     return TOKEN_RE.findall(str(text).lower())
 
+
+def load_field_config(path=FIELD_CONFIG_PATH):
+    with open(path, encoding="utf-8") as f:
+        config = yaml.safe_load(f) or {}
+    return {name: dict(cfg or {}) for name, cfg in config.items()}
+
+
+def field_text(movie, field):
+    """Return one field of a movie as plain text, joining lists with spaces."""
+    for key in FIELD_ALIASES.get(field, [field]):
+        value = movie.get(key)
+        if value:
+            if isinstance(value, (list, tuple)):
+                return " ".join(str(v) for v in value)
+            return str(value)
+    return ""
 
 
 def load_movies(xml_file):
@@ -35,58 +64,93 @@ def load_movies(xml_file):
             ),
             "cast": " ".join(node.text or "" for node in movie.findall("./cast/actor")),
         }
-        values["text"] = " ".join(
-            values[field]
-            for field in ("title", "description", "director", "genres", "keywords", "cast")
-        )
         movies.append(values)
     return movies
 
 
-class BM25:
-    def __init__(self, movies, k1=1.5, b=0.75):
-        self.movies = movies
+class BM25Field:
+    """BM25 over one field, using an inverted index so only matching rows are scored."""
+
+    def __init__(self, token_docs, k1=1.5, b=0.75):
         self.k1 = k1
         self.b = b
-        self.documents = [tokenize(movie["text"]) for movie in movies]
-        self.average_length = sum(map(len, self.documents)) / max(len(self.documents), 1)
-        self.document_frequencies = {}
-        for document in self.documents:
-            for token in set(document):
-                self.document_frequencies[token] = self.document_frequencies.get(token, 0) + 1
+        self.document_count = len(token_docs)
+        self.lengths = [len(doc) for doc in token_docs]
+        self.average_length = sum(self.lengths) / max(self.document_count, 1)
+        self.postings = defaultdict(list)  # token -> [(row_index, term_frequency)]
+        for row, doc in enumerate(token_docs):
+            for token, count in Counter(doc).items():
+                self.postings[token].append((row, count))
+
+    def score(self, query_tokens):
+        """Return {row_index: score} for rows that contain at least one query token."""
+        scores = defaultdict(float)
+        for token in set(query_tokens):
+            postings = self.postings.get(token)
+            if not postings:
+                continue
+            df = len(postings)
+            idf = math.log(1 + (self.document_count - df + 0.5) / (df + 0.5))
+            for row, tf in postings:
+                denominator = tf + self.k1 * (
+                    1 - self.b + self.b * self.lengths[row] / max(self.average_length, 1)
+                )
+                scores[row] += idf * tf * (self.k1 + 1) / denominator
+        return scores
+
+
+class BM25:
+    """Per-field BM25 index over a list of movie dicts."""
+
+    def __init__(self, movies, field_config=None, k1=1.5, b=0.75):
+        self.movies = movies
+        self.field_config = field_config if field_config is not None else load_field_config()
+        self.fields = {}
+        for name, cfg in self.field_config.items():
+            if str(cfg.get("method", "")).lower() != "bm25":
+                continue
+            docs = [tokenize(field_text(movie, name)) for movie in movies]
+            self.fields[name] = {
+                "index": BM25Field(docs, k1=k1, b=b),
+                "weight": float(cfg.get("weight", 1.0)),
+            }
+
+    def _field_scores(self, query):
+        tokens = tokenize(query)
+        return {name: field["index"].score(tokens) for name, field in self.fields.items()}
 
     def search(self, query, limit=5):
-        query_tokens = tokenize(query)
-        scores = []
-        document_count = len(self.documents)
+        """Return [(score, movie)] sorted by weighted field score, highest first."""
+        total = defaultdict(float)
+        for name, scores in self._field_scores(query).items():
+            weight = self.fields[name]["weight"]
+            for row, value in scores.items():
+                total[row] += weight * value
 
-        for index, document in enumerate(self.documents):
-            frequencies = {}
-            for token in document:
-                frequencies[token] = frequencies.get(token, 0) + 1
+        ranked = sorted(
+            ((score, self.movies[row]) for row, score in total.items() if score > 0),
+            key=lambda result: result[0],
+            reverse=True,
+        )
+        return ranked[:limit]
 
-            score = 0.0
-            length = len(document)
-            for token in query_tokens:
-                if token not in frequencies:
-                    continue
-                document_frequency = self.document_frequencies[token]
-                idf = math.log(1 + (document_count - document_frequency + 0.5)
-                               / (document_frequency + 0.5))
-                term_frequency = frequencies[token]
-                denominator = term_frequency + self.k1 * (
-                    1 - self.b + self.b * length / max(self.average_length, 1)
-                )
-                score += idf * term_frequency * (self.k1 + 1) / denominator
-
-            if score > 0:
-                scores.append((score, self.movies[index]))
-
-        scores.sort(key=lambda result: result[0], reverse=True)
-        return scores[:limit]
-
+    def explain(self, query):
+        """Per-field weight and how many rows each field matched, for printing."""
+        per_field = self._field_scores(query)
+        matched_any = set()
+        fields = {}
+        for name, scores in per_field.items():
+            matched_any.update(scores)
+            fields[name] = {
+                "weight": self.fields[name]["weight"],
+                "rows_matched": len(scores),
+            }
+        return {"fields": fields, "rows_with_any_match": len(matched_any)}
 
 
 def create_index(xml_file=None):
     xml_file = xml_file or Path(__file__).parent.parent / "data" / "movies_dvb-i.xml"
     return BM25(load_movies(xml_file))
+
+
+__all__ = ["BM25", "create_index", "load_field_config"]

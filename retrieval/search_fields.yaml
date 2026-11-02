@@ -1,0 +1,27 @@
+# Search fields for the BM25 index.
+#   method: bm25    -> indexed. Query words in this field can match a row.
+#   method: filter  -> not indexed. Used only as a typed check (see models/query_builder.py).
+#   weight          -> multiplier on this field's BM25 score in the row total.
+
+title:
+  method: bm25
+  weight: 3.0
+director:
+  method: bm25
+  weight: 2.0
+cast:
+  method: bm25
+  weight: 2.0
+genres:
+  method: bm25
+  weight: 2.0
+keywords:
+  method: bm25
+  weight: 1.5
+description:
+  method: bm25
+  weight: 1.0
+releaseDate:
+  method: filter
+rating:
+  method: filter

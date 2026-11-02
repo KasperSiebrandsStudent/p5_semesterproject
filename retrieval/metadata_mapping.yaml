@@ -1,23 +1,2 @@
-# metadata_mapping.yaml
-# --------------------
-# Each key maps to a dictionary of indexing metadata.
-# The `method` field specifies which retrieval engine to use for that column.
-# By default, we use BM25 for all fields. If you later add support for
-# exact‑match or embeddings, simply change the method value.
-
-title:
-  method: bm25  # Search field: full‑text BM25 over titles
-description:
-  method: bm25  # Search field: full‑text BM25 over descriptions
-releaseDate:
-  method: bm25  # Search field: full‑text BM25 over dates (treated as text)
-rating:
-  method: bm25  # Search field: full‑text BM25 over rating strings
-director:
-  method: bm25  # Search field: full‑text BM25 over director names
-genres:
-  method: bm25  # Search field: full‑text BM25 over genre strings
-keywords:
-  method: bm25  # Search field: full‑text BM25 over keyword strings
-cast:
-  method: bm25  # Search field: full‑text BM25 over cast names
+title: bm25
+description: bm25
