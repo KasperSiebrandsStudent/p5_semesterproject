@@ -13,7 +13,7 @@ def load_template(path=TEMPLATE_FILE):
 def build_system_prompt(template):
     skeleton = "\n".join(f"  <{tag}></{tag}>" for tag in template)
     descriptions = "\n".join(
-        f"- <{tag}>: {spec.get("hint", ")"}" for tag, spec in template.items()
+        f"- <{tag}>: {spec.get('hint', '')}" for tag, spec in template.items()
     )
     return (
         "You are a friendly movie assistant. First decide what the user wants.\n\n"

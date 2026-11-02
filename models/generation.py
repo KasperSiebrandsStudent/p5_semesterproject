@@ -6,7 +6,7 @@ provides a clean public API and isolates the rest of the code from
 changes in the low‑level ``bm25.llm`` module.
 """
 
-from retrieval.llm import ask_llm, start_llm
+from models.llm import ask_llm, start_llm
 
 
 def generate_llm_answer(system_prompt, user_input, db_output=None):

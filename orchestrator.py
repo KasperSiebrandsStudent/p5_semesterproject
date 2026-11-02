@@ -31,11 +31,10 @@ from retrieval.bm25 import (
     verify,
     critique,
     show_summary,
-    Trace,
-    build_system_prompt,
-    load_template,
     BM25Search,
 )
+from models.query_builder import build_system_prompt, load_template
+from eval.tracing import Trace
 
 # ---------------------------------------------------------------------------
 # Configuration – can be tweaked by the user if needed.
