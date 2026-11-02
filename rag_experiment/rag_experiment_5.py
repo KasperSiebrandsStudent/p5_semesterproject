@@ -26,7 +26,7 @@ from pathlib import Path
 # ============================================================
 
 from data_helpers import search_multi, count_documents
-from llm import start_llm, ask_llm
+from models.generation import generate_llm_answer as ask_llm, start_llm
 
 from recommendation import (
     load_profile,

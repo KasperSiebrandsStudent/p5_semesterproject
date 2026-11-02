@@ -9,7 +9,9 @@ from build_rag import load_model, open_vector_database
 from build_db import DB_PATH
 from data_helpers import search_no_vector
 from rag_helper import search
-from llm import start_llm, MODEL, MAX_TOKENS
+from models.generation import generate_llm_answer as ask_llm, start_llm
+from models.generation import generate_llm_answer as generate_llm_answer, start_llm
+
 
 NUM_CTX = 32768
 MAX_STEPS = 6

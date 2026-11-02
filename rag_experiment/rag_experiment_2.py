@@ -4,7 +4,7 @@
 from dataset import download_dataset, merge_datasets
 from build_rag import construct_rag, load_model
 from rag_helper import search
-from llm import start_llm, ask_llm
+from models.generation import generate_llm_answer as ask_llm, start_llm
 
 
 
