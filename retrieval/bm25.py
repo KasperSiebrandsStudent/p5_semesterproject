@@ -266,6 +266,7 @@ class BM25Search:
 
         # Build a new index.
         movies = load_source(name)
+        # Indexing progress can be monitored here if desired
         index = BM25(movies)
 
         index_dir.mkdir(parents=True, exist_ok=True)

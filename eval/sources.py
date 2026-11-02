@@ -1,11 +1,13 @@
 from pathlib import Path
 from xml.etree import ElementTree as ET
+from tqdm import tqdm
 import yaml
 
 BASE = Path(__file__).parent.parent / "data"
 
 # Load metadata mapping
 METADATA_PATH = Path(__file__).parent.parent / "retrieval" / "metadata_mapping.yaml"
+
 
 def load_metadata_mapping():
     if METADATA_PATH.exists():
@@ -21,6 +23,7 @@ def load_metadata_mapping():
         "keywords": {"method": "bm25"},
         "cast": {"method": "bm25"},
     }
+
 
 STANDARD_WIRING = {
     "title": "title",
@@ -40,13 +43,14 @@ SOURCES = {
     "PSM2": {"file": BASE / "psm2.xml", "records": RECORD_PATH, "wiring": STANDARD_WIRING},
 }
 
+
 def load_source(name):
     config = SOURCES[name]
     wiring = config["wiring"]
     root = ET.parse(config["file"]).getroot()
 
     movies = []
-    for node in root.findall(config["records"]):
+    for node in tqdm(root.findall(config["records"]), desc=f"Loading {name}"):
         values = {
             field: " ".join(child.text or "" for child in node.findall(path)).strip()
             for field, path in wiring.items()
