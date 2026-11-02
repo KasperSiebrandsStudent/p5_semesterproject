@@ -10,11 +10,11 @@ from pathlib import Path
 import pickle
 import json
 import re
-from bm25.bm25 import BM25
-from bm25.sources import SOURCES, load_source
-from bm25.query_builder import run_query, parse_filled_query, build_system_prompt, load_template
+from .bm25_core import BM25
+from retrieval.sources import SOURCES, load_source
+from .query_builder import run_query, parse_filled_query, build_system_prompt, load_template
 from models.generation import ask_llm
-from bm25.tracing import Trace
+from .tracing import Trace
 
 # Constants used by the orchestrator logic
 RRF_K = 60

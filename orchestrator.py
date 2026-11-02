@@ -17,7 +17,6 @@ between the raw BM25 results and the final answer.
 
 # Import public interfaces from the new packages.
 from data.downloader import download_and_prepare
-from retrieval.bm25 import BM25Search
 from models.decision import DecisionModel
 from models.generation import generate_llm_answer, start_llm
 
@@ -35,6 +34,7 @@ from retrieval.bm25 import (
     Trace,
     build_system_prompt,
     load_template,
+    BM25Search,
 )
 
 # ---------------------------------------------------------------------------

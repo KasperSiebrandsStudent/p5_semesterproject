@@ -9,7 +9,7 @@ DataFrame if desired.
 from pathlib import Path
 
 # Import the original helpers.  They live in ``bm25/import_data.py``.
-from bm25.import_data import download_dataset, merge_datasets
+from retrieval.import_data import download_dataset, merge_datasets
 
 
 def download_and_prepare(dataset_dir=None):

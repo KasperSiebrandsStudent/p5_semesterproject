@@ -1,4 +1,6 @@
-"""Small BM25 search engine for the generated DVB-I movie catalogue."""
+"""
+Small BM25 search engine for the generated DVB-I movie catalogue.
+"""
 
 import math
 import re
@@ -9,8 +11,10 @@ from xml.etree import ElementTree as ET
 TOKEN_RE = re.compile(r"\w+", re.UNICODE)
 
 
+
 def tokenize(text):
     return TOKEN_RE.findall(str(text).lower())
+
 
 
 def load_movies(xml_file):
@@ -82,6 +86,7 @@ class BM25:
         return scores[:limit]
 
 
+
 def create_index(xml_file=None):
-    xml_file = xml_file or Path(__file__).parent.parent / "data" / "bm25" / "movies_dvb-i.xml"
+    xml_file = xml_file or Path(__file__).parent.parent / "data" / "movies_dvb-i.xml"
     return BM25(load_movies(xml_file))

@@ -2,7 +2,7 @@ import json
 import time
 from pathlib import Path
 
-TRACE_DIR = Path(__file__).parent / "traces"
+TRACE_DIR = Path("traces")
 
 
 class Trace:

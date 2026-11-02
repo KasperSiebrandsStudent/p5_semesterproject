@@ -1,7 +1,7 @@
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
-BASE = Path(__file__).parent.parent / "data" / "bm25"
+BASE = Path(__file__).parent.parent / "data"
 
 STANDARD_WIRING = {
     "title": "title",
@@ -15,6 +15,7 @@ STANDARD_WIRING = {
 }
 
 RECORD_PATH = "./serviceList/service/contentGuide/movie"
+
 
 SOURCES = {
     "PSM1": {"file": BASE / "psm1.xml", "records": RECORD_PATH, "wiring": STANDARD_WIRING},

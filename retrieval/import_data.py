@@ -3,6 +3,7 @@ import pandas as pd
 import kagglehub
 import ast
 
+
 def download_dataset(dataset_dir=None):
     # Ensure dataset directory path
     if dataset_dir is None:
@@ -57,6 +58,7 @@ def download_dataset(dataset_dir=None):
     return metadata_df, credits_df, keywords_df, links_df, ratings_df
 
 
+
 def parse_names(json_like_str, key="name", top_n=None):
     try:
         items = ast.literal_eval(json_like_str)
@@ -65,14 +67,18 @@ def parse_names(json_like_str, key="name", top_n=None):
     except (ValueError, SyntaxError, TypeError):
         return []
 
+
+
 def get_director(crew_str):
     try:
         for member in ast.literal_eval(crew_str):
             if member.get("job") == "Director":
-                return member["name"]
+                return member.get("name", "")
     except (ValueError, SyntaxError, TypeError):
         pass
-    return None
+    return ""
+
+
 
 def merge_datasets(metadata_df, credits_df, keywords_df, links_df, ratings_df):
     metadata_df = metadata_df.copy()
@@ -108,10 +114,10 @@ if __name__ == "__main__":
     print("Downloading datasets...")
 
     metadata_df, credits_df, keywords_df, links_df, ratings_df = download_dataset()
-    
+
     print("Datasets downloaded. Merging datasets...")
     df = merge_datasets(metadata_df, credits_df, keywords_df, links_df, ratings_df)
 
     print("Merged dataset preview:")
-    
+
     print(df.head())

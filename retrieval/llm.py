@@ -91,9 +91,11 @@ def ask_llm(system_prompt, user_input, llm_rewrite=None, db_output=None, think_e
 
     return llm_response
 
+
 def start_llm():
     ensure_ollama_running()
     ensure_model()
+
 
 if __name__ == "__main__":
 
@@ -101,7 +103,6 @@ if __name__ == "__main__":
 
     while True:
         user_input = input("\nYou: ")
-
 
         if user_input.lower() in ["exit", "quit"]:
             break
