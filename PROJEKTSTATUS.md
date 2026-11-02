@@ -77,8 +77,22 @@ Brugeren skal derfor vælge samme lokale mappe i desktopappen.
 ## Muligt næste faglige arbejde
 
 Lav et større, separat testsæt med nye temaer og kombinationer af filtre,
-hvis næste opgave er evaluering. Der er ikke oprettet en webapp eller
-publiceret et online miljø; ønsket blev præciseret til desktopsamarbejde.
+
+## Ny strukturelt layout og nye filer
+
+- `data/`: indeholder en downloader‑wrapper der henter og forbereder dataen.
+- `llm/`: pakker LLM‑logik og et interface til at generere svar.
+- `llm/model.py`: grundskabelon for en beslutningsmodel – du kan udvide.
+- `retrieval/`: indeholder en minimal BM25‑wrapper for de to PSM‑kilder.
+- `orchestrator.py`: en interaktiv chat‑loop der kombinerer alle ovenstående moduler og har et hook til beslutningsmodellen.
+
+Denne struktur giver klare, kortfattede moduler, som kan importeres som
+``from data.downloader import download_and_prepare`` osv.
+
+- **Index cache added**: BM25 indices are now persisted to ``data/indexes`` for faster repeated queries.
+
+
+Senest opdateret: 02. november 2026.
 
 ## Git-integration
 
