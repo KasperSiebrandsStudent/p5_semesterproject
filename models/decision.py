@@ -7,7 +7,8 @@ search_db output is a dict:
 query   -> free text, ranked by BM25
 filters -> typed metadata filters, using the field modes in movie_query_template.xml
 
-Tool schemas and names live in models/tool.py. Runs on CPU.
+Tool schemas and names live in models/tool.py. FunctionGemma runs on the
+Ollama server on the MLOps cluster, the same server as the LLM (models/llm.py).
 
 JevDecisionModel does the same routing with Jev (TypeSafe AI). Jev can only
 choose between the tools, so the search text is the cleaned user query and
@@ -20,21 +21,17 @@ import os
 import re
 from xml.etree import ElementTree as ET
 
-import torch
 from dotenv import load_dotenv
-from transformers import AutoModelForCausalLM, AutoTokenizer
 from typesafe_sdk import Choice, TypeSafeClient
 
+from models.llm import client
 from models.query_builder import load_template
 from models.tool import LLM_ANSWER, LLM_TOOL, SEARCH_DB, SEARCH_TOOL, TOOL_NAMES, TOOLS
 
 load_dotenv()
 
-# Set this to your local FunctionGemma directory, or export FUNCTIONGEMMA_PATH.
-FUNCTIONGEMMA_PATH = os.environ.get(
-    "FUNCTIONGEMMA_PATH",
-    "/Users/kaspe/Desktop/AAU/P5/models/functiongemma",
-)
+# FunctionGemma on the Ollama server (downloaded there if missing)
+FUNCTIONGEMMA_MODEL = "functiongemma:latest"
 
 ROUTER_SYSTEM_PROMPT = (
     "You are a router for a movie assistant. Pick exactly one tool for the user's message.\n"
@@ -85,15 +82,13 @@ def _clean(text):
 class DecisionModel:
     """Routes user queries with FunctionGemma and builds structured searches."""
 
-    def __init__(self, model_path=FUNCTIONGEMMA_PATH, template=None):
+    def __init__(self, template=None):
         self.template = template if template is not None else load_template()
-        self.device = torch.device("cpu")
-        self.tokenizer = AutoTokenizer.from_pretrained(model_path)
-        self.model = AutoModelForCausalLM.from_pretrained(
-            model_path,
-            dtype=torch.float32,
-        ).to(self.device)
-        self.model.eval()
+
+        installed_models = [model["model"] for model in client.list()["models"]]
+        if FUNCTIONGEMMA_MODEL not in installed_models:
+            print(f"Model '{FUNCTIONGEMMA_MODEL}' not found. Downloading...")
+            client.pull(FUNCTIONGEMMA_MODEL)
 
     # ------------------------------------------------------------------
     # FunctionGemma inference
@@ -104,23 +99,22 @@ class DecisionModel:
             {"role": "system", "content": ROUTER_SYSTEM_PROMPT},
             {"role": "user", "content": query},
         ]
-        inputs = self.tokenizer.apply_chat_template(
-            messages,
+        response = client.chat(
+            model=FUNCTIONGEMMA_MODEL,
+            messages=messages,
             tools=TOOLS,
-            add_generation_prompt=True,
-            return_dict=True,
-            return_tensors="pt",
-        ).to(self.device)
+            options={"temperature": 0, "num_predict": 96},
+        )
 
-        with torch.no_grad():
-            output_ids = self.model.generate(
-                **inputs,
-                max_new_tokens=96,
-                do_sample=False,
-            )
+        calls = response.message.tool_calls or []
+        if not calls:
+            return response.message.content or ""
 
-        new_tokens = output_ids[0][inputs["input_ids"].shape[-1]:]
-        return self.tokenizer.decode(new_tokens, skip_special_tokens=False)
+        # Ollama has already parsed the call, so it is written back in
+        # FunctionGemma's own format and goes through the same _parse()
+        call = calls[0].function
+        args = ", ".join(f"{key}:<escape>{value}<escape>" for key, value in (call.arguments or {}).items())
+        return f"call:{call.name}{{{args}}}"
 
     # ------------------------------------------------------------------
     # Parsing
