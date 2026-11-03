@@ -1,17 +1,16 @@
 """
-Speed benchmark: the pipeline without and with the decision model.
+Speed benchmark: the LLM or the decision model picks the tool.
 
-without: the pipeline from before the decision model. One gpt-oss call
-         (understand) reads the query and either fills the XML search
-         fields or answers directly, then BM25 -> fuse -> answer -> checks
-with:    the decision model (DECISION_MODEL in .env) routes the query first,
-         then the search path or the direct answer in orchestrator.py
+Both modes run orchestrator.answer_query() with Kasper's structure: the same
+router prompt, the same tools in models/tool.py, the same parsing and the same
+search and answer steps. The only difference is the model that picks the tool:
 
-Both modes are the functions in orchestrator.py (answer_query_old and
-answer_query), so this is the same as benchmark mode in the orchestrator
-chat, only for a fixed list of queries. Each query is run REPEATS times per
-mode, and the modes are run after each other for every query so they see the
-same server load.
+llm:            the LLM (gpt-oss) as router
+decision_model: the decision model (DECISION_MODEL in .env)
+
+This is the same as benchmark mode in the orchestrator chat, only for a fixed
+list of queries. Each query is run REPEATS times per mode, and the modes are
+run after each other for every query so they see the same server load.
 
 Run from the repo root on the school net or VPN:
     python -m eval.benchmark
@@ -24,8 +23,8 @@ from pathlib import Path
 
 import orchestrator
 from data.downloader import download_and_prepare
-from models.decision import load_decision_model
-from models.llm import start_llm
+from models.decision import DecisionModel, load_decision_model
+from models.llm import MODEL as LLM_MODEL, start_llm
 from models.tool import LLM_ANSWER, SEARCH_DB
 from retrieval.bm25 import BM25Search
 
@@ -45,24 +44,12 @@ REPEATS = 3
 RESULTS_DIR = Path("eval", "results")
 
 # headings printed for each mode
-LABELS = {"without": "LLM", "with": "Decision model"}
+LABELS = {"llm": "LLM", "decision_model": "Decision model"}
 
 
 def tool_of(trace):
     """search_db if the trace reached the database search, else llm_answer."""
     return SEARCH_DB if "database_search_done" in trace.record["marks"] else LLM_ANSWER
-
-
-def run_without(query, bm25_search, decision_model):
-    """The old pipeline: gpt-oss understands the query, no decision model."""
-    trace = orchestrator.answer_query_old(query, bm25_search, decision_model)
-    return trace, tool_of(trace)
-
-
-def run_with(query, bm25_search, decision_model):
-    """Route the query with the decision model, then run the chosen tool."""
-    trace = orchestrator.answer_query(query, bm25_search, decision_model)
-    return trace, tool_of(trace)
 
 
 def to_row(mode, query, tool, trace):
@@ -88,7 +75,7 @@ def to_row(mode, query, tool, trace):
 def print_summary(rows):
     """Mean and median per mode, and per query."""
     print("\n--- BENCHMARK ---")
-    for mode in ("without", "with"):
+    for mode in LABELS:
         mode_rows = [r for r in rows if r["mode"] == mode]
         totals = [r["total_seconds"] for r in mode_rows]
         routes = [r["route_seconds"] for r in mode_rows]
@@ -102,7 +89,7 @@ def print_summary(rows):
     print("\nper query (mean total and tool chosen, LLM -> Decision model)")
     for query in QUERIES:
         line = f"  {query[:36]:<36}"
-        for mode in ("without", "with"):
+        for mode in LABELS:
             query_rows = [r for r in rows if r["mode"] == mode and r["query"] == query]
             mean_total = statistics.mean(r["total_seconds"] for r in query_rows)
             tools = ", ".join(sorted({r["tool"] for r in query_rows}))
@@ -119,16 +106,21 @@ def main():
     start_llm()
     orchestrator.warm_up(decision_model)
 
+    # the LLM as router, with the same prompt and tools as the decision model
+    llm_router = DecisionModel(model=LLM_MODEL)
+    llm_router.route("hi")
+    routers = {"llm": llm_router, "decision_model": decision_model}
+
     # the search plan and hit list are extra work that is not part of the pipeline
     orchestrator.PRINT_SEARCH = False
 
     rows = []
     for query in QUERIES:
         for repeat in range(REPEATS):
-            for mode, run in (("without", run_without), ("with", run_with)):
-                print(f"\n=== {mode} | run {repeat + 1}/{REPEATS} | {query}")
-                trace, tool = run(query, bm25_search, decision_model)
-                rows.append(to_row(mode, query, tool, trace))
+            for mode, router in routers.items():
+                print(f"\n=== {LABELS[mode]} | run {repeat + 1}/{REPEATS} | {query}")
+                trace = orchestrator.answer_query(query, bm25_search, router)
+                rows.append(to_row(mode, query, tool_of(trace), trace))
 
     print_summary(rows)
 

@@ -20,14 +20,13 @@ Building blocks:
 import json
 
 from data.downloader import download_and_prepare
-from models.decision import load_decision_model
+from models.decision import DecisionModel, load_decision_model
 from models.generation import generate_llm_answer, start_llm
-from models.llm import ask_llm
-from models.query_builder import build_system_prompt, load_template, matches
-from models.tool import LLM_ANSWER, SEARCH_DB
+from models.llm import MODEL as LLM_MODEL, ask_llm
+from models.query_builder import matches
+from models.tool import LLM_ANSWER
 from retrieval.bm25 import (
     BM25Search,
-    understand,
     fuse,
     format_for_llm,
     write_answer,
@@ -56,10 +55,6 @@ DIRECT_PROMPT = (
 )
 
 EXIT_COMMANDS = {"exit", "quit"}
-
-# The old pipeline lets the LLM fill the XML template from this prompt.
-OLD_TEMPLATE = load_template()
-OLD_SYSTEM_PROMPT = build_system_prompt(OLD_TEMPLATE)
 
 
 # ---------------------------------------------------------------------------
@@ -462,77 +457,26 @@ def answer_query(query, bm25_search, decision_model):
     return trace
 
 
-def answer_query_old(query, bm25_search, decision_model):
-    """Answer one query with the pipeline from before the decision model.
-
-    One LLM call (understand) fills the XML search fields or answers directly,
-    then BM25 -> fuse -> LLM answer -> checks. Returns the finished trace.
-    """
-
-    trace = Trace(query)
-
-    filled, direct = understand(
-        query,
-        OLD_TEMPLATE,
-        OLD_SYSTEM_PROMPT,
-        trace,
-    )
-
-    if direct is not None:
-        print(f"\n{direct}")
-        trace.mark("llm_answer_done")
-        trace.add(route=LLM_ANSWER)
-        trace.finish()
-        return trace
-
-    trace.step("BM25 database search")
-
-    per_source = bm25_search.search(
-        filled,
-        limit_per_source=BM25_LIMIT_PER_SOURCE,
-    )
-
-    trace.mark("database_search_done")
-
-    per_source = decision_model.decide(per_source)
-    entries = fuse(per_source, trace)
-    context = format_for_llm(entries)
-
-    if not entries:
-        print("\nNo matching movies found in the database.")
-    else:
-        answer = write_answer(
-            query,
-            context,
-            trace,
-            feedback="",
-        )
-        trace.mark("llm_answer_done")
-        report = verify(answer, entries, trace)
-        verdict = critique(answer, context, trace)
-        show_summary(report, verdict, entries, trace)
-
-    trace.add(route=SEARCH_DB)
-    trace.finish()
-
-    return trace
-
-
 # ---------------------------------------------------------------------------
 # Benchmark
 # ---------------------------------------------------------------------------
 
-def run_benchmark(query, bm25_search, decision_model):
-    """Run one question through both pipelines and print the times side by side."""
+def run_benchmark(query, bm25_search, decision_model, llm_router):
+    """Run one question through both pipelines and print the times side by side.
 
-    print("\n=== LLM (old pipeline) ===")
-    old = answer_query_old(
+    Both use answer_query() with the same prompt, tools and search. The only
+    difference is the model that picks the tool: the LLM (llm_router) or the
+    decision model.
+    """
+
+    print("\n=== LLM ===")
+    old = answer_query(
         query,
         bm25_search,
-        decision_model,
+        llm_router,
     )
-    old.record["pipeline"] = "without decision model"
-    old.save("_without")
+    old.record["pipeline"] = "LLM"
+    old.save("_llm")
 
     print("\n=== Decision model ===")
     new = answer_query(
@@ -540,8 +484,8 @@ def run_benchmark(query, bm25_search, decision_model):
         bm25_search,
         decision_model,
     )
-    new.record["pipeline"] = "with decision model"
-    new.save("_with")
+    new.record["pipeline"] = "decision model"
+    new.save("_decision_model")
 
     rows = []
     for trace in (old, new):
@@ -550,7 +494,7 @@ def run_benchmark(query, bm25_search, decision_model):
             (
                 step["seconds"]
                 for step in timing["steps"]
-                if step["title"] in ("Understand intent", "Route query")
+                if step["title"] == "Route query"
             ),
             0.0,
         )
@@ -584,8 +528,9 @@ def main():
     3. Create the decision model (FunctionGemma or Jev router, see .env).
     4. Start the LLM runtime and warm up both models.
     5. Loop: read query -> route -> run chosen tool -> print answer.
-       In benchmark mode (answer y at the start) every question runs through
-       the old pipeline and the decision-model pipeline, and the time is compared.
+       In benchmark mode (answer y at the start) every question runs twice,
+       once with the LLM picking the tool and once with the decision model,
+       and the time is compared.
     """
 
     print("Welcome to the movie assistant. Type 'exit' to quit.")
@@ -608,8 +553,12 @@ def main():
     start_llm()
     warm_up(decision_model)
 
+    # In benchmark mode the LLM also picks tools, with the same prompt and tools.
+    llm_router = None
     if benchmark:
-        print("Benchmark mode: every question runs without and with the decision model.")
+        llm_router = DecisionModel(model=LLM_MODEL)
+        llm_router.route("hi")
+        print("Benchmark mode: every question runs with the LLM and with the decision model.")
     print("Ready. Type 'exit' to quit.")
 
     while True:
@@ -626,6 +575,7 @@ def main():
                 query,
                 bm25_search,
                 decision_model,
+                llm_router,
             )
             continue
 

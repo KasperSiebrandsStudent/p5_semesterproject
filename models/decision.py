@@ -123,15 +123,21 @@ def _apply_rating(decision, query):
 
 
 class DecisionModel:
-    """Routes user queries with FunctionGemma and builds structured searches."""
+    """Routes user queries with FunctionGemma and builds structured searches.
 
-    def __init__(self, template=None):
+    model can be any Ollama model with tool calling. The benchmark passes the
+    LLM (gpt-oss) here, so both pipelines use exactly the same structure and
+    only the model that picks the tool is different.
+    """
+
+    def __init__(self, template=None, model=FUNCTIONGEMMA_MODEL):
         self.template = template if template is not None else load_template()
+        self.model = model
 
         installed_models = [model["model"] for model in client.list()["models"]]
-        if FUNCTIONGEMMA_MODEL not in installed_models:
-            print(f"Model '{FUNCTIONGEMMA_MODEL}' not found. Downloading...")
-            client.pull(FUNCTIONGEMMA_MODEL)
+        if self.model not in installed_models:
+            print(f"Model '{self.model}' not found. Downloading...")
+            client.pull(self.model)
 
     # ------------------------------------------------------------------
     # FunctionGemma inference
@@ -142,11 +148,12 @@ class DecisionModel:
             {"role": "system", "content": ROUTER_SYSTEM_PROMPT},
             {"role": "user", "content": query},
         ]
+        # no token limit: gpt-oss thinks before the call and would be cut off
         response = client.chat(
-            model=FUNCTIONGEMMA_MODEL,
+            model=self.model,
             messages=messages,
             tools=TOOLS,
-            options={"temperature": 0, "num_predict": 96},
+            options={"temperature": 0},
         )
 
         calls = response.message.tool_calls or []
