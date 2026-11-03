@@ -525,7 +525,7 @@ def answer_query_old(query, bm25_search, decision_model):
 def run_benchmark(query, bm25_search, decision_model):
     """Run one question through both pipelines and print the times side by side."""
 
-    print("\n=== Without decision model (old pipeline) ===")
+    print("\n=== LLM (old pipeline) ===")
     old = answer_query_old(
         query,
         bm25_search,
@@ -534,7 +534,7 @@ def run_benchmark(query, bm25_search, decision_model):
     old.record["pipeline"] = "without decision model"
     old.save("_without")
 
-    print("\n=== With decision model ===")
+    print("\n=== Decision model ===")
     new = answer_query(
         query,
         bm25_search,
@@ -565,10 +565,10 @@ def run_benchmark(query, bm25_search, decision_model):
         return f"{value:7.3f} s" if value is not None else "      -  "
 
     print("\n--- BENCHMARK ---")
-    print(f"  {'':<22} {'without':>9}   {'with':>9}")
+    print(f"  {'':<22} {'LLM':>9}   {'Decision model':>14}")
     labels = ("routing", "search done", "answer done", "total")
     for i, label in enumerate(labels):
-        print(f"  {label:<22} {show(rows[0][i])}   {show(rows[1][i])}")
+        print(f"  {label:<22} {show(rows[0][i])}   {show(rows[1][i]):>14}")
     print("-----------------")
 
 

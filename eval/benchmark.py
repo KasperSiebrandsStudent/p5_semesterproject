@@ -44,6 +44,9 @@ REPEATS = 3
 
 RESULTS_DIR = Path("eval", "results")
 
+# headings printed for each mode
+LABELS = {"without": "LLM", "with": "Decision model"}
+
 
 def tool_of(trace):
     """search_db if the trace reached the database search, else llm_answer."""
@@ -90,20 +93,20 @@ def print_summary(rows):
         totals = [r["total_seconds"] for r in mode_rows]
         routes = [r["route_seconds"] for r in mode_rows]
         searches = [r["search_done"] for r in mode_rows if r["search_done"] is not None]
-        print(f"\n{mode} decision model ({len(mode_rows)} runs)")
+        print(f"\n{LABELS[mode]} ({len(mode_rows)} runs)")
         print(f"  total         mean {statistics.mean(totals):7.3f} s   median {statistics.median(totals):7.3f} s")
         print(f"  routing       mean {statistics.mean(routes):7.3f} s")
         if searches:
             print(f"  search done   mean {statistics.mean(searches):7.3f} s (from start)")
 
-    print("\nper query (mean total and tool chosen, without -> with)")
+    print("\nper query (mean total and tool chosen, LLM -> Decision model)")
     for query in QUERIES:
         line = f"  {query[:36]:<36}"
         for mode in ("without", "with"):
             query_rows = [r for r in rows if r["mode"] == mode and r["query"] == query]
             mean_total = statistics.mean(r["total_seconds"] for r in query_rows)
             tools = ", ".join(sorted({r["tool"] for r in query_rows}))
-            line += f"  {mode}: {mean_total:7.3f} s ({tools})"
+            line += f"  {LABELS[mode]}: {mean_total:7.3f} s ({tools})"
         print(line)
     print("-----------------")
 
