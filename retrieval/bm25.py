@@ -23,9 +23,13 @@ FINAL_RESULTS = 5
 
 ANSWER_PROMPT = (
     "You recommend movies using ONLY the database results provided. "
-    "After every movie you mention, cite its id exactly as written in square brackets, "
-    "for example [PSM1:123]. Never mention a movie that is not in the results. "
-    "If no result fits the request, say so clearly."
+    "For every movie you mention, write one short sentence explaining why it fits "
+    "the user's request. Base the reason on the description, cast, director, or "
+    "genres shown in the results, and do not add facts that are not in them. "
+    "Put the citation id in square brackets right after the title, for example "
+    "**Title** (year) [PSM1:123] – reason. "
+    "Never mention a movie that is not in the results. "
+    "If no result fits the request, say so clearly and explain why."
 )
 
 CRITIC_PROMPT = (
