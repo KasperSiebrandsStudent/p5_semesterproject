@@ -22,6 +22,7 @@ import json
 from data.downloader import download_and_prepare
 from models.decision import DecisionModel
 from models.generation import generate_llm_answer, start_llm
+from models.llm import ask_llm
 from models.query_builder import matches
 from models.tool import LLM_ANSWER
 from retrieval.bm25 import (
@@ -35,6 +36,7 @@ from retrieval.bm25 import (
 )
 from eval.tracing import Trace
 
+
 # ---------------------------------------------------------------------------
 # Configuration
 # ---------------------------------------------------------------------------
@@ -47,7 +49,8 @@ PRINT_SEARCH = True
 
 # System prompt used when FunctionGemma routes a query to llm_answer.
 DIRECT_PROMPT = (
-    "You are a friendly movie assistant. Answer briefly in one or two plain sentences. "
+    "You are a friendly movie assistant. Answer in one or two plain sentences, "
+    "and briefly say why your answer fits the question. "
     "Never name movies from memory and never output XML."
 )
 
@@ -60,8 +63,17 @@ EXIT_COMMANDS = {"exit", "quit"}
 
 def split_search(filled):
     """Split (spec, value) pairs into BM25 text and typed filters."""
-    text = " ".join(value for spec, value in filled if spec.get("mode") == "search")
-    filters = [(spec, value) for spec, value in filled if spec.get("mode") != "search"]
+    text = " ".join(
+        value for spec, value in filled
+        if spec.get("mode") == "search"
+    )
+
+    filters = [
+        (spec, value)
+        for spec, value in filled
+        if spec.get("mode") != "search"
+    ]
+
     return text, filters
 
 
@@ -74,6 +86,7 @@ def print_search_plan(filled, bm25_search):
     rows_after_all:       rows that match the text AND pass every filter.
     """
     text, filters = split_search(filled)
+
     plan = {
         "text_query": text or None,
         "filters": [
@@ -89,18 +102,39 @@ def print_search_plan(filled, bm25_search):
 
     for name, index in bm25_search.indexes.items():
         rows = index.movies
-        info = index.explain(text) if text else {"fields": {}, "rows_with_any_match": 0}
 
-        text_rows = [movie for _, movie in index.search(text, limit=len(rows))] if text else rows
+        info = (
+            index.explain(text)
+            if text
+            else {
+                "fields": {},
+                "rows_with_any_match": 0,
+            }
+        )
+
+        text_rows = (
+            [movie for _, movie in index.search(text, limit=len(rows))]
+            if text
+            else rows
+        )
+
         after_all = sum(
-            1 for movie in text_rows
-            if all(matches(movie, spec, value) for spec, value in filters)
+            1
+            for movie in text_rows
+            if all(
+                matches(movie, spec, value)
+                for spec, value in filters
+            )
         )
 
         filter_counts = [
             {
                 "field": spec.get("field") or spec.tag,
-                "rows_kept_alone": sum(1 for movie in rows if matches(movie, spec, value)),
+                "rows_kept_alone": sum(
+                    1
+                    for movie in rows
+                    if matches(movie, spec, value)
+                ),
             }
             for spec, value in filters
         ]
@@ -108,7 +142,11 @@ def print_search_plan(filled, bm25_search):
         plan["sources"][name] = {
             "rows": len(rows),
             "bm25_fields": info["fields"],
-            "rows_with_text_match": info["rows_with_any_match"] if text else None,
+            "rows_with_text_match": (
+                info["rows_with_any_match"]
+                if text
+                else None
+            ),
             "filter_counts": filter_counts,
             "rows_after_all": after_all,
         }
@@ -132,9 +170,26 @@ def print_search_results(per_source):
         ]
         for source, hits in per_source.items()
     }
+
     print("\n--- RESULTS (top hits per source) ---")
     print(json.dumps(results, indent=2, ensure_ascii=False))
     print("-------------------------------------")
+
+
+# ---------------------------------------------------------------------------
+# Warm-up
+# ---------------------------------------------------------------------------
+
+def warm_up(decision_model):
+    """Run one throwaway call per model so the first real query is not slowed
+    down by loading the weights. Nothing is printed or traced.
+    """
+    print("Warming up models...")
+
+    decision_model.route("hi")
+    ask_llm(system_prompt=DIRECT_PROMPT, user_input="hi", quiet=True)
+
+    print("Models ready.")
 
 
 # ---------------------------------------------------------------------------
@@ -142,46 +197,215 @@ def print_search_results(per_source):
 # ---------------------------------------------------------------------------
 
 def handle_direct(query, trace):
-    """Answer with the LLM only, without touching the database."""
+    """Answer with the LLM only, without touching the database.
+
+    The answer is streamed to the screen by ask_llm, so it is not printed again here.
+    """
+
     trace.step("Direct answer")
-    answer = generate_llm_answer(system_prompt=DIRECT_PROMPT, user_input=query)
-    trace.add(answer=answer, route=LLM_ANSWER)
-    print(f"\n{answer}")
+
+    answer = generate_llm_answer(
+        system_prompt=DIRECT_PROMPT,
+        user_input=query,
+    )
+
+    trace.mark("llm_answer_done")
+
+    trace.add(
+        answer=answer,
+        route=LLM_ANSWER,
+    )
 
 
-def handle_search(query, keywords, filters, bm25_search, decision_model, trace):
-    """Run per-field BM25 with typed filters, then rewrite the results with the LLM."""
+def handle_search(
+    query,
+    keywords,
+    filters,
+    bm25_search,
+    decision_model,
+    trace,
+):
+    """Run per-field BM25 with typed filters,
+    then rewrite the results with the LLM.
+    """
+
+    # -----------------------------------------------------------------------
+    # Search setup (search query is built in the same step)
+    # -----------------------------------------------------------------------
+
     trace.step("Search database")
-    print(f"Searching: {keywords}" + (f" | filters: {filters}" if filters else ""))
 
-    filled = decision_model.build_filled(keywords, filters)
+    print(
+        f"Searching: {keywords}"
+        + (f" | filters: {filters}" if filters else "")
+    )
+
+    filled = decision_model.build_filled(
+        keywords,
+        filters,
+    )
+
+    trace.add(
+        keywords=keywords,
+        filters=filters,
+        filled=filled,
+    )
+
+    # -----------------------------------------------------------------------
+    # Search plan
+    # -----------------------------------------------------------------------
+
     if PRINT_SEARCH:
-        print_search_plan(filled, bm25_search)
+        trace.step("Build search plan")
 
-    per_source = bm25_search.search(filled, limit_per_source=BM25_LIMIT_PER_SOURCE)
+        print_search_plan(
+            filled,
+            bm25_search,
+        )
+
+    # -----------------------------------------------------------------------
+    # BM25 database search
+    # -----------------------------------------------------------------------
+
+    trace.step("BM25 database search")
+
+    per_source = bm25_search.search(
+        filled,
+        limit_per_source=BM25_LIMIT_PER_SOURCE,
+    )
+
+    trace.mark("database_search_done")
+
+    trace.add(
+        results_per_source={
+            source: len(hits)
+            for source, hits in per_source.items()
+        }
+    )
+
+    # -----------------------------------------------------------------------
+    # Print search results
+    # -----------------------------------------------------------------------
 
     if PRINT_SEARCH:
+        trace.step("Print search results")
+
         print_search_results(per_source)
+
+    # -----------------------------------------------------------------------
+    # Decision model
+    # -----------------------------------------------------------------------
+
+    trace.step("Decision model")
 
     # Decision-model hook: filter or transform raw hits before fusion.
     per_source = decision_model.decide(per_source)
 
-    entries = fuse(per_source, trace)
+    trace.add(
+        results_per_source={
+            source: len(hits)
+            for source, hits in per_source.items()
+        }
+    )
+
+    # -----------------------------------------------------------------------
+    # Fuse results
+    # -----------------------------------------------------------------------
+
+    trace.step("Fuse results")
+
+    entries = fuse(
+        per_source,
+        trace,
+    )
+
+    trace.add(
+        entries_count=len(entries),
+    )
+
+    # -----------------------------------------------------------------------
+    # Format context for LLM
+    # -----------------------------------------------------------------------
+
+    trace.step("Format LLM context")
+
     context = format_for_llm(entries)
+
+    trace.add(
+        context_length=len(context),
+    )
+
+    # -----------------------------------------------------------------------
+    # No results
+    # -----------------------------------------------------------------------
 
     if not entries:
         print("\nNo matching movies found in the database.")
-        trace.add(route="search_db", result="no hits")
+
+        trace.add(
+            route="search_db",
+            result="no hits",
+        )
+
         return
 
-    # LLM rewrite step: the answer is written from the database results only.
-    answer = write_answer(query, context, trace, feedback="")
+    # -----------------------------------------------------------------------
+    # LLM rewrite
+    # -----------------------------------------------------------------------
 
-    report = verify(answer, entries, trace)
-    verdict = critique(answer, context, trace)
+    trace.step("LLM rewrite")
 
-    print(f"\n{answer}")
-    show_summary(report, verdict, entries, trace)
+    # The answer is streamed by ask_llm and written from the database results only.
+    answer = write_answer(
+        query,
+        context,
+        trace,
+        feedback="",
+    )
+
+    trace.mark("llm_answer_done")
+
+    trace.add(
+        answer=answer,
+    )
+
+    # -----------------------------------------------------------------------
+    # Verification
+    # -----------------------------------------------------------------------
+
+    trace.step("Verify answer")
+
+    report = verify(
+        answer,
+        entries,
+        trace,
+    )
+
+    # -----------------------------------------------------------------------
+    # Critique
+    # -----------------------------------------------------------------------
+
+    trace.step("Critique answer")
+
+    verdict = critique(
+        answer,
+        context,
+        trace,
+    )
+
+    # -----------------------------------------------------------------------
+    # Final output
+    # -----------------------------------------------------------------------
+
+    trace.step("Show summary")
+
+    # The answer was already streamed above, so only the sources and checks are shown.
+    show_summary(
+        report,
+        verdict,
+        entries,
+        trace,
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -194,10 +418,13 @@ def main():
     1. Prepare the dataset (downloads if missing).
     2. Load the per-field BM25 indices.
     3. Create the decision model (FunctionGemma router).
-    4. Start the LLM runtime.
+    4. Start the LLM runtime and warm up both models.
     5. Loop: read query -> route -> run chosen tool -> print answer.
     """
 
+    print("Welcome to the movie assistant. Type 'exit' to quit.")
+
+    print("Preparing the dataset and loading models...")
     # 1. Prepare the dataset. The BM25 indices already point to the CSV files
     #    in data/bm25, so the returned DataFrame is not used here.
     download_and_prepare()
@@ -208,25 +435,48 @@ def main():
     # 3. Initialise the decision model (loads FunctionGemma).
     decision_model = DecisionModel()
 
-    # 4. Start the LLM runtime.
+    # 4. Start the LLM runtime, then warm up both models.
     start_llm()
+    warm_up(decision_model)
 
     print("Ready. Type 'exit' to quit.")
 
     while True:
         query = input("\nYou: ").strip()
+
         if query.lower() in EXIT_COMMANDS:
             break
+
         if not query:
             continue
 
+        # Create the trace before doing any work for this query.
+        # This means total timing includes routing and everything after it.
         trace = Trace(query)
 
-        # 5a. FunctionGemma decides which tool handles the query.
-        route = decision_model.route(query, trace)
+        # -------------------------------------------------------------------
+        # FunctionGemma routing
+        # -------------------------------------------------------------------
+
+        # decision_model.route() opens the "Route query" step itself.
+        route = decision_model.route(
+            query,
+            trace,
+        )
+
+        trace.add(
+            route=route,
+        )
+
+        # -------------------------------------------------------------------
+        # Handle selected route
+        # -------------------------------------------------------------------
 
         if route["tool"] == LLM_ANSWER:
-            handle_direct(query, trace)
+            handle_direct(
+                query,
+                trace,
+            )
         else:
             handle_search(
                 query,
@@ -237,7 +487,10 @@ def main():
                 trace=trace,
             )
 
+        # Compute timing, save it into the JSON, then print the summary.
+        trace.finish()
         trace.save()
+        trace.print_timing_summary()
 
 
 if __name__ == "__main__":
