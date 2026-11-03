@@ -57,10 +57,6 @@ DIRECT_PROMPT = (
 
 EXIT_COMMANDS = {"exit", "quit"}
 
-# Type "benchmark <question>" to run the question through the old pipeline
-# and the decision-model pipeline, and compare the time.
-BENCHMARK_COMMAND = "benchmark"
-
 # The old pipeline lets the LLM fill the XML template from this prompt.
 OLD_TEMPLATE = load_template()
 OLD_SYSTEM_PROMPT = build_system_prompt(OLD_TEMPLATE)
@@ -588,10 +584,14 @@ def main():
     3. Create the decision model (FunctionGemma or Jev router, see .env).
     4. Start the LLM runtime and warm up both models.
     5. Loop: read query -> route -> run chosen tool -> print answer.
-       "benchmark <question>" runs the question through both pipelines.
+       In benchmark mode (answer y at the start) every question runs through
+       the old pipeline and the decision-model pipeline, and the time is compared.
     """
 
     print("Welcome to the movie assistant. Type 'exit' to quit.")
+
+    # Benchmark mode: every question runs through both pipelines.
+    benchmark = input("Benchmark (y/n): ").strip().lower() == "y"
 
     print("Preparing the dataset and loading models...")
     # 1. Prepare the dataset. The BM25 indices already point to the CSV files
@@ -608,7 +608,9 @@ def main():
     start_llm()
     warm_up(decision_model)
 
-    print("Ready. Type 'exit' to quit, or 'benchmark <question>' to compare the pipelines.")
+    if benchmark:
+        print("Benchmark mode: every question runs without and with the decision model.")
+    print("Ready. Type 'exit' to quit.")
 
     while True:
         query = input("\nYou: ").strip()
@@ -619,16 +621,12 @@ def main():
         if not query:
             continue
 
-        if query.lower().startswith(BENCHMARK_COMMAND):
-            question = query[len(BENCHMARK_COMMAND):].strip(" :")
-            if not question:
-                question = input("Question to benchmark: ").strip()
-            if question:
-                run_benchmark(
-                    question,
-                    bm25_search,
-                    decision_model,
-                )
+        if benchmark:
+            run_benchmark(
+                query,
+                bm25_search,
+                decision_model,
+            )
             continue
 
         trace = answer_query(

@@ -8,7 +8,7 @@ with:    the decision model (DECISION_MODEL in .env) routes the query first,
          then the search path or the direct answer in orchestrator.py
 
 Both modes are the functions in orchestrator.py (answer_query_old and
-answer_query), so this is the same as typing "benchmark <question>" in the
+answer_query), so this is the same as benchmark mode in the orchestrator
 chat, only for a fixed list of queries. Each query is run REPEATS times per
 mode, and the modes are run after each other for every query so they see the
 same server load.
