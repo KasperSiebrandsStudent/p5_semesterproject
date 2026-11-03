@@ -23,10 +23,11 @@ from data.downloader import download_and_prepare
 from models.decision import load_decision_model
 from models.generation import generate_llm_answer, start_llm
 from models.llm import ask_llm
-from models.query_builder import matches
-from models.tool import LLM_ANSWER
+from models.query_builder import build_system_prompt, load_template, matches
+from models.tool import LLM_ANSWER, SEARCH_DB
 from retrieval.bm25 import (
     BM25Search,
+    understand,
     fuse,
     format_for_llm,
     write_answer,
@@ -55,6 +56,14 @@ DIRECT_PROMPT = (
 )
 
 EXIT_COMMANDS = {"exit", "quit"}
+
+# Type "benchmark <question>" to run the question through the old pipeline
+# and the decision-model pipeline, and compare the time.
+BENCHMARK_COMMAND = "benchmark"
+
+# The old pipeline lets the LLM fill the XML template from this prompt.
+OLD_TEMPLATE = load_template()
+OLD_SYSTEM_PROMPT = build_system_prompt(OLD_TEMPLATE)
 
 
 # ---------------------------------------------------------------------------
@@ -409,6 +418,165 @@ def handle_search(
 
 
 # ---------------------------------------------------------------------------
+# Answer one query
+# ---------------------------------------------------------------------------
+
+def answer_query(query, bm25_search, decision_model):
+    """Answer one query with the decision model. Returns the finished trace."""
+
+    # Create the trace before doing any work for this query.
+    # This means total timing includes routing and everything after it.
+    trace = Trace(query)
+
+    # -------------------------------------------------------------------
+    # Routing (FunctionGemma or Jev)
+    # -------------------------------------------------------------------
+
+    # decision_model.route() opens the "Route query" step itself.
+    route = decision_model.route(
+        query,
+        trace,
+    )
+
+    trace.add(
+        route=route,
+    )
+
+    # -------------------------------------------------------------------
+    # Handle selected route
+    # -------------------------------------------------------------------
+
+    if route["tool"] == LLM_ANSWER:
+        handle_direct(
+            query,
+            trace,
+        )
+    else:
+        handle_search(
+            query,
+            keywords=route["query"],
+            filters=route.get("filters") or {},
+            bm25_search=bm25_search,
+            decision_model=decision_model,
+            trace=trace,
+        )
+
+    trace.finish()
+
+    return trace
+
+
+def answer_query_old(query, bm25_search, decision_model):
+    """Answer one query with the pipeline from before the decision model.
+
+    One LLM call (understand) fills the XML search fields or answers directly,
+    then BM25 -> fuse -> LLM answer -> checks. Returns the finished trace.
+    """
+
+    trace = Trace(query)
+
+    filled, direct = understand(
+        query,
+        OLD_TEMPLATE,
+        OLD_SYSTEM_PROMPT,
+        trace,
+    )
+
+    if direct is not None:
+        print(f"\n{direct}")
+        trace.mark("llm_answer_done")
+        trace.add(route=LLM_ANSWER)
+        trace.finish()
+        return trace
+
+    trace.step("BM25 database search")
+
+    per_source = bm25_search.search(
+        filled,
+        limit_per_source=BM25_LIMIT_PER_SOURCE,
+    )
+
+    trace.mark("database_search_done")
+
+    per_source = decision_model.decide(per_source)
+    entries = fuse(per_source, trace)
+    context = format_for_llm(entries)
+
+    if not entries:
+        print("\nNo matching movies found in the database.")
+    else:
+        answer = write_answer(
+            query,
+            context,
+            trace,
+            feedback="",
+        )
+        trace.mark("llm_answer_done")
+        report = verify(answer, entries, trace)
+        verdict = critique(answer, context, trace)
+        show_summary(report, verdict, entries, trace)
+
+    trace.add(route=SEARCH_DB)
+    trace.finish()
+
+    return trace
+
+
+# ---------------------------------------------------------------------------
+# Benchmark
+# ---------------------------------------------------------------------------
+
+def run_benchmark(query, bm25_search, decision_model):
+    """Run one question through both pipelines and print the times side by side."""
+
+    print("\n=== Without decision model (old pipeline) ===")
+    old = answer_query_old(
+        query,
+        bm25_search,
+        decision_model,
+    )
+    old.record["pipeline"] = "without decision model"
+    old.save("_without")
+
+    print("\n=== With decision model ===")
+    new = answer_query(
+        query,
+        bm25_search,
+        decision_model,
+    )
+    new.record["pipeline"] = "with decision model"
+    new.save("_with")
+
+    rows = []
+    for trace in (old, new):
+        timing = trace.record["timing"]
+        routing = next(
+            (
+                step["seconds"]
+                for step in timing["steps"]
+                if step["title"] in ("Understand intent", "Route query")
+            ),
+            0.0,
+        )
+        rows.append((
+            routing,
+            timing["marks"].get("database_search_done"),
+            timing["marks"].get("llm_answer_done"),
+            timing["total_seconds"],
+        ))
+
+    def show(value):
+        return f"{value:7.3f} s" if value is not None else "      -  "
+
+    print("\n--- BENCHMARK ---")
+    print(f"  {'':<22} {'without':>9}   {'with':>9}")
+    labels = ("routing", "search done", "answer done", "total")
+    for i, label in enumerate(labels):
+        print(f"  {label:<22} {show(rows[0][i])}   {show(rows[1][i])}")
+    print("-----------------")
+
+
+# ---------------------------------------------------------------------------
 # Main entry point
 # ---------------------------------------------------------------------------
 
@@ -420,6 +588,7 @@ def main():
     3. Create the decision model (FunctionGemma or Jev router, see .env).
     4. Start the LLM runtime and warm up both models.
     5. Loop: read query -> route -> run chosen tool -> print answer.
+       "benchmark <question>" runs the question through both pipelines.
     """
 
     print("Welcome to the movie assistant. Type 'exit' to quit.")
@@ -439,7 +608,7 @@ def main():
     start_llm()
     warm_up(decision_model)
 
-    print("Ready. Type 'exit' to quit.")
+    print("Ready. Type 'exit' to quit, or 'benchmark <question>' to compare the pipelines.")
 
     while True:
         query = input("\nYou: ").strip()
@@ -450,45 +619,25 @@ def main():
         if not query:
             continue
 
-        # Create the trace before doing any work for this query.
-        # This means total timing includes routing and everything after it.
-        trace = Trace(query)
+        if query.lower().startswith(BENCHMARK_COMMAND):
+            question = query[len(BENCHMARK_COMMAND):].strip(" :")
+            if not question:
+                question = input("Question to benchmark: ").strip()
+            if question:
+                run_benchmark(
+                    question,
+                    bm25_search,
+                    decision_model,
+                )
+            continue
 
-        # -------------------------------------------------------------------
-        # Routing (FunctionGemma or Jev)
-        # -------------------------------------------------------------------
-
-        # decision_model.route() opens the "Route query" step itself.
-        route = decision_model.route(
+        trace = answer_query(
             query,
-            trace,
+            bm25_search,
+            decision_model,
         )
 
-        trace.add(
-            route=route,
-        )
-
-        # -------------------------------------------------------------------
-        # Handle selected route
-        # -------------------------------------------------------------------
-
-        if route["tool"] == LLM_ANSWER:
-            handle_direct(
-                query,
-                trace,
-            )
-        else:
-            handle_search(
-                query,
-                keywords=route["query"],
-                filters=route.get("filters") or {},
-                bm25_search=bm25_search,
-                decision_model=decision_model,
-                trace=trace,
-            )
-
-        # Compute timing, save it into the JSON, then print the summary.
-        trace.finish()
+        # Save the timing into the JSON, then print the summary.
         trace.save()
         trace.print_timing_summary()
 

@@ -75,9 +75,10 @@ class Trace:
         print(f"  {'total':<28} {timing['total_seconds']:7.3f} s")
         print("--------------")
 
-    def save(self):
+    def save(self, suffix=""):
+        # suffix keeps two traces saved in the same second apart (benchmark)
         TRACE_DIR.mkdir(exist_ok=True)
-        path = TRACE_DIR / f"trace_{time.strftime('%Y%m%d_%H%M%S')}.json"
+        path = TRACE_DIR / f"trace_{time.strftime('%Y%m%d_%H%M%S')}{suffix}.json"
         path.write_text(
             json.dumps(self.record, indent=2, default=str, ensure_ascii=False),
             encoding="utf-8",

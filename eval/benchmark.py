@@ -7,9 +7,11 @@ without: the pipeline from before the decision model. One gpt-oss call
 with:    the decision model (DECISION_MODEL in .env) routes the query first,
          then the search path or the direct answer in orchestrator.py
 
-Both modes use the same BM25 search, answer and check functions, and the
-timing in eval/tracing.py. Each query is run REPEATS times per mode, and the modes are
-run after each other for every query so they see the same server load.
+Both modes are the functions in orchestrator.py (answer_query_old and
+answer_query), so this is the same as typing "benchmark <question>" in the
+chat, only for a fixed list of queries. Each query is run REPEATS times per
+mode, and the modes are run after each other for every query so they see the
+same server load.
 
 Run from the repo root on the school net or VPN:
     python -m eval.benchmark
@@ -22,21 +24,10 @@ from pathlib import Path
 
 import orchestrator
 from data.downloader import download_and_prepare
-from eval.tracing import Trace
 from models.decision import load_decision_model
 from models.llm import start_llm
-from models.query_builder import build_system_prompt, load_template
 from models.tool import LLM_ANSWER, SEARCH_DB
-from retrieval.bm25 import (
-    BM25Search,
-    critique,
-    format_for_llm,
-    fuse,
-    show_summary,
-    understand,
-    verify,
-    write_answer,
-)
+from retrieval.bm25 import BM25Search
 
 QUERIES = [
     "I want to watch a movie about boats",
@@ -53,61 +44,22 @@ REPEATS = 3
 
 RESULTS_DIR = Path("eval", "results")
 
-# the old pipeline lets gpt-oss fill the XML template from this prompt
-TEMPLATE = load_template()
-OLD_SYSTEM_PROMPT = build_system_prompt(TEMPLATE)
+
+def tool_of(trace):
+    """search_db if the trace reached the database search, else llm_answer."""
+    return SEARCH_DB if "database_search_done" in trace.record["marks"] else LLM_ANSWER
 
 
 def run_without(query, bm25_search, decision_model):
     """The old pipeline: gpt-oss understands the query, no decision model."""
-    trace = Trace(query)
-
-    # one LLM call returns either the filled search fields or a direct answer
-    filled, direct = understand(query, TEMPLATE, OLD_SYSTEM_PROMPT, trace)
-
-    if direct is not None:
-        print(f"\n{direct}")
-        trace.mark("llm_answer_done")
-        trace.finish()
-        return trace, LLM_ANSWER
-
-    trace.step("BM25 database search")
-    per_source = bm25_search.search(filled, limit_per_source=orchestrator.BM25_LIMIT_PER_SOURCE)
-    trace.mark("database_search_done")
-
-    per_source = decision_model.decide(per_source)
-    entries = fuse(per_source, trace)
-    context = format_for_llm(entries)
-
-    if entries:
-        answer = write_answer(query, context, trace, feedback="")
-        trace.mark("llm_answer_done")
-        report = verify(answer, entries, trace)
-        verdict = critique(answer, context, trace)
-        show_summary(report, verdict, entries, trace)
-
-    trace.finish()
-    return trace, SEARCH_DB
+    trace = orchestrator.answer_query_old(query, bm25_search, decision_model)
+    return trace, tool_of(trace)
 
 
 def run_with(query, bm25_search, decision_model):
     """Route the query with the decision model, then run the chosen tool."""
-    trace = Trace(query)
-    route = decision_model.route(query, trace)
-
-    if route["tool"] == LLM_ANSWER:
-        orchestrator.handle_direct(query, trace)
-    else:
-        orchestrator.handle_search(
-            query,
-            keywords=route["query"],
-            filters=route.get("filters") or {},
-            bm25_search=bm25_search,
-            decision_model=decision_model,
-            trace=trace,
-        )
-    trace.finish()
-    return trace, route["tool"]
+    trace = orchestrator.answer_query(query, bm25_search, decision_model)
+    return trace, tool_of(trace)
 
 
 def to_row(mode, query, tool, trace):
