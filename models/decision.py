@@ -25,7 +25,7 @@ from dotenv import load_dotenv
 from typesafe_sdk import Choice, TypeSafeClient
 
 from models.llm import client
-from models.query_builder import load_template
+from models.query_builder import NUMBER, load_template, parse_limit
 from models.tool import LLM_ANSWER, LLM_TOOL, SEARCH_DB, SEARCH_TOOL, TOOL_NAMES, TOOLS
 
 load_dotenv()
@@ -73,10 +73,53 @@ STOPWORDS = {
 }
 
 
+# A rating limit in the user's text, e.g. "rating above 3", "rated at least 3.5",
+# "a score over 2.5", "rating 4 or more". parse_limit() reads the operator.
+RATING_RE = re.compile(
+    rf"\b(?:rating|rated|score|scored)\b[^\d]{{0,25}}?{NUMBER}"
+    r"(?:\s*(?:or more|or higher|or less|or lower|\+))?",
+    re.IGNORECASE,
+)
+
+
 def _clean(text):
     """Lowercase, keep word tokens, drop filler words."""
     words = re.findall(r"\w+", (text or "").lower())
     return " ".join(w for w in words if w not in STOPWORDS)
+
+
+def _extract_rating(text):
+    """Find a rating limit in the text.
+
+    Returns the limit as a filter value (e.g. ">3") and the text without it,
+    or (None, text) if there is no rating limit.
+    """
+    match = RATING_RE.search(text or "")
+    if not match:
+        return None, text
+    operator, limit = parse_limit(match.group(0))
+    rest = text[:match.start()] + " " + text[match.end():]
+    return f"{operator}{limit:g}", rest
+
+
+def _apply_rating(decision, query):
+    """Move a rating limit in the user's query from the search text to the rating filter.
+
+    The router model does not always fill the rating argument, and then
+    "rating above 3" ends up as BM25 words. The limit is read from the user's
+    own text so the database filter enforces it, whatever the model returned.
+    """
+    if decision["tool"] != SEARCH_DB:
+        return decision
+
+    rating, _ = _extract_rating(query)
+    if rating is None:
+        return decision
+
+    _, rest = _extract_rating(decision["query"])
+    decision["query"] = _clean(rest)
+    decision["filters"]["rating"] = rating
+    return decision
 
 
 class DecisionModel:
@@ -175,6 +218,8 @@ class DecisionModel:
           2. If the output could not be parsed, llm_answer.
           3. If the query contains a clear movie word and the model did not
              choose search_db, search with the cleaned query and no filters.
+          4. A rating limit in the user's text ("rating above 3") always
+             becomes the rating filter, not search words.
         """
         # Open the step before the model runs, so its time is measured.
         if trace is not None:
@@ -198,6 +243,8 @@ class DecisionModel:
 
         if decision["tool"] == SEARCH_DB and not decision["query"] and not decision["filters"]:
             decision["query"] = _clean(query) or query.strip()
+
+        decision = _apply_rating(decision, query)
 
         if trace is not None:
             trace.add(
@@ -282,6 +329,8 @@ class JevDecisionModel(DecisionModel):
             decision = {"tool": SEARCH_DB, "query": _clean(query) or query.strip(), "filters": {}}
         else:
             decision = {"tool": LLM_ANSWER}
+
+        decision = _apply_rating(decision, query)
 
         if trace is not None:
             trace.add(

@@ -44,7 +44,10 @@ SEARCH_TOOL = {
                 },
                 "rating": {
                     "type": "string",
-                    "description": "Minimum rating the user asked for, e.g. 7.",
+                    "description": (
+                        "Rating limit the user asked for, on a 0.5 to 5 scale, "
+                        "e.g. '>3' for above 3 or '3.5' for at least 3.5."
+                    ),
                 },
             },
             "required": ["query"],

@@ -64,6 +64,41 @@ def to_number(text):
         return None
 
 
+# Words for a numeric limit, e.g. "above 3" or "at least 3.5", mapped to an operator.
+LIMIT_WORDS = {
+    ">=": r"at least|minimum(?: of)?|min|no less than|or more|or higher|>=",
+    "<=": r"at most|maximum(?: of)?|max|no more than|or less|or lower|<=",
+    ">": r"above|over|greater than|more than|higher than|better than|>",
+    "<": r"below|under|less than|lower than|worse than|<",
+}
+NUMBER = r"\d+(?:[.,]\d+)?"
+
+
+def parse_limit(value, default=">="):
+    """Turn a limit like '>3', 'above 3', 'at least 3.5' or '3' into (operator, number).
+
+    A bare number uses the default operator. Returns (None, None) if there is no number.
+    """
+    text = str(value or "").strip().lower()
+    number = re.search(NUMBER, text)
+    if not number:
+        return None, None
+    for operator, words in LIMIT_WORDS.items():
+        if re.search(rf"(?<![<>])(?:{words})(?![=])", text.replace(number.group(), " ")):
+            return operator, float(number.group().replace(",", "."))
+    return default, float(number.group().replace(",", "."))
+
+
+def compare(number, operator, limit):
+    if operator == ">":
+        return number > limit
+    if operator == ">=":
+        return number >= limit
+    if operator == "<":
+        return number < limit
+    return number <= limit
+
+
 def matches(movie, spec, value):
     mode = spec.get("mode")
     data = movie.get(spec.get("field"), "") or ""
@@ -80,12 +115,15 @@ def matches(movie, spec, value):
         return year >= limit if mode == "year_min" else year <= limit
 
     if mode in ("min", "max"):
-        limit, number = to_number(value), to_number(data)
+        # the value can carry its own operator (">3", "above 3"); a bare number
+        # is a minimum for mode "min" and a maximum for mode "max"
+        operator, limit = parse_limit(value, default=">=" if mode == "min" else "<=")
+        number = to_number(data)
         if limit is None:
             return True
         if number is None:
             return False
-        return number >= limit if mode == "min" else number <= limit
+        return compare(number, operator, limit)
 
     return True
 

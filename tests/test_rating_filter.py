@@ -1,0 +1,105 @@
+"""
+Regression test: a rating limit in the query must become a database filter.
+
+Bug: "I want to watch a movie about nature with rating above 3" was searched
+as the BM25 text "nature rating above 3" with no filters, so movies rated 3
+or lower could come back.
+
+Expected: text query "nature" and the filter rating > 3 on the dataset's
+rating field (0.5 to 5), enforced by matches()/run_query(), not by the LLM.
+
+Run from the repo root (no cluster needed, the router model is not called):
+    python -m tests.test_rating_filter
+"""
+
+from models.decision import DecisionModel
+from models.query_builder import load_template, matches, run_query
+from models.tool import SEARCH_DB
+
+QUERY = "I want to watch a movie about nature with rating above 3"
+
+# ratings at, below and just above the limit, plus a movie with no rating
+MOVIES = [
+    {"title": "Nature Low", "rating": "2.5"},
+    {"title": "Nature Exactly Three", "rating": "3"},
+    {"title": "Nature Three Point Zero", "rating": "3.0"},
+    {"title": "Nature Just Above", "rating": "3.0001"},
+    {"title": "Nature High", "rating": "4.2"},
+    {"title": "Nature No Rating", "rating": ""},
+]
+EXPECTED_TITLES = {"Nature Just Above", "Nature High"}
+
+
+class FakeIndex:
+    """Stands in for a BM25 index: every movie matches the text equally."""
+
+    def __init__(self, movies):
+        self.movies = movies
+
+    def search(self, text, limit=5):
+        return [(1.0, movie) for movie in self.movies][:limit]
+
+
+def make_router(model_output):
+    """A DecisionModel that returns a fixed model output instead of calling Ollama."""
+    router = DecisionModel.__new__(DecisionModel)
+    router.template = load_template()
+    router._generate = lambda query: model_output
+    return router
+
+
+def test_route_moves_rating_to_filter():
+    # the bug: the model puts the whole request in query and fills no rating
+    router = make_router("call:search_db{query:<escape>nature rating above 3<escape>}")
+    route = router.route(QUERY)
+    assert route["tool"] == SEARCH_DB
+    assert route["query"] == "nature", route
+    assert route["filters"] == {"rating": ">3"}, route
+
+
+def test_route_rating_when_model_picks_llm_answer():
+    # the movie-word override searches anyway and must still keep the filter
+    router = make_router("call:llm_answer{}")
+    route = router.route(QUERY)
+    assert route["query"] == "nature", route
+    assert route["filters"] == {"rating": ">3"}, route
+
+
+def test_route_overrides_model_rating_without_operator():
+    # "3" alone would mean at least 3; the user asked for above 3
+    router = make_router("call:search_db{query:<escape>nature<escape>, rating:<escape>3<escape>}")
+    route = router.route(QUERY)
+    assert route["filters"] == {"rating": ">3"}, route
+
+
+def test_matches_rating_is_numeric_and_strict():
+    spec = load_template()["rating"]
+    assert spec.get("field") == "rating"
+    kept = {movie["title"] for movie in MOVIES if matches(movie, spec, ">3")}
+    assert kept == EXPECTED_TITLES, kept
+
+
+def test_bare_rating_is_still_a_minimum():
+    spec = load_template()["rating"]
+    kept = {movie["title"] for movie in MOVIES if matches(movie, spec, "3")}
+    assert kept == {"Nature Exactly Three", "Nature Three Point Zero"} | EXPECTED_TITLES, kept
+
+
+def test_search_excludes_ratings_at_or_below_three():
+    router = make_router("call:search_db{query:<escape>nature rating above 3<escape>}")
+    route = router.route(QUERY)
+    filled = router.build_filled(route["query"], route["filters"])
+
+    hits = run_query(FakeIndex(MOVIES), filled, limit=len(MOVIES))
+    titles = {movie["title"] for _, movie in hits}
+
+    assert titles == EXPECTED_TITLES, titles
+    assert all(float(movie["rating"]) > 3 for _, movie in hits)
+
+
+if __name__ == "__main__":
+    tests = [value for name, value in sorted(globals().items()) if name.startswith("test_")]
+    for test in tests:
+        test()
+        print(f"ok  {test.__name__}")
+    print(f"{len(tests)} tests passed")
