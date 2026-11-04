@@ -128,11 +128,17 @@ class DecisionModel:
     model can be any Ollama model with tool calling. The benchmark passes the
     LLM (gpt-oss) here, so both pipelines use exactly the same structure and
     only the model that picks the tool is different.
+
+    num_predict caps the output, like max_new_tokens=96 in the first version.
+    Without it FunctionGemma can keep generating after the call and the server
+    stays busy. think is only for thinking models (gpt-oss: "low").
     """
 
-    def __init__(self, template=None, model=FUNCTIONGEMMA_MODEL):
+    def __init__(self, template=None, model=FUNCTIONGEMMA_MODEL, num_predict=96, think=None):
         self.template = template if template is not None else load_template()
         self.model = model
+        self.num_predict = num_predict
+        self.think = think
 
         installed_models = [model["model"] for model in client.list()["models"]]
         if self.model not in installed_models:
@@ -148,12 +154,12 @@ class DecisionModel:
             {"role": "system", "content": ROUTER_SYSTEM_PROMPT},
             {"role": "user", "content": query},
         ]
-        # no token limit: gpt-oss thinks before the call and would be cut off
         response = client.chat(
             model=self.model,
             messages=messages,
             tools=TOOLS,
-            options={"temperature": 0},
+            think=self.think,
+            options={"temperature": 0, "num_predict": self.num_predict},
         )
 
         calls = response.message.tool_calls or []

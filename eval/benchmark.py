@@ -107,7 +107,7 @@ def main():
     orchestrator.warm_up(decision_model)
 
     # the LLM as router, with the same prompt and tools as the decision model
-    llm_router = DecisionModel(model=LLM_MODEL)
+    llm_router = DecisionModel(model=LLM_MODEL, num_predict=512, think="low")
     llm_router.route("hi")
     routers = {"llm": llm_router, "decision_model": decision_model}
 

@@ -556,7 +556,7 @@ def main():
     # In benchmark mode the LLM also picks tools, with the same prompt and tools.
     llm_router = None
     if benchmark:
-        llm_router = DecisionModel(model=LLM_MODEL)
+        llm_router = DecisionModel(model=LLM_MODEL, num_predict=512, think="low")
         llm_router.route("hi")
         print("Benchmark mode: every question runs with the LLM and with the decision model.")
     print("Ready. Type 'exit' to quit.")
