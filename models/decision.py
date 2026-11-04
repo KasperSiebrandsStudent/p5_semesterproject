@@ -24,7 +24,7 @@ from xml.etree import ElementTree as ET
 from dotenv import load_dotenv
 from typesafe_sdk import Choice, TypeSafeClient
 
-from models.llm import client
+from models.llm import KEEP_ALIVE, client
 from models.query_builder import NUMBER, load_template, parse_limit
 from models.tool import LLM_ANSWER, LLM_TOOL, SEARCH_DB, SEARCH_TOOL, TOOL_NAMES, TOOLS
 
@@ -159,6 +159,7 @@ class DecisionModel:
             messages=messages,
             tools=TOOLS,
             think=self.think,
+            keep_alive=KEEP_ALIVE,
             options={"temperature": 0, "num_predict": self.num_predict},
         )
 

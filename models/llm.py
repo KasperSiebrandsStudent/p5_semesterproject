@@ -6,6 +6,10 @@ HOST = "http://172.24.198.45:11434"
 client = Client(host=HOST)
 
 MODEL = "gpt-oss:20b"
+
+# Ollama unloads a model after 5 minutes without calls, and the next question
+# then waits for it to load again. Keep both models in memory for an hour.
+KEEP_ALIVE = "1h"
 # kasper has installed 0.8 and the 2b versions
 
 
@@ -60,6 +64,7 @@ def ask_llm(system_prompt, user_input, llm_rewrite=None, db_output=None, think_e
         ],
         think=think_effort,
         stream=True,
+        keep_alive=KEEP_ALIVE,
         options={"num_predict": 30000, "temperature": 0.3},
     )
 
