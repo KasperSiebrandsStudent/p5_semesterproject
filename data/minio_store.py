@@ -1,4 +1,4 @@
-"""Versioned XML snapshots and run artifacts in MinIO.
+"""Versioned XML or normalized PSM JSONL snapshots and run artifacts in MinIO.
 
 No model server or Kaggle download is needed for this command:
     python -m data.minio_store check
@@ -19,6 +19,7 @@ from urllib.parse import urlsplit
 from uuid import uuid4
 
 from dotenv import load_dotenv
+from data.catalogs import catalog_files, catalog_format
 
 ROOT = Path(__file__).resolve().parent.parent
 CATALOG_FILES = ("psm1.xml", "psm2.xml")
@@ -33,7 +34,7 @@ def sha256(path):
 
 
 def dataset_name():
-    name = os.getenv("MINIO_DATASET", "kaggle-v1")
+    name = os.getenv("MINIO_DATASET", "psm-3cat-ard-v1" if catalog_format() == "psm-jsonl" else "kaggle-v1")
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", name):
         raise ValueError("MINIO_DATASET must be a single name, e.g. kaggle-v1")
     return name
@@ -93,19 +94,24 @@ class MinioStore:
     def publish_dataset(self, directory):
         directory = Path(directory)
         files = {}
-        for name in CATALOG_FILES:
+        names = catalog_files()
+        if catalog_format() == "psm-jsonl":
+            from data.psm import read_catalogue
+            read_catalogue(directory / "catalogue.jsonl")
+        for name in names:
             path = directory / name
             files[name] = {"sha256": sha256(path), "size": path.stat().st_size}
         prefix = f"datasets/{dataset_name()}"
         if self._exists(f"{prefix}/manifest.json"):
             raise ValueError("Dataset already published. Choose a new MINIO_DATASET to publish changes.")
-        for name in CATALOG_FILES:
+        for name in names:
             self.client.fput_object(self.bucket, f"{prefix}/{name}", str(directory / name),
-                                    content_type="application/xml")
+                                    content_type="application/xml" if name.endswith(".xml") else "application/json")
         # Readers only accept a dataset with a complete, supported manifest.
         self._put_json(f"{prefix}/manifest.json", {
             "schema_version": 1,
             "dataset": dataset_name(),
+            "catalog_format": catalog_format(),
             "created_at": datetime.now(timezone.utc).isoformat(),
             "files": files,
         })
@@ -123,8 +129,9 @@ class MinioStore:
             manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
             files = manifest.get("files", {})
             if (manifest.get("schema_version") != 1 or manifest.get("dataset") != dataset_name()
-                    or set(files) != set(CATALOG_FILES)):
-                raise ValueError("Invalid dataset manifest: expected both PSM XML catalogues")
+                    or manifest.get("catalog_format", "movies-xml") != catalog_format()
+                    or set(files) != set(catalog_files())):
+                raise ValueError("Invalid dataset manifest: catalogue format/files do not match configuration")
             for info in files.values():
                 if (not isinstance(info, dict)
                         or not re.fullmatch(r"[0-9a-f]{64}", str(info.get("sha256", "")))
@@ -142,7 +149,7 @@ class MinioStore:
                 if path.stat().st_size != info["size"] or sha256(path) != info["sha256"]:
                     raise ValueError(f"Checksum mismatch: {name}. Dataset was not loaded.")
             destination.mkdir(parents=True, exist_ok=True)
-            for name in CATALOG_FILES:
+            for name in catalog_files():
                 if (temporary / name).exists():
                     (temporary / name).replace(destination / name)
             manifest_path.replace(destination / "manifest.json")
@@ -184,7 +191,8 @@ def main():
     if args.action == "check":
         store.check()
     elif args.action == "upload-data":
-        store.publish_dataset(args.directory or ROOT / "data")
+        default = ROOT / "data" / "psm" if catalog_format() == "psm-jsonl" else ROOT / "data"
+        store.publish_dataset(args.directory or Path(os.getenv("CATALOG_DIR", str(default))))
     elif args.action == "download-data":
         store.download_dataset(args.directory)
     elif args.directory is None:

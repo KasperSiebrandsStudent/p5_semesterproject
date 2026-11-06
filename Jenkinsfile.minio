@@ -4,10 +4,13 @@ pipeline {
 
     parameters {
         choice(name: 'ACTION', choices: ['CHECK', 'UPLOAD_DATA', 'BENCHMARK'],
-               description: 'CHECK reads the bucket. UPLOAD_DATA publishes a new XML snapshot.')
+               description: 'CHECK reads the bucket. UPLOAD_DATA publishes a prepared snapshot.')
+        choice(name: 'CATALOG_FORMAT', choices: ['psm-jsonl', 'movies-xml'])
+        string(name: 'CATALOG_DIR', defaultValue: 'data/psm',
+               description: 'Prepared snapshot directory on the Jenkins agent (UPLOAD_DATA only).')
         string(name: 'MINIO_ENDPOINT', defaultValue: 'http://172.24.198.42:9000')
         string(name: 'MINIO_BUCKET', defaultValue: 'ebu')
-        string(name: 'MINIO_DATASET', defaultValue: 'kaggle-v1',
+        string(name: 'MINIO_DATASET', defaultValue: 'psm-3cat-ard-v1',
                description: 'Fixed snapshot name. Use a new name when publishing changed data.')
         string(name: 'OLLAMA_HOST', defaultValue: 'http://172.24.198.45:11434')
         string(name: 'OLLAMA_MODEL', defaultValue: 'gpt-oss:20b')
@@ -48,7 +51,7 @@ pipeline {
                 }
             }
         }
-        stage('Publish XML snapshot') {
+        stage('Publish snapshot') {
             when { expression { params.ACTION == 'UPLOAD_DATA' } }
             steps {
                 withCredentials([usernamePassword(credentialsId: 'ebu-minio',

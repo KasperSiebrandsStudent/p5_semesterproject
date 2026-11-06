@@ -85,7 +85,7 @@ class BM25Field:
     def score(self, query_tokens):
         """Return {row_index: score} for rows that contain at least one query token."""
         scores = defaultdict(float)
-        for token in set(query_tokens):
+        for token in sorted(set(query_tokens)):
             postings = self.postings.get(token)
             if not postings:
                 continue
@@ -129,8 +129,7 @@ class BM25:
 
         ranked = sorted(
             ((score, self.movies[row]) for row, score in total.items() if score > 0),
-            key=lambda result: result[0],
-            reverse=True,
+            key=lambda result: (-result[0], result[1].get("uid", result[1].get("id", ""))),
         )
         return ranked[:limit]
 

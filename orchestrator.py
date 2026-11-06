@@ -48,7 +48,7 @@ PRINT_SEARCH = True
 
 # System prompt used when the router sends a query to llm_answer.
 DIRECT_PROMPT = (
-    "You are a friendly movie assistant. Answer in one or two plain sentences, "
+    "You are a friendly media assistant. Answer in one or two plain sentences, "
     "and briefly say why your answer fits the question. "
     "Never name movies from memory and never output XML."
 )

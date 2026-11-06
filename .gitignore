@@ -34,5 +34,6 @@ Modelfile
 .env
 .venv/
 data/cache/
+data/psm/
 artifacts/
 eval/results/

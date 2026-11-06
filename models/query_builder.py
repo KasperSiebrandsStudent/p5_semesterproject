@@ -1,11 +1,16 @@
 import re
 from pathlib import Path
 from xml.etree import ElementTree as ET
+from data.catalogs import catalog_format
+import math
 
 TEMPLATE_FILE = Path(__file__).parent / "movie_query_template.xml"
 
 
-def load_template(path=TEMPLATE_FILE):
+def load_template(path=None):
+    if path is None:
+        path = (Path(__file__).parent / "programme_query_template.xml"
+                if catalog_format() == "psm-jsonl" else TEMPLATE_FILE)
     root = ET.parse(path).getroot()
     return {spec.tag: spec for spec in root}
 
@@ -59,7 +64,8 @@ def to_year(text):
 
 def to_number(text):
     try:
-        return float(text)
+        number = float(text)
+        return number if math.isfinite(number) else None
     except (TypeError, ValueError):
         return None
 
@@ -101,15 +107,23 @@ def compare(number, operator, limit):
 
 def matches(movie, spec, value):
     mode = spec.get("mode")
-    data = movie.get(spec.get("field"), "") or ""
+    data = movie.get(spec.get("field"))
+
+    if mode == "equals":
+        return data is not None and str(data).casefold() == str(value).casefold()
+    if mode == "list_contains":
+        return isinstance(data, list) and str(value).casefold() in {str(item).casefold() for item in data}
+    if mode == "max_minutes":
+        duration, limit = to_number(data), to_number(value)
+        return duration is not None and limit is not None and limit >= 0 and duration <= limit * 60
 
     if mode == "contains":
-        return value.lower() in data.lower()
+        return value.lower() in str(data or "").lower()
 
     if mode in ("year_min", "year_max"):
         limit, year = to_number(value), to_year(data)
         if limit is None:
-            return True
+            return catalog_format() != "psm-jsonl"
         if year is None:
             return False
         return year >= limit if mode == "year_min" else year <= limit
@@ -120,7 +134,7 @@ def matches(movie, spec, value):
         operator, limit = parse_limit(value, default=">=" if mode == "min" else "<=")
         number = to_number(data)
         if limit is None:
-            return True
+            return catalog_format() != "psm-jsonl"
         if number is None:
             return False
         return compare(number, operator, limit)
@@ -136,7 +150,7 @@ def run_query(index, filled, limit=5):
         ranked = index.search(search_text, limit=len(index.movies))
     else:
         ranked = sorted(
-            ((to_number(movie["rating"]) or 0.0, movie) for movie in index.movies),
+            ((to_number(movie.get("rating")) or 0.0, movie) for movie in index.movies),
             key=lambda pair: pair[0],
             reverse=True,
         )

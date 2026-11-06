@@ -64,6 +64,24 @@ LLM_TOOL = {
     },
 }
 
+from data.catalogs import catalog_format
+
+if catalog_format() == "psm-jsonl":
+    SEARCH_TOOL["function"]["description"] = "Search 3Cat and ARD on-demand programme metadata."
+    SEARCH_TOOL["function"]["parameters"] = {
+        "type": "object", "additionalProperties": False,
+        "properties": {
+            "query": {"type": "string", "description": "Exact title or topic terms in Catalan and German; empty for filters only."},
+            "source": {"type": "string", "enum": ["3cat", "ard"]},
+            "max_duration_minutes": {"type": "string", "description": "Explicit maximum duration in minutes, as a number."},
+            "audio_language": {"type": "string", "description": "Explicit requested audio language code, e.g. ca, de, en or da."},
+            "subtitle_language": {"type": "string", "description": "Explicit requested subtitle language code."},
+            "category": {"type": "string", "description": "Exact source category if known; do not invent a genre mapping."},
+            "max_age_rating": {"type": "string", "description": "Maximum declared minimum age explicitly requested by user."},
+        }, "required": ["query"],
+    }
+    LLM_TOOL["function"]["description"] = "Answer greetings or general questions that need no programme search."
+
 TOOLS = [SEARCH_TOOL, LLM_TOOL]
 TOOL_NAMES = {SEARCH_DB, LLM_ANSWER}
 

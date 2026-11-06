@@ -1,0 +1,9 @@
+<movieQueryTemplate>
+    <query mode="search" field="description" hint="Topic or exact programme title"/>
+    <source mode="equals" field="source_psm" hint="3cat or ard"/>
+    <max_duration_minutes mode="max_minutes" field="duration_s" hint="Maximum duration in minutes"/>
+    <audio_language mode="list_contains" field="audio_languages" hint="Declared audio language: ca, de, en, da etc."/>
+    <subtitle_language mode="list_contains" field="subtitle_languages" hint="Declared subtitle language"/>
+    <category mode="list_contains" field="categories" hint="Exact source category, not inferred genre"/>
+    <max_age_rating mode="max" field="age_min" hint="Maximum declared minimum age, not viewer age"/>
+</movieQueryTemplate>

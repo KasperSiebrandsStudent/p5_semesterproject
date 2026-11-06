@@ -1,5 +1,11 @@
 # MinIO og Jenkins: første integration
 
+**Aktuel standard:** Jenkins-jobbet bruger nu `psm-jsonl` og datasættet
+`psm-3cat-ard-v1`. Følg [3Cat/ARD-vejledningen](PSM_3CAT_ARD.md) til de rigtige
+PSM-data. XML-eksemplerne nedenfor beskriver den bevarede Kaggle-variant;
+vælg `CATALOG_FORMAT=movies-xml`, `CATALOG_DIR=data` og `MINIO_DATASET=kaggle-v1`
+for at bruge dem.
+
 Integrationen bruger de eksisterende Kaggle-baserede `psm1.xml` og `psm2.xml`.
 De repræsenterer to simulerede PSM-kilder. Senere kan indholdet erstattes med
 normaliserede broadcaster-data. Dette er endnu ikke en integration til live PSM-API'er.

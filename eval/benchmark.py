@@ -29,6 +29,7 @@ from models.llm import MODEL as LLM_MODEL, start_llm
 from models.tool import LLM_ANSWER, SEARCH_DB
 from retrieval.bm25 import BM25Search
 from data.minio_store import sha256
+from data.catalogs import catalog_format, catalog_files
 
 QUERIES = [
     "I want to watch a movie about boats",
@@ -42,6 +43,13 @@ QUERIES = [
 ]
 
 REPEATS = 3
+if catalog_format() == "psm-jsonl":
+    QUERIES = [
+        "Find Gottesgarten from ARD", "Find Albert Sàbat from 3Cat",
+        "Vis programmer fra ARD på højst 30 minutter", "Find 3Cat programmes under 20 minutes",
+        "Find programmes with German audio", "Find programmes with English subtitles",
+        "hi", "what can you help me with?",
+    ]
 
 RESULTS_DIR = Path(os.getenv("RESULTS_DIR", str(Path("eval", "results"))))
 
@@ -110,8 +118,9 @@ def main():
     (RESULTS_DIR / "run_config.json").write_text(json.dumps({
         "git_commit": os.getenv("GIT_COMMIT"),
         "data_backend": os.getenv("DATA_BACKEND", "local"),
-        "source_sha256": {name: sha256(bm25_search.catalog_dir / filename)
-                          for name, filename in (("PSM1", "psm1.xml"), ("PSM2", "psm2.xml"))},
+        "source_sha256": {filename: sha256(bm25_search.catalog_dir / filename)
+                          for filename in catalog_files()},
+        "catalog_format": catalog_format(),
         "dataset": os.getenv("MINIO_DATASET") if os.getenv("DATA_BACKEND") == "minio" else None,
         "ollama_model": LLM_MODEL,
         "decision_model": os.getenv("DECISION_MODEL", "functiongemma"),

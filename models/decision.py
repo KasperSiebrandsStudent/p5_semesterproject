@@ -26,6 +26,7 @@ from typesafe_sdk import Choice, TypeSafeClient
 
 from models.llm import KEEP_ALIVE, client
 from models.query_builder import NUMBER, load_template, parse_limit
+from data.catalogs import catalog_format
 from models.tool import LLM_ANSWER, LLM_TOOL, SEARCH_DB, SEARCH_TOOL, TOOL_NAMES, TOOLS
 
 load_dotenv()
@@ -49,6 +50,17 @@ ROUTER_SYSTEM_PROMPT = (
     "- 'hi' -> llm_answer\n"
 )
 
+if catalog_format() == "psm-jsonl":
+    ROUTER_SYSTEM_PROMPT = (
+        "You route requests for on-demand programmes from 3Cat and ARD. "
+        "Use search_db for programme requests in Danish or English, and llm_answer for greetings. "
+        "Keep exact titles unchanged. For topics include both Catalan and German search terms in query. "
+        "Extract explicit constraints into source, max_duration_minutes, audio_language, "
+        "subtitle_language, category or max_age_rating. Use language codes, convert hours to minutes. "
+        "Do not infer viewer age, audio language from query language, genres from categories, or current playback. "
+        "For filters-only requests use an empty query. Return exactly one tool call."
+    )
+
 # Matches: call:search_db{query:<escape>...<escape>, genres:<escape>...<escape>}
 CALL_RE = re.compile(r"call:(\w+)\s*\{(.*?)\}", re.DOTALL)
 # Matches one key:value pair, with the value as <escape>, quoted, or bare.
@@ -64,6 +76,11 @@ MOVIE_HINTS = re.compile(
     r"thrillers?|comed(?:y|ies)|horror|documentar(?:y|ies)|series)\b",
     re.IGNORECASE,
 )
+if catalog_format() == "psm-jsonl":
+    MOVIE_HINTS = re.compile(
+        r"\b(program\w*|udsend\w*|dokumentar\w*|se|find|vis|3cat|ard|watch|show|documentar\w*|film\w*|series)\b",
+        re.IGNORECASE,
+    )
 
 STOPWORDS = {
     "i", "want", "to", "watch", "a", "an", "the", "about", "movie", "movies",
@@ -83,6 +100,8 @@ RATING_RE = re.compile(
 
 
 def _clean(text):
+    if catalog_format() == "psm-jsonl":
+        return str(text).strip()
     """Lowercase, keep word tokens, drop filler words."""
     words = re.findall(r"\w+", (text or "").lower())
     return " ".join(w for w in words if w not in STOPWORDS)
@@ -112,6 +131,8 @@ def _apply_rating(decision, query):
     if decision["tool"] != SEARCH_DB:
         return decision
 
+    if catalog_format() == "psm-jsonl":
+        return decision
     rating, _ = _extract_rating(query)
     if rating is None:
         return decision
@@ -368,6 +389,8 @@ DECISION_MODELS = {
 def load_decision_model():
     """Return the router named by DECISION_MODEL in .env (functiongemma by default)."""
     name = os.getenv("DECISION_MODEL", "functiongemma").lower()
+    if catalog_format() == "psm-jsonl" and name != "functiongemma":
+        raise ValueError("PSM structured filters currently require DECISION_MODEL=functiongemma")
     if name not in DECISION_MODELS:
         raise ValueError(f"DECISION_MODEL must be one of {list(DECISION_MODELS)}, not '{name}'")
     print(f"Decision model: {name}")

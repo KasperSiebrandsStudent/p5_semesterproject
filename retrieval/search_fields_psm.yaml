@@ -1,0 +1,9 @@
+title:
+  method: bm25
+  weight: 3.0
+description:
+  method: bm25
+  weight: 1.0
+categories:
+  method: bm25
+  weight: 1.5
