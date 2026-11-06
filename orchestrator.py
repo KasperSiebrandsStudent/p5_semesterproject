@@ -10,7 +10,7 @@ Pipeline:
 
 Building blocks:
 
-* :mod:`data.downloader` - download and prepare the dataset.
+* :mod:`data.catalogs` - resolve local or MinIO XML catalogues.
 * :mod:`retrieval.bm25` - BM25 search and the answer/check helpers.
 * :mod:`retrieval.bm25_core` - per-field BM25 index, configured by search_fields.yaml.
 * :mod:`models.decision` - FunctionGemma or Jev router (DECISION_MODEL in .env) and search builder.
@@ -19,7 +19,6 @@ Building blocks:
 
 import json
 
-from data.downloader import download_and_prepare
 from models.decision import DecisionModel, load_decision_model
 from models.generation import generate_llm_answer, start_llm
 from models.llm import MODEL as LLM_MODEL, ask_llm
@@ -523,8 +522,8 @@ def run_benchmark(query, bm25_search, decision_model, llm_router):
 def main():
     """Run an interactive chat loop.
 
-    1. Prepare the dataset (downloads if missing).
-    2. Load the per-field BM25 indices.
+    1. Resolve the local or MinIO XML snapshot.
+    2. Load or build the per-field BM25 indices.
     3. Create the decision model (FunctionGemma or Jev router, see .env).
     4. Start the LLM runtime and warm up both models.
     5. Loop: read query -> route -> run chosen tool -> print answer.
@@ -539,11 +538,7 @@ def main():
     benchmark = input("Benchmark (y/n): ").strip().lower() == "y"
 
     print("Preparing the dataset and loading models...")
-    # 1. Prepare the dataset. The BM25 indices already point to the CSV files
-    #    in data/bm25, so the returned DataFrame is not used here.
-    download_and_prepare()
-
-    # 2. Initialise the BM25 searcher.
+    # Resolve XML input and initialise the BM25 searcher.
     bm25_search = BM25Search()
 
     # 3. Initialise the decision model (FunctionGemma or Jev, set in .env).

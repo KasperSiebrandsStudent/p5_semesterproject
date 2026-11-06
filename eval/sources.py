@@ -11,7 +11,8 @@ METADATA_PATH = Path(__file__).parent.parent / "retrieval" / "metadata_mapping.y
 
 def load_metadata_mapping():
     if METADATA_PATH.exists():
-        return yaml.safe_load(METADATA_PATH.open("r", encoding="utf-8")) or {}
+        with METADATA_PATH.open("r", encoding="utf-8") as handle:
+            return yaml.safe_load(handle) or {}
     # Default mapping if file missing
     return {
         "title": {"method": "bm25"},
@@ -44,10 +45,19 @@ SOURCES = {
 }
 
 
-def load_source(name):
+def load_source(name, file_path=None):
     config = SOURCES[name]
     wiring = config["wiring"]
-    root = ET.parse(config["file"]).getroot()
+    file_path = Path(file_path or config["file"])
+    root = ET.parse(file_path).getroot()
+    mapping = load_metadata_mapping()
+    text_fields = []
+    for field in ("title", "description", "director", "genres", "keywords", "cast"):
+        method = mapping.get(field, {})
+        if isinstance(method, dict):
+            method = method.get("method")
+        if method == "bm25":
+            text_fields.append(field)
 
     movies = []
     for node in tqdm(root.findall(config["records"]), desc=f"Loading {name}"):
@@ -58,10 +68,8 @@ def load_source(name):
         values["id"] = node.get("id", "")
         values["uid"] = f"{name}:{values['id']}"
         values["source"] = name
-        values["file"] = config["file"].name
+        values["file"] = file_path.name
         values["castList"] = [child.text for child in node.findall(wiring["cast"]) if child.text]
-        mapping = load_metadata_mapping()
-        text_fields = [f for f in ("title", "description", "director", "genres", "keywords", "cast") if mapping.get(f, {}).get("method") == "bm25"]
         values["text"] = " ".join(values[field] for field in text_fields)
         movies.append(values)
     return movies

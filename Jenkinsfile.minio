@@ -1,0 +1,96 @@
+// Separate from JenkinsFile, which manages the Ollama service.
+pipeline {
+    agent any
+
+    parameters {
+        choice(name: 'ACTION', choices: ['CHECK', 'UPLOAD_DATA', 'BENCHMARK'],
+               description: 'CHECK reads the bucket. UPLOAD_DATA publishes a new XML snapshot.')
+        string(name: 'MINIO_ENDPOINT', defaultValue: 'http://172.24.198.42:9000')
+        string(name: 'MINIO_BUCKET', defaultValue: 'ebu')
+        string(name: 'MINIO_DATASET', defaultValue: 'kaggle-v1',
+               description: 'Fixed snapshot name. Use a new name when publishing changed data.')
+        string(name: 'OLLAMA_HOST', defaultValue: 'http://172.24.198.45:11434')
+        string(name: 'OLLAMA_MODEL', defaultValue: 'gpt-oss:20b')
+    }
+
+    options {
+        timestamps()
+        timeout(time: 60, unit: 'MINUTES')
+        disableConcurrentBuilds()
+    }
+
+    environment {
+        DATA_BACKEND = 'minio'
+        RESULTS_DIR = 'artifacts/run'
+        DECISION_MODEL = 'functiongemma'
+        PYTHONUNBUFFERED = '1'
+    }
+
+    stages {
+        stage('Prepare Python') {
+            steps {
+                sh '''
+                    python3 -m venv .venv
+                    .venv/bin/python -m pip install -r requirements-minio.txt
+                    # Only this job's output directory is cleared between builds.
+                    .venv/bin/python -c 'import shutil; shutil.rmtree("artifacts/run", ignore_errors=True)'
+                '''
+            }
+        }
+        stage('Check MinIO access') {
+            steps {
+                withCredentials([usernamePassword(credentialsId: 'ebu-minio',
+                    usernameVariable: 'MINIO_ACCESS_KEY', passwordVariable: 'MINIO_SECRET_KEY')]) {
+                    sh '''
+                        set +x
+                        .venv/bin/python -m data.minio_store check
+                    '''
+                }
+            }
+        }
+        stage('Publish XML snapshot') {
+            when { expression { params.ACTION == 'UPLOAD_DATA' } }
+            steps {
+                withCredentials([usernamePassword(credentialsId: 'ebu-minio',
+                    usernameVariable: 'MINIO_ACCESS_KEY', passwordVariable: 'MINIO_SECRET_KEY')]) {
+                    sh '''
+                        set +x
+                        .venv/bin/python -m data.minio_store upload-data
+                    '''
+                }
+            }
+        }
+        stage('Run benchmark') {
+            when { expression { params.ACTION == 'BENCHMARK' } }
+            steps {
+                sh '.venv/bin/python -m pip install -r requirements.txt'
+                withCredentials([usernamePassword(credentialsId: 'ebu-minio',
+                    usernameVariable: 'MINIO_ACCESS_KEY', passwordVariable: 'MINIO_SECRET_KEY')]) {
+                    sh '''
+                        set +x
+                        .venv/bin/python -m eval.benchmark
+                    '''
+                }
+            }
+            post {
+                always {
+                    script {
+                        if (fileExists('artifacts/run')) {
+                            withEnv(["RUN_STATUS=${currentBuild.currentResult == 'SUCCESS' ? 'complete' : 'failed'}"]) {
+                                withCredentials([usernamePassword(credentialsId: 'ebu-minio',
+                                    usernameVariable: 'MINIO_ACCESS_KEY', passwordVariable: 'MINIO_SECRET_KEY')]) {
+                                    sh '''
+                                        set +x
+                                        .venv/bin/python -m data.minio_store upload-results \
+                                            --directory "$RESULTS_DIR" --status "$RUN_STATUS"
+                                    '''
+                                }
+                            }
+                        }
+                    }
+                    archiveArtifacts artifacts: 'artifacts/run/**/*.json', allowEmptyArchive: true
+                }
+            }
+        }
+    }
+}

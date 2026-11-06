@@ -17,16 +17,18 @@ Run from the repo root on the school net or VPN:
 """
 
 import json
+import os
+import platform
 import statistics
 import time
 from pathlib import Path
 
 import orchestrator
-from data.downloader import download_and_prepare
 from models.decision import DecisionModel, load_decision_model
 from models.llm import MODEL as LLM_MODEL, start_llm
 from models.tool import LLM_ANSWER, SEARCH_DB
 from retrieval.bm25 import BM25Search
+from data.minio_store import sha256
 
 QUERIES = [
     "I want to watch a movie about boats",
@@ -41,7 +43,7 @@ QUERIES = [
 
 REPEATS = 3
 
-RESULTS_DIR = Path("eval", "results")
+RESULTS_DIR = Path(os.getenv("RESULTS_DIR", str(Path("eval", "results"))))
 
 # headings printed for each mode
 LABELS = {"llm": "LLM", "decision_model": "Decision model"}
@@ -100,8 +102,22 @@ def print_summary(rows):
 
 def main():
     # same setup as orchestrator.main(), without the chat loop
-    download_and_prepare()
     bm25_search = BM25Search()
+    RESULTS_DIR.mkdir(parents=True, exist_ok=True)
+    dataset_manifest = bm25_search.catalog_dir / "manifest.json"
+    if dataset_manifest.exists():
+        (RESULTS_DIR / "dataset_manifest.json").write_bytes(dataset_manifest.read_bytes())
+    (RESULTS_DIR / "run_config.json").write_text(json.dumps({
+        "git_commit": os.getenv("GIT_COMMIT"),
+        "data_backend": os.getenv("DATA_BACKEND", "local"),
+        "source_sha256": {name: sha256(bm25_search.catalog_dir / filename)
+                          for name, filename in (("PSM1", "psm1.xml"), ("PSM2", "psm2.xml"))},
+        "dataset": os.getenv("MINIO_DATASET") if os.getenv("DATA_BACKEND") == "minio" else None,
+        "ollama_model": LLM_MODEL,
+        "decision_model": os.getenv("DECISION_MODEL", "functiongemma"),
+        "python": platform.python_version(),
+        "queries": QUERIES, "repeats": REPEATS,
+    }, indent=2, ensure_ascii=False), encoding="utf-8")
     decision_model = load_decision_model()
     start_llm()
     orchestrator.warm_up(decision_model)
@@ -115,12 +131,16 @@ def main():
     orchestrator.PRINT_SEARCH = False
 
     rows = []
+    RESULTS_DIR.mkdir(parents=True, exist_ok=True)
     for query in QUERIES:
         for repeat in range(REPEATS):
             for mode, router in routers.items():
                 print(f"\n=== {LABELS[mode]} | run {repeat + 1}/{REPEATS} | {query}")
                 trace = orchestrator.answer_query(query, bm25_search, router)
                 rows.append(to_row(mode, query, tool_of(trace), trace))
+                trace_path = RESULTS_DIR / f"trace_{len(rows):03d}_{mode}.json"
+                trace_path.write_text(json.dumps(trace.record, indent=2, default=str,
+                                                  ensure_ascii=False), encoding="utf-8")
 
     print_summary(rows)
 

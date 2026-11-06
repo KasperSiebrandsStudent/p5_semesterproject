@@ -10,8 +10,14 @@ imported from other parts of the project without pulling in the full
 from pathlib import Path
 import pickle
 import re
+import hashlib
+import os
+import sys
+import tempfile
 
 from .bm25_core import BM25
+from data.catalogs import prepare_catalogs
+from data.minio_store import sha256
 from eval.sources import SOURCES, load_source
 from models.query_builder import run_query, parse_filled_query
 from models.generation import ask_llm
@@ -261,22 +267,42 @@ class BM25Search:
     def _load_or_build_index(self, name):
         """Load an existing BM25 index or build a new one."""
 
-        index_dir = Path("data", "indexes")
-        index_path = index_dir / f"{name}.pkl"
+        root = Path(__file__).resolve().parent.parent
+        source_path = self.catalog_dir / SOURCES[name]["file"].name
+        # A changed XML file, mapping, implementation, or interpreter needs a new index.
+        dependencies = (
+            source_path, root / "retrieval" / "search_fields.yaml",
+            root / "retrieval" / "metadata_mapping.yaml",
+            root / "retrieval" / "bm25_core.py", root / "eval" / "sources.py",
+        )
+        fingerprint = hashlib.sha256(
+            (str(sys.version_info[:2]) + "|".join(
+                sha256(path) if path.exists() else "missing" for path in dependencies
+            )).encode()
+        ).hexdigest()[:20]
+        index_dir = Path(os.getenv("INDEX_DIR", str(root / "data" / "indexes")))
+        index_path = index_dir / f"{name}-{fingerprint}.pkl"
 
         if index_path.exists():
             with open(index_path, "rb") as f:
                 return pickle.load(f)
 
         # Build a new index.
-        movies = load_source(name)
+        movies = load_source(name, source_path)
         # Indexing progress can be monitored here if desired
         index = BM25(movies)
 
         index_dir.mkdir(parents=True, exist_ok=True)
 
-        with open(index_path, "wb") as f:
-            pickle.dump(index, f)
+        temporary_path = None
+        try:
+            with tempfile.NamedTemporaryFile(dir=index_dir, delete=False) as handle:
+                temporary_path = Path(handle.name)
+                pickle.dump(index, handle)
+            temporary_path.replace(index_path)
+        finally:
+            if temporary_path is not None:
+                temporary_path.unlink(missing_ok=True)
 
         return index
 
@@ -284,22 +310,13 @@ class BM25Search:
         if sources is None:
             sources = SOURCES
 
+        self.catalog_dir = prepare_catalogs()
+
         # Build an index for each source.
         self.indexes = {
             name: self._load_or_build_index(name)
             for name in sources
         }
-
-        # Create a metadata mapping file if it doesn't exist.
-        info_path = Path("retrieval", "metadata_mapping.yaml")
-
-        info_path.parent.mkdir(parents=True, exist_ok=True)
-
-        if not info_path.exists():
-            info_path.write_text(
-                "title: bm25\ndescription: bm25\n",
-                encoding="utf-8"
-            )
 
     def search(self, filled, limit_per_source=5):
         """Run a BM25 query against every source."""

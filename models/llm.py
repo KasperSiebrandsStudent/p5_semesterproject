@@ -1,11 +1,15 @@
 import requests
+import os
+from pathlib import Path
 
 from ollama import Client
+from dotenv import load_dotenv
 
-HOST = "http://172.24.198.45:11434"
+load_dotenv(Path(__file__).resolve().parent.parent / ".env")
+HOST = os.getenv("OLLAMA_HOST", "http://172.24.198.45:11434")
 client = Client(host=HOST)
 
-MODEL = "gpt-oss:20b"
+MODEL = os.getenv("OLLAMA_MODEL", "gpt-oss:20b")
 
 # Ollama unloads a model after 5 minutes without calls, and the next question
 # then waits for it to load again. Keep both models in memory for an hour.
