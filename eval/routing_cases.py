@@ -49,6 +49,10 @@ CASES = [
      "filters": {"max_age_rating": "10"}},
     {"query": "en film til en 8-årig", "tool": "search_db",
      "filters": {"max_age_rating": "8"}},
+    {"query": "find 3Cat programmes with an age rating no higher than 6", "tool": "search_db",
+     "filters": {"source": "3cat", "max_age_rating": "6"}},
+    {"query": "programmer med en aldersgrænse på højst 12 år", "tool": "search_db",
+     "filters": {"max_age_rating": "12"}},
 
     # several constraints
     {"query": "vis programmer fra ARD med tysk tale under 30 minutter", "tool": "search_db",

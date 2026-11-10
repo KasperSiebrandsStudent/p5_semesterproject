@@ -183,6 +183,10 @@ AGE_RE = re.compile(
     r"(?:year[- ]olds?|years?\s+old|årig\w*|år)\b",
     re.IGNORECASE,
 )
+AGE_RATING_RE = re.compile(
+    r"\b(?:age\s+rating|aldersgrænse|aldersmærkning)\D{0,30}?(\d{1,2})\b",
+    re.IGNORECASE,
+)
 SOURCE_RE = re.compile(r"\b(3cat|ard)\b", re.IGNORECASE)
 CATEGORY_RE = re.compile(r"\b(?:categor\w*|kategori\w*)\b", re.IGNORECASE)
 
@@ -223,7 +227,7 @@ def _psm_constraints(text):
         found["subtitle_language"] = _language(match)
         spans.append(match.group(0))
 
-    match = AGE_RE.search(text)
+    match = AGE_RE.search(text) or AGE_RATING_RE.search(text)
     if match:
         found["max_age_rating"] = match.group(1)
         spans.append(match.group(0))

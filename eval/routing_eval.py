@@ -5,10 +5,12 @@ the right tool, and does the search get the right filters?
 Runs the cases in eval/routing_cases.py through DecisionModel.route() and
 counts how many get the right tool, and how many get exactly the right
 filters. The model is FunctionGemma unless another Ollama model is given, so
-the same cases can be run with the LLM as router for the comparison:
+the same cases can be run with the LLM as router, or with the rules alone, for
+the comparison:
 
     python -m eval.routing_eval
     python -m eval.routing_eval gpt-oss:20b
+    python -m eval.routing_eval rules
 
 Run from the repo root with CATALOG_FORMAT=psm-jsonl, on the school net or VPN.
 Results are saved in eval/results/.
@@ -22,6 +24,7 @@ from pathlib import Path
 from data.catalogs import catalog_format
 from eval.routing_cases import CASES
 from models.decision import FUNCTIONGEMMA_MODEL, DecisionModel
+from models.query_builder import load_template
 from models.tool import SEARCH_DB
 
 RESULTS_DIR = Path("eval", "results")
@@ -29,7 +32,13 @@ RESULTS_DIR = Path("eval", "results")
 
 def run(model):
     # gpt-oss needs more tokens and low thinking, like in eval/benchmark.py
-    if model == FUNCTIONGEMMA_MODEL:
+    if model == "rules":
+        # no model: the router always answers llm_answer, so only the rules
+        # decide the tool and the filters
+        router = DecisionModel.__new__(DecisionModel)
+        router.template = load_template()
+        router._generate = lambda query: "call:llm_answer{}"
+    elif model == FUNCTIONGEMMA_MODEL:
         router = DecisionModel(model=model)
     else:
         router = DecisionModel(model=model, num_predict=512, think="low")
