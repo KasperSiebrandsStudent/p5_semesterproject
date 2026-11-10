@@ -6,6 +6,8 @@ pipeline {
         string(name: 'PORT', defaultValue: '11434')
         string(name: 'CONTEXT_LENGTH', defaultValue: '131072', description: 'Context window in tokens.')
         string(name: 'MODEL', defaultValue: 'gpt-oss:20b', description: 'Model to pull if missing')
+        string(name: 'DECISION_MODEL', defaultValue: 'functiongemma:latest', description: 'Decision/router model to pull if missing')
+        string(name: 'EMBEDDING_MODEL', defaultValue: 'bge-m3', description: 'Embedding model to pull if missing')
     }
 
     options {
@@ -31,6 +33,8 @@ pipeline {
                             echo "Ollama version:"
                             docker exec ebu-ollama ollama --version
                             docker exec ebu-ollama ollama pull ${params.MODEL}
+                            docker exec ebu-ollama ollama pull ${params.DECISION_MODEL}
+                            docker exec ebu-ollama ollama pull ${params.EMBEDDING_MODEL}
                             docker exec ebu-ollama ollama list
                             curl -sf http://127.0.0.1:${params.PORT}/api/tags
                         """

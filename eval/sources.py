@@ -3,6 +3,8 @@ from xml.etree import ElementTree as ET
 from tqdm import tqdm
 import yaml
 
+from retrieval.bm25_core import has_method
+
 BASE = Path(__file__).parent.parent / "data"
 
 # Load metadata mapping
@@ -14,14 +16,17 @@ def load_metadata_mapping():
         return yaml.safe_load(METADATA_PATH.open("r", encoding="utf-8")) or {}
     # Default mapping if file missing
     return {
-        "title": {"method": "bm25"},
-        "description": {"method": "bm25"},
-        "releaseDate": {"method": "bm25"},
-        "rating": {"method": "bm25"},
-        "director": {"method": "bm25"},
-        "genres": {"method": "bm25"},
-        "keywords": {"method": "bm25"},
-        "cast": {"method": "bm25"},
+        field: {"method": "bm25"}
+        for field in (
+            "title",
+            "description",
+            "releaseDate",
+            "rating",
+            "director",
+            "genres",
+            "keywords",
+            "cast",
+        )
     }
 
 
@@ -61,7 +66,11 @@ def load_source(name):
         values["file"] = config["file"].name
         values["castList"] = [child.text for child in node.findall(wiring["cast"]) if child.text]
         mapping = load_metadata_mapping()
-        text_fields = [f for f in ("title", "description", "director", "genres", "keywords", "cast") if mapping.get(f, {}).get("method") == "bm25"]
+        text_fields = [
+            f for f in ("title", "description", "director", "genres", "keywords", "cast")
+            if has_method(mapping.get(f, {}), "bm25")
+            or has_method(mapping.get(f, {}), "dense")
+        ]
         values["text"] = " ".join(values[field] for field in text_fields)
         movies.append(values)
     return movies

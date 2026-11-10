@@ -1,8 +1,9 @@
 import requests
+import os
 
 from ollama import Client
 
-HOST = "http://172.24.198.45:11434"
+HOST = os.getenv("OLLAMA_HOST", "http://172.24.198.45:11434")
 client = Client(host=HOST)
 
 MODEL = "gpt-oss:20b"

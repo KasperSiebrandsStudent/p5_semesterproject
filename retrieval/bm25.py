@@ -11,9 +11,11 @@ from pathlib import Path
 import pickle
 import re
 
-from .bm25_core import BM25
-from eval.sources import SOURCES, load_source
-from models.query_builder import run_query, parse_filled_query
+from .bm25_core import BM25, has_method
+from .dense import BGERetriever, DEFAULT_MODEL
+from .fusion import reciprocal_rank_fusion
+from eval.sources import SOURCES, load_metadata_mapping, load_source
+from models.query_builder import matches, run_query, parse_filled_query
 from models.generation import ask_llm
 
 
@@ -256,7 +258,7 @@ def show_summary(report, verdict, entries, trace):
 # ---------------------------------------------------------------------------
 
 class BM25Search:
-    """Pre-indexed BM25 search over the PSM sources."""
+    """Hybrid BM25 and BGE-M3 search over the PSM sources."""
 
     def _load_or_build_index(self, name):
         """Load an existing BM25 index or build a new one."""
@@ -266,12 +268,24 @@ class BM25Search:
 
         if index_path.exists():
             with open(index_path, "rb") as f:
-                return pickle.load(f)
+                index = pickle.load(f)
+            configured = load_metadata_mapping()
+            expected = {
+                field: float(config.get("weight", 1.0))
+                for field, config in configured.items()
+                if has_method(config, "bm25")
+            }
+            actual = {
+                field: details["weight"]
+                for field, details in index.fields.items()
+            }
+            if actual == expected:
+                return index
 
         # Build a new index.
         movies = load_source(name)
         # Indexing progress can be monitored here if desired
-        index = BM25(movies)
+        index = BM25(movies, field_config=load_metadata_mapping())
 
         index_dir.mkdir(parents=True, exist_ok=True)
 
@@ -280,15 +294,27 @@ class BM25Search:
 
         return index
 
-    def __init__(self, sources=None):
+    def __init__(self, sources=None, dense=True, dense_model=None):
         if sources is None:
             sources = SOURCES
+        self.dense = dense
+        self.dense_model = dense_model
 
         # Build an index for each source.
         self.indexes = {
             name: self._load_or_build_index(name)
             for name in sources
         }
+        self.dense_indexes = {}
+        if self.dense:
+            self.dense_indexes = {
+                name: BGERetriever(
+                    index.movies,
+                    model_name=self.dense_model or DEFAULT_MODEL,
+                    cache_path=Path("data", "indexes", "dense", f"{name}.npz"),
+                ).prepare()
+                for name, index in self.indexes.items()
+            }
 
         # Create a metadata mapping file if it doesn't exist.
         info_path = Path("retrieval", "metadata_mapping.yaml")
@@ -302,16 +328,39 @@ class BM25Search:
             )
 
     def search(self, filled, limit_per_source=5):
-        """Run a BM25 query against every source."""
+        """Run BM25 and BGE-M3, then fuse their rankings with RRF."""
 
-        return {
-            name: run_query(
-                index,
-                filled,
-                limit=limit_per_source
+        results = {}
+        for name, index in self.indexes.items():
+            lexical = run_query(index, filled, limit=len(index.movies))
+            if not self.dense:
+                results[name] = lexical[:limit_per_source]
+                continue
+
+            search_text = " ".join(
+                value for spec, value in filled
+                if spec.get("mode") == "search"
             )
-            for name, index in self.indexes.items()
-        }
+            filters = [
+                (spec, value)
+                for spec, value in filled
+                if spec.get("mode") != "search"
+            ]
+            dense_index = self.dense_indexes[name]
+            dense_hits = [
+                (score, movie)
+                for score, movie in dense_index.search(
+                    search_text,
+                    limit=len(index.movies),
+                )
+                if all(matches(movie, spec, value) for spec, value in filters)
+            ]
+            results[name] = reciprocal_rank_fusion(
+                lexical,
+                dense_hits,
+                limit=limit_per_source,
+            )
+        return results
 
 
 __all__ = ["BM25Search"]
