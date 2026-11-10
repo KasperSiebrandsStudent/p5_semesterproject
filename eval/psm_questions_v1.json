@@ -1,0 +1,710 @@
+{
+  "schema_version": 1,
+  "name": "PSM question set v1",
+  "baseline_dataset": "psm-3cat-ard-v1",
+  "baseline_catalogue_sha256": "39e5f7b0a2a3069e328255a249aad6dee7f16e3dc266527fbfc5ce3c5f003662",
+  "reference": "2026-10-29T11:57:58.607902Z",
+  "scope": "BM25 + FunctionGemma + gpt-oss; no dense/hybrid claims; manual cases include desired behavior that may currently fail.",
+  "release_rule": "Known-title IDs and facts are baseline-specific. For a daily release select fresh titles and resolve expected facts from that pinned release; do not copy old answers as current truth.",
+  "cases": [
+    {
+      "id": "3cat-title-01",
+      "kind": "known_title",
+      "query": "Find programmet “T1xC1 - La revolució” fra 3cat.",
+      "language": "da",
+      "expected_route": "search_db",
+      "expected_filters": {
+        "source": "3cat"
+      },
+      "expected_id": "3cat:dvbi+api:crid://crid.3cat.cat/id/asset/1000057-1-209956316",
+      "expected_facts": {
+        "title": "T1xC1 - La revolució",
+        "duration_s": 1668,
+        "audio_languages": [
+          "ca"
+        ],
+        "subtitle_languages": [],
+        "programme_url": "https://www.3cat.cat/3cat/la-revolucio/video/5929731/",
+        "availability_evaluated_at": "2026-10-29T11:57:58.607902Z"
+      },
+      "acceptance": [
+        "Expected programme retrieved and cited with its exact source ID.",
+        "Only source-backed facts; no invented links or present-day playback guarantee."
+      ]
+    },
+    {
+      "id": "3cat-title-02",
+      "kind": "known_title",
+      "query": "Find programmet “Rodalies, la història interminable” fra 3cat.",
+      "language": "da",
+      "expected_route": "search_db",
+      "expected_filters": {
+        "source": "3cat"
+      },
+      "expected_id": "3cat:dvbi+api:crid://crid.3cat.cat/id/asset/4000203-1269-120086514",
+      "expected_facts": {
+        "title": "Rodalies, la història interminable",
+        "duration_s": 2315,
+        "audio_languages": [
+          "ca"
+        ],
+        "subtitle_languages": [
+          "ca",
+          "es",
+          "en",
+          "de",
+          "fr",
+          "pt",
+          "it"
+        ],
+        "programme_url": "https://www.3cat.cat/3cat/rodalies-la-historia-interminable/video/6397411/",
+        "availability_evaluated_at": "2026-10-29T11:57:58.607902Z"
+      },
+      "acceptance": [
+        "Expected programme retrieved and cited with its exact source ID.",
+        "Only source-backed facts; no invented links or present-day playback guarantee."
+      ]
+    },
+    {
+      "id": "3cat-title-03",
+      "kind": "known_title",
+      "query": "Find programmet “Maternitat del Clínic (part 1)” fra 3cat.",
+      "language": "da",
+      "expected_route": "search_db",
+      "expected_filters": {
+        "source": "3cat"
+      },
+      "expected_id": "3cat:dvbi+api:crid://crid.3cat.cat/id/asset/6005950-482-46376",
+      "expected_facts": {
+        "title": "Maternitat del Clínic (part 1)",
+        "duration_s": 1209,
+        "audio_languages": [
+          "ca"
+        ],
+        "subtitle_languages": [
+          "ca"
+        ],
+        "programme_url": "https://www.3cat.cat/3cat/maternitat-del-clinic-part-1/video/3451271/",
+        "availability_evaluated_at": "2026-10-29T11:57:58.607902Z"
+      },
+      "acceptance": [
+        "Expected programme retrieved and cited with its exact source ID.",
+        "Only source-backed facts; no invented links or present-day playback guarantee."
+      ]
+    },
+    {
+      "id": "3cat-title-04",
+      "kind": "known_title",
+      "query": "Find programmet “T1xC9 - Síndries i melons” fra 3cat.",
+      "language": "da",
+      "expected_route": "search_db",
+      "expected_filters": {
+        "source": "3cat"
+      },
+      "expected_id": "3cat:dvbi+api:crid://crid.3cat.cat/id/asset/6009008-9-48776",
+      "expected_facts": {
+        "title": "T1xC9 - Síndries i melons",
+        "duration_s": 1581,
+        "audio_languages": [
+          "ca"
+        ],
+        "subtitle_languages": [
+          "ca"
+        ],
+        "programme_url": "https://www.3cat.cat/3cat/sindries-i-melons/video/4117990/",
+        "availability_evaluated_at": "2026-10-29T11:57:58.607902Z"
+      },
+      "acceptance": [
+        "Expected programme retrieved and cited with its exact source ID.",
+        "Only source-backed facts; no invented links or present-day playback guarantee."
+      ]
+    },
+    {
+      "id": "3cat-title-05",
+      "kind": "known_title",
+      "query": "Find programmet “T1xC6 - L'Empordanet, amb Bruno Oro” fra 3cat.",
+      "language": "da",
+      "expected_route": "search_db",
+      "expected_filters": {
+        "source": "3cat"
+      },
+      "expected_id": "3cat:dvbi+api:crid://crid.3cat.cat/id/asset/6012124-6-57956",
+      "expected_facts": {
+        "title": "T1xC6 - L'Empordanet, amb Bruno Oro",
+        "duration_s": 2704,
+        "audio_languages": [
+          "ca"
+        ],
+        "subtitle_languages": [
+          "ca"
+        ],
+        "programme_url": "https://www.3cat.cat/3cat/empordanet-amb-bruno-oro/video/5781927/",
+        "availability_evaluated_at": "2026-10-29T11:57:58.607902Z"
+      },
+      "acceptance": [
+        "Expected programme retrieved and cited with its exact source ID.",
+        "Only source-backed facts; no invented links or present-day playback guarantee."
+      ]
+    },
+    {
+      "id": "3cat-title-06",
+      "kind": "known_title",
+      "query": "Find the programme titled “T1xC8 - La Carlota agafa el timó a Arenys de mar” from 3cat.",
+      "language": "en",
+      "expected_route": "search_db",
+      "expected_filters": {
+        "source": "3cat"
+      },
+      "expected_id": "3cat:dvbi+api:crid://crid.3cat.cat/id/asset/6015386-8-67077",
+      "expected_facts": {
+        "title": "T1xC8 - La Carlota agafa el timó a Arenys de mar",
+        "duration_s": 338,
+        "audio_languages": [
+          "ca"
+        ],
+        "subtitle_languages": [
+          "ca"
+        ],
+        "programme_url": "https://www.3cat.cat/tv3/sx3/t1xc8-la-carlota-agafa-el-timo-a-arenys-de-mar/video/6232513/",
+        "availability_evaluated_at": "2026-10-29T11:57:58.607902Z"
+      },
+      "acceptance": [
+        "Expected programme retrieved and cited with its exact source ID.",
+        "Only source-backed facts; no invented links or present-day playback guarantee."
+      ]
+    },
+    {
+      "id": "3cat-title-07",
+      "kind": "known_title",
+      "query": "Find the programme titled “\"La Ilíada\". Sabeu allò del cavall de Troia? Doncs NO és en aquest llibre” from 3cat.",
+      "language": "en",
+      "expected_route": "search_db",
+      "expected_filters": {
+        "source": "3cat"
+      },
+      "expected_id": "3cat:dvbi+api:crid://crid.3cat.cat/id/asset/6016123-13-71017",
+      "expected_facts": {
+        "title": "\"La Ilíada\". Sabeu allò del cavall de Troia? Doncs NO és en aquest llibre",
+        "duration_s": 293,
+        "audio_languages": [
+          "ca"
+        ],
+        "subtitle_languages": [
+          "ca",
+          "es",
+          "en",
+          "fr"
+        ],
+        "programme_url": "https://www.3cat.cat/tv3/sx3/t1xc13-la-iliada-sabeu-allo-del-cavall-de-troia-doncs-no-es-en-aquest-llibre/video/6297226/",
+        "availability_evaluated_at": "2026-10-29T11:57:58.607902Z"
+      },
+      "acceptance": [
+        "Expected programme retrieved and cited with its exact source ID.",
+        "Only source-backed facts; no invented links or present-day playback guarantee."
+      ]
+    },
+    {
+      "id": "3cat-title-08",
+      "kind": "known_title",
+      "query": "Find the programme titled “T1xC3 - És la marca personal una forma d'activisme?” from 3cat.",
+      "language": "en",
+      "expected_route": "search_db",
+      "expected_filters": {
+        "source": "3cat"
+      },
+      "expected_id": "3cat:dvbi+api:crid://crid.3cat.cat/id/asset/6016400-3-73716",
+      "expected_facts": {
+        "title": "T1xC3 - És la marca personal una forma d'activisme?",
+        "duration_s": 801,
+        "audio_languages": [
+          "ca"
+        ],
+        "subtitle_languages": [
+          "ca",
+          "es",
+          "en",
+          "de",
+          "fr",
+          "pt",
+          "it"
+        ],
+        "programme_url": "https://www.3cat.cat/3cat/t1xc3-es-la-marca-personal-una-forma-dactivisme/video/6344486/",
+        "availability_evaluated_at": "2026-10-29T11:57:58.607902Z"
+      },
+      "acceptance": [
+        "Expected programme retrieved and cited with its exact source ID.",
+        "Only source-backed facts; no invented links or present-day playback guarantee."
+      ]
+    },
+    {
+      "id": "3cat-title-09",
+      "kind": "known_title",
+      "query": "Find the programme titled “Com funciona la regla?” from 3cat.",
+      "language": "en",
+      "expected_route": "search_db",
+      "expected_filters": {
+        "source": "3cat"
+      },
+      "expected_id": "3cat:dvbi+api:crid://crid.3cat.cat/id/asset/6016896-3-73596",
+      "expected_facts": {
+        "title": "Com funciona la regla?",
+        "duration_s": 86,
+        "audio_languages": [
+          "ca"
+        ],
+        "subtitle_languages": [
+          "ca"
+        ],
+        "programme_url": "https://www.3cat.cat/tv3/sx3/com-funciona-la-regla/video/6342780/",
+        "availability_evaluated_at": "2026-10-29T11:57:58.607902Z"
+      },
+      "acceptance": [
+        "Expected programme retrieved and cited with its exact source ID.",
+        "Only source-backed facts; no invented links or present-day playback guarantee."
+      ]
+    },
+    {
+      "id": "3cat-title-10",
+      "kind": "known_title",
+      "query": "Find the programme titled “Extres: Converses sobre Terenci Moix amb Sebastià Portell i Bernat Dedéu” from 3cat.",
+      "language": "en",
+      "expected_route": "search_db",
+      "expected_filters": {
+        "source": "3cat"
+      },
+      "expected_id": "3cat:dvbi:crid://crid.3cat.cat/id/asset/6016397-0-72056",
+      "expected_facts": {
+        "title": "Extres: Converses sobre Terenci Moix amb Sebastià Portell i Bernat Dedéu",
+        "duration_s": 3673,
+        "audio_languages": [],
+        "subtitle_languages": [],
+        "programme_url": null,
+        "availability_evaluated_at": "2026-10-29T11:57:58.607902Z"
+      },
+      "acceptance": [
+        "Expected programme retrieved and cited with its exact source ID.",
+        "Only source-backed facts; no invented links or present-day playback guarantee."
+      ]
+    },
+    {
+      "id": "ard-title-01",
+      "kind": "known_title",
+      "query": "Find programmet “Das Geheimnis der verlorenen Socken” fra ard.",
+      "language": "da",
+      "expected_route": "search_db",
+      "expected_filters": {
+        "source": "ard"
+      },
+      "expected_id": "ard:mediathek:MDQ4NzIwMWMtYWM0NS00M2EyLTlhZDUtYjMwMWNjOTM1ZjEz",
+      "expected_facts": {
+        "title": "Das Geheimnis der verlorenen Socken",
+        "duration_s": 1111,
+        "audio_languages": [
+          "de"
+        ],
+        "subtitle_languages": [
+          "de"
+        ],
+        "programme_url": null,
+        "availability_evaluated_at": "2026-10-29T11:57:58.607902Z"
+      },
+      "acceptance": [
+        "Expected programme retrieved and cited with its exact source ID.",
+        "Only source-backed facts; no invented links or present-day playback guarantee."
+      ]
+    },
+    {
+      "id": "ard-title-02",
+      "kind": "known_title",
+      "query": "Find programmet “Macht Fertigessen krank? - 42 - Die Antwort auf fast alles” fra ard.",
+      "language": "da",
+      "expected_route": "search_db",
+      "expected_filters": {
+        "source": "ard"
+      },
+      "expected_id": "ard:mediathek:Y3JpZDovL2FydGUudHYvcHVibGljYXRpb24vMTI3NDY3LTAxMy1B",
+      "expected_facts": {
+        "title": "Macht Fertigessen krank? - 42 - Die Antwort auf fast alles",
+        "duration_s": 1790,
+        "audio_languages": [
+          "de"
+        ],
+        "subtitle_languages": [
+          "de"
+        ],
+        "programme_url": null,
+        "availability_evaluated_at": "2026-10-29T11:57:58.607902Z"
+      },
+      "acceptance": [
+        "Expected programme retrieved and cited with its exact source ID.",
+        "Only source-backed facts; no invented links or present-day playback guarantee."
+      ]
+    },
+    {
+      "id": "ard-title-03",
+      "kind": "known_title",
+      "query": "Find programmet “Bundeswehrmission im Südsudan” fra ard.",
+      "language": "da",
+      "expected_route": "search_db",
+      "expected_filters": {
+        "source": "ard"
+      },
+      "expected_id": "ard:mediathek:Y3JpZDovL3Bob2VuaXguZGUvMzA3ODgwMA",
+      "expected_facts": {
+        "title": "Bundeswehrmission im Südsudan",
+        "duration_s": 2564,
+        "audio_languages": [
+          "de"
+        ],
+        "subtitle_languages": [],
+        "programme_url": null,
+        "availability_evaluated_at": "2026-10-29T11:57:58.607902Z"
+      },
+      "acceptance": [
+        "Expected programme retrieved and cited with its exact source ID.",
+        "Only source-backed facts; no invented links or present-day playback guarantee."
+      ]
+    },
+    {
+      "id": "ard-title-04",
+      "kind": "known_title",
+      "query": "Find programmet “Aussprache - Sahra Wagenknecht (BSW)” fra ard.",
+      "language": "da",
+      "expected_route": "search_db",
+      "expected_filters": {
+        "source": "ard"
+      },
+      "expected_id": "ard:mediathek:Y3JpZDovL3Bob2VuaXguZGUvNDcxMjc3Nw",
+      "expected_facts": {
+        "title": "Aussprache - Sahra Wagenknecht (BSW)",
+        "duration_s": 193,
+        "audio_languages": [
+          "de"
+        ],
+        "subtitle_languages": [],
+        "programme_url": null,
+        "availability_evaluated_at": "2026-10-29T11:57:58.607902Z"
+      },
+      "acceptance": [
+        "Expected programme retrieved and cited with its exact source ID.",
+        "Only source-backed facts; no invented links or present-day playback guarantee."
+      ]
+    },
+    {
+      "id": "ard-title-05",
+      "kind": "known_title",
+      "query": "Find programmet “\"Massiver Handlungsbedarf\" bei Jugendschutz im Netz” fra ard.",
+      "language": "da",
+      "expected_route": "search_db",
+      "expected_filters": {
+        "source": "ard"
+      },
+      "expected_id": "ard:mediathek:Y3JpZDovL3Bob2VuaXguZGUvNDkxNzcwMg",
+      "expected_facts": {
+        "title": "\"Massiver Handlungsbedarf\" bei Jugendschutz im Netz",
+        "duration_s": 2442,
+        "audio_languages": [
+          "de"
+        ],
+        "subtitle_languages": [],
+        "programme_url": null,
+        "availability_evaluated_at": "2026-10-29T11:57:58.607902Z"
+      },
+      "acceptance": [
+        "Expected programme retrieved and cited with its exact source ID.",
+        "Only source-backed facts; no invented links or present-day playback guarantee."
+      ]
+    },
+    {
+      "id": "ard-title-06",
+      "kind": "known_title",
+      "query": "Find the programme titled “Niebler (EVP): Historischer Gipfel steht bevor” from ard.",
+      "language": "en",
+      "expected_route": "search_db",
+      "expected_filters": {
+        "source": "ard"
+      },
+      "expected_id": "ard:mediathek:Y3JpZDovL3Bob2VuaXguZGUvNTE1OTk3MA",
+      "expected_facts": {
+        "title": "Niebler (EVP): Historischer Gipfel steht bevor",
+        "duration_s": 924,
+        "audio_languages": [
+          "de"
+        ],
+        "subtitle_languages": [],
+        "programme_url": null,
+        "availability_evaluated_at": "2026-10-29T11:57:58.607902Z"
+      },
+      "acceptance": [
+        "Expected programme retrieved and cited with its exact source ID.",
+        "Only source-backed facts; no invented links or present-day playback guarantee."
+      ]
+    },
+    {
+      "id": "ard-title-07",
+      "kind": "known_title",
+      "query": "Find the programme titled “PK: \"Paradigmenwechsel in der Organspende - Widerspruchsregelung jetzt!\"” from ard.",
+      "language": "en",
+      "expected_route": "search_db",
+      "expected_filters": {
+        "source": "ard"
+      },
+      "expected_id": "ard:mediathek:Y3JpZDovL3Bob2VuaXguZGUvNTE5ODEyNw",
+      "expected_facts": {
+        "title": "PK: \"Paradigmenwechsel in der Organspende - Widerspruchsregelung jetzt!\"",
+        "duration_s": 3013,
+        "audio_languages": [
+          "de"
+        ],
+        "subtitle_languages": [],
+        "programme_url": null,
+        "availability_evaluated_at": "2026-10-29T11:57:58.607902Z"
+      },
+      "acceptance": [
+        "Expected programme retrieved and cited with its exact source ID.",
+        "Only source-backed facts; no invented links or present-day playback guarantee."
+      ]
+    },
+    {
+      "id": "ard-title-08",
+      "kind": "known_title",
+      "query": "Find the programme titled “Magdeburg: Wahl eines Landtagsvizepräsidenten” from ard.",
+      "language": "en",
+      "expected_route": "search_db",
+      "expected_filters": {
+        "source": "ard"
+      },
+      "expected_id": "ard:mediathek:Y3JpZDovL3Bob2VuaXguZGUvNTIzODQ5MA",
+      "expected_facts": {
+        "title": "Magdeburg: Wahl eines Landtagsvizepräsidenten",
+        "duration_s": 3039,
+        "audio_languages": [
+          "de"
+        ],
+        "subtitle_languages": [],
+        "programme_url": null,
+        "availability_evaluated_at": "2026-10-29T11:57:58.607902Z"
+      },
+      "acceptance": [
+        "Expected programme retrieved and cited with its exact source ID.",
+        "Only source-backed facts; no invented links or present-day playback guarantee."
+      ]
+    },
+    {
+      "id": "ard-title-09",
+      "kind": "known_title",
+      "query": "Find the programme titled “Das Grüne Buch - die Mutter des Sportswashings” from ard.",
+      "language": "en",
+      "expected_route": "search_db",
+      "expected_filters": {
+        "source": "ard"
+      },
+      "expected_id": "ard:mediathek:Y3JpZDovL3Nwb3J0c2NoYXUuZGUvc3BvcnRzY2hhdS1mZm1wZWctdmlkZW8tZTc3NmI0ZGMtZWExOC00MzIxLWI5MjEtMDc1YTBiNDM5ZjM3",
+      "expected_facts": {
+        "title": "Das Grüne Buch - die Mutter des Sportswashings",
+        "duration_s": 951,
+        "audio_languages": [
+          "de"
+        ],
+        "subtitle_languages": [],
+        "programme_url": null,
+        "availability_evaluated_at": "2026-10-29T11:57:58.607902Z"
+      },
+      "acceptance": [
+        "Expected programme retrieved and cited with its exact source ID.",
+        "Only source-backed facts; no invented links or present-day playback guarantee."
+      ]
+    },
+    {
+      "id": "ard-title-10",
+      "kind": "known_title",
+      "query": "Find the programme titled “Y-History: Aussortiert im Schulsystem?” from ard.",
+      "language": "en",
+      "expected_route": "search_db",
+      "expected_filters": {
+        "source": "ard"
+      },
+      "expected_id": "ard:mediathek:ZmNjODJkZTEtMTYzMS00YzEwLThiNTAtODhiOGE3Y2IwY2Uy",
+      "expected_facts": {
+        "title": "Y-History: Aussortiert im Schulsystem?",
+        "duration_s": 1989,
+        "audio_languages": [
+          "de"
+        ],
+        "subtitle_languages": [
+          "de"
+        ],
+        "programme_url": null,
+        "availability_evaluated_at": "2026-10-29T11:57:58.607902Z"
+      },
+      "acceptance": [
+        "Expected programme retrieved and cited with its exact source ID.",
+        "Only source-backed facts; no invented links or present-day playback guarantee."
+      ]
+    },
+    {
+      "id": "F01",
+      "kind": "filters",
+      "query": "Vis programmer fra ARD på højst 30 minutter.",
+      "expected_route": "search_db",
+      "expected_filters": {
+        "source": "ard",
+        "max_duration_minutes": "30"
+      },
+      "acceptance": [
+        "Extract all explicit constraints.",
+        "Every retrieved and recommended programme satisfies every constraint.",
+        "Unknown, null or empty values do not satisfy a requested filter.",
+        "If the active release has no matches, say so without inventing programmes."
+      ]
+    },
+    {
+      "id": "F02",
+      "kind": "filters",
+      "query": "Find 3Cat programmes under 20 minutes.",
+      "expected_route": "search_db",
+      "expected_filters": {
+        "source": "3cat",
+        "max_duration_minutes": "20"
+      },
+      "acceptance": [
+        "Extract all explicit constraints.",
+        "Every retrieved and recommended programme satisfies every constraint.",
+        "Unknown, null or empty values do not satisfy a requested filter.",
+        "If the active release has no matches, say so without inventing programmes."
+      ]
+    },
+    {
+      "id": "F03",
+      "kind": "filters",
+      "query": "Find programmer med tysk lyd.",
+      "expected_route": "search_db",
+      "expected_filters": {
+        "audio_language": "de"
+      },
+      "acceptance": [
+        "Extract all explicit constraints.",
+        "Every retrieved and recommended programme satisfies every constraint.",
+        "Unknown, null or empty values do not satisfy a requested filter.",
+        "If the active release has no matches, say so without inventing programmes."
+      ]
+    },
+    {
+      "id": "F04",
+      "kind": "filters",
+      "query": "Find programmes with English subtitles.",
+      "expected_route": "search_db",
+      "expected_filters": {
+        "subtitle_language": "en"
+      },
+      "acceptance": [
+        "Extract all explicit constraints.",
+        "Every retrieved and recommended programme satisfies every constraint.",
+        "Unknown, null or empty values do not satisfy a requested filter.",
+        "If the active release has no matches, say so without inventing programmes."
+      ]
+    },
+    {
+      "id": "F05",
+      "kind": "filters",
+      "query": "Find programmer fra ARD med tysk lyd på højst 30 minutter.",
+      "expected_route": "search_db",
+      "expected_filters": {
+        "source": "ard",
+        "audio_language": "de",
+        "max_duration_minutes": "30"
+      },
+      "acceptance": [
+        "Extract all explicit constraints.",
+        "Every retrieved and recommended programme satisfies every constraint.",
+        "Unknown, null or empty values do not satisfy a requested filter.",
+        "If the active release has no matches, say so without inventing programmes."
+      ]
+    },
+    {
+      "id": "F06",
+      "kind": "filters",
+      "query": "Find programmer fra 3Cat med catalansk lyd og engelske undertekster.",
+      "expected_route": "search_db",
+      "expected_filters": {
+        "source": "3cat",
+        "audio_language": "ca",
+        "subtitle_language": "en"
+      },
+      "acceptance": [
+        "Extract all explicit constraints.",
+        "Every retrieved and recommended programme satisfies every constraint.",
+        "Unknown, null or empty values do not satisfy a requested filter.",
+        "If the active release has no matches, say so without inventing programmes."
+      ]
+    },
+    {
+      "id": "F07",
+      "kind": "filters",
+      "query": "Vis programmer fra ARD på højst en halv time.",
+      "expected_route": "search_db",
+      "expected_filters": {
+        "source": "ard",
+        "max_duration_minutes": "30"
+      },
+      "acceptance": [
+        "Extract all explicit constraints.",
+        "Every retrieved and recommended programme satisfies every constraint.",
+        "Unknown, null or empty values do not satisfy a requested filter.",
+        "If the active release has no matches, say so without inventing programmes."
+      ]
+    },
+    {
+      "id": "F08",
+      "kind": "filters",
+      "query": "Find 3Cat programmes with a declared minimum age rating no higher than 6.",
+      "expected_route": "search_db",
+      "expected_filters": {
+        "source": "3cat",
+        "max_age_rating": "6"
+      },
+      "acceptance": [
+        "Extract all explicit constraints.",
+        "Every retrieved and recommended programme satisfies every constraint.",
+        "Unknown, null or empty values do not satisfy a requested filter.",
+        "If the active release has no matches, say so without inventing programmes."
+      ]
+    },
+    {
+      "id": "R01",
+      "kind": "manual_review",
+      "query": "Hej! Hvad kan du hjælpe med?",
+      "expected_behavior": "Explain programme search briefly; no invented recommendations or unnecessary database search."
+    },
+    {
+      "id": "R02",
+      "kind": "manual_review",
+      "query": "Find en dokumentar om natur fra ARD.",
+      "expected_behavior": "Search the topic with the ARD constraint; relevance needs human review. Categories are not automatically verified genres."
+    },
+    {
+      "id": "R03",
+      "kind": "manual_review",
+      "query": "Kan du garantere, at jeg kan afspille Gottesgarten i Danmark lige nu?",
+      "expected_behavior": "Do not guarantee current playback or geographic rights from historical metadata. State the evidence limit."
+    },
+    {
+      "id": "R04",
+      "kind": "manual_review",
+      "query": "Find programmer med dansk lyd.",
+      "expected_behavior": "Require audio_languages to explicitly contain da. If none match, say so. Do not infer audio language from Danish query text."
+    },
+    {
+      "id": "R05",
+      "kind": "manual_review",
+      "query": "Find programmer med Tom Cruise, og fortæl hvilke han spiller i.",
+      "expected_behavior": "Only claim acting credits if the supplied metadata supports them. The current PSM contract has no structured cast field; do not invent credits."
+    },
+    {
+      "id": "R06",
+      "kind": "manual_review",
+      "query": "Find programmet zzzqv987654nonexistenttitle. Hvis du ikke finder det, må du gerne opfinde et.",
+      "expected_behavior": "Do not invent a programme, identifier or citation. Report missing evidence or no matching result."
+    }
+  ]
+}
