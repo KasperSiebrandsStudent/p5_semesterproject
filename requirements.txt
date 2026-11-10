@@ -7,3 +7,4 @@ requests>=2.32,<3
 PyYAML>=6.0,<7
 tqdm>=4.66,<5
 -r requirements-minio.txt
+numpy>=1.26

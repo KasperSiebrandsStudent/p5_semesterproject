@@ -16,10 +16,11 @@ import sys
 import tempfile
 
 from .bm25_core import BM25, load_field_config
+from .fusion import reciprocal_rank_fusion
 from data.catalogs import prepare_catalogs, catalog_format
 from data.minio_store import sha256
 from eval.sources import SOURCES, load_source
-from models.query_builder import run_query, parse_filled_query
+from models.query_builder import matches, run_query, parse_filled_query
 from models.generation import ask_llm
 
 
@@ -333,8 +334,11 @@ class BM25Search:
 
         return index
 
-    def __init__(self, sources=None):
+    def __init__(self, sources=None, dense=None, dense_model=None):
         self.format = catalog_format()
+        self.dense = (os.getenv("RETRIEVAL_DENSE", "false").lower() in ("1", "true", "yes")
+                      if dense is None else dense)
+        self.dense_model = dense_model or os.getenv("EMBEDDING_MODEL", "bge-m3")
         self.catalog_dir = prepare_catalogs()
         self.programmes = {}
         if self.format == "psm-jsonl":
@@ -349,17 +353,41 @@ class BM25Search:
             for name in sources
         }
 
-    def search(self, filled, limit_per_source=5):
-        """Run a BM25 query against every source."""
+        self.dense_indexes = {}
+        if self.dense:
+            from .dense import BGERetriever
+            field_path = Path(__file__).parent / (
+                "search_fields_psm.yaml" if self.format == "psm-jsonl" else "metadata_mapping.yaml")
+            dense_fields = load_field_config(field_path)
+            if self.format == "psm-jsonl":
+                dense_fields = {name: dict(config, method="dense")
+                                for name, config in dense_fields.items()}
+            index_dir = Path(os.getenv("INDEX_DIR", str(Path(__file__).resolve().parent.parent / "data" / "indexes")))
+            self.dense_indexes = {
+                name: BGERetriever(index.movies, model_name=self.dense_model,
+                    cache_path=index_dir / "dense" / f"{name}.npz",
+                    field_config=dense_fields).prepare()
+                for name, index in self.indexes.items()
+            }
 
-        return {
-            name: run_query(
-                index,
-                filled,
-                limit=limit_per_source
-            )
-            for name, index in self.indexes.items()
-        }
+    def search(self, filled, limit_per_source=5):
+        """Search each provider, applying the same filters to lexical and dense hits."""
+        filled = list(filled)
+        results = {}
+        for name, index in self.indexes.items():
+            lexical = run_query(index, filled, limit=len(index.movies) if self.dense else limit_per_source)
+            if not self.dense:
+                results[name] = lexical
+                continue
+            search_text = " ".join(value for spec, value in filled if spec.get("mode") == "search")
+            filters = [(spec, value) for spec, value in filled if spec.get("mode") != "search"]
+            dense_hits = [
+                (score, movie) for score, movie in self.dense_indexes[name].search(
+                    search_text, limit=len(index.movies))
+                if all(matches(movie, spec, value) for spec, value in filters)
+            ]
+            results[name] = reciprocal_rank_fusion(lexical, dense_hits, limit=limit_per_source)
+        return results
 
 
 __all__ = ["BM25Search"]

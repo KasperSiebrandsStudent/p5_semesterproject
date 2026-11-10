@@ -108,3 +108,25 @@ Det nye PSM-testset kontrollerer IDs, ukendte værdier, kildeadskillelse,
 varighedsgrænser, sprogfiltre, alder nul kontra ukendt, filtrering uden tekst,
 modelkontekst, kildecitationer, routerens strukturerede filtre og MinIO-rundtur.
 Kørsler med den rigtige model og autentificeret adgang fra Jenkins er separate live-tests.
+
+
+## GitHub sync: 10 November 2026
+
+The integration branch incorporates `decisionmodel@8de7764` (BM25 + BGE-M3 + RRF),
+while retaining MinIO snapshots, the normalized PSM schema and separate provider indexes.
+BM25 remains the default here. Set `RETRIEVAL_DENSE=true` or pass `dense=True` to
+`BM25Search` to opt into hybrid retrieval after `bge-m3` is available on the configured
+Ollama endpoint. `EMBEDDING_MODEL` selects the embedding model name.
+
+PSM dense text uses the explicit title/description/categories configuration; raw
+metadata and streams are excluded. Both branches apply the same structured filters.
+The dense cache checks document identity, order, text, field configuration and model
+name, instead of accepting any cache with the same row count. Model digests and actual
+embedding request batching remain requirements before scheduling full dense builds.
+
+The merge was verified with 40 offline tests and a local build/reload/search check
+on the 7,255-record baseline. No live Ollama or collection calls were made.
+The GitHub update has not yet been deployed to the separate Forgejo repository.
+
+See [the daily data and index plan](DAILY_DATA_AND_INDEX_PLAN.md) for the proposed
+manual cluster index build, source adapters, release publication and daily Jenkins job.

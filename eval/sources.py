@@ -3,6 +3,8 @@ from xml.etree import ElementTree as ET
 from tqdm import tqdm
 import yaml
 
+from retrieval.bm25_core import has_method
+
 BASE = Path(__file__).parent.parent / "data"
 
 # Load metadata mapping
@@ -53,10 +55,10 @@ def load_source(name, file_path=None):
     mapping = load_metadata_mapping()
     text_fields = []
     for field in ("title", "description", "director", "genres", "keywords", "cast"):
-        method = mapping.get(field, {})
-        if isinstance(method, dict):
-            method = method.get("method")
-        if method == "bm25":
+        field_config = mapping.get(field, {})
+        if isinstance(field_config, str):
+            field_config = {"method": field_config}
+        if has_method(field_config, "bm25") or has_method(field_config, "dense"):
             text_fields.append(field)
 
     movies = []

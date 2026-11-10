@@ -25,6 +25,13 @@ FIELD_ALIASES = {
 }
 
 
+def has_method(config, method):
+    configured = config.get("method", [])
+    if isinstance(configured, str):
+        configured = [configured]
+    return method in configured
+
+
 def tokenize(text):
     return TOKEN_RE.findall(str(text).lower())
 
@@ -107,7 +114,7 @@ class BM25:
         self.field_config = field_config if field_config is not None else load_field_config()
         self.fields = {}
         for name, cfg in self.field_config.items():
-            if str(cfg.get("method", "")).lower() != "bm25":
+            if not has_method(cfg, "bm25"):
                 continue
             docs = [tokenize(field_text(movie, name)) for movie in movies]
             self.fields[name] = {

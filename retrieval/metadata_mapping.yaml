@@ -1,2 +1,18 @@
-title: bm25
-description: bm25
+title:
+  method: [bm25, dense]
+  weight: 3.0
+description:
+  method: [bm25, dense]
+  weight: 1.0
+director:
+  method: [bm25, dense]
+  weight: 2.0
+cast:
+  method: [bm25, dense]
+  weight: 2.0
+genres:
+  method: [bm25, dense]
+  weight: 2.0
+keywords:
+  method: [bm25, dense]
+  weight: 1.5
