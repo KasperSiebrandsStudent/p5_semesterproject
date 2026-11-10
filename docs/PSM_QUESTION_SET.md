@@ -2,7 +2,17 @@
 
 Formål: test om den faktiske kæde kan forstå spørgsmålet, hente de rigtige poster og svare med dokumenterede oplysninger. Det er et testsæt med forventninger, ikke en garanti for at modellen allerede består alle spørgsmål.
 
-## Start terminalchatten
+## Start terminalchatten på DAKI
+
+Brug VPN og kør på din Mac:
+
+```sh
+ssh -t daki-worker-1 /home/daki/p5-minio-chat/start-chat
+```
+
+Her kører chatkode, data og indeks på worker 1. Modellerne kører på DAKI-modelserveren. Din Mac viser terminalen. Start med `Find Gottesgarten`, og afslut med `exit`. Se [cluster-startguiden](CLUSTER_TERMINAL_CHAT.md) for dataversion og installationsdetaljer.
+
+## Valgfri lokal kontrol på Mac
 
 Brug VPN til DAKI og kør fra projektmappen:
 
