@@ -1,0 +1,86 @@
+// One manual test run waits for an existing refresh; it does not start another harvest.
+pipeline {
+    agent none
+    parameters {
+        string(name: 'REFRESH_RUN_ID', defaultValue: 'Daki_p5_ebu_project/ebu-daily-refresh#2')
+        string(name: 'EXPECTED_RELEASE', defaultValue: '20261110T170841Z-abc7054e5f58')
+    }
+    options {
+        skipDefaultCheckout()
+        disableConcurrentBuilds()
+        timestamps()
+        timeout(time: 4, unit: 'HOURS')
+        buildDiscarder(logRotator(numToKeepStr: '14'))
+    }
+    environment {
+        DATA_BACKEND = 'minio'
+        CATALOG_FORMAT = 'psm-jsonl'
+        MINIO_ENDPOINT = 'http://172.24.198.42:9000'
+        MINIO_BUCKET = 'ebu'
+        MINIO_RELEASE = 'psm-daily'
+        RETRIEVAL_DENSE = 'false'
+        OLLAMA_HOST = 'http://172.24.198.45:11434'
+        OLLAMA_MODEL = 'gpt-oss:20b'
+        DECISION_MODEL = 'functiongemma'
+        PYTHONUNBUFFERED = '1'
+    }
+    stages {
+        stage('Wait for the selected refresh') {
+            steps {
+                script {
+                    def refresh = waitForBuild(runId: params.REFRESH_RUN_ID, propagate: false)
+                    if (refresh.result != 'SUCCESS') {
+                        error("Refresh ${params.REFRESH_RUN_ID} ended ${refresh.result}; no model test will run")
+                    }
+                }
+            }
+        }
+        stage('Test approved release through the query pipeline') {
+            agent any
+            options { timeout(time: 45, unit: 'MINUTES') }
+            stages {
+                stage('Checkout test code on worker') {
+                    steps {
+                        checkout([$class: 'GitSCM', branches: [[name: '*/codex/minio-integration']],
+                            userRemoteConfigs: [[url: 'http://172.24.198.42:6969/ksiebr24/EBU-project.git',
+                                credentialsId: 'e56d0333-7073-4bf2-854f-8be74e0c46d1']]])
+                        script { env.GIT_COMMIT = sh(script: 'git rev-parse HEAD', returnStdout: true).trim() }
+                    }
+                }
+                stage('Prepare Python') {
+                    steps {
+                        sh 'python3 -m venv .venv-smoke'
+                        sh '.venv-smoke/bin/python -m pip install -r requirements.txt'
+                    }
+                }
+                stage('Run small end-to-end test') {
+                    steps {
+                        withCredentials([usernamePassword(credentialsId: 'ebu-minio',
+                            usernameVariable: 'MINIO_ACCESS_KEY', passwordVariable: 'MINIO_SECRET_KEY')]) {
+                            sh '''
+                                set +x
+                                .venv-smoke/bin/python -m eval.smoke --output "artifacts/smoke/$BUILD_NUMBER" --expected-release "$EXPECTED_RELEASE"
+                            '''
+                        }
+                    }
+                }
+            }
+            post {
+                always {
+                    script {
+                        if (fileExists("artifacts/smoke/${env.BUILD_NUMBER}/release.json")) {
+                            env.MINIO_DATASET = sh(script: '''.venv-smoke/bin/python -c 'import json,os; from pathlib import Path; print(json.loads((Path("artifacts/smoke") / os.environ["BUILD_NUMBER"] / "release.json").read_text())["dataset"])' ''', returnStdout: true).trim()
+                            withEnv(["RUN_STATUS=${currentBuild.currentResult == 'SUCCESS' ? 'complete' : 'failed'}"]) {
+                                withCredentials([usernamePassword(credentialsId: 'ebu-minio',
+                                    usernameVariable: 'MINIO_ACCESS_KEY', passwordVariable: 'MINIO_SECRET_KEY')]) {
+                                    sh 'set +x; .venv-smoke/bin/python -m data.minio_store upload-results --directory "artifacts/smoke/$BUILD_NUMBER" --status "$RUN_STATUS"'
+                                }
+                            }
+                        }
+                    }
+                    archiveArtifacts artifacts: "artifacts/smoke/${env.BUILD_NUMBER}/*.json", allowEmptyArchive: true
+                }
+            }
+        }
+    }
+}
