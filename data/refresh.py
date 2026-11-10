@@ -120,6 +120,8 @@ def refresh(work_root):
         output = root / 'dataset'
         prepare(catalogue, TOOLS / 'schema.json', output)
         store.publish_dataset(output)
+        output = store.download_dataset(root / 'published-dataset-check', dataset=dataset)
+        report['dataset_round_trip_verified'] = True
         os.environ.update(DATA_BACKEND='local', CATALOG_DIR=str(output), RETRIEVAL_DENSE='false')
         status('build_and_verify_indexes')
         indexes = build(root / 'indexes', publish=True, store=store)
