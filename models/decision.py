@@ -58,7 +58,16 @@ if catalog_format() == "psm-jsonl":
         "Extract explicit constraints into source, max_duration_minutes, audio_language, "
         "subtitle_language, category or max_age_rating. Use language codes, convert hours to minutes. "
         "Do not infer viewer age, audio language from query language, genres from categories, or current playback. "
-        "For filters-only requests use an empty query. Return exactly one tool call."
+        "For filters-only requests use an empty query. Return exactly one tool call.\n"
+        "Examples:\n"
+        "- 'find a documentary about sunsets under an hour' -> search_db with query "
+        "'documentary sunsets posta de sol Sonnenuntergang', max_duration_minutes '60'\n"
+        "- 'vis programmer fra ARD med tysk tale' -> search_db with query '', source 'ard', audio_language 'de'\n"
+        "- 'a series for a 10-year-old with English subtitles' -> search_db with query 'series', "
+        "max_age_rating '10', subtitle_language 'en'\n"
+        "- 'find Gottesgarten' -> search_db with query 'Gottesgarten'\n"
+        "- 'hej' -> llm_answer\n"
+        "- 'what can you help me with?' -> llm_answer\n"
     )
 
 # Matches: call:search_db{query:<escape>...<escape>, genres:<escape>...<escape>}
@@ -140,6 +149,125 @@ def _apply_rating(decision, query):
     _, rest = _extract_rating(decision["query"])
     decision["query"] = _clean(rest)
     decision["filters"]["rating"] = rating
+    return decision
+
+
+# Explicit constraints in a PSM request. The router model does not always fill
+# them, and sometimes fills one the user never asked for, so they are checked
+# against the user's own text.
+LANGUAGES = {
+    "danish": "da", "dansk": "da", "danske": "da",
+    "english": "en", "engelsk": "en", "engelske": "en",
+    "german": "de", "tysk": "de", "tyske": "de",
+    "catalan": "ca", "catalansk": "ca", "catalanske": "ca",
+    "spanish": "es", "spansk": "es", "spanske": "es",
+}
+LANGUAGE = "(" + "|".join(LANGUAGES) + ")"
+
+DURATION_RE = re.compile(
+    r"\b(?:under|less than|shorter than|max(?:imum)?|at most|up to|højst|mindre end|kortere end|op til)\s+"
+    r"(?:an?\s+|en\s+|et\s+)?(half\s+an?\s+|halv\s+)?(\d+(?:[.,]\d+)?)?\s*"
+    r"(hours?|hrs?|timer|time|minutes?|minutter|mins?)\b",
+    re.IGNORECASE,
+)
+AUDIO_RE = re.compile(
+    rf"\b{LANGUAGE}\s+(?:audio|speech|tale|lyd)\b|\b(?:audio|speech|tale|lyd|spoken)\s+(?:in|på)\s+{LANGUAGE}\b",
+    re.IGNORECASE,
+)
+SUBTITLE_RE = re.compile(
+    rf"\b{LANGUAGE}\s+(?:subtitles|undertekster)\b|\b(?:subtitles|subtitled|undertekster|tekstet)\s+(?:in|på)\s+{LANGUAGE}\b",
+    re.IGNORECASE,
+)
+AGE_RE = re.compile(
+    r"\b(?:for|til|på)\s+(?:an?\s+|en\s+|et\s+|børn\s+på\s+|kids\s+aged\s+)?(\d{1,2})[- ]?"
+    r"(?:year[- ]olds?|years?\s+old|årig\w*|år)\b",
+    re.IGNORECASE,
+)
+SOURCE_RE = re.compile(r"\b(3cat|ard)\b", re.IGNORECASE)
+CATEGORY_RE = re.compile(r"\b(?:categor\w*|kategori\w*)\b", re.IGNORECASE)
+
+
+def _language(match):
+    """The language code from the first language word in a match."""
+    word = next(group for group in match.groups() if group)
+    return LANGUAGES[word.lower()]
+
+
+def _psm_constraints(text):
+    """Find the explicit constraints in a PSM request.
+
+    Returns the filters as the strings the router would give, and the
+    matches so they can be removed from the search text.
+    """
+    found = {}
+    spans = []
+
+    match = DURATION_RE.search(text)
+    if match:
+        half, number, unit = match.groups()
+        minutes = float(number.replace(",", ".")) if number else 1.0
+        if half:
+            minutes = 0.5
+        if unit.lower().startswith(("h", "t")):
+            minutes *= 60
+        found["max_duration_minutes"] = f"{minutes:g}"
+        spans.append(match.group(0))
+
+    match = AUDIO_RE.search(text)
+    if match:
+        found["audio_language"] = _language(match)
+        spans.append(match.group(0))
+
+    match = SUBTITLE_RE.search(text)
+    if match:
+        found["subtitle_language"] = _language(match)
+        spans.append(match.group(0))
+
+    match = AGE_RE.search(text)
+    if match:
+        found["max_age_rating"] = match.group(1)
+        spans.append(match.group(0))
+
+    match = SOURCE_RE.search(text)
+    if match:
+        found["source"] = match.group(1).lower()
+        spans.append(match.group(0))
+
+    return found, spans
+
+
+def _apply_psm_rules(decision, query):
+    """Check the router's filters against the user's request (PSM catalogue).
+
+    A filter is only kept when the request states it. A constraint the model
+    missed is read from the request, and its words are taken out of the
+    search text. A category is only a filter when the request asks for a
+    category by name ("in the category Dokus"), otherwise it goes back into
+    the search text, since the categories of the broadcasters are not mapped
+    to genres.
+    """
+    if decision["tool"] != SEARCH_DB:
+        return decision
+
+    found, _ = _psm_constraints(query)
+    filters = {}
+    search_text = decision["query"]
+
+    category = decision["filters"].get("category")
+    if category:
+        named = CATEGORY_RE.search(query) and category.casefold() in query.casefold()
+        if named:
+            filters["category"] = category
+        else:
+            search_text = f"{search_text} {category}".strip()
+
+    filters.update(found)
+
+    _, spans = _psm_constraints(search_text)
+    for span in spans:
+        search_text = search_text.replace(span, " ")
+    decision["query"] = " ".join(search_text.split())
+    decision["filters"] = filters
     return decision
 
 
@@ -280,6 +408,8 @@ class DecisionModel:
             decision["query"] = _clean(query) or query.strip()
 
         decision = _apply_rating(decision, query)
+        if catalog_format() == "psm-jsonl":
+            decision = _apply_psm_rules(decision, query)
 
         if trace is not None:
             trace.add(
