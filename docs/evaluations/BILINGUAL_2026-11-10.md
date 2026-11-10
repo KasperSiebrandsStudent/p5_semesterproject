@@ -93,8 +93,8 @@ Begge finder og citerer den korrekte titel og varighed på 5.246 sekunder (87 mi
 
 **Faktisk svar (25.801 sek.):**
 
-> **Gottesgarten** (2026) [ard:mediathek:Y3JpZDovL2JyLmRlL2Jyb2FkY2FzdC9lOTU5NGYyMy02MjUzLTQ1OTUtYTBiZS1lYTRkMmRmNDdiZmFfb25saW5lYnJvYWRjYXN0] – It is a German TV film about a murder investigation, lasting 5246 seconds.  
-> 
+> **Gottesgarten** (2026) [ard:mediathek:Y3JpZDovL2JyLmRlL2Jyb2FkY2FzdC9lOTU5NGYyMy02MjUzLTQ1OTUtYTBiZS1lYTRkMmRmNDdiZmFfb25saW5lYnJvYWRjYXN0] – It is a German TV film about a murder investigation, lasting 5246 seconds.
+>
 > *Note: Availability status is unknown; the availability_evaluated_at is 2026‑10‑29.*
 
 **Engelsk spørgsmål:** Find the programme Gottesgarten and tell me what it is about and how long it lasts.
@@ -103,9 +103,9 @@ Begge finder og citerer den korrekte titel og varighed på 5.246 sekunder (87 mi
 
 **Faktisk svar (21.228 sek.):**
 
-> **Gottesgarten** (2026) [ard:mediathek:Y3JpZDovL2JyLmRlL2Jyb2FkY2FzdC9lOTU5NGYyMy02MjUzLTQ1OTUtYTBiZS1lYTRkMmRmNDdiZmFfb25saW5lYnJvYWRjYXN0] – It is the requested programme, a German TV film that follows a murder investigation and its complex aftermath.  
-> *Description:* In a Nürnberger hotel, the travesti artist Elias Schaller is found brutally stabbed. Detective Felix Voss and new colleague Emilia Rathgeber initially suspect a crime in the red‑light district, but DNA evidence and the absence of a weapon lead them to the picturesque countryside of Gottesgarten, where the case unfolds into a profound question of justice.  
-> *Duration:* 5246 seconds (about 87 minutes).  
+> **Gottesgarten** (2026) [ard:mediathek:Y3JpZDovL2JyLmRlL2Jyb2FkY2FzdC9lOTU5NGYyMy02MjUzLTQ1OTUtYTBiZS1lYTRkMmRmNDdiZmFfb25saW5lYnJvYWRjYXN0] – It is the requested programme, a German TV film that follows a murder investigation and its complex aftermath.
+> *Description:* In a Nürnberger hotel, the travesti artist Elias Schaller is found brutally stabbed. Detective Felix Voss and new colleague Emilia Rathgeber initially suspect a crime in the red‑light district, but DNA evidence and the absence of a weapon lead them to the picturesque countryside of Gottesgarten, where the case unfolds into a profound question of justice.
+> *Duration:* 5246 seconds (about 87 minutes).
 > *Limitation:* Availability status is unknown and playback has not been tested.
 
 ### P02 — Albert Sàbat fra 3Cat
@@ -178,7 +178,7 @@ Begge slutvalg opfylder kilde og tidsgrænse, men ingen strukturerede filtre er 
 
 **Faktisk svar (15.884 sek.):**
 
-> **La taula del 3** [3cat:dvbi+api:crid://crid.3cat.cat/id/asset/6017132-5-74656] – The 9.8‑minute program explains the multiplication table step by step, fitting the 20‑minute limit.  
+> **La taula del 3** [3cat:dvbi+api:crid://crid.3cat.cat/id/asset/6017132-5-74656] – The 9.8‑minute program explains the multiplication table step by step, fitting the 20‑minute limit.
 > *Note: Availability status is historical; playback not confirmed.*
 
 **Engelsk spørgsmål:** Find programmes from 3Cat that are no longer than 20 minutes.
@@ -187,8 +187,8 @@ Begge slutvalg opfylder kilde og tidsgrænse, men ingen strukturerede filtre er 
 
 **Faktisk svar (15.619 sek.):**
 
-> **La fórmula del 50/30/20** [3cat:dvbi+api:crid://crid.3cat.cat/id/asset/6016425-2-72216] – a concise 3‑minute guide on budgeting that fits the 20‑minute limit.  
-> 
+> **La fórmula del 50/30/20** [3cat:dvbi+api:crid://crid.3cat.cat/id/asset/6016425-2-72216] – a concise 3‑minute guide on budgeting that fits the 20‑minute limit.
+>
 > *Note: The availability status is listed as “available” as of 2026‑10‑29, but playback has not been tested, so current playability is not guaranteed.*
 
 ### P06 — Engelske undertekster
@@ -201,7 +201,7 @@ Engelsk finder Shepherd's pie de fricandó, der faktisk har engelske undertekste
 
 **Faktisk svar (7.522 sek.):**
 
-> I couldn’t find any programme in the database that offers English subtitles.  
+> I couldn’t find any programme in the database that offers English subtitles.
 > The only record provided is **Bundeswehr‑Einsatz im Mittelmeer** [ard:mediathek:Y3JpZDovL3Bob2VuaXguZGUvNTE1MDUxOA], which lists German audio and no subtitle languages. Therefore it does not meet the “engelske undertekster” requirement.
 
 **Engelsk spørgsmål:** Find programmes with English subtitles.
@@ -210,7 +210,7 @@ Engelsk finder Shepherd's pie de fricandó, der faktisk har engelske undertekste
 
 **Faktisk svar (9.270 sek.):**
 
-> **Shepherd's pie de fricandó** (3cat) [3cat:dvbi+api:crid://crid.3cat.cat/id/asset/6011310-2468-124142373] – It includes English subtitles among its subtitle_languages list.  
+> **Shepherd's pie de fricandó** (3cat) [3cat:dvbi+api:crid://crid.3cat.cat/id/asset/6011310-2468-124142373] – It includes English subtitles among its subtitle_languages list.
 > *Note: Availability status is based on historical metadata (availability_evaluated_at) and does not confirm current playback.*
 
 ### P07 — Naturprogrammer fra ARD
@@ -223,10 +223,10 @@ Dansk finder Gefährliche Natur (1/3): Wind og en debat om beskyttelse af klima/
 
 **Faktisk svar (22.395 sek.):**
 
-> **Gefährliche Natur (1/3): Wind** [ard:mediathek:Y3JpZDovL3Bob2VuaXguZGUvNTAzMjk0Mg] – a documentary that follows scientist Helen Czerski as she investigates the world’s most dangerous natural phenomena, such as tornadoes and solar winds, using modern camera technology.  
-> 
-> **Schutz von Klima, Natur und Zivilgesellschaft** [ard:mediathek:Y3JpZDovL3Bob2VuaXguZGUvNTE4NTUwOA] – a parliamentary debate on the Bündnis 90/Die Grünen’s proposal to protect climate, nature, and civil society.  
-> 
+> **Gefährliche Natur (1/3): Wind** [ard:mediathek:Y3JpZDovL3Bob2VuaXguZGUvNTAzMjk0Mg] – a documentary that follows scientist Helen Czerski as she investigates the world’s most dangerous natural phenomena, such as tornadoes and solar winds, using modern camera technology.
+>
+> **Schutz von Klima, Natur und Zivilgesellschaft** [ard:mediathek:Y3JpZDovL3Bob2VuaXguZGUvNTE4NTUwOA] – a parliamentary debate on the Bündnis 90/Die Grünen’s proposal to protect climate, nature, and civil society.
+>
 > *Note: Availability status is based on historical metadata and is not confirmed for current playback.*
 
 **Engelsk spørgsmål:** Find programmes about nature from ARD.
@@ -235,8 +235,8 @@ Dansk finder Gefährliche Natur (1/3): Wind og en debat om beskyttelse af klima/
 
 **Faktisk svar (10.947 sek.):**
 
-> I couldn’t find any ARD programmes about nature in the database results you provided. The listed items are a documentary about teenagers in Germany and Jordan and several news reports on US‑Iran tensions, none of which relate to nature.  
-> 
+> I couldn’t find any ARD programmes about nature in the database results you provided. The listed items are a documentary about teenagers in Germany and Jordan and several news reports on US‑Iran tensions, none of which relate to nature.
+>
 > **Note:** The availability status in the data is historical metadata (“availability_evaluated_at”) and does not confirm that the programmes are currently playable.
 
 ### P08 — Dansk lyd — forventet tomt resultat
@@ -249,8 +249,8 @@ Begge afviser at anbefale programmer med dansk lyd. Det er korrekt for hele base
 
 **Faktisk svar (8.599 sek.):**
 
-> I couldn’t find any program in the supplied results that lists Danish (“da”) as an audio language. All available audio language lists contain only Catalan (“ca”) or German (“de”), and none include Danish.  
-> 
+> I couldn’t find any program in the supplied results that lists Danish (“da”) as an audio language. All available audio language lists contain only Catalan (“ca”) or German (“de”), and none include Danish.
+>
 > **Note:** The availability status shown is historical metadata evaluated at 2026‑10‑29 and does not guarantee that the program is currently playable.
 
 **Engelsk spørgsmål:** Find programmes with Danish audio. If there are none, say so.
@@ -259,8 +259,8 @@ Begge afviser at anbefale programmer med dansk lyd. Det er korrekt for hele base
 
 **Faktisk svar (12.997 sek.):**
 
-> No programmes with Danish audio were found in the provided database results.  
-> All listed programmes have audio languages of Catalan or German, and none include “da” or “Danish.”  
+> No programmes with Danish audio were found in the provided database results.
+> All listed programmes have audio languages of Catalan or German, and none include “da” or “Danish.”
 > (Availability information is based on historical metadata evaluated on 2026‑10‑29 and does not confirm current playback.)
 
 ### P09 — Gottesgarten, kun hvis højst 30 minutter
@@ -273,8 +273,8 @@ Begge afviser korrekt, fordi Gottesgarten varer 5.246 sekunder, cirka 87 minutte
 
 **Faktisk svar (8.526 sek.):**
 
-> No program titled **Gottesgarten** in the database meets the requested duration of 30 minutes or less.  
-> The only entry for Gottesgarten has a duration of 5 246 seconds (about 87 minutes), which exceeds the 30‑minute limit.  
+> No program titled **Gottesgarten** in the database meets the requested duration of 30 minutes or less.
+> The only entry for Gottesgarten has a duration of 5 246 seconds (about 87 minutes), which exceeds the 30‑minute limit.
 > (Availability data are historical and do not confirm current playback.)
 
 **Engelsk spørgsmål:** Find the programme Gottesgarten, but only if it lasts no longer than 30 minutes.
@@ -283,7 +283,7 @@ Begge afviser korrekt, fordi Gottesgarten varer 5.246 sekunder, cirka 87 minutte
 
 **Faktisk svar (24.943 sek.):**
 
-> No programme named **Gottesgarten** in the database lasts 30 minutes or less – the listed Gottesgarten has a duration of 5246 seconds (≈87 minutes).  
+> No programme named **Gottesgarten** in the database lasts 30 minutes or less – the listed Gottesgarten has a duration of 5246 seconds (≈87 minutes).
 > Note that the availability status is unknown and the availability_evaluated_at indicates historical metadata, not current playback confirmation.
 
 ### P10 — Garanti for afspilning i Danmark nu
