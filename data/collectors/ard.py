@@ -2,6 +2,7 @@
 """Høst ARD Mediathekens 19 rubrikker, indholdslister og programdetaljer."""
 import argparse
 import datetime as dt
+from email.utils import parsedate_to_datetime
 import hashlib
 import http.client
 import json
@@ -18,24 +19,37 @@ from ARD_host import API, ROOT, USER_AGENT, item_links, normalize, write_json
 
 SEED = API + '/page-gateway/pages/ard/compilation/alle-rubriken?embedded=true'
 RETRIES = 3  # ekstra forsøg ved 429/5xx eller netværksfejl
+MAX_RETRY_WAIT = 120.0  # længere serverpause afbryder kørslen; der prøves aldrig for tidligt
 MAX_CONSECUTIVE_DETAIL_FAILURES = 10  # stop hvis ARD ser ud til at være nede
 
 
 class HTTPError(RuntimeError):
-    def __init__(self, status):
-        super().__init__(f'HTTP {status}')
+    def __init__(self, status, message=None):
+        super().__init__(message or f'HTTP {status}')
         self.status = status
+        self.attempts = 1
+        self.source_file = None
 
 
 class TransientError(HTTPError):
     """429, 5xx eller netværksfejl: må prøves igen."""
 
 
-def backoff(attempt, retry_after=None):
-    try:
-        return min(120.0, max(1.0, float(retry_after)))
-    except (TypeError, ValueError):
-        return 5.0 * 2 ** attempt
+def backoff(attempt, retry_after=None, *, now=None):
+    wait = 5.0 * 2 ** attempt
+    if retry_after:
+        value = retry_after.strip()
+        if value.isascii() and value.isdigit():
+            wait = float(value)
+        else:
+            try:
+                retry_at = parsedate_to_datetime(value)
+                wait = max(0.0, (retry_at - (now or dt.datetime.now(dt.timezone.utc))).total_seconds())
+            except (TypeError, ValueError, OverflowError):
+                pass
+    if wait > MAX_RETRY_WAIT:
+        raise RuntimeError(f'Retry-After kræver {wait:.0f} s pause; kørslen stoppes uden tidligt genforsøg')
+    return wait
 
 def safe_url(url):
     p = urllib.parse.urlsplit(url)
@@ -97,7 +111,10 @@ def main(argv=None):
         for attempt in range(RETRIES + 1):
             try:
                 return fetch_once(url, kind, text)
-            except TransientError as error:
+            except HTTPError as error:
+                error.attempts = attempt + 1
+                if not isinstance(error, TransientError):
+                    raise
                 connection.close()
                 if attempt == RETRIES:
                     raise
@@ -124,12 +141,14 @@ def main(argv=None):
             try:
                 connection.request('GET',urllib.parse.urlunsplit(('', '',parts.path,parts.query,'')),headers={'User-Agent':USER_AGENT,'Accept':'application/json' if not text else 'text/plain'})
                 response=connection.getresponse()
+                r['status']=response.status
+                r['headers']={key:response.getheader(key) for key in
+                              ('ETag','Last-Modified','Retry-After','Content-Type') if response.getheader(key)}
+                body=response.read()
             except (http.client.HTTPException, OSError) as error:
-                raise TransientError(type(error).__name__) from error
-            r['status']=response.status
-            r['headers']={key:response.getheader(key) for key in
-                          ('ETag','Last-Modified','Retry-After','Content-Type') if response.getheader(key)}
-            body=response.read()
+                failure=TransientError(r['status'], type(error).__name__)
+                failure.retry_after=r.get('headers',{}).get('Retry-After')
+                raise failure from error
             (out/name).write_bytes(body)
             r.update(bytes=len(body),sha256=hashlib.sha256(body).hexdigest())
             if response.status == 429 or response.status >= 500:
@@ -142,6 +161,8 @@ def main(argv=None):
             return result,name
         except BaseException as error:
             r['error']=str(error) or type(error).__name__
+            if isinstance(error,HTTPError) and (out/name).exists():
+                error.source_file=name
             raise
         finally:
             last_end=time.monotonic()
@@ -216,7 +237,9 @@ def main(argv=None):
             for i,row in enumerate(catalogue.values(),1):
                 if row['url'] in unavailable:
                     failure=unavailable[row['url']]
-                    row['detail_status']='unavailable'
+                    if failure.get('status') in (401,403):
+                        raise HTTPError(failure['status'])
+                    row['detail_status']='unavailable' if failure.get('status') in (404,410) else 'failed'
                     failures.append({'source_id':row['source_id'],'source_file':failure['file'] if (out/failure['file']).exists() else None,
                                      'reason':failure['error'],'request_url':row['url'],'not_retried':True})
                     continue
@@ -224,11 +247,13 @@ def main(argv=None):
                     detail,raw_file=fetch(row['url'],'programme')
                     consecutive=0
                 except HTTPError as error:
-                    # Ét program der fejler, stopper ikke hele høsten; det registreres og springes over.
+                    # Adgangsfejl og uventede HTTP-statusser stopper hele kørslen.
+                    if not isinstance(error,TransientError) and error.status not in (404,410):
+                        raise
                     consecutive+=1
-                    row['detail_status']='unavailable'
-                    failures.append({'source_id':row['source_id'],'source_file':None,'reason':str(error),
-                                     'request_url':row['url'],'retries':RETRIES})
+                    row['detail_status']='failed' if isinstance(error,TransientError) else 'unavailable'
+                    failures.append({'source_id':row['source_id'],'source_file':error.source_file,'reason':str(error),
+                                     'request_url':row['url'],'retries':error.attempts-1})
                     if consecutive>=MAX_CONSECUTIVE_DETAIL_FAILURES:
                         raise RuntimeError(f'{consecutive} programdetaljer i træk fejlede; ARD ser ud til at være nede') from error
                     continue

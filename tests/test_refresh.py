@@ -24,8 +24,8 @@ def test_count_drop_blocks_activation():
         module.check_counts({'3cat':100,'ard':100},{'3cat':79,'ard':100})
 
 
-@pytest.mark.parametrize('index_failure',[False,True])
-def test_refresh_only_switches_pointer_after_index_verification(tmp_path,monkeypatch,index_failure):
+@pytest.mark.parametrize('failure_stage',['none','index','ard'])
+def test_refresh_only_switches_pointer_after_index_verification(tmp_path,monkeypatch,failure_stage):
     tools=tmp_path/'tools';tools.mkdir()
     (tools/'threecat_service_seed.xml').write_text('<seed/>')
     (tools/'schema.json').write_text('{}')
@@ -47,7 +47,7 @@ def test_refresh_only_switches_pointer_after_index_verification(tmp_path,monkeyp
             (root/'raw/3cat/search/katalog_beriget_status.json').write_text(json.dumps({'attempt_completed':True}))
         else:
             target=root/'raw/ard';target.mkdir()
-            (target/'progress.json').write_text(json.dumps({'completed':True,'failures':0}))
+            (target/'progress.json').write_text(json.dumps({'completed':True,'failures':int(failure_stage=='ard')}))
             (target/'katalog.json').write_text('[]')
     def fake_normalize(root,as_of):
         target=root/'normalized';target.mkdir()
@@ -64,7 +64,15 @@ def test_refresh_only_switches_pointer_after_index_verification(tmp_path,monkeyp
         previous={'dataset':'baseline','release':'previous'}
         store._put_json(pointer,previous)
         original=store.client.objects[pointer]
-        if index_failure:
+        if failure_stage=='ard':
+            monkeypatch.setattr(module,'build',lambda *a,**k: pytest.fail('An incomplete source must not build an index'))
+            with pytest.raises(ValueError,match='ARD traversal/details incomplete'):
+                module.refresh(tmp_path/'runs')
+            assert store.client.objects[pointer]==original
+            report_key=next(k for k in store.client.objects if k.endswith('/report.json'))
+            report=json.loads(store.client.objects[report_key])
+            assert report['status']=='failed' and report['activated'] is False
+        elif failure_stage=='index':
             monkeypatch.setattr(module,'build',lambda *a,**k: (_ for _ in ()).throw(ValueError('index failure')))
             with pytest.raises(ValueError,match='index failure'):
                 module.refresh(tmp_path/'runs')
