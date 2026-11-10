@@ -31,3 +31,15 @@ def load_current(store=None, cache_root=None):
         indexes=load_indexes(root,release['catalogue_sha256'])
         verify(indexes,read_catalogue(catalogue/'catalogue.jsonl'))
         return catalogue,indexes,release
+
+
+def main():
+    catalogue,indexes,release=load_current()
+    print(json.dumps({'status':'passed','release':release['release'],
+                      'dataset':release['dataset'], 'mode':release['mode'],
+                      'counts':{p:len(index.movies) for p,index in indexes.items()},
+                      'catalogue_and_indexes_verified':True,'model_calls':0}))
+
+
+if __name__ == '__main__':
+    main()

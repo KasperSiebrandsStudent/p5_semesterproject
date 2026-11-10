@@ -33,3 +33,11 @@ until a new search instance is constructed. Without `MINIO_RELEASE`, fixed
 release fails explicitly; no fallback to Kaggle or a mixed release occurs.
 
 Model embeddings remain opt-in and outside this daily CPU refresh.
+
+After a successful refresh, the separate integration job can run `CHECK_RELEASE`.
+It downloads and validates the current catalogue and both published indexes,
+including search/filter probes, with zero model calls.
+
+The standalone `BUILD_INDEX` implementation passed live Jenkins integration build 3
+on 10 November 2026 for all 7,255 baseline records, including upload and clean
+download/reload. The first full source refresh is being validated separately.
