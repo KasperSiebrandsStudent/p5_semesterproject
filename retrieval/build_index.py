@@ -27,6 +27,10 @@ def load_indexes(directory, expected_catalogue_sha256):
             or manifest.get('python') != list(sys.version_info[:2])
             or set(manifest.get('files', {})) != set(NAMES.values())):
         raise ValueError('Incompatible index manifest')
+    expected_code = {name: sha256(ROOT / name) for name in (
+        'retrieval/bm25_core.py', 'retrieval/build_index.py', 'models/query_builder.py')}
+    if manifest.get('code_sha256') != expected_code:
+        raise ValueError('Index code version mismatch; build a release with this code first')
     indexes = {}
     for provider, name in NAMES.items():
         path = directory / name

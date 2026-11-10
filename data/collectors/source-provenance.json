@@ -1,0 +1,9 @@
+{
+  "scripts/hoest_3cat_katalog.py": "0a4d81a8167d1b4ee45de68f73321ddcffaba8bb376fe6383aace8cac3b5cb6c",
+  "scripts/berig_3cat_metadata.py": "686643c30a6561b89b51483e1d3ecb772b6fc8dbbd258b67b1e9c0ded6786582",
+  "scripts/hoest_ard_katalog.py": "2cf7f02368679a52c595fa8c558fb08dfe27c02aa1998cb668837e374d819f4e",
+  "ARD_host.py": "cbdf9ea16e6a5c713e5517ae430c43ef8840577b21008e95284c3d1b77164dc8",
+  "person-a/catalogue_utils.py": "13180a0e8350d070d8e495564e217e9eb4acfd8a07c5f4ac6f9d2999734c33ef",
+  "person-a/byg_katalog_v0.py": "e22d78bf1f7756a56dd785e6ae551bd0deeb2cf522d59954ffb9c324c8329942",
+  "person-a/normaliser.py": "e2e876f6abc58c85df1d898f27d54397f11f679dac02262fcbb4c553cbd383d1"
+}

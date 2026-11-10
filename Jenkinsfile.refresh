@@ -1,0 +1,57 @@
+// Independent metadata refresh; no model service lifecycle or generation calls.
+pipeline {
+    agent any
+    options {
+        skipDefaultCheckout()
+        disableConcurrentBuilds()
+        timestamps()
+        timeout(time: 3, unit: 'HOURS')
+        buildDiscarder(logRotator(numToKeepStr: '14'))
+    }
+    environment {
+        DATA_BACKEND = 'minio'
+        CATALOG_FORMAT = 'psm-jsonl'
+        MINIO_ENDPOINT = 'http://172.24.198.42:9000'
+        MINIO_BUCKET = 'ebu'
+        MINIO_DATASET = 'psm-3cat-ard-v1'
+        P5_SOURCE_ACCESS_CONFIRMED = 'true'
+        PYTHONUNBUFFERED = '1'
+        RETRIEVAL_DENSE = 'false'
+    }
+    stages {
+        stage('Checkout refresh code on worker') {
+            steps {
+                checkout([$class: 'GitSCM', branches: [[name: '*/codex/minio-integration']],
+                    userRemoteConfigs: [[url: 'http://172.24.198.42:6969/ksiebr24/EBU-project.git',
+                        credentialsId: 'e56d0333-7073-4bf2-854f-8be74e0c46d1']]])
+                script { env.GIT_COMMIT = sh(script: 'git rev-parse HEAD', returnStdout: true).trim() }
+            }
+        }
+        stage('Prepare metadata tools') {
+            steps {
+                sh 'python3 -m venv .venv-refresh'
+                sh '.venv-refresh/bin/python -m pip install -r requirements-index.txt'
+            }
+        }
+        stage('Harvest validate build and publish') {
+            steps {
+                withCredentials([usernamePassword(credentialsId: 'ebu-minio',
+                    usernameVariable: 'MINIO_ACCESS_KEY', passwordVariable: 'MINIO_SECRET_KEY')]) {
+                    sh 'set +x; .venv-refresh/bin/python -m data.refresh --work-root artifacts/refresh'
+                }
+            }
+        }
+    }
+    post {
+        success {
+            script {
+                properties([
+                    disableConcurrentBuilds(),
+                    buildDiscarder(logRotator(numToKeepStr: '14')),
+                    pipelineTriggers([cron('TZ=Europe/Copenhagen\nH 3 * * *')])
+                ])
+            }
+        }
+        always { archiveArtifacts artifacts: 'artifacts/refresh/*/report.json', allowEmptyArchive: true }
+    }
+}

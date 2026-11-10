@@ -1,0 +1,160 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<ServiceList xml:lang="en" version="1" id="tag:dvb.org,2024:ref-example"
+	xmlns="urn:dvb:metadata:servicediscovery:2024"
+	xmlns:dvbi-types="urn:dvb:metadata:servicediscovery-types:2023"
+	xmlns:tva="urn:tva:metadata:2024"
+	xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+	xmlns:mpeg7="urn:tva:mpeg7:2008" xsi:schemaLocation="urn:dvb:metadata:servicediscovery:2024 schemas/dvbi_v6.0.xsd">
+	<Name>DVB-I example service list</Name>
+	<ProviderName>DVB</ProviderName>
+	<LCNTableList>
+		<LCNTable>
+			<LCN channelNumber="1" serviceRef="tag:ccma.tv3-tdt-dash,2024:1"/>
+			<LCN channelNumber="2" serviceRef="tag:ccma.324-tdt-dash,2024:1"/>
+			<LCN channelNumber="3" serviceRef="tag:ccma.esport3-tdt-dash,2024:1"/>
+			<LCN channelNumber="4" serviceRef="tag:ccma.super3-tdt-dash,2024:1"/>
+		</LCNTable>
+	</LCNTableList>
+
+	<ContentGuideSourceList>
+		<ContentGuideSource CGSID="cgid-1">
+			<ProviderName>TVC</ProviderName>
+			<ScheduleInfoEndpoint contentType="application/xml">
+				<dvbi-types:URI>https://dvbi-api.3cat.cat/schedule</dvbi-types:URI>
+			</ScheduleInfoEndpoint>
+			<ProgramInfoEndpoint contentType="application/xml">
+				<dvbi-types:URI>https://dvbi-api.3cat.cat/program_info</dvbi-types:URI>
+			</ProgramInfoEndpoint>
+			<MoreEpisodesEndpoint contentType="application/xml">
+				<dvbi-types:URI>https://dvbi-api.3cat.cat/more_episodes</dvbi-types:URI>
+			</MoreEpisodesEndpoint>
+			<GroupInfoEndpoint contentType="application/xml">
+				<dvbi-types:URI>https://dvbi-api.3cat.cat/group_info</dvbi-types:URI>
+			</GroupInfoEndpoint>
+		</ContentGuideSource>
+	</ContentGuideSourceList>
+
+
+	<!-- ch 1 - tv3hd-dash -->
+	<Service version="3">
+		<UniqueIdentifier>tag:ccma.tv3-tdt-dash,2024:1</UniqueIdentifier>
+		<ServiceInstance priority="1">
+			<DASHDeliveryParameters>
+				<UriBasedLocation contentType="application/dash+xml">
+					<dvbi-types:URI>https://directes3-tv-int.3catdirectes.cat/live-content/tvi-dash/manifest.mpd</dvbi-types:URI>
+				</UriBasedLocation>
+			</DASHDeliveryParameters>
+		</ServiceInstance>
+		<ServiceInstance priority="3">
+			 <DVBTDeliveryParameters>
+				<DVBTriplet origNetId="8916" tsId="101" serviceId="813"/>
+			</DVBTDeliveryParameters>
+		</ServiceInstance>
+		<ServiceName>TV3</ServiceName>
+		<ProviderName>TVC</ProviderName>
+		<RelatedMaterial>
+			<tva:HowRelated href="urn:dvb:metadata:cs:LinkedApplicationCS:2019:1.1"/>
+			<tva:MediaLocator>
+				<tva:MediaUri contentType="application/vnd.dvb.ait+xml">https://dvbi-statics.3cat.cat/aitx/xmltv3.aitx</tva:MediaUri>
+			</tva:MediaLocator>
+		</RelatedMaterial>
+		<RelatedMaterial>
+			<tva:HowRelated href="urn:dvb:metadata:cs:HowRelatedCS:2021:1001.2"/>
+			<tva:MediaLocator>
+				<tva:MediaUri contentType="image/png">https://dvbi-statics.3cat.cat/imatges/tv3_colorBgBlanc.png</tva:MediaUri>
+			</tva:MediaLocator>
+		</RelatedMaterial>
+		<ServiceType href="urn:dvb:metadata:cs:ServiceTypeCS:2019:linear"/>
+		<ContentGuideSourceRef>cgid-1</ContentGuideSourceRef>
+		<ContentGuideServiceRef>cgsid_tv3</ContentGuideServiceRef>
+	</Service>
+
+	<!-- ch 2 - 324-tdt-dash -->
+	<Service version="3">
+		<UniqueIdentifier>tag:ccma.324-tdt-dash,2024:1</UniqueIdentifier>
+		<!-- <ServiceInstance priority="3">
+			 <DVBTDeliveryParameters>
+				<DVBTriplet origNetId="8916" tsId="101" serviceId="807"/>
+			</DVBTDeliveryParameters>
+		</ServiceInstance> -->
+		<ServiceInstance priority="5">
+			<DASHDeliveryParameters>
+				<UriBasedLocation contentType="application/dash+xml">
+					<dvbi-types:URI>https://directes-tv-int.3catdirectes.cat/live-content/canal324-dash/manifest.mpd</dvbi-types:URI>
+					<!-- <dvbi-types:URI>https://directes3-tv-int.3catdirectes.cat/live-content/tvi-dash/manifest.mpd</dvbi-types:URI> -->
+				</UriBasedLocation>
+			</DASHDeliveryParameters>
+		</ServiceInstance>
+		<ServiceName>3catinfo</ServiceName>
+		<ProviderName>TVC</ProviderName>
+		<RelatedMaterial>
+			<tva:HowRelated href="urn:dvb:metadata:cs:HowRelatedCS:2021:1001.2"/>
+			<tva:MediaLocator>
+				<!-- <tva:MediaUri contentType="image/png">https://dvbi-statics.3cat.cat/imatges/324_colorBgBlanc.png</tva:MediaUri>  -->
+				<tva:MediaUri contentType="image/png">https://dvbi-statics.3cat.cat/imatges/3catinfo.png</tva:MediaUri>				
+			</tva:MediaLocator>
+		</RelatedMaterial>
+		<ServiceType href="urn:dvb:metadata:cs:ServiceTypeCS:2019:linear"/>
+		<ContentGuideSourceRef>cgid-1</ContentGuideSourceRef>
+		<ContentGuideServiceRef>cgsid_324</ContentGuideServiceRef>
+	</Service>
+
+	<!-- ch 3 - esport3-tdt-dash -->
+	<Service version="3">
+		<UniqueIdentifier>tag:ccma.esport3-tdt-dash,2024:1</UniqueIdentifier>
+		<!-- <ServiceInstance priority="3">
+			 <DVBTDeliveryParameters>
+				<DVBTriplet origNetId="8916" tsId="101" serviceId="808"/>
+			</DVBTDeliveryParameters>
+		</ServiceInstance>-->
+		<ServiceInstance priority="5">
+			<DASHDeliveryParameters>
+				<UriBasedLocation contentType="application/dash+xml">
+					<dvbi-types:URI>https://directes-tv-es.3catdirectes.cat/live-content/esport3-dash/manifest.mpd</dvbi-types:URI>
+					<!-- <dvbi-types:URI>https://directes3-tv-int.3catdirectes.cat/live-content/tvi-dash/manifest.mpd</dvbi-types:URI> -->
+				</UriBasedLocation>
+			</DASHDeliveryParameters>
+		</ServiceInstance>
+		<ServiceName>Esport3</ServiceName>
+		<ProviderName>TVC</ProviderName>
+		<RelatedMaterial>
+			<tva:HowRelated href="urn:dvb:metadata:cs:HowRelatedCS:2021:1001.2"/>
+			<tva:MediaLocator>
+				<tva:MediaUri contentType="image/png">https://dvbi-statics.3cat.cat/imatges/esport3_simbol_color.png</tva:MediaUri>
+			</tva:MediaLocator>
+		</RelatedMaterial>
+		<ServiceType href="urn:dvb:metadata:cs:ServiceTypeCS:2019:linear"/>
+		<ContentGuideSourceRef>cgid-1</ContentGuideSourceRef>
+		<ContentGuideServiceRef>cgsid_esport3</ContentGuideServiceRef>
+	</Service>
+
+	<!-- ch 4 - SX3-tdt-dash -->
+	<Service version="3">
+		<UniqueIdentifier>tag:ccma.super3-tdt-dash,2024:1</UniqueIdentifier>
+		<!-- <ServiceInstance priority="3">
+			<DVBTDeliveryParameters>
+				<DVBTriplet origNetId="8916" tsId="101" serviceId="806"/>
+			</DVBTDeliveryParameters>
+		</ServiceInstance>-->
+		<ServiceInstance priority="5">
+			<DASHDeliveryParameters>
+				<UriBasedLocation contentType="application/dash+xml">
+					 <dvbi-types:URI>https://directes-tv-es.3catdirectes.cat/live-content/super3-dash/manifest.mpd</dvbi-types:URI> 
+					<!-- <dvbi-types:URI>https://directes3-tv-int.3catdirectes.cat/live-content/tvi-dash/manifest.mpd</dvbi-types:URI> -->
+				</UriBasedLocation>
+			</DASHDeliveryParameters>
+		</ServiceInstance>
+		<ServiceName>SX3/33</ServiceName>
+		<ProviderName>TVC</ProviderName>
+		<RelatedMaterial>
+			<tva:HowRelated href="urn:dvb:metadata:cs:HowRelatedCS:2021:1001.2"/>
+			<tva:MediaLocator>
+				<tva:MediaUri contentType="image/png">https://dvbi-statics.3cat.cat/imatges/sx3_colorBgBlanc.png</tva:MediaUri>
+			</tva:MediaLocator>
+		</RelatedMaterial>
+		<ServiceType href="urn:dvb:metadata:cs:ServiceTypeCS:2019:linear"/>
+		<ContentGuideSourceRef>cgid-1</ContentGuideSourceRef>
+		<ContentGuideServiceRef>cgsid_sx3</ContentGuideServiceRef>
+	</Service>
+
+</ServiceList>

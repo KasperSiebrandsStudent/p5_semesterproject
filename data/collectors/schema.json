@@ -1,0 +1,690 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "$id": "light_index_schema_v1.json",
+  "title": "P5 VOD local contract v1.1",
+  "type": "object",
+  "required": [
+    "id",
+    "source_psm",
+    "source_system",
+    "source_id",
+    "content_scope",
+    "title",
+    "description",
+    "language",
+    "language_source",
+    "language_conflict",
+    "audio_languages",
+    "subtitle_languages",
+    "metadata_language",
+    "metadata_language_declared",
+    "genre",
+    "categories",
+    "genre_mapping_status",
+    "duration_s",
+    "duration_source",
+    "duration_conflict",
+    "asset_type",
+    "quality_status",
+    "enrichment_status",
+    "recommendation_eligible",
+    "recommendation_exclusion_reasons",
+    "available_from",
+    "available_to",
+    "available_to_open_ended",
+    "far_future_end_marker",
+    "availability_status",
+    "availability_evaluated_at",
+    "availability_conflict",
+    "availability_windows",
+    "availability_end_source",
+    "geo",
+    "age_rating",
+    "age_min",
+    "subtitles",
+    "audio_description",
+    "sign_language",
+    "programme_url",
+    "playback_url",
+    "playback_url_kind",
+    "hbbtv_ait_urls",
+    "stream_urls",
+    "links",
+    "playback_tested",
+    "source_url",
+    "retrieved_at",
+    "license_basis",
+    "provenance",
+    "raw"
+  ],
+  "additionalProperties": false,
+  "properties": {
+    "id": {
+      "type": "string",
+      "description": "Stabil lokal nøgle source_psm:source_system:source_id; ingen titel-dedup.",
+      "x-mapping-status": "local",
+      "minLength": 1
+    },
+    "source_psm": {
+      "type": "string",
+      "description": "Platform/kilde 3cat eller ard; ARD-platformen kan omfatte partnerindhold.",
+      "x-mapping-status": "local",
+      "minLength": 1,
+      "enum": [
+        "3cat",
+        "ard"
+      ]
+    },
+    "source_system": {
+      "type": "string",
+      "description": "Oprindeligt kildeinterface; 3cat dvbi er VOD, ard dvbi hører kun til lineær historik.",
+      "x-mapping-status": "local",
+      "minLength": 1,
+      "enum": [
+        "dvbi",
+        "dvbi+api",
+        "mediathek"
+      ]
+    },
+    "source_id": {
+      "type": "string",
+      "description": "Kildens CRID eller kodede program-ID uændret.",
+      "x-mapping-status": "local",
+      "minLength": 1
+    },
+    "content_scope": {
+      "type": "string",
+      "description": "Altid vod i disse aktive eksporter.",
+      "x-mapping-status": "local",
+      "const": "vod"
+    },
+    "title": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Kildens valgte titel; null ved uafklaret titelkonflikt.",
+      "x-mapping-status": "local"
+    },
+    "description": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "DVB-I-beskrivelse for 3Cat, player.synopsis for ARD. Alternative tekster i raw.",
+      "x-mapping-status": "local"
+    },
+    "language": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Deprecated: kun entydigt deklareret lyd/indholdssprog fra audio_languages. Null ved flere/ukendte. Intet tekstgæt.",
+      "x-mapping-status": "local",
+      "pattern": "^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$"
+    },
+    "language_source": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Deprecated: api/source for den entydige audio-alias, ellers null.",
+      "x-mapping-status": "local",
+      "enum": [
+        "api",
+        "source",
+        null
+      ]
+    },
+    "language_conflict": {
+      "type": [
+        "boolean",
+        "null"
+      ],
+      "description": "Deprecated: null; lyd/metadata-tekstsprog er ikke sammenlignelige her. Ingen påstand om enighed eller konflikt.",
+      "x-mapping-status": "local",
+      "const": null
+    },
+    "audio_languages": {
+      "type": "array",
+      "description": "Alle deklarerede lyd/indholdssprog, ISO-aliaser normaliseret. [] = ingen identificerede deklarationer, ikke lydløs.",
+      "x-mapping-status": "local",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$",
+        "not": {
+          "enum": [
+            "ov",
+            "und",
+            "mul",
+            "zxx"
+          ]
+        }
+      },
+      "uniqueItems": true
+    },
+    "subtitle_languages": {
+      "type": "array",
+      "description": "Alle eksplicitte undertekstsprog. [] beviser ikke fravær af undertekster.",
+      "x-mapping-status": "local",
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$",
+        "not": {
+          "enum": [
+            "ov",
+            "und",
+            "mul",
+            "zxx"
+          ]
+        }
+      },
+      "uniqueItems": true
+    },
+    "metadata_language": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Verificeret metadata-tekstsprog, ikke udledt fra lyd eller tekstgæt. Aktuelt ukendt.",
+      "x-mapping-status": "local",
+      "pattern": "^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$"
+    },
+    "metadata_language_declared": {
+      "type": "array",
+      "description": "Rå kildedeklarationer for metadatasprog; 3Cats en er mistænkelig og bruges ikke som lydfakta.",
+      "x-mapping-status": "local",
+      "items": {
+        "type": "string"
+      }
+    },
+    "genre": {
+      "type": "array",
+      "description": "Kun belagte genrer; aktuelt tomt. Rubrikker, brands og indholdsformat er ikke præcis genre.",
+      "x-mapping-status": "local",
+      "items": {
+        "enum": [
+          "news",
+          "documentary",
+          "drama",
+          "entertainment",
+          "sport",
+          "children",
+          "culture",
+          "music",
+          "education",
+          "lifestyle",
+          "other"
+        ]
+      }
+    },
+    "categories": {
+      "type": "array",
+      "description": "Oprindelige rubrik-/kategorinavne, ikke automatisk genrer.",
+      "x-mapping-status": "local",
+      "items": {
+        "type": "string"
+      }
+    },
+    "genre_mapping_status": {
+      "type": "string",
+      "description": "not_inferred: intet genrebevis udledes af kategori/brand.",
+      "x-mapping-status": "local",
+      "const": "not_inferred"
+    },
+    "duration_s": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "description": "Ikke-negativ kildevarighed i sekunder, også brøkdele; null ved uafklaret konflikt.",
+      "x-mapping-status": "local",
+      "minimum": 0
+    },
+    "duration_source": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Feltets kildevalg, ikke implicit afrunding eller udfyldning.",
+      "x-mapping-status": "local"
+    },
+    "duration_conflict": {
+      "type": "boolean",
+      "description": "Der er forskellige eksplicitte kildevarigheder.",
+      "x-mapping-status": "local"
+    },
+    "asset_type": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "ARD coreAssetType uændret. SECTION er klip; EXTRA_TRAILER mv. er ikke fuld udsendelse. 3Cat ukendt.",
+      "x-mapping-status": "local"
+    },
+    "quality_status": {
+      "type": "string",
+      "description": "verified, source_only eller quarantined. source_only bevarer DVB-I-post, selv om API-join ikke er verificeret.",
+      "x-mapping-status": "local",
+      "enum": [
+        "verified",
+        "source_only",
+        "quarantined"
+      ]
+    },
+    "enrichment_status": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Oprindelig status for API-identitetskobling, adskilt fra grundpostens gyldighed.",
+      "x-mapping-status": "local"
+    },
+    "recommendation_eligible": {
+      "type": "boolean",
+      "description": "Lokal standardpolitik: ingen identitetskonflikt, titel, ingen extras og ikke kendt udenfor vindue. Ikke afspilningsgaranti.",
+      "x-mapping-status": "local"
+    },
+    "recommendation_exclusion_reasons": {
+      "type": "array",
+      "description": "Alle lokale årsager til udelukkelse fra standardindeks; materialet bevares i andre eksporter.",
+      "x-mapping-status": "local",
+      "items": {
+        "type": "string"
+      }
+    },
+    "available_from": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Eksplicit VOD-start eller konsensus. Aldrig broadcasted_on. Konflikt giver null.",
+      "x-mapping-status": "local",
+      "format": "date-time",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?Z$"
+    },
+    "available_to": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Entydigt eksplicit VOD-sluttidspunkt. Modstridende medie/widget-slut giver null; alternativer bevares.",
+      "x-mapping-status": "local",
+      "format": "date-time",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?Z$"
+    },
+    "available_to_open_ended": {
+      "type": [
+        "boolean",
+        "null"
+      ],
+      "description": "Kun kildebelagt åben slutdato; ukendt null. Et år >=2090 beviser ikke dette.",
+      "x-mapping-status": "local"
+    },
+    "far_future_end_marker": {
+      "type": "boolean",
+      "description": "Lokal heuristik: canonical end år >=2090. Ingen kildegaranti om uendelig tilgængelighed.",
+      "x-mapping-status": "local"
+    },
+    "availability_status": {
+      "type": "string",
+      "description": "Lokal vinduesberegning ved availability_evaluated_at; unknown er ikke nej. Ingen garanti for login/geo/afspilning.",
+      "x-mapping-status": "local",
+      "enum": [
+        "available",
+        "not_available",
+        "unknown"
+      ]
+    },
+    "availability_evaluated_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "UTC-reference for statusberegning; normaliseret output har altid en værdi.",
+      "x-mapping-status": "local",
+      "format": "date-time",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?Z$"
+    },
+    "availability_conflict": {
+      "type": "boolean",
+      "description": "Flere forskellige UTC-start/slut-værdier i kildeobservationerne.",
+      "x-mapping-status": "local"
+    },
+    "availability_windows": {
+      "type": "array",
+      "description": "Alle kildevinduer med source/start/end. Broadcasting og stream-token-expiry bruges ikke.",
+      "x-mapping-status": "local",
+      "items": {
+        "type": "object",
+        "required": [
+          "source",
+          "start",
+          "end"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "source": {
+            "type": "string"
+          },
+          "start": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "end": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          }
+        }
+      }
+    },
+    "availability_end_source": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "De eksplicitte kilder til konsensus eller conflict. Ingen tavs medie-prioritet.",
+      "x-mapping-status": "local"
+    },
+    "geo": {
+      "type": "object",
+      "description": "Deklareret område og råflag. ARD altid ukendt rækkevidde. CATALUNYA er regional, ES alene giver ikke landedækkende adgang.",
+      "x-mapping-status": "local",
+      "required": [
+        "raw",
+        "restricted",
+        "countries",
+        "regions",
+        "scope",
+        "conflict",
+        "region_note"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "raw": {
+          "type": [
+            "object",
+            "null"
+          ]
+        },
+        "restricted": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "countries": {
+          "oneOf": [
+            {
+              "enum": [
+                "world",
+                "unknown"
+              ]
+            },
+            {
+              "type": "array",
+              "minItems": 1,
+              "uniqueItems": true,
+              "items": {
+                "type": "string",
+                "pattern": "^[A-Z]{2}$"
+              }
+            }
+          ]
+        },
+        "regions": {
+          "type": "array",
+          "items": {
+            "type": "object",
+            "required": [
+              "code",
+              "scheme",
+              "country"
+            ],
+            "additionalProperties": false,
+            "properties": {
+              "code": {
+                "type": "string"
+              },
+              "scheme": {
+                "const": "3cat-geo"
+              },
+              "country": {
+                "type": "string",
+                "pattern": "^[A-Z]{2}$"
+              }
+            }
+          }
+        },
+        "scope": {
+          "enum": [
+            "world",
+            "country",
+            "region",
+            "unknown"
+          ]
+        },
+        "conflict": {
+          "type": "boolean"
+        },
+        "region_note": {
+          "type": [
+            "string",
+            "null"
+          ]
+        }
+      }
+    },
+    "age_rating": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Rå advisories, fx FSK12, CE_TP, CE_DA, NONE. Ikke alle koder er en minimumsalder.",
+      "x-mapping-status": "local"
+    },
+    "age_min": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "description": "Eksplicit FSKn/CE_nn/CE_TP til alder 0–18. NONE og CE_DA giver null.",
+      "x-mapping-status": "local",
+      "minimum": 0,
+      "maximum": 18
+    },
+    "subtitles": {
+      "type": [
+        "boolean",
+        "null"
+      ],
+      "description": "Rapporteret undertekstsignal/trackinventar: true positivt, false eksplicit tom liste uden positivt signal, null ukendt.",
+      "x-mapping-status": "local"
+    },
+    "audio_description": {
+      "type": [
+        "boolean",
+        "null"
+      ],
+      "description": "true kun ved eksplicit AD/lydspor; manglende flag er null, ikke false.",
+      "x-mapping-status": "local"
+    },
+    "sign_language": {
+      "type": [
+        "boolean",
+        "null"
+      ],
+      "description": "true ved eksplicit DGS/sign-stream; manglende signal er null. Ikke lydsprog.",
+      "x-mapping-status": "local"
+    },
+    "programme_url": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Programside ordret fra identificeret kilde. Ingen URL bygges fra et ID.",
+      "x-mapping-status": "local",
+      "format": "uri"
+    },
+    "playback_url": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Deprecated kompatibilitetsalias til programme_url; ikke en direkte eller afprøvet stream.",
+      "x-mapping-status": "local",
+      "format": "uri"
+    },
+    "playback_url_kind": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "programme_page når legacy-alias findes, ellers null. Aldrig AIT eller stream.",
+      "x-mapping-status": "local",
+      "enum": [
+        "programme_page",
+        null
+      ]
+    },
+    "hbbtv_ait_urls": {
+      "type": "array",
+      "description": "Kildeangivne HbbTV-applikationsreferencer, ikke webafspilning.",
+      "x-mapping-status": "local",
+      "items": {
+        "type": "string",
+        "format": "uri"
+      },
+      "uniqueItems": true
+    },
+    "stream_urls": {
+      "type": "array",
+      "description": "Unikke streamadresser fra den identitetskontrollerede kilde. Kan være variant-/token-/geoafhængige; ikke testet.",
+      "x-mapping-status": "local",
+      "items": {
+        "type": "string",
+        "format": "uri"
+      },
+      "uniqueItems": true
+    },
+    "links": {
+      "type": "array",
+      "description": "Typede kildeadresser med kildefilreference, format og eventuelle variantoplysninger.",
+      "x-mapping-status": "local",
+      "items": {
+        "type": "object",
+        "required": [
+          "url",
+          "kind",
+          "source_ref",
+          "content_type"
+        ],
+        "properties": {
+          "url": {
+            "type": "string",
+            "format": "uri"
+          },
+          "kind": {
+            "enum": [
+              "programme_page",
+              "stream",
+              "hbbtv_ait",
+              "unclassified"
+            ]
+          },
+          "source_ref": {
+            "type": "string"
+          },
+          "content_type": {
+            "type": [
+              "string",
+              "null"
+            ]
+          }
+        }
+      }
+    },
+    "playback_tested": {
+      "type": "boolean",
+      "description": "false; ingen video-, manifest- eller undertekstfiler er hentet under rettelsen.",
+      "x-mapping-status": "local",
+      "const": false
+    },
+    "source_url": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Adresse for den primære metadataobservation, ikke en programside.",
+      "x-mapping-status": "local",
+      "format": "uri"
+    },
+    "retrieved_at": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "description": "Faktisk hentningstid for primær kilde; hver yderligere observation har egen tid. Ikke dateModified.",
+      "x-mapping-status": "local",
+      "format": "date-time",
+      "pattern": "^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?Z$"
+    },
+    "license_basis": {
+      "type": "string",
+      "description": "Refereret/oplyst aftalegrundlag, ikke en ny juridisk verifikation.",
+      "x-mapping-status": "local",
+      "minLength": 1
+    },
+    "provenance": {
+      "type": "array",
+      "description": "Eksisterende råfil, URL, tid, SHA-256 og rolle, inkl. uverificerede API-join-forsøg.",
+      "x-mapping-status": "local",
+      "items": {
+        "type": "object",
+        "required": [
+          "file",
+          "url",
+          "retrieved_at",
+          "sha256",
+          "role"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "file": {
+            "type": "string"
+          },
+          "url": {
+            "type": "string",
+            "format": "uri"
+          },
+          "retrieved_at": {
+            "type": [
+              "string",
+              "null"
+            ],
+            "format": "date-time"
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "role": {
+            "type": "string"
+          }
+        }
+      }
+    },
+    "raw": {
+      "type": "object",
+      "description": "En eksplicit del af kontrakten: kildeværdier, alternative beskrivelser, observationer og diagnostik. Indre kildeformater er åbne.",
+      "x-mapping-status": "local"
+    }
+  },
+  "$comment": "Local contract. No EBUCore namespace/version or CCDM version is asserted. Historical linear data use their saved historical contract."
+}

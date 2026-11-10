@@ -8,7 +8,7 @@ import shutil
 from collections import Counter
 from pathlib import Path
 
-from data.minio_store import ROOT, sha256
+from data.minio_store import ROOT, sha256, dataset_name
 from datetime import datetime, timezone
 from data.psm import read_catalogue
 
@@ -36,7 +36,7 @@ def prepare(source, schema, output):
         shutil.copyfile(origin, target)
     # This complete folder can also be uploaded through the MinIO console.
     manifest = {
-        "schema_version": 1, "dataset": "psm-3cat-ard-v1", "catalog_format": "psm-jsonl",
+        "schema_version": 1, "dataset": dataset_name(), "catalog_format": "psm-jsonl",
         "created_at": datetime.now(timezone.utc).isoformat(), "counts": dict(counts),
         "files": {name: {"sha256": sha256(output / name), "size": (output / name).stat().st_size}
                   for name in ("catalogue.jsonl", "schema.json")},

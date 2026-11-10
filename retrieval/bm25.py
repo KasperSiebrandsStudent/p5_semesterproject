@@ -339,7 +339,17 @@ class BM25Search:
         self.dense = (os.getenv("RETRIEVAL_DENSE", "false").lower() in ("1", "true", "yes")
                       if dense is None else dense)
         self.dense_model = dense_model or os.getenv("EMBEDDING_MODEL", "bge-m3")
-        self.catalog_dir = prepare_catalogs()
+        self.release = None
+        pinned_indexes = None
+        release_mode = os.getenv("MINIO_RELEASE")
+        if release_mode:
+            if (release_mode != "psm-daily" or self.format != "psm-jsonl"
+                    or os.getenv("DATA_BACKEND", "local").lower() != "minio" or self.dense):
+                raise ValueError("MINIO_RELEASE=psm-daily requires MinIO PSM data and BM25 mode")
+            from .release import load_current
+            self.catalog_dir, pinned_indexes, self.release = load_current()
+        else:
+            self.catalog_dir = prepare_catalogs()
         self.programmes = {}
         if self.format == "psm-jsonl":
             from data.psm import read_catalogue
@@ -348,10 +358,8 @@ class BM25Search:
             sources = self.programmes if self.format == "psm-jsonl" else SOURCES
 
         # Build an index for each source.
-        self.indexes = {
-            name: self._load_or_build_index(name)
-            for name in sources
-        }
+        self.indexes = ({name: pinned_indexes[name] for name in sources} if pinned_indexes is not None
+                        else {name: self._load_or_build_index(name) for name in sources})
 
         self.dense_indexes = {}
         if self.dense:

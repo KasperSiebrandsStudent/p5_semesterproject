@@ -33,8 +33,8 @@ def sha256(path):
     return digest.hexdigest()
 
 
-def dataset_name():
-    name = os.getenv("MINIO_DATASET", "psm-3cat-ard-v1" if catalog_format() == "psm-jsonl" else "kaggle-v1")
+def dataset_name(value=None):
+    name = value if value is not None else os.getenv("MINIO_DATASET", "psm-3cat-ard-v1" if catalog_format() == "psm-jsonl" else "kaggle-v1")
     if not re.fullmatch(r"[A-Za-z0-9][A-Za-z0-9._-]*", name):
         raise ValueError("MINIO_DATASET must be a single name, e.g. kaggle-v1")
     return name
@@ -117,10 +117,11 @@ class MinioStore:
         })
         print(f"Published dataset: s3://{self.bucket}/{prefix}/")
 
-    def download_dataset(self, cache_root=None):
+    def download_dataset(self, cache_root=None, dataset=None):
+        name = dataset_name(dataset)
         cache_root = Path(cache_root or ROOT / "data" / "cache")
         cache_root.mkdir(parents=True, exist_ok=True)
-        prefix = f"datasets/{dataset_name()}"
+        prefix = f"datasets/{name}"
         # Download into an isolated directory, verify, then expose to the caller.
         with tempfile.TemporaryDirectory(dir=cache_root) as temporary:
             temporary = Path(temporary)
@@ -128,7 +129,7 @@ class MinioStore:
             self.client.fget_object(self.bucket, f"{prefix}/manifest.json", str(manifest_path))
             manifest = json.loads(manifest_path.read_text(encoding="utf-8"))
             files = manifest.get("files", {})
-            if (manifest.get("schema_version") != 1 or manifest.get("dataset") != dataset_name()
+            if (manifest.get("schema_version") != 1 or manifest.get("dataset") != name
                     or manifest.get("catalog_format", "movies-xml") != catalog_format()
                     or set(files) != set(catalog_files())):
                 raise ValueError("Invalid dataset manifest: catalogue format/files do not match configuration")
@@ -138,7 +139,7 @@ class MinioStore:
                         or not isinstance(info.get("size"), int) or info["size"] < 0):
                     raise ValueError("Invalid checksum or size in dataset manifest")
             fingerprint = hashlib.sha256(manifest_path.read_bytes()).hexdigest()[:20]
-            destination = cache_root / dataset_name() / fingerprint
+            destination = cache_root / name / fingerprint
             for name, info in files.items():
                 cached = destination / name
                 if (cached.is_file() and cached.stat().st_size == info["size"]
