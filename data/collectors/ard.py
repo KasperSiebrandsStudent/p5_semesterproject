@@ -17,6 +17,25 @@ sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from ARD_host import API, ROOT, USER_AGENT, item_links, normalize, write_json
 
 SEED = API + '/page-gateway/pages/ard/compilation/alle-rubriken?embedded=true'
+RETRIES = 3  # ekstra forsøg ved 429/5xx eller netværksfejl
+MAX_CONSECUTIVE_DETAIL_FAILURES = 10  # stop hvis ARD ser ud til at være nede
+
+
+class HTTPError(RuntimeError):
+    def __init__(self, status):
+        super().__init__(f'HTTP {status}')
+        self.status = status
+
+
+class TransientError(HTTPError):
+    """429, 5xx eller netværksfejl: må prøves igen."""
+
+
+def backoff(attempt, retry_after=None):
+    try:
+        return min(120.0, max(1.0, float(retry_after)))
+    except (TypeError, ValueError):
+        return 5.0 * 2 ** attempt
 
 def safe_url(url):
     p = urllib.parse.urlsplit(url)
@@ -75,6 +94,18 @@ def main(argv=None):
         write_json(out / 'unverified.json', failures)
 
     def fetch(url, kind, text=False):
+        for attempt in range(RETRIES + 1):
+            try:
+                return fetch_once(url, kind, text)
+            except TransientError as error:
+                connection.close()
+                if attempt == RETRIES:
+                    raise
+                wait = backoff(attempt, getattr(error, 'retry_after', None))
+                print(f'{error} på {url}; nyt forsøg {attempt + 1}/{RETRIES} om {wait:.0f} s', flush=True)
+                time.sleep(wait)
+
+    def fetch_once(url, kind, text=False):
         nonlocal last_end
         if not safe_url(url):
             raise ValueError(f'Ikke tilladt API-adresse: {url}')
@@ -90,15 +121,21 @@ def main(argv=None):
         r={'url':url,'kind':kind,'file':name,'status':None,'fetched_at':dt.datetime.now(dt.timezone.utc).isoformat()}
         try:
             parts=urllib.parse.urlsplit(url)
-            connection.request('GET',urllib.parse.urlunsplit(('', '',parts.path,parts.query,'')),headers={'User-Agent':USER_AGENT,'Accept':'application/json' if not text else 'text/plain'})
-            response=connection.getresponse(); r['status']=response.status
+            try:
+                connection.request('GET',urllib.parse.urlunsplit(('', '',parts.path,parts.query,'')),headers={'User-Agent':USER_AGENT,'Accept':'application/json' if not text else 'text/plain'})
+                response=connection.getresponse()
+            except (http.client.HTTPException, OSError) as error:
+                raise TransientError(type(error).__name__) from error
+            r['status']=response.status
             r['headers']={key:response.getheader(key) for key in
                           ('ETag','Last-Modified','Retry-After','Content-Type') if response.getheader(key)}
             body=response.read()
             (out/name).write_bytes(body)
             r.update(bytes=len(body),sha256=hashlib.sha256(body).hexdigest())
+            if response.status == 429 or response.status >= 500:
+                error=TransientError(response.status); error.retry_after=response.getheader('Retry-After'); raise error
             if response.status != 200:
-                raise RuntimeError(f'HTTP {response.status}; stop uden automatisk genforsøg')
+                raise HTTPError(response.status)
             result=body.decode('utf-8') if text else json.loads(body)
             if not text and not isinstance(result,dict):
                 raise ValueError('API-svaret er ikke et JSON-objekt')
@@ -175,6 +212,7 @@ def main(argv=None):
         status['phase']='details' if not args.discover_only else 'discovery_only'
         save()
         if not args.discover_only:
+            consecutive=0
             for i,row in enumerate(catalogue.values(),1):
                 if row['url'] in unavailable:
                     failure=unavailable[row['url']]
@@ -182,7 +220,18 @@ def main(argv=None):
                     failures.append({'source_id':row['source_id'],'source_file':failure['file'] if (out/failure['file']).exists() else None,
                                      'reason':failure['error'],'request_url':row['url'],'not_retried':True})
                     continue
-                detail,raw_file=fetch(row['url'],'programme')
+                try:
+                    detail,raw_file=fetch(row['url'],'programme')
+                    consecutive=0
+                except HTTPError as error:
+                    # Ét program der fejler, stopper ikke hele høsten; det registreres og springes over.
+                    consecutive+=1
+                    row['detail_status']='unavailable'
+                    failures.append({'source_id':row['source_id'],'source_file':None,'reason':str(error),
+                                     'request_url':row['url'],'retries':RETRIES})
+                    if consecutive>=MAX_CONSECUTIVE_DETAIL_FAILURES:
+                        raise RuntimeError(f'{consecutive} programdetaljer i træk fejlede; ARD ser ud til at være nede') from error
+                    continue
                 try:
                     row['metadata']=normalize(detail,row,raw_file)
                     row['detail_status']='verified'
