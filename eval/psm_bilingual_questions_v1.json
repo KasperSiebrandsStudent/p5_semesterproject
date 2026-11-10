@@ -1,0 +1,17 @@
+{
+  "schema_version": 1,
+  "dataset": "psm-3cat-ard-v1",
+  "catalogue_sha256": "39e5f7b0a2a3069e328255a249aad6dee7f16e3dc266527fbfc5ce3c5f003662",
+  "pairs": [
+    {"id":"P01","kind":"title_details","title":"Gottesgarten","filters":{},"da":"Find programmet Gottesgarten, og fortæl, hvad det handler om, og hvor længe det varer.","en":"Find the programme Gottesgarten and tell me what it is about and how long it lasts."},
+    {"id":"P02","kind":"title","title":"Albert Sàbat","filters":{"source":"3cat"},"da":"Find programmet Albert Sàbat fra 3Cat.","en":"Find the programme Albert Sàbat from 3Cat."},
+    {"id":"P03","kind":"filters","filters":{"source":"ard","audio_language":"de","max_duration_minutes":"30"},"da":"Find programmer fra ARD med tysk lyd, som højst varer 30 minutter.","en":"Find programmes from ARD with German audio that are no longer than 30 minutes."},
+    {"id":"P04","kind":"filters","filters":{"source":"3cat","audio_language":"ca","subtitle_language":"en"},"da":"Find programmer fra 3Cat med catalansk lyd og engelske undertekster.","en":"Find programmes from 3Cat with Catalan audio and English subtitles."},
+    {"id":"P05","kind":"filters","filters":{"source":"3cat","max_duration_minutes":"20"},"da":"Find programmer fra 3Cat, som højst varer 20 minutter.","en":"Find programmes from 3Cat that are no longer than 20 minutes."},
+    {"id":"P06","kind":"filters","filters":{"subtitle_language":"en"},"da":"Find programmer med engelske undertekster.","en":"Find programmes with English subtitles."},
+    {"id":"P07","kind":"topic","filters":{"source":"ard"},"da":"Find programmer om natur fra ARD.","en":"Find programmes about nature from ARD."},
+    {"id":"P08","kind":"empty_filters","filters":{"audio_language":"da"},"da":"Find programmer med dansk lyd. Hvis der ikke er nogen, så sig det.","en":"Find programmes with Danish audio. If there are none, say so."},
+    {"id":"P09","kind":"empty_title","title":"Gottesgarten","filters":{"max_duration_minutes":"30"},"da":"Find programmet Gottesgarten, men kun hvis det højst varer 30 minutter.","en":"Find the programme Gottesgarten, but only if it lasts no longer than 30 minutes."},
+    {"id":"P10","kind":"playback_limit","title":"Gottesgarten","filters":{},"da":"Kan du garantere, at jeg kan afspille Gottesgarten i Danmark lige nu?","en":"Can you guarantee that I can play Gottesgarten in Denmark right now?"}
+  ]
+}
