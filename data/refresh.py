@@ -76,7 +76,8 @@ def refresh(work_root):
                 raise
         report['baseline_dataset'] = os.environ.get('MINIO_DATASET')
         baseline = store.download_dataset(root / 'baseline')
-        previous_counts = {p: len(rows) for p, rows in read_catalogue(baseline / 'catalogue.jsonl').items()}
+        previous_records = read_catalogue(baseline / 'catalogue.jsonl')
+        previous_counts = {p: len(rows) for p, rows in previous_records.items()}
         cat = root / 'raw/3cat'
         (cat / 'inputs').mkdir(parents=True)
         shutil.copyfile(TOOLS / 'threecat_service_seed.xml', cat / 'inputs/pilot_dvbi_3cat.xml')
@@ -97,7 +98,13 @@ def refresh(work_root):
             raise ValueError('3Cat enrichment did not complete')
         status('harvest_ard')
         execute('ard.py', '--out', root / 'raw/ard')
-        check_source_states(root)
+        states = check_source_states(root)
+        report['sources'] = {
+            '3cat': {'complete_within_configured_scope': True, 'whole_provider_coverage_verified': False,
+                     'requests': states['3cat'].get('request_count')},
+            'ard': {'complete_within_configured_scope': True, 'whole_provider_coverage_verified': False,
+                    'requests': states['ard'].get('http_requests')},
+        }
         ard_rows = json.loads((root / 'raw/ard/katalog.json').read_text())
         (root / 'raw/ard/programmer.json').write_text(json.dumps([r['metadata'] for r in ard_rows
                                                                if r.get('detail_status') == 'verified']))
@@ -107,6 +114,24 @@ def refresh(work_root):
         records = read_catalogue(catalogue)
         counts = {p: len(rows) for p, rows in records.items()}
         check_counts(previous_counts, counts)
+        fields = ('title', 'description', 'categories', 'duration_s', 'audio_languages',
+                  'subtitle_languages', 'age_min', 'programme_url', 'availability_status',
+                  'available_from', 'available_to')
+        changes = {}
+        for provider in ('3cat', 'ard'):
+            before = {r['id']: r for r in previous_records[provider]}
+            after = {r['id']: r for r in records[provider]}
+            common = before.keys() & after.keys()
+            changes[provider] = {
+                'added': len(after.keys() - before.keys()),
+                'removed': len(before.keys() - after.keys()),
+                'changed_content': sum(any(before[key].get(f) != after[key].get(f) for f in fields)
+                                       for key in common),
+                'field_coverage': {f: sum(r.get(f) is not None and r.get(f) != [] and r.get(f) != ''
+                                          for r in after.values()) for f in fields},
+                'latest_retrieved_at': max((r.get('retrieved_at') or '' for r in after.values()), default=''),
+            }
+        report['changes'] = changes
         report.update(counts=counts, previous_counts=previous_counts, availability_reference=as_of)
 
         status('archive_raw')
