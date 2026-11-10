@@ -3,7 +3,7 @@ pipeline {
     agent any
 
     parameters {
-        choice(name: 'ACTION', choices: ['CHECK', 'UPLOAD_DATA', 'BENCHMARK'],
+        choice(name: 'ACTION', choices: ['CHECK', 'BUILD_INDEX', 'UPLOAD_DATA', 'BENCHMARK'],
                description: 'CHECK reads the bucket. UPLOAD_DATA publishes a prepared snapshot.')
         choice(name: 'CATALOG_FORMAT', choices: ['psm-jsonl', 'movies-xml'])
         string(name: 'CATALOG_DIR', defaultValue: 'data/psm',
@@ -50,6 +50,20 @@ pipeline {
                     '''
                 }
             }
+        }
+        stage('Build and verify BM25 indexes') {
+            when { expression { params.ACTION == 'BUILD_INDEX' } }
+            steps {
+                sh '.venv/bin/python -m pip install -r requirements-index.txt'
+                withCredentials([usernamePassword(credentialsId: 'ebu-minio',
+                    usernameVariable: 'MINIO_ACCESS_KEY', passwordVariable: 'MINIO_SECRET_KEY')]) {
+                    sh '''
+                        set +x
+                        .venv/bin/python -m retrieval.build_index --output artifacts/run/indexes --publish
+                    '''
+                }
+            }
+            post { always { archiveArtifacts artifacts: 'artifacts/run/indexes/*.json', allowEmptyArchive: true } }
         }
         stage('Publish snapshot') {
             when { expression { params.ACTION == 'UPLOAD_DATA' } }
