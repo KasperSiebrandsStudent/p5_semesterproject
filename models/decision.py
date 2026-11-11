@@ -144,6 +144,9 @@ class DecisionModel:
         if self.model not in installed_models:
             print(f"Model '{self.model}' not found. Downloading...")
             client.pull(self.model)
+            print(f"Decision model '{self.model}' downloaded.")
+        else:
+            print(f"Decision model '{self.model}' is available.")
 
     # ------------------------------------------------------------------
     # FunctionGemma inference

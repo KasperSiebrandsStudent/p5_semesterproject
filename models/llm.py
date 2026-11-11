@@ -23,6 +23,7 @@ def ensure_ollama_running():
 
 
 def ensure_model():
+    print(f"Checking LLM model '{MODEL}'...")
     models = client.list()
 
     installed_models = [
@@ -34,6 +35,8 @@ def ensure_model():
         print(f"Model '{MODEL}' not found. Downloading...")
         client.pull(MODEL)
         print("Model downloaded.")
+    else:
+        print(f"LLM model '{MODEL}' is available.")
 
 
 def ask_llm(system_prompt, user_input, llm_rewrite=None, db_output=None, think_effort=False,
@@ -99,8 +102,10 @@ def ask_llm(system_prompt, user_input, llm_rewrite=None, db_output=None, think_e
 
 
 def start_llm():
+    print(f"Starting LLM runtime at {HOST}...")
     ensure_ollama_running()
     ensure_model()
+    print("LLM runtime ready.")
 
 
 if __name__ == "__main__":

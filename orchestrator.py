@@ -182,14 +182,20 @@ def print_search_results(per_source):
 
 def warm_up(decision_model):
     """Run one throwaway call per model so the first real query is not slowed
-    down by loading the weights. Nothing is printed or traced.
+    down by loading the weights.
     """
-    print("Warming up models...")
-
+    decision_model_name = getattr(
+        decision_model,
+        "model",
+        decision_model.__class__.__name__,
+    )
+    print(f"Loading decision model '{decision_model_name}'...")
     decision_model.route("hi")
-    ask_llm(system_prompt=DIRECT_PROMPT, user_input="hi", quiet=True)
+    print(f"Decision model '{decision_model_name}' ready.")
 
-    print("Models ready.")
+    print(f"Loading LLM '{LLM_MODEL}'...")
+    ask_llm(system_prompt=DIRECT_PROMPT, user_input="hi", quiet=True)
+    print(f"LLM '{LLM_MODEL}' ready.")
 
 
 # ---------------------------------------------------------------------------
@@ -533,20 +539,25 @@ def main():
        and the time is compared.
     """
 
+    print("Starting orchestrator...")
     print("Welcome to the movie assistant. Type 'exit' to quit.")
 
     # Benchmark mode: every question runs through both pipelines.
     benchmark = input("Benchmark (y/n): ").strip().lower() == "y"
 
-    print("Preparing the dataset and loading models...")
+    print("Preparing dataset...")
     # 1. Prepare the dataset. The BM25 indices already point to the CSV files
     #    in data/bm25, so the returned DataFrame is not used here.
     download_and_prepare()
+    print("Dataset ready.")
 
     # 2. Initialise the BM25 searcher.
+    print("Loading BM25 indexes...")
     bm25_search = BM25Search()
+    print("BM25 indexes ready.")
 
     # 3. Initialise the decision model (FunctionGemma or Jev, set in .env).
+    print("Initializing decision model...")
     decision_model = load_decision_model()
 
     # 4. Start the LLM runtime, then warm up both models.
@@ -556,8 +567,10 @@ def main():
     # In benchmark mode the LLM also picks tools, with the same prompt and tools.
     llm_router = None
     if benchmark:
+        print(f"Loading benchmark router '{LLM_MODEL}'...")
         llm_router = DecisionModel(model=LLM_MODEL, num_predict=512, think="low")
         llm_router.route("hi")
+        print(f"Benchmark router '{LLM_MODEL}' ready.")
         print("Benchmark mode: every question runs with the LLM and with the decision model.")
     print("Ready. Type 'exit' to quit.")
 
