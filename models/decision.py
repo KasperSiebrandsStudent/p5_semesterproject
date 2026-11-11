@@ -162,6 +162,7 @@ LANGUAGES = {
     "catalan": "ca", "catalansk": "ca", "catalanske": "ca",
     "spanish": "es", "spansk": "es", "spanske": "es",
 }
+LANGUAGES.update({code: code for code in tuple(LANGUAGES.values())})
 LANGUAGE = "(" + "|".join(LANGUAGES) + ")"
 
 DURATION_RE = re.compile(
@@ -288,7 +289,20 @@ def _apply_psm_rules(decision, query):
     # a number the request does not have on its own, like "3" from "3Cat"
     request_words = set(re.findall(r"\w+", query.casefold()))
     words = [w for w in search_text.split() if not w.isdigit() or w in request_words]
-    decision["query"] = " ".join(words)
+    search_text = " ".join(words)
+    # Only clear grammatical scaffolding when the original request has no
+    # substantive topic either. A quoted title must always remain searchable.
+    remainder = query
+    for span in _psm_constraints(query)[1]:
+        remainder = remainder.replace(span, " ")
+    scaffolding = {"find", "show", "me", "please", "the", "a", "an", "some",
+                   "programme", "programmes", "program", "programs", "from", "with",
+                   "vis", "mig", "venligst", "programmer", "fra", "med", "noget"}
+    tokens = re.findall(r"\w+", remainder.casefold())
+    if found and not any(char in query for char in ('"', '“', '”')) and tokens and all(
+            word in scaffolding for word in tokens):
+        search_text = ""
+    decision["query"] = search_text
     decision["filters"] = filters
     return decision
 

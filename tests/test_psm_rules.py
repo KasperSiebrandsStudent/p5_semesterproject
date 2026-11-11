@@ -135,3 +135,30 @@ def test_route_is_accepted_by_the_search_contract():
     CatalogueSearch(vod=vod).search(router.build_filled(route["query"], route["filters"]))
     assert vod.conditions == {"query": "historie", "source": "ard",
                               "max_duration_minutes": "30.0", "subtitle_language": "de"}
+
+@pytest.mark.parametrize('code', ['ca', 'de', 'en', 'da', 'es'])
+@pytest.mark.parametrize('word,key', [('audio','audio_language'), ('subtitles','subtitle_language')])
+def test_explicit_iso_language_codes(code, word, key):
+    router = make_router('call:search_db{query:<escape>programmes from<escape>}')
+    route = router.route(f'Find programmes from ard with {code} {word}.')
+    assert route['filters'] == {'source': 'ard', key: code}
+    assert route['query'] == ''
+
+@pytest.mark.parametrize('source', ['3cat', 'ard'])
+def test_pure_duration_request_has_no_lexical_query(source):
+    text = f'Find programmes from {source} under 30 minutes.'
+    router = make_router(f'call:search_db{{query:<escape>{text}<escape>}}')
+    route = router.route(text)
+    assert route['query'] == ''
+    assert route['filters'] == {'source': source, 'max_duration_minutes': '30'}
+
+@pytest.mark.parametrize('topic', ['nature', 'programmes from space', 'de'])
+def test_substantive_topics_are_preserved(topic):
+    router = make_router(f'call:search_db{{query:<escape>{topic}<escape>}}')
+    route = router.route(f'Find programmes from ard about {topic} under 30 minutes.')
+    assert route['query'] == topic
+    assert 'audio_language' not in route['filters']
+
+def test_quoted_scaffolding_title_is_preserved():
+    router = make_router('call:search_db{query:<escape>Programmes From<escape>}')
+    assert router.route('Find the programme titled "Programmes From" from ard')['query'] == 'Programmes From'

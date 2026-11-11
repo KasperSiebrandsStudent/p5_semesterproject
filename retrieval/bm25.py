@@ -159,12 +159,45 @@ def format_for_llm(entries):
     return "\n".join(lines)
 
 
+def canonicalize_psm_citations(answer, context):
+    """Expand only exact, unambiguous source IDs supplied in PSM context.
+
+    Never guess a UID from a title or modify URLs/prose. Unknown or ambiguous
+    citations remain unchanged so verification can reject them.
+    """
+    import json
+    aliases = {}
+    valid = set()
+    for line in context.splitlines():
+        match = re.fullmatch(r"- \[([^\]\n]+)\] (.+)", line)
+        if not match:
+            continue
+        uid, raw = match.groups()
+        try:
+            row = json.loads(raw)
+        except (ValueError, TypeError):
+            continue
+        if not isinstance(row, dict) or not row.get("source_psm"):
+            continue
+        valid.add(uid)
+        alias = row.get("source_id")
+        if isinstance(alias, str) and alias:
+            aliases.setdefault(alias, set()).add(uid)
+    def expand(match):
+        identifier = match.group(1)
+        candidates = aliases.get(identifier, set())
+        if identifier not in valid and len(candidates) == 1:
+            return "[" + next(iter(candidates)) + "]"
+        return match.group(0)
+    return re.sub(r"\[([^\[\]\n]+)\]", expand, answer)
+
+
 def write_answer(query, context, trace, feedback=""):
     trace.step("Write answer")
 
     answer = ask_llm(
         system_prompt=ANSWER_PROMPT + (
-            "\nFor PSM programmes: cite the exact supplied ID in brackets. "
+            "\nFor PSM programmes: copy the complete leading bracketed ID verbatim. Never shorten it to source_id or CRID. "
             "Do not invent years, actors, genres or links. Categories are source labels, not verified genres. "
             "Availability is historical metadata at availability_evaluated_at, not confirmation of playback now. "
             "Always mention this limitation. Unknown/null/empty language lists do not confirm a requested condition. "
@@ -175,6 +208,7 @@ def write_answer(query, context, trace, feedback=""):
         db_output=context
     )
 
+    answer = canonicalize_psm_citations(answer, context)
     trace.add(answer=answer)
 
     return answer
