@@ -1,7 +1,11 @@
-# Qdrant: isolated Daki pilot
+# Qdrant: pilot and full hybrid deployment
 
-Status, 11 November 2026: container and 10+10 VOD pilot tested on Worker 2.
-This is not an active search backend, full catalogue import or scheduled publisher.
+Latest status, 11 November 2026: full 9,672-record VOD import, 27/27 direct
+controls, cache reuse, MinIO backup and opt-in hybrid publication are complete.
+See [current operations](../../docs/QDRANT_OPERATIONS.md) and the
+[interactive Danish guide](../../docs/EBU_PIPELINE_GUIDE.html).
+The production chat/router remains unchanged. The pilot history below is retained;
+its old remaining-work list describes that earlier milestone, not current status.
 
 ## Deployment
 

@@ -1,9 +1,21 @@
 # Plan: Qdrant i Docker på Daki-clusteret
 
-Dato: 11. november 2026. Status: Docker og 20-posters VOD-pilot implementeret; fuld import og søgeintegration mangler.
+Dato: 11. november 2026. Status: fuld VOD-import og opt-in hybridintegration implementeret; se driftsstatus for resterende acceptpunkter.
 Arbejdsbranch: `codex/minio-integration`. Planen ændrer ikke den igangværende høst.
 
-## Pilotstatus
+## Fuld integration
+
+9.672 VOD-poster er importeret og alle vectors/payloads kontrolleret. Et fuldt
+cachegenbyg krævede ingen nye dokument-embeddings. 27/27 direkte kontroller og
+110 offline tests bestod. Det separate Jenkins-job publicerer hybridbundle,
+snapshot og cache i MinIO. Vores daglige job er konfigureret til at starte det
+med den præcise godkendte source-release. Første planlagte cron-kørsel, komplet
+disaster-restore og en relevansbedømt semantisk evaluering er stadig særskilte
+acceptpunkter. Den eksisterende chat/router er ikke skiftet automatisk.
+
+Se [QDRANT_OPERATIONS.md](QDRANT_OPERATIONS.md) og [HTML-guiden](EBU_PIPELINE_GUIDE.html).
+
+## Tidligere pilotstatus
 
 11. november: Qdrant 1.20.0 kører isoleret på Worker 2. 10 ARD- og 10 3Cat-poster
 er importeret med BGE-M3 (1.024 dimensioner). 22 kontroller bestod før og efter
