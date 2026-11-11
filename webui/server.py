@@ -78,7 +78,7 @@ class Jobs:
         progress = self.root/identifier/'progress.json'
         if progress.exists():
             state.update(json.loads(progress.read_text()))
-            state['phase_elapsed'] = round(max(0, state.get('finished', time.time())-state.get('phase_started', time.time())), 2)
+            state['phase_elapsed'] = round(max(0, state.get('finished', time.time())-state.get('phase_started', time.time())), 4)
         if state['status'] == 'complete':
             state['result'] = json.loads((self.root/identifier/'result.json').read_text())
         return state

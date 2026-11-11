@@ -65,21 +65,41 @@ def test_backend_is_pinned_in_request_and_unknown_backend_rejected(tmp_path):
     jobs.lock.release()
 
 
-def test_progress_records_skipped_steps_and_times():
+def test_progress_matches_actual_trace_step_names_numbers_and_final_precision():
     from webui.progress import Progress
-    ticks=[0]
+    ticks=[100]
     values=[]
     progress=Progress(lambda data: values.append(json.loads(json.dumps(data))),clock=lambda:ticks[0])
-    ticks[0]=2;progress.phase('Route query')
-    ticks[0]=3;progress.phase('Direct answer')
-    ticks[0]=6;progress.finish()
-    final=values[-1]
-    assert final['steps'][0]['seconds']==2
-    assert final['steps'][1]['seconds']==1
-    assert final['steps'][2]['status']=='skipped'
-    assert final['steps'][3]['seconds']==3
-    assert final['steps'][4]['status']=='skipped'
-    assert not any(s['status']=='running' for s in final['steps'])
+    assert values[-1]['steps']==[]
+    record={'steps':[{'step':1,'title':'Route query','start':0.0,'data':{}}],'marks':{},'timing':None}
+    progress.update(record)
+    record['steps'].append({'step':2,'title':'Search database','start':0.093,'data':{'keywords':'nature'}})
+    progress.update(record)
+    assert values[-1]['steps'][0]['seconds']==0.093
+    assert values[-1]['step']==2
+    assert values[-1]['search_text']=='nature'
+    record['timing']={'steps':[{'title':'Route query','seconds':0.093},{'title':'Search database','seconds':0.0004}]}
+    progress.update(record)
+    assert values[-1]['steps'][1]['seconds']==0.0004
+    assert values[-1]['steps'][1]['number']==2
+    assert all(s['status']=='complete' for s in values[-1]['steps'])
+
+
+def test_timing_uses_the_terminal_formatter_with_marks_and_three_decimals():
+    from eval.tracing import Trace
+    from webui.progress import timing_text
+    trace=Trace('question')
+    trace.record['timing']={'steps':[{'title':'Route query','seconds':0.093},
+                                   {'title':'Write answer','seconds':9.636}],
+                           'marks':{'database_search_done':0.098,'llm_answer_done':9.734},
+                           'total_seconds':16.616}
+    output=timing_text(trace)
+    assert output.startswith('--- TIMING ---\n')
+    assert 'Route query                    0.093 s' in output
+    assert 'mark database_search_done     0.098 s (from start)' in output
+    assert 'mark llm_answer_done          9.734 s (from start)' in output
+    assert 'total                         16.616 s' in output
+    assert output.endswith('--------------')
 
 
 def test_ui_backend_source_mismatch_fails_before_query(tmp_path):

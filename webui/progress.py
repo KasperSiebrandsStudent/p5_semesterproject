@@ -1,38 +1,44 @@
-"""User-facing pipeline progress, independent of model-generated text."""
+"""Expose actual Trace steps and the terminal's own timing formatter."""
+from contextlib import redirect_stdout
+import io
 import time
 
-LABELS = ('Klargør data og indeks', 'Forstår spørgsmålet', 'Søger i kataloget',
-          'Genererer svaret', 'Kontrollerer svaret', 'Klargør resultatet')
-PHASES = {'Route query': 1, 'Search database': 2, 'BM25 database search': 2,
-          'Decision model': 2, 'Fuse results': 2, 'Merge sources': 2, 'Format LLM context': 2,
-          'LLM rewrite': 3, 'Write answer': 3, 'Direct answer': 3,
-          'Verify answer': 4, 'Check citations': 4, 'Critique answer': 4, 'Fact-check': 4,
-          'Show summary': 5}
+LABELS = ('Route query', 'Search database', 'BM25 database search', 'Decision model',
+          'Fuse results', 'Merge sources', 'Format LLM context', 'LLM rewrite',
+          'Write answer', 'Verify answer', 'Check citations', 'Critique answer',
+          'Fact-check', 'Show summary')
+
+
+def timing_text(trace):
+    output = io.StringIO()
+    with redirect_stdout(output):
+        trace.print_timing_summary()
+    return output.getvalue().strip('\n')
 
 
 class Progress:
     def __init__(self, save, clock=time.time):
         self.save, self.clock = save, clock
-        self.current, self.started = 0, clock()
-        self.steps = [{'label': label, 'status': 'waiting', 'seconds': None} for label in LABELS]
-        self.steps[0]['status'] = 'running'
-        self.phase('Klargør data og indeks')
+        self.query_started = None
+        self.save({'phase': 'Preparing data and indexes', 'step': 0, 'phase_started': clock(), 'steps': []})
 
-    def phase(self, title):
-        now = self.clock()
-        index = PHASES.get(title, self.current)
-        if index > self.current:
-            self.steps[self.current].update(status='complete', seconds=round(now-self.started, 2))
-            for skipped in range(self.current+1, index):
-                self.steps[skipped]['status'] = 'skipped'
-            self.current, self.started = index, now
-            self.steps[index]['status'] = 'running'
-        self.save({'phase': title, 'step': self.current+1, 'phase_started': self.started,
-                   'steps': self.steps})
-
-    def finish(self):
-        now = self.clock()
-        self.steps[self.current].update(status='complete', seconds=round(now-self.started, 2))
-        for index in range(self.current+1, len(self.steps)):
-            self.steps[index]['status'] = 'skipped'
-        self.save({'phase': 'Færdig', 'step': len(self.steps), 'phase_started': now, 'steps': self.steps})
+    def update(self, record):
+        """Numbers/names come from Trace, never from an independently grouped list."""
+        steps = record['steps']
+        if not steps:
+            return
+        if self.query_started is None:
+            self.query_started = self.clock()-steps[0]['start']
+        timing = record.get('timing')
+        rows = []
+        search_text = None
+        for i, step in enumerate(steps):
+            if 'keywords' in step['data']:
+                search_text = step['data']['keywords']
+            duration = (timing['steps'][i]['seconds'] if timing else
+                        round(steps[i+1]['start']-step['start'], 4) if i+1 < len(steps) else None)
+            rows.append({'number': step['step'], 'label': step['title'],
+                         'status': 'complete' if duration is not None else 'running', 'seconds': duration})
+        self.save({'phase': steps[-1]['title'], 'step': steps[-1]['step'],
+                   'phase_started': self.query_started+steps[-1]['start'], 'steps': rows,
+                   'search_text': search_text, 'marks': record.get('marks', {})})

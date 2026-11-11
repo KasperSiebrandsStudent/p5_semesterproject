@@ -43,7 +43,7 @@ def load_backend(root, backend, metadata):
 
 def run(deployment, job):
     root, job = Path(deployment).resolve(), Path(job).resolve()
-    from webui.progress import Progress
+    from webui.progress import Progress, timing_text
     progress = Progress(lambda data: write(job/'progress.json', data))
     metadata = json.loads((root/'deployment.json').read_text())
     request = json.loads((job/'request.json').read_text())
@@ -61,7 +61,20 @@ def run(deployment, job):
     class ObservedTrace(Trace):
         def step(self, title):
             super().step(title)
-            progress.phase(title)
+            progress.update(self.record)
+
+        def add(self, **data):
+            super().add(**data)
+            progress.update(self.record)
+
+        def mark(self, name):
+            value = super().mark(name)
+            progress.update(self.record)
+            return value
+
+        def finish(self):
+            super().finish()
+            progress.update(self.record)
 
     orchestrator.Trace = ObservedTrace
     orchestrator.PRINT_SEARCH = False
@@ -84,12 +97,11 @@ def run(deployment, job):
     route = trace.record['steps'][0]['data'].get('route')
     retrieval = getattr(search, 'last_query', None) or {'retrieval_mode': 'not-used' if isinstance(route, dict) and route.get('tool') == 'llm_answer' else 'bm25', 'source_release': metadata['release']}
     result = {'backend': backend, 'retrieval': retrieval, 'question': question, 'answer': data.get('answer', ''), 'route': route,
-              'programmes': programmes, 'timing': trace.record['timing'],
+              'programmes': programmes, 'timing': trace.record['timing'], 'timing_text': timing_text(trace),
               'checks': {k: data.get(k) for k in ('invalid', 'uncited', 'cited', 'verdict')},
               'message': data.get('error') or data.get('result'),
               'metadata': {k: metadata[k] for k in ('commit', 'release', 'counts')}}
     write(job/'result.json', result)
-    progress.finish()
 
 
 if __name__ == '__main__':

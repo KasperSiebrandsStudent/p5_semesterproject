@@ -18,7 +18,7 @@ A separate, private-network prototype lets users choose BM25 or hybrid (BM25 + Q
 
 The Python standard-library HTTP server is a small, private-network demo, not an internet-facing production service. It binds only the Worker's private IP on port 8765, without changing firewall rules. There is no application login: access is governed by the existing cluster network. Do not expose this listener publicly.
 
-A single model request is admitted at a time **within this app**; other apps can still use the shared model server. Each question runs in a child process, which is killed after 240 seconds. The browser polls six named steps, current-step elapsed time and total elapsed wall time. Completed and skipped steps are distinguished. Model generation defaults are unchanged; a timeout ends the local worker, not a model-service restart. The operation does not alter data or current pointers.
+A single model request is admitted at a time **within this app**; other apps can still use the shared model server. Each question runs in a child process, which is killed after 240 seconds. The browser polls the actual Trace steps with their original English names and numbers, including `Searching:` under Search database. It shows live elapsed time and final durations with three decimals. Direct answers and early exits display only the actual executed steps. The final `--- TIMING ---` block is produced by Trace.print_timing_summary itself, including marks and total; no translated/grouped timings are substituted. Model generation defaults are unchanged; a timeout ends the local worker, not a model-service restart. The operation does not alter data or current pointers.
 
 `GET /api/status`: data/code identity. `POST /api/questions`: JSON `{ "question": "...", "backend": "bm25" }` or backend `qdrant-hybrid`, at most 1,500 characters; returns a job ID. `GET /api/jobs/<id>`: progress, completed result or error. Browser submissions from foreign origins are rejected. No CORS is enabled.
 
@@ -55,3 +55,10 @@ Both actual retrieval choices were checked on Worker 2 against the pinned 9,672-
 Browser verification also checks actual progress while the model is running and actual model-completed results. Long calls still use the web wrapper's 240-second local process limit. Qdrant remains in its existing Docker container on Worker 2 with localhost-only REST access; UI reads with the existing read-only key. No model/Qdrant service restart, source harvest, new embeddings index or current-pointer change is required for this UI integration.
 
 Final browser checks completed for the same title request with both choices. Both found and correctly cited “Mein Körper. Meine Hände.” on the same 9,672-record release, with no invalid/uncited markers. Hybrid recorded a real Qdrant retrieval (0.0951 s) and 46.4555 s query-pipeline time; BM25 recorded 15.0429 s query-pipeline time. These are individual sequential runs with shared models, not a controlled speed benchmark. The progress list also includes data/index preparation; the lower timing summary measures the query pipeline after preparation. Live progress was visibly observed at step 4/6 and completion at 6/6.
+
+
+## Terminal-compatible timing display
+
+The current UI retains the EBU visual design but uses exact terminal pipeline labels. A successful search normally has 14 steps from `[1] Route query` to `[14] Show summary`; the actual trace determines names, order and count. Even when hybrid retrieval is selected the existing trace's stage is named `BM25 database search`. The UI does not rename that engine stage.
+
+`--- TIMING ---` includes every recorded step, `mark database_search_done`, `mark llm_answer_done`, `(from start)`, `total` and the terminal's closing separator. Times use a decimal point, three decimal places and `s`, through the same Python formatter. Data/index preparation is a separate unnumbered initial status, outside the query trace and its total.
