@@ -59,6 +59,10 @@ CASES = [
      "filters": {"source": "ard", "audio_language": "de", "max_duration_minutes": "30"}},
     {"query": "a 3Cat documentary for a 12-year-old with Catalan audio", "tool": "search_db",
      "filters": {"source": "3cat", "max_age_rating": "12", "audio_language": "ca"}},
+    {"query": "Find programmer fra 3Cat, som højst varer 20 minutter.", "tool": "search_db",
+     "filters": {"source": "3cat", "max_duration_minutes": "20"}},
+    {"query": "Find the programme Gottesgarten, but only if it lasts no longer than 30 minutes.", "tool": "search_db",
+     "filters": {"max_duration_minutes": "30"}},
 ]
 
 __all__ = ["CASES"]

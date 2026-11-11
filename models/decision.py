@@ -165,8 +165,8 @@ LANGUAGES = {
 LANGUAGE = "(" + "|".join(LANGUAGES) + ")"
 
 DURATION_RE = re.compile(
-    r"\b(?:under|less than|shorter than|max(?:imum)?|at most|up to|højst|mindre end|kortere end|op til)\s+"
-    r"(?:an?\s+|en\s+|et\s+)?(half\s+an?\s+|halv\s+)?(\d+(?:[.,]\d+)?)?\s*"
+    r"\b(?:under|less than|shorter than|no longer than|max(?:imum)?|at most|up to|højst|mindre end|kortere end|op til)\s+"
+    r"(?:varer\s+)?(?:an?\s+|en\s+|et\s+)?(half\s+an?\s+|halv\s+)?(\d+(?:[.,]\d+)?)?\s*"
     r"(hours?|hrs?|timer|time|minutes?|minutter|mins?)\b",
     re.IGNORECASE,
 )
