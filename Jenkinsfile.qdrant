@@ -1,0 +1,47 @@
+// Independent CPU Qdrant publisher; embeddings use the existing Ollama service.
+pipeline {
+    agent { label 'GPU Worker 2' }
+    options {
+        skipDefaultCheckout()
+        disableConcurrentBuilds()
+        timestamps()
+        timeout(time: 60, unit: 'MINUTES')
+        buildDiscarder(logRotator(numToKeepStr: '14'))
+    }
+    parameters {
+        string(name: 'SOURCE_RELEASE', defaultValue: '', description: 'Exact approved VOD release ID')
+        string(name: 'CANDIDATE_DIRECTORY', defaultValue: '', description: 'Optional prebuilt candidate directly under /home/daki/p5-qdrant/artifacts')
+        booleanParam(name: 'ACTIVATE_HYBRID', defaultValue: true, description: 'Activate only the opt-in hybrid pointer after acceptance')
+    }
+    environment {
+        MINIO_ENDPOINT = 'http://172.24.198.42:9000'
+        MINIO_BUCKET = 'ebu'
+        CATALOG_FORMAT = 'psm-jsonl'
+        PYTHONUNBUFFERED = '1'
+        PYTHONDONTWRITEBYTECODE = '1'
+        QDRANT_API_KEY_FILE = '/home/daki/p5-qdrant/deploy/qdrant/.runtime/api-key'
+    }
+    stages {
+        stage('Verify immutable publisher code') {
+            steps {
+                script {
+                    env.QDRANT_CODE_DIR = sh(script: 'readlink -f /home/daki/p5-qdrant/current-code', returnStdout: true).trim()
+                    if (!(env.QDRANT_CODE_DIR ==~ /\/home\/daki\/p5-qdrant\/releases\/[a-f0-9]{40}/)) {
+                        error('Invalid publisher code path')
+                    }
+                }
+                sh 'cd "$QDRANT_CODE_DIR" && sha256sum -c SOURCE_SHA256SUMS > /dev/null'
+            }
+        }
+        stage('Build validate backup and publish hybrid') {
+            steps {
+                withCredentials([usernamePassword(credentialsId: 'ebu-minio', usernameVariable: 'MINIO_ACCESS_KEY', passwordVariable: 'MINIO_SECRET_KEY')]) {
+                    withEnv(["SOURCE_RELEASE=${params.SOURCE_RELEASE}", "CANDIDATE_DIRECTORY=${params.CANDIDATE_DIRECTORY}", "ACTIVATE_HYBRID=${params.ACTIVATE_HYBRID}"]) {
+                        sh 'set +x; cd "$QDRANT_CODE_DIR" && /home/daki/p5-qdrant/.venv-full/bin/python -m retrieval.qdrant_job'
+                    }
+                }
+            }
+        }
+    }
+    post { always { archiveArtifacts artifacts: 'artifacts/qdrant/*/*.json', allowEmptyArchive: true } }
+}

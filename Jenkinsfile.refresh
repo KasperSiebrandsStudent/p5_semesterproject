@@ -57,6 +57,10 @@ pipeline {
                         parameters: [string(name: 'SOURCE_RELEASE', value: sourceRelease),
                                      string(name: 'ROLLBACK_RELEASE', value: ''),
                                      booleanParam(name: 'HISTORICAL_PILOT', value: false)]
+                    build job: 'ebu-qdrant-build', wait: false, propagate: false,
+                        parameters: [string(name: 'SOURCE_RELEASE', value: sourceRelease),
+                                     string(name: 'CANDIDATE_DIRECTORY', value: ''),
+                                     booleanParam(name: 'ACTIVATE_HYBRID', value: true)]
                 }
             }
         }

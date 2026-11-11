@@ -244,7 +244,7 @@ def main(argv=None):
                     failure=unavailable[row['url']]
                     if failure.get('status') in (401,403):
                         raise HTTPError(failure['status'])
-                    attempts=sum(r.get('kind')=='programme' and r['url']==row['url'] and r.get('status')==500 for r in logs)
+                    attempts=sum(r.get('kind')=='programme' and r['url']==row['url'] and r.get('status')==failure.get('status') for r in logs)
                     quarantine=quarantine_failure(row['source_id'],failure.get('status'),attempts,failure.get('file'),row['url'])
                     if quarantine:
                         row['detail_status']='quarantined';quarantined.append(quarantine);continue
