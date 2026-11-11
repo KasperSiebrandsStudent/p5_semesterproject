@@ -1,5 +1,7 @@
 # Plan: daglige 3Cat/ARD-data og versionerede søgeindeks
 
+> Statusopdatering 11. november 2026: VOD-recovery og indeks-publicering er gennemført; se [driftsstatus](DAILY_REFRESH_OPERATIONS.md). Udvidelsen med live er beskrevet i [livestream-planen](LIVE_STREAMS_IMPLEMENTATION_PLAN.md). De daterede udgangspunkter nedenfor er historiske.
+
 Dato: 10. november 2026. Status: implementeringsplan; den daglige høst er ikke aktiveret.
 
 ## Målet
