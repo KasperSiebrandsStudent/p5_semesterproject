@@ -95,14 +95,19 @@ class Handler(BaseHTTPRequestHandler):
         self.send_header('Content-Length', str(len(body)))
         self.send_header('Cache-Control', 'no-store')
         self.send_header('X-Content-Type-Options', 'nosniff')
-        self.send_header('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
+        self.send_header('Content-Security-Policy', "default-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'self'")
         self.end_headers()
         self.wfile.write(body)
 
     def do_GET(self):
         path = urlsplit(self.path).path
         files = {'/': ('index.html', 'text/html'), '/app.js': ('app.js', 'text/javascript'),
-                 '/style.css': ('style.css', 'text/css')}
+                 '/style.css': ('style.css', 'text/css'),
+                 '/brand/ebu-logo-white.svg': ('brand/ebu-logo-white.svg', 'image/svg+xml'),
+                 '/brand/Poppins-Regular.woff2': ('brand/Poppins-Regular.woff2', 'font/woff2'),
+                 '/brand/Poppins-SemiBold.woff2': ('brand/Poppins-SemiBold.woff2', 'font/woff2'),
+                 '/brand/Poppins-Bold.woff2': ('brand/Poppins-Bold.woff2', 'font/woff2'),
+                 '/brand/Poppins-OFL.txt': ('brand/Poppins-OFL.txt', 'text/plain')}
         if path in files:
             name, kind = files[path]
             return self.send(200, (STATIC/name).read_bytes(), kind+'; charset=utf-8')
