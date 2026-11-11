@@ -188,6 +188,9 @@ AGE_RATING_RE = re.compile(
     re.IGNORECASE,
 )
 SOURCE_RE = re.compile(r"\b(3cat|ard)\b", re.IGNORECASE)
+LIVE_RE = re.compile(r"\b(?:live\w*)\b", re.IGNORECASE)
+CHANNEL_RE = re.compile(r"\b(?:channels?|kanal\w*)\b", re.IGNORECASE)
+EVENT_RE = re.compile(r"\b(?:events?|begivenhed\w*)\b", re.IGNORECASE)
 CATEGORY_RE = re.compile(r"\b(?:categor\w*|kategori\w*)\b", re.IGNORECASE)
 
 
@@ -237,6 +240,16 @@ def _psm_constraints(text):
         found["source"] = match.group(1).lower()
         spans.append(match.group(0))
 
+    # live channels and events are only searched when the request says live
+    match = LIVE_RE.search(text)
+    if match:
+        found["content_scope"] = "live"
+        spans.append(match.group(0))
+        if CHANNEL_RE.search(text) and not EVENT_RE.search(text):
+            found["live_kind"] = "channel"
+        elif EVENT_RE.search(text) and not CHANNEL_RE.search(text):
+            found["live_kind"] = "event"
+
     return found, spans
 
 
@@ -247,8 +260,10 @@ def _apply_psm_rules(decision, query):
     missed is read from the request, and its words are taken out of the
     search text. A category is only a filter when the request asks for a
     category by name ("in the category Dokus"), otherwise it goes back into
-    the search text, since the categories of the broadcasters are not mapped
-    to genres.
+    the search text if the request has the word, since the categories of the
+    broadcasters are not mapped to genres. A category the model made up
+    ("Catalan" for a 3Cat request) is dropped. Live is only searched when the
+    request says live (docs/contracts/live_search_v1.json).
     """
     if decision["tool"] != SEARCH_DB:
         return decision
@@ -262,7 +277,7 @@ def _apply_psm_rules(decision, query):
         named = CATEGORY_RE.search(query) and category.casefold() in query.casefold()
         if named:
             filters["category"] = category
-        else:
+        elif category.casefold() in query.casefold():
             search_text = f"{search_text} {category}".strip()
 
     filters.update(found)
@@ -270,7 +285,10 @@ def _apply_psm_rules(decision, query):
     _, spans = _psm_constraints(search_text)
     for span in spans:
         search_text = search_text.replace(span, " ")
-    decision["query"] = " ".join(search_text.split())
+    # a number the request does not have on its own, like "3" from "3Cat"
+    request_words = set(re.findall(r"\w+", query.casefold()))
+    words = [w for w in search_text.split() if not w.isdigit() or w in request_words]
+    decision["query"] = " ".join(words)
     decision["filters"] = filters
     return decision
 
@@ -452,7 +470,9 @@ class DecisionModel:
                 pairs.append((spec, value))
 
         if search_parts:
-            search_spec = ET.Element("keywords", {"mode": "search"})
+            # the PSM search contract calls the search text "query"
+            search_tag = "query" if catalog_format() == "psm-jsonl" else "keywords"
+            search_spec = ET.Element(search_tag, {"mode": "search"})
             pairs.insert(0, (search_spec, " ".join(search_parts)))
 
         return pairs

@@ -90,3 +90,48 @@ def test_programme_word_overrides_a_wrong_direct_answer():
     route = router.route("vis programmer fra ARD med tysk tale")
     assert route["tool"] == SEARCH_DB
     assert route["filters"] == {"source": "ard", "audio_language": "de"}, route
+
+
+# failures from the model smoke test on 11 November (docs/evaluations/JENKINS_RECOVERY_2026-11-11.md)
+
+def test_source_fragment_is_corrected():
+    router = make_router("call:search_db{query:<escape>Polonia<escape>, source:<escape>3<escape>}")
+    route = router.route("Find the 3Cat programme Polonia")
+    assert route == {"tool": SEARCH_DB, "query": "Polonia", "filters": {"source": "3cat"}}, route
+
+
+def test_made_up_category_is_dropped():
+    router = make_router("call:search_db{query:<escape>cooking<escape>, category:<escape>Catalan<escape>}")
+    route = router.route("Find 3Cat programmes about cooking")
+    assert route == {"tool": SEARCH_DB, "query": "cooking", "filters": {"source": "3cat"}}, route
+
+
+def test_number_left_from_source_name_leaves_the_search_text():
+    router = make_router("call:search_db{query:<escape>3<escape>, audio_language:<escape>ca<escape>}")
+    route = router.route("Find 3Cat programmes with Catalan audio")
+    assert route["query"] == "", route
+    assert route["filters"] == {"audio_language": "ca", "source": "3cat"}, route
+
+
+def test_live_is_only_searched_when_the_request_says_live():
+    router = make_router("call:search_db{query:<escape>nyheder<escape>}")
+    route = router.route("vis ARD live kanaler med nyheder")
+    assert route["filters"] == {"source": "ard", "content_scope": "live", "live_kind": "channel"}, route
+    route = router.route("vis ARD programmer med nyheder")
+    assert "content_scope" not in route["filters"], route
+
+
+def test_route_is_accepted_by_the_search_contract():
+    from retrieval.catalogue_search import CatalogueSearch
+
+    class Vod:
+        def search(self, conditions, limit):
+            self.conditions = {spec.tag: value for spec, value in conditions}
+            return {}
+
+    router = make_router("call:search_db{query:<escape>historie<escape>}")
+    route = router.route("ARD programmer om historie under 30 minutter med tyske undertekster")
+    vod = Vod()
+    CatalogueSearch(vod=vod).search(router.build_filled(route["query"], route["filters"]))
+    assert vod.conditions == {"query": "historie", "source": "ard",
+                              "max_duration_minutes": "30.0", "subtitle_language": "de"}

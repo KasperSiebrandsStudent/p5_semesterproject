@@ -23,6 +23,7 @@ def main():
         os.environ.update(DATA_BACKEND='local', MINIO_RELEASE='', CATALOG_DIR=str(ROOT / 'data/psm'))
     # Initialise only after selecting the PSM contract: router tools depend on it at import.
     from retrieval.bm25 import BM25Search
+    from retrieval.catalogue_search import CatalogueSearch
     from models.decision import DecisionModel, FUNCTIONGEMMA_MODEL
     from models.llm import MODEL, client
     import orchestrator
@@ -43,6 +44,8 @@ def main():
         print('Ready. No generation calls made.')
         return
     router = DecisionModel()
+    # live channels and events come from the daily live release
+    catalogue = CatalogueSearch(vod=search, enable_live=args.daily)
     orchestrator.PRINT_SEARCH = False
     print('Ask in Danish or English. Type exit to finish. Each question is independent.')
     print('Example: Find programmer fra ARD med tysk lyd på højst 30 minutter.')
@@ -53,7 +56,7 @@ def main():
                 return
             if not query:
                 continue
-            trace = orchestrator.answer_query(query, search, router)
+            trace = orchestrator.answer_query(query, catalogue, router)
             trace.save()
             trace.print_timing_summary()
             if args.question is not None:

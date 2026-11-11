@@ -6,4 +6,6 @@
     <subtitle_language mode="list_contains" field="subtitle_languages" hint="Declared subtitle language"/>
     <category mode="list_contains" field="categories" hint="Exact source category, not inferred genre"/>
     <max_age_rating mode="max" field="age_min" hint="Maximum declared minimum age, not viewer age"/>
+    <content_scope mode="equals" field="content_scope" hint="vod, live or all"/>
+    <live_kind mode="equals" field="live_kind" hint="channel or event, only with content_scope live"/>
 </movieQueryTemplate>

@@ -24,6 +24,7 @@ from models.generation import generate_llm_answer, start_llm
 from models.llm import MODEL as LLM_MODEL, ask_llm
 from models.query_builder import matches
 from models.tool import LLM_ANSWER
+from retrieval.catalogue_search import InvalidSearch
 from retrieval.bm25 import (
     BM25Search,
     fuse,
@@ -268,10 +269,16 @@ def handle_search(
 
     trace.step("BM25 database search")
 
-    per_source = bm25_search.search(
-        filled,
-        limit_per_source=BM25_LIMIT_PER_SOURCE,
-    )
+    try:
+        per_source = bm25_search.search(
+            filled,
+            limit_per_source=BM25_LIMIT_PER_SOURCE,
+        )
+    except InvalidSearch as error:
+        # the search contract rejects the request instead of dropping a condition
+        print(f"\nI could not search for that ({error}). Could you rephrase the request?")
+        trace.add(route="search_db", result="invalid search", error=str(error))
+        return
 
     trace.mark("database_search_done")
 
