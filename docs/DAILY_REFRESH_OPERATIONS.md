@@ -94,5 +94,14 @@ pointer-last publication checks still apply. Use Jenkins Replay for this one-off
 argument. Keep the saved job definition without `--resume-run`, so each scheduled
 03:xx Europe/Copenhagen run attempts a fresh harvest.
 
-Passing offline tests does not constitute a successful live refresh. The first
-successful deployment is still required before the daily timer is installed.
+Live recovery build #5 passed on 11 November 2026 at 08:37 CET. It restored the
+completed 10 November capture without changing source observation timestamps,
+published 2,365 3Cat and 7,027 ARD records, and verified both dataset and index
+MinIO round trips. The daily trigger is now installed at **03:56 Europe/Copenhagen**
+(next run: 12 November). The saved Jenkins job harvests fresh data and is pinned
+to Worker 2 while Worker 1 has a stale Java process after a JDK replacement.
+
+The separate model smoke test #2 completed with 1/27 strict cases passing;
+all 26 direct structured search controls passed. See
+[evaluation](evaluations/JENKINS_RECOVERY_2026-11-11.md). Publication proves data
+and index integrity; it does not certify the model's query understanding.
