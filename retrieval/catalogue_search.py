@@ -2,6 +2,7 @@
 from datetime import datetime, timezone
 import json
 import math
+import os
 from xml.etree.ElementTree import Element
 
 from data.live import state_at
@@ -59,8 +60,11 @@ def request_to_filled(request):
 
 class CatalogueSearch:
     def __init__(self, vod=None, live_indexes=None, live_release=None, *, enable_live=False,
-                 store=None, cache_root=None, clock=None, stale_hours=36):
+                 store=None, cache_root=None, clock=None, stale_hours=36, vod_backend=None):
         self.vod = vod
+        self.vod_backend = vod_backend or os.getenv("VOD_RETRIEVAL_BACKEND", "bm25")
+        if self.vod_backend not in ("bm25", "qdrant-hybrid"):
+            raise InvalidSearch("Unknown VOD retrieval backend")
         self.live_indexes = live_indexes
         self.live_release = live_release
         self.enable_live = enable_live
@@ -96,8 +100,17 @@ class CatalogueSearch:
         branches = []
         if scope in ('vod', 'all'):
             if self.vod is None:
-                from retrieval.bm25 import BM25Search
-                self.vod = BM25Search(dense=False)
+                if self.vod_backend == 'qdrant-hybrid':
+                    from retrieval.qdrant_search import QdrantHybridSearch
+                    manifest = os.getenv('QDRANT_HYBRID_MANIFEST')
+                    if manifest:
+                        self.vod = QdrantHybridSearch(manifest)
+                    else:
+                        from retrieval.hybrid_release import load_current
+                        self.vod = load_current(self.store, self.cache_root)
+                else:
+                    from retrieval.bm25 import BM25Search
+                    self.vod = BM25Search(dense=False)
             branches.append(self.vod.search(conditions, limit_per_source))
             self.releases['vod'] = getattr(self.vod, 'release', None)
         if scope in ('live', 'all'):
