@@ -57,7 +57,7 @@ def run(deployment, job):
     route = trace.record['steps'][0]['data'].get('route')
     result = {'question': question, 'answer': data.get('answer', ''), 'route': route,
               'programmes': programmes, 'timing': trace.record['timing'],
-              'checks': {k: data.get(k) for k in ('invalid', 'uncited', 'verdict')},
+              'checks': {k: data.get(k) for k in ('invalid', 'uncited', 'cited', 'verdict')},
               'message': data.get('error') or data.get('result'),
               'metadata': {k: metadata[k] for k in ('commit', 'release', 'counts')}}
     write(job/'result.json', result)
