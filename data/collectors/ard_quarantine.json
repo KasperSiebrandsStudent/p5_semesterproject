@@ -1,12 +1,18 @@
 {
   "schema_version": 1,
-  "max_items": 1,
+  "max_items": 2,
   "items": [
     {
       "source_id": "Y3JpZDovL3N3ci5kZS9hZXgvbzIyOTE4NDY",
       "http_status": 500,
       "minimum_attempts": 4,
       "reason": "Repeated empty HTTP 500 for crid://swr.de/aex/o2291846; exact-item quarantine explicitly approved by project operator on 2026-11-10."
+    },
+    {
+      "source_id": "Y3JpZDovL2JyLmRlL2Jyb2FkY2FzdC9GMjAyMldPMDEzMTQ1QTA",
+      "http_status": 404,
+      "minimum_attempts": 1,
+      "reason": "Exact BR item returned HTTP 404 in capture 20261111T091006Z-6690ac9ede42 and independent recheck; exact-item quarantine explicitly approved by project operator on 2026-11-11. Original observation times retained."
     }
   ]
 }

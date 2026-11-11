@@ -65,7 +65,7 @@ def validate_exceptions(root, progress):
                 raise ValueError('ARD live exclusion is not verified')
         else:
             attempts = sum(r.get('kind') == 'programme' and r['url'] == entry['url']
-                           and r.get('status') == 500 for r in logs)
+                           and r.get('status') == entry.get('status') for r in logs)
             expected = quarantine_failure(identifier, entry.get('status'), attempts, file, entry['url'])
             if expected != record:
                 raise ValueError('ARD quarantine is not approved or lacks retry evidence')
