@@ -1,5 +1,5 @@
 index_dir: data/indexes
-limit_per_source: 5
+limit_per_source: 10
 k1: 1.5
 b: 0.75
 search_fields:

@@ -4,12 +4,37 @@ Tool definitions for the movie assistant.
 FunctionGemma picks one of these tools per query. decision.py imports the
 schemas from here, and the orchestrator runs the matching action.
 
-search_db takes a free-text query (ranked by BM25) plus optional typed
-filters that map to the field modes in movie_query_template.xml.
+The search fields and their descriptions are defined in
+``models/movie_query_template.xml``. Their modes are applied by
+``models/query_builder.py``.
 """
+
+from models.query_builder import load_template
 
 SEARCH_DB = "search_db"
 LLM_ANSWER = "llm_answer"
+
+
+def _search_properties():
+    """Build the tool schema from the shared search template."""
+    properties = {
+        "query": {
+            "type": "string",
+            "description": (
+                "Main topic or keywords describing the movie the user wants, "
+                "such as a plot, theme, or type of film."
+            ),
+        }
+    }
+
+    for field, spec in load_template().items():
+        properties[field] = {
+            "type": "string",
+            "description": spec.get("hint", ""),
+        }
+
+    return properties
+
 
 SEARCH_TOOL = {
     "type": "function",
@@ -18,38 +43,7 @@ SEARCH_TOOL = {
         "description": "Search the movie database for movies matching the user's request.",
         "parameters": {
             "type": "object",
-            "properties": {
-                "query": {
-                    "type": "string",
-                    "description": (
-                        "Main topic or keywords describing the movie the user wants, "
-                        "such as a plot, theme, or type of film."
-                    ),
-                },
-                "genres": {
-                    "type": "string",
-                    "description": "Genre the user asked for, e.g. documentary, thriller.",
-                },
-                "director": {
-                    "type": "string",
-                    "description": "Director's name, if the user names one.",
-                },
-                "cast": {
-                    "type": "string",
-                    "description": "Actor's name, if the user names one.",
-                },
-                "releaseDate": {
-                    "type": "string",
-                    "description": "Earliest release year the user asked for, e.g. 2010.",
-                },
-                "rating": {
-                    "type": "string",
-                    "description": (
-                        "Rating limit the user asked for, on a 0.5 to 5 scale, "
-                        "e.g. '>3' for above 3 or '3.5' for at least 3.5."
-                    ),
-                },
-            },
+            "properties": _search_properties(),
             "required": ["query"],
         },
     },

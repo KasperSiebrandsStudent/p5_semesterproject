@@ -2,6 +2,5 @@ ollama==0.6.2
 setuptools==81.0.0
 wheel==0.48.0
 python-dotenv==1.2.3
-typesafe-sdk==0.7.5
 numpy>=1.26
 PyYAML>=6.0

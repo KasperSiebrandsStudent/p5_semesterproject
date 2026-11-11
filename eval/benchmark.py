@@ -6,7 +6,7 @@ router prompt, the same tools in models/tool.py, the same parsing and the same
 search and answer steps. The only difference is the model that picks the tool:
 
 llm:            the LLM (gpt-oss) as router
-decision_model: the decision model (DECISION_MODEL in .env)
+decision_model: the FunctionGemma decision model
 
 This is the same as benchmark mode in the orchestrator chat, only for a fixed
 list of queries. Each query is run REPEATS times per mode, and the modes are

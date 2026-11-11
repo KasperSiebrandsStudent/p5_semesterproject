@@ -4,7 +4,7 @@ Top-level interactive orchestrator for the project.
 Pipeline:
 
     user query
-      -> FunctionGemma or Jev picks a tool (search_db or llm_answer)
+      -> FunctionGemma picks a tool (search_db or llm_answer)
       -> search_db:  per-field BM25 + typed filters -> decide -> fuse -> LLM rewrite -> checks
       -> llm_answer: LLM answers directly, no search
 
@@ -13,7 +13,7 @@ Building blocks:
 * :mod:`data.downloader` - download and prepare the dataset.
 * :mod:`retrieval.bm25` - BM25 search and the answer/check helpers.
 * :mod:`retrieval.bm25_core` - per-field BM25 index, configured by config/bm25.yaml.
-* :mod:`models.decision` - FunctionGemma or Jev router (DECISION_MODEL in .env) and search builder.
+* :mod:`models.decision` - FunctionGemma router and search builder.
 * :mod:`models.generation` - LLM answer generation.
 """
 
@@ -423,7 +423,7 @@ def answer_query(query, bm25_search, decision_model):
     trace = Trace(query)
 
     # -------------------------------------------------------------------
-    # Routing (FunctionGemma or Jev)
+    # Routing (FunctionGemma)
     # -------------------------------------------------------------------
 
     # decision_model.route() opens the "Route query" step itself.
@@ -528,7 +528,7 @@ def main():
 
     1. Prepare the dataset (downloads if missing).
     2. Load the per-field BM25 indices.
-    3. Create the decision model (FunctionGemma or Jev router, see .env).
+    3. Create the FunctionGemma decision model.
     4. Start the LLM runtime and warm up both models.
     5. Loop: read query -> route -> run chosen tool -> print answer.
        In benchmark mode (answer y at the start) every question runs twice,
@@ -553,7 +553,7 @@ def main():
     bm25_search = BM25Search()
     print("BM25 indexes ready.")
 
-    # 3. Initialise the decision model (FunctionGemma or Jev, set in .env).
+    # 3. Initialise the FunctionGemma decision model.
     print("Initializing decision model...")
     decision_model = load_decision_model()
 

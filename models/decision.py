@@ -1,5 +1,4 @@
-"""
-Routing layer: FunctionGemma picks a tool and fills a structured search.
+"""Routing layer: FunctionGemma picks a tool and fills a structured search.
 
 search_db output is a dict:
     {"tool": "search_db", "query": "documentary", "filters": {"genres": "documentary", "rating": "7"}}
@@ -10,11 +9,7 @@ filters -> typed metadata filters, using the field modes in movie_query_template
 Tool schemas and names live in models/tool.py. FunctionGemma runs on the
 Ollama server on the MLOps cluster, the same server as the LLM (models/llm.py).
 
-JevDecisionModel does the same routing with Jev (TypeSafe AI). Jev can only
-choose between the tools, so the search text is the cleaned user query and
-there are no filters. It needs TYPESAFE_API_KEY in .env (copy .env.example).
-Which router is used is set with DECISION_MODEL in .env (functiongemma or jev),
-and load_decision_model() returns that one.
+The router model is selected with DECISION_MODEL in .env.
 """
 
 import os
@@ -22,8 +17,6 @@ import re
 from xml.etree import ElementTree as ET
 
 from dotenv import load_dotenv
-from typesafe_sdk import Choice, TypeSafeClient
-
 from models.llm import KEEP_ALIVE, client
 from models.query_builder import NUMBER, load_template, parse_limit
 from models.tool import LLM_ANSWER, LLM_TOOL, SEARCH_DB, SEARCH_TOOL, TOOL_NAMES, TOOLS
@@ -312,71 +305,13 @@ class DecisionModel:
         return data
 
 
-class JevDecisionModel(DecisionModel):
-    """Routes user queries with Jev. Uses the same search builder and hook."""
-
-    def __init__(self, template=None):
-        # FunctionGemma is not loaded, only the template is needed
-        self.template = template if template is not None else load_template()
-        # reads TYPESAFE_API_KEY and TYPESAFE_DEFAULT_MODEL from the environment
-        self.jev = TypeSafeClient()
-
-    def route(self, query, trace=None):
-        """Ask Jev which tool handles the query.
-
-        Returns the same dicts as DecisionModel.route(). Jev gives no
-        arguments, so a search uses the cleaned query and no filters.
-        """
-        if trace is not None:
-            trace.step("Route query")
-
-        response = self.jev.system_one(
-            state={"query": query},
-            questions={
-                "tool": Choice(
-                    instructions="Which tool should handle the user's message?",
-                    criteria={
-                        SEARCH_DB: SEARCH_TOOL["function"]["description"],
-                        LLM_ANSWER: LLM_TOOL["function"]["description"],
-                    },
-                ),
-            },
-        )
-        answer = response.answers["tool"]
-
-        if answer.choice == SEARCH_DB:
-            decision = {"tool": SEARCH_DB, "query": _clean(query) or query.strip(), "filters": {}}
-        else:
-            decision = {"tool": LLM_ANSWER}
-
-        decision = _apply_rating(decision, query)
-
-        if trace is not None:
-            trace.add(
-                router_raw=answer.choice,
-                confidence=answer.confidence,
-                probabilities=answer.probabilities,
-                route=decision["tool"],
-                route_query=decision.get("query"),
-                route_filters=decision.get("filters"),
-            )
-
-        return decision
-
-
-DECISION_MODELS = {
-    "functiongemma": DecisionModel,
-    "jev": JevDecisionModel,
-}
-
-
 def load_decision_model():
-    """Return the router named by DECISION_MODEL in .env (functiongemma by default)."""
+    """Return the configured FunctionGemma router."""
     name = os.getenv("DECISION_MODEL", DECISION_CONFIG["provider"]).lower()
-    if name not in DECISION_MODELS:
-        raise ValueError(f"DECISION_MODEL must be one of {list(DECISION_MODELS)}, not '{name}'")
+    if name != "functiongemma":
+        raise ValueError("DECISION_MODEL must be 'functiongemma'")
     print(f"Decision model: {name}")
-    return DECISION_MODELS[name]()
+    return DecisionModel()
 
 
-__all__ = ["DecisionModel", "JevDecisionModel", "load_decision_model"]
+__all__ = ["DecisionModel", "load_decision_model"]
