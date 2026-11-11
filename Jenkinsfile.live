@@ -1,0 +1,67 @@
+// Separate live publisher. Source is an immutable, checksum-verified integration commit.
+pipeline {
+    agent { label 'GPU Worker 2' }
+    options {
+        skipDefaultCheckout()
+        disableConcurrentBuilds()
+        timestamps()
+        timeout(time: 30, unit: 'MINUTES')
+        buildDiscarder(logRotator(numToKeepStr: '14'))
+    }
+    parameters {
+        string(name: 'SOURCE_RELEASE', defaultValue: '', description: 'Exact approved VOD capture release ID')
+        string(name: 'ROLLBACK_RELEASE', defaultValue: '', description: 'Optional verified live release ID; mutually exclusive with SOURCE_RELEASE')
+        booleanParam(name: 'HISTORICAL_PILOT', defaultValue: false, description: 'Explicitly allow old observations for a documented pilot')
+    }
+    environment {
+        MINIO_ENDPOINT = 'http://172.24.198.42:9000'
+        MINIO_BUCKET = 'ebu'
+        CATALOG_FORMAT = 'psm-jsonl'
+        RETRIEVAL_DENSE = 'false'
+        PYTHONUNBUFFERED = '1'
+        PYTHONDONTWRITEBYTECODE = '1'
+    }
+    stages {
+        stage('Pin and verify integration source') {
+            steps {
+                script {
+                    env.LIVE_CODE_DIR = sh(script: 'readlink -f /home/daki/p5-live/current-code', returnStdout: true).trim()
+                    if (!(env.LIVE_CODE_DIR ==~ /\/home\/daki\/p5-live\/releases\/[a-f0-9]{40}/)) {
+                        error('Invalid immutable live source directory')
+                    }
+                    env.GIT_COMMIT = sh(script: 'cat "$LIVE_CODE_DIR/SOURCE_COMMIT"', returnStdout: true).trim()
+                }
+                sh 'cd "$LIVE_CODE_DIR"; sha256sum -c SOURCE_SHA256SUMS'
+            }
+        }
+        stage('Prepare metadata tools') {
+            steps {
+                sh 'python3 -m venv .venv-live'
+                sh '.venv-live/bin/python -m pip install -r "$LIVE_CODE_DIR/requirements-index.txt"'
+            }
+        }
+        stage('Verify build and publish live only') {
+            steps {
+                withEnv(["PYTHONPATH=${env.LIVE_CODE_DIR}"]) {
+                    withCredentials([usernamePassword(credentialsId: 'ebu-minio',
+                        usernameVariable: 'MINIO_ACCESS_KEY', passwordVariable: 'MINIO_SECRET_KEY')]) {
+                        sh '''
+                            set +x
+                            if [ -n "$ROLLBACK_RELEASE" ]; then
+                                test -z "$SOURCE_RELEASE"
+                                .venv-live/bin/python -m data.live_refresh --work-root artifacts/live --rollback-release "$ROLLBACK_RELEASE"
+                            elif [ "$HISTORICAL_PILOT" = true ]; then
+                                .venv-live/bin/python -m data.live_refresh --work-root artifacts/live --source-release "$SOURCE_RELEASE" --historical-pilot
+                            else
+                                .venv-live/bin/python -m data.live_refresh --work-root artifacts/live --source-release "$SOURCE_RELEASE"
+                            fi
+                        '''
+                    }
+                }
+            }
+        }
+    }
+    post {
+        always { archiveArtifacts artifacts: 'artifacts/live/*/*.json', allowEmptyArchive: true }
+    }
+}

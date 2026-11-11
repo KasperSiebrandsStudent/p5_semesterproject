@@ -1,0 +1,305 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "P5 live metadata contract v1",
+  "type": "object",
+  "additionalProperties": false,
+  "required": [
+    "id",
+    "source_psm",
+    "source_system",
+    "source_id",
+    "content_scope",
+    "live_kind",
+    "title",
+    "description",
+    "categories",
+    "audio_languages",
+    "subtitle_languages",
+    "duration_s",
+    "age_min",
+    "service_id",
+    "service_name",
+    "scheduled_start",
+    "scheduled_end",
+    "metadata_available_to",
+    "temporal_status",
+    "status_evaluated_at",
+    "programme_url",
+    "links",
+    "playback_tested",
+    "asset_type",
+    "source_url",
+    "retrieved_at",
+    "provenance",
+    "geo",
+    "quality_status",
+    "recommendation_eligible",
+    "recommendation_exclusion_reasons",
+    "raw"
+  ],
+  "properties": {
+    "id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "source_psm": {
+      "enum": [
+        "3cat",
+        "ard"
+      ]
+    },
+    "source_system": {
+      "enum": [
+        "mediathek",
+        "dvbi"
+      ]
+    },
+    "source_id": {
+      "type": "string",
+      "minLength": 1
+    },
+    "content_scope": {
+      "const": "live"
+    },
+    "live_kind": {
+      "enum": [
+        "channel",
+        "event"
+      ]
+    },
+    "title": {
+      "type": "string",
+      "minLength": 1
+    },
+    "description": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "categories": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "uniqueItems": true
+    },
+    "audio_languages": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$",
+        "not": {
+          "enum": [
+            "und",
+            "mul",
+            "zxx",
+            "ov"
+          ]
+        }
+      }
+    },
+    "subtitle_languages": {
+      "type": "array",
+      "uniqueItems": true,
+      "items": {
+        "type": "string",
+        "pattern": "^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8})*$",
+        "not": {
+          "enum": [
+            "und",
+            "mul",
+            "zxx",
+            "ov"
+          ]
+        }
+      }
+    },
+    "duration_s": {
+      "type": [
+        "number",
+        "null"
+      ],
+      "minimum": 0
+    },
+    "age_min": {
+      "type": [
+        "integer",
+        "null"
+      ],
+      "minimum": 0,
+      "maximum": 18
+    },
+    "service_id": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "service_name": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "scheduled_start": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time"
+    },
+    "scheduled_end": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time"
+    },
+    "metadata_available_to": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "date-time"
+    },
+    "temporal_status": {
+      "enum": [
+        "upcoming",
+        "within_scheduled_window",
+        "ended",
+        "unknown"
+      ]
+    },
+    "status_evaluated_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "programme_url": {
+      "type": [
+        "string",
+        "null"
+      ],
+      "format": "uri"
+    },
+    "links": {
+      "type": "array",
+      "items": {
+        "type": "object",
+        "required": [
+          "url",
+          "kind",
+          "source_ref"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "url": {
+            "type": "string",
+            "format": "uri"
+          },
+          "kind": {
+            "enum": [
+              "programme_page",
+              "stream",
+              "hbbtv_ait"
+            ]
+          },
+          "source_ref": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "playback_tested": {
+      "const": false
+    },
+    "asset_type": {
+      "type": [
+        "string",
+        "null"
+      ]
+    },
+    "source_url": {
+      "type": "string",
+      "format": "uri"
+    },
+    "retrieved_at": {
+      "type": "string",
+      "format": "date-time"
+    },
+    "provenance": {
+      "type": "array",
+      "minItems": 1,
+      "items": {
+        "type": "object",
+        "required": [
+          "file",
+          "url",
+          "retrieved_at",
+          "sha256",
+          "role"
+        ],
+        "additionalProperties": false,
+        "properties": {
+          "file": {
+            "type": "string",
+            "minLength": 1
+          },
+          "url": {
+            "type": "string",
+            "format": "uri"
+          },
+          "retrieved_at": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "sha256": {
+            "type": "string",
+            "pattern": "^[a-f0-9]{64}$"
+          },
+          "role": {
+            "type": "string",
+            "minLength": 1
+          }
+        }
+      }
+    },
+    "geo": {
+      "type": "object",
+      "required": [
+        "restricted",
+        "scope"
+      ],
+      "additionalProperties": false,
+      "properties": {
+        "restricted": {
+          "type": [
+            "boolean",
+            "null"
+          ]
+        },
+        "scope": {
+          "const": "unknown"
+        }
+      }
+    },
+    "quality_status": {
+      "const": "verified"
+    },
+    "recommendation_eligible": {
+      "type": "boolean"
+    },
+    "recommendation_exclusion_reasons": {
+      "type": "array",
+      "items": {
+        "type": "string"
+      },
+      "uniqueItems": true
+    },
+    "raw": {
+      "type": "object"
+    }
+  }
+}

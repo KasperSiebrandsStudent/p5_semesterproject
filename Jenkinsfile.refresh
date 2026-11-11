@@ -1,6 +1,6 @@
 // Independent metadata refresh; no model service lifecycle or generation calls.
 pipeline {
-    agent any
+    agent { label 'GPU Worker 2' }
     options {
         skipDefaultCheckout()
         disableConcurrentBuilds()
@@ -37,7 +37,7 @@ pipeline {
             steps {
                 withCredentials([usernamePassword(credentialsId: 'ebu-minio',
                     usernameVariable: 'MINIO_ACCESS_KEY', passwordVariable: 'MINIO_SECRET_KEY')]) {
-                    sh 'set +x; .venv-refresh/bin/python -m data.refresh --work-root artifacts/refresh'
+                    sh 'set +x; .venv-refresh/bin/python -m data.refresh --work-root artifacts/refresh --handoff-file "artifacts/refresh/handoff-$BUILD_NUMBER.json"'
                 }
             }
         }
@@ -50,6 +50,14 @@ pipeline {
                     buildDiscarder(logRotator(numToKeepStr: '14')),
                     pipelineTriggers([cron('TZ=Europe/Copenhagen\nH 3 * * *')])
                 ])
+                // Pin the exact successful build's release; live failures do not change VOD approval.
+                catchError(buildResult: 'SUCCESS', stageResult: 'UNSTABLE') {
+                    def sourceRelease = sh(script: '''.venv-refresh/bin/python -c 'import json,os; from pathlib import Path; print(json.loads((Path("artifacts/refresh") / ("handoff-" + os.environ["BUILD_NUMBER"] + ".json")).read_text())["source_release"])' ''', returnStdout: true).trim()
+                    build job: 'ebu-live-refresh', wait: false, propagate: false,
+                        parameters: [string(name: 'SOURCE_RELEASE', value: sourceRelease),
+                                     string(name: 'ROLLBACK_RELEASE', value: ''),
+                                     booleanParam(name: 'HISTORICAL_PILOT', value: false)]
+                }
             }
         }
         always { archiveArtifacts artifacts: 'artifacts/refresh/*/report.json', allowEmptyArchive: true }

@@ -235,8 +235,14 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--work-root', type=Path, default=Path('artifacts/refresh'))
     parser.add_argument('--resume-run', help='Explicitly restore an archived completed capture, preserving actual observation times')
+    parser.add_argument('--handoff-file', type=Path, help='Write this build-specific downstream release handoff after success')
     args = parser.parse_args()
-    refresh(args.work_root, resume_run=args.resume_run)
+    report = refresh(args.work_root, resume_run=args.resume_run)
+    if args.handoff_file:
+        args.handoff_file.parent.mkdir(parents=True, exist_ok=True)
+        temporary = args.handoff_file.with_suffix('.tmp')
+        temporary.write_text(json.dumps({'source_release': report['run'], 'release': report['release']}, indent=2))
+        temporary.replace(args.handoff_file)
 
 
 if __name__ == '__main__':
