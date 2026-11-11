@@ -24,6 +24,30 @@ def test_count_drop_blocks_activation():
         module.check_counts({'3cat':100,'ard':100},{'3cat':79,'ard':100})
 
 
+def test_resume_capture_preserves_observation_timestamps(tmp_path):
+    from datetime import datetime, timezone
+    from types import SimpleNamespace
+    run='20261110T170841Z-abc7054e5f58'
+    prefix=f'refresh-runs/{run}/'
+    raw={
+        'raw/3cat/search/katalog_fuldt_status.json':{'traversal_completed':True},
+        'raw/3cat/search/katalog_beriget_status.json':{'attempt_completed':True},
+        'raw/ard/progress.json':{'discovery_completed':True,'completed':True},
+        'raw/ard/requests.jsonl':{'fetched_at':'2026-11-10T17:10:00Z'},
+    }
+    store=MinioStore.__new__(MinioStore);store.bucket='ebu';store.client=ObjectStore()
+    store.client.objects[prefix+'report.json']=json.dumps({'run':run,'status':'failed','partial_raw_archived':True,
+        'started_at':datetime.now(timezone.utc).isoformat()}).encode()
+    store.client.objects.update({prefix+name:json.dumps(value).encode() for name,value in raw.items()})
+    store.client.list_objects=lambda bucket,prefix,recursive:[SimpleNamespace(object_name=key)
+        for key in store.client.objects if key.startswith(prefix)]
+    result=module.restore_capture(store,run,tmp_path)
+    assert result['objects_restored']==4 and result['observation_timestamps_preserved']
+    assert json.loads((tmp_path/'raw/ard/requests.jsonl').read_text())['fetched_at']=='2026-11-10T17:10:00Z'
+    with pytest.raises(ValueError,match='Invalid saved'):
+        module.restore_capture(store,'../different',tmp_path)
+
+
 @pytest.mark.parametrize('failure_stage',['none','index','ard'])
 def test_refresh_only_switches_pointer_after_index_verification(tmp_path,monkeypatch,failure_stage):
     tools=tmp_path/'tools';tools.mkdir()

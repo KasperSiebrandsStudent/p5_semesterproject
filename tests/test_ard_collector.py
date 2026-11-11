@@ -149,3 +149,25 @@ def test_ten_exhausted_details_stop_the_harvest(ard, tmp_path, monkeypatch):
     assert code == 1 and not progress['completed']
     assert len(failures) == 10 and len(requested) == 43
     assert sum(row.get('detail_status') == 'failed' for row in rows) == 10
+
+
+@pytest.mark.parametrize('asset_type', ['PERMANENT_LIVESTREAM', 'EVENT_LIVESTREAM'])
+def test_verified_live_is_excluded_without_becoming_a_failure(ard, tmp_path, monkeypatch, asset_type):
+    body={'coreAssetType':asset_type,'widgets':[{'type':'player_live','id':'0'}]}
+    code, progress, rows, _, failures, _, _=run_collector(ard,tmp_path,monkeypatch,[Response(body=body)])
+    assert code==0 and progress['completed'] and progress['failures']==0
+    assert progress['excluded_live']==1 and progress['verified_details']==0
+    assert rows[0]['detail_status']=='excluded_live' and not failures
+    from data.collectors.ard_quality import validate_exceptions
+    assert validate_exceptions(tmp_path/'harvest',progress)['excluded_live']==1
+
+
+def test_live_exclusion_requires_matching_identity_and_unambiguous_player():
+    from data.collectors.ard_quality import live_exclusion
+    for body in [
+        {'coreAssetType':'EVENT_LIVESTREAM','widgets':[]},
+        {'coreAssetType':'EVENT_LIVESTREAM','widgets':[{'type':'player_live','id':'wrong'}]},
+        {'coreAssetType':'EVENT_LIVESTREAM','widgets':[{'type':'player_live','id':'id'},{'type':'player_ondemand','id':'id'}]},
+        {'widgets':[{'type':'player_live','id':'id'}]},
+    ]:
+        assert live_exclusion(body,'id','raw/000001.json') is None

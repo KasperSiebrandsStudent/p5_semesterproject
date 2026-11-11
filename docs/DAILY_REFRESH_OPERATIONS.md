@@ -62,11 +62,37 @@ valid header, delays are 5, 10 and 20 seconds. Authentication and unexpected HTT
 errors stop the harvest. Exhausted transient detail errors are marked `failed`,
 whereas 404/410 are `unavailable`. Each retains the actual retry count and a raw
 response reference when a complete body was saved. Ten consecutive failed details
-stop the collector. The existing resume guard after a final 429/5xx is unchanged.
+stop the collector. The existing resume guard after a final 429/5xx is unchanged for other items.
 
-Continuing after an individual failed detail only preserves diagnostic evidence;
-`refresh.check_source_states` still rejects any ARD failures before normalization,
-index building or release activation. A partial harvest is never an approved
-daily release under the current policy. Passing offline tests does not constitute
-a successful live refresh. The next live run must validate the deployed revision
-before the daily timer can be installed.
+`refresh.check_source_states` rejects unresolved ARD failures before normalization,
+index building or release activation. Two evidence-backed cases are separate:
+
+- A matching `player_live` response with `PERMANENT_LIVESTREAM` or
+  `EVENT_LIVESTREAM` is excluded from the VOD catalogue. Its response hash,
+  source identity and HTTP 200 evidence are checked again before publication.
+- On 10 November 2026 the operator explicitly approved quarantine of exactly
+  `Y3JpZDovL3N3ci5kZS9hZXgvbzIyOTE4NDY` (`crid://swr.de/aex/o2291846`).
+  `ard_quarantine.json` allows only HTTP 500 after at least four logged attempts,
+  with a maximum of one item. Other IDs/statuses still block publication.
+
+Quarantined records are never indexed. Raw evidence and `quarantine.json` remain
+in the run archive. Both the run report and release record contain
+`quality_status: approved_item_quarantine` and the exact exception. ARD coverage
+is explicitly reported as incomplete under this exception, rather than silently
+reported as complete.
+
+For a one-off recovery of an archived failed run whose traversal completed:
+
+```sh
+python -m data.refresh --work-root artifacts/refresh --resume-run RUN_ID
+```
+
+The capture must be less than 24 hours old, measured from its original start.
+Source observation timestamps are preserved; recovery does not pretend the data
+was fetched again. All normal validation, count-drop, index round-trip and
+pointer-last publication checks still apply. Use Jenkins Replay for this one-off
+argument. Keep the saved job definition without `--resume-run`, so each scheduled
+03:xx Europe/Copenhagen run attempts a fresh harvest.
+
+Passing offline tests does not constitute a successful live refresh. The first
+successful deployment is still required before the daily timer is installed.

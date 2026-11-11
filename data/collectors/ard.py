@@ -16,6 +16,7 @@ import urllib.robotparser
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
 from ARD_host import API, ROOT, USER_AGENT, item_links, normalize, write_json
+from ard_quality import live_exclusion, quarantine_failure
 
 SEED = API + '/page-gateway/pages/ard/compilation/alle-rubriken?embedded=true'
 RETRIES = 3  # ekstra forsøg ved 429/5xx eller netværksfejl
@@ -94,18 +95,22 @@ def main(argv=None):
     robots = urllib.robotparser.RobotFileParser()
     last_end = 0
     catalogue, widgets, categories, onward, failures = {}, [], [], {}, []
+    excluded, quarantined = [], []
     status = {'phase':'discovery','completed':False,'stop_reason':None,'full_provider_coverage_confirmed':False}
 
     def save():
         status.update(unique_items=len(catalogue), verified_details=sum('metadata' in r for r in catalogue.values()),
                       category_count=len(categories), widget_count=len(widgets), onward_links=len(onward),
                       failures=len(failures), http_requests=len(logs), updated_at=dt.datetime.now(dt.timezone.utc).isoformat())
+        status.update(excluded_live=len(excluded), quarantined_details=len(quarantined))
         write_json(out / 'progress.json', status)
         write_json(out / 'katalog.json', list(catalogue.values()))
         write_json(out / 'categories.json', categories)
         write_json(out / 'widgets.json', widgets)
         write_json(out / 'onward_links.json', list(onward.values()))
         write_json(out / 'unverified.json', failures)
+        write_json(out / 'excluded_live.json', excluded)
+        write_json(out / 'quarantine.json', quarantined)
 
     def fetch(url, kind, text=False):
         for attempt in range(RETRIES + 1):
@@ -239,6 +244,10 @@ def main(argv=None):
                     failure=unavailable[row['url']]
                     if failure.get('status') in (401,403):
                         raise HTTPError(failure['status'])
+                    attempts=sum(r.get('kind')=='programme' and r['url']==row['url'] and r.get('status')==500 for r in logs)
+                    quarantine=quarantine_failure(row['source_id'],failure.get('status'),attempts,failure.get('file'),row['url'])
+                    if quarantine:
+                        row['detail_status']='quarantined';quarantined.append(quarantine);continue
                     row['detail_status']='unavailable' if failure.get('status') in (404,410) else 'failed'
                     failures.append({'source_id':row['source_id'],'source_file':failure['file'] if (out/failure['file']).exists() else None,
                                      'reason':failure['error'],'request_url':row['url'],'not_retried':True})
@@ -250,6 +259,9 @@ def main(argv=None):
                     # Adgangsfejl og uventede HTTP-statusser stopper hele kørslen.
                     if not isinstance(error,TransientError) and error.status not in (404,410):
                         raise
+                    quarantine=quarantine_failure(row['source_id'],error.status,error.attempts,error.source_file,row['url'])
+                    if quarantine:
+                        row['detail_status']='quarantined';quarantined.append(quarantine);continue
                     consecutive+=1
                     row['detail_status']='failed' if isinstance(error,TransientError) else 'unavailable'
                     failures.append({'source_id':row['source_id'],'source_file':error.source_file,'reason':str(error),
@@ -257,6 +269,9 @@ def main(argv=None):
                     if consecutive>=MAX_CONSECUTIVE_DETAIL_FAILURES:
                         raise RuntimeError(f'{consecutive} programdetaljer i træk fejlede; ARD ser ud til at være nede') from error
                     continue
+                live=live_exclusion(detail,row['source_id'],raw_file)
+                if live:
+                    row['detail_status']='excluded_live';excluded.append(live);continue
                 try:
                     row['metadata']=normalize(detail,row,raw_file)
                     row['detail_status']='verified'

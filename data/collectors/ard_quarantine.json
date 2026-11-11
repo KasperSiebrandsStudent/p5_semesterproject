@@ -1,0 +1,12 @@
+{
+  "schema_version": 1,
+  "max_items": 1,
+  "items": [
+    {
+      "source_id": "Y3JpZDovL3N3ci5kZS9hZXgvbzIyOTE4NDY",
+      "http_status": 500,
+      "minimum_attempts": 4,
+      "reason": "Repeated empty HTTP 500 for crid://swr.de/aex/o2291846; exact-item quarantine explicitly approved by project operator on 2026-11-10."
+    }
+  ]
+}
