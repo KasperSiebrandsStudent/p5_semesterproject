@@ -12,7 +12,7 @@ Building blocks:
 
 * :mod:`data.downloader` - download and prepare the dataset.
 * :mod:`retrieval.bm25` - BM25 search and the answer/check helpers.
-* :mod:`retrieval.bm25_core` - per-field BM25 index, configured by search_fields.yaml.
+* :mod:`retrieval.bm25_core` - per-field BM25 index, configured by config/bm25.yaml.
 * :mod:`models.decision` - FunctionGemma or Jev router (DECISION_MODEL in .env) and search builder.
 * :mod:`models.generation` - LLM answer generation.
 """
@@ -35,24 +35,21 @@ from retrieval.bm25 import (
     show_summary,
 )
 from eval.tracing import Trace
+from config import load_yaml
+
+ORCHESTRATOR_CONFIG = load_yaml("orchestrator.yaml")
+BM25_CONFIG = load_yaml("bm25.yaml")
 
 
 # ---------------------------------------------------------------------------
 # Configuration
 # ---------------------------------------------------------------------------
 
-# Number of hits per source that the BM25 wrapper will fetch.
-BM25_LIMIT_PER_SOURCE = 5
-
 # Set to False to silence the search plan and result printing.
-PRINT_SEARCH = True
+PRINT_SEARCH = ORCHESTRATOR_CONFIG["print_search"]
 
 # System prompt used when the router sends a query to llm_answer.
-DIRECT_PROMPT = (
-    "You are a friendly movie assistant. Answer in one or two plain sentences, "
-    "and briefly say why your answer fits the question. "
-    "Never name movies from memory and never output XML."
-)
+DIRECT_PROMPT = ORCHESTRATOR_CONFIG["direct_prompt"]
 
 EXIT_COMMANDS = {"exit", "quit"}
 
@@ -277,7 +274,7 @@ def handle_search(
 
     per_source = bm25_search.search(
         filled,
-        limit_per_source=BM25_LIMIT_PER_SOURCE,
+        limit_per_source=BM25_CONFIG["limit_per_source"],
     )
 
     trace.mark("database_search_done")
@@ -568,7 +565,12 @@ def main():
     llm_router = None
     if benchmark:
         print(f"Loading benchmark router '{LLM_MODEL}'...")
-        llm_router = DecisionModel(model=LLM_MODEL, num_predict=512, think="low")
+        benchmark_config = load_yaml("eval.yaml")["benchmark_router"]
+        llm_router = DecisionModel(
+            model=LLM_MODEL,
+            num_predict=benchmark_config["num_predict"],
+            think=benchmark_config["think"],
+        )
         llm_router.route("hi")
         print(f"Benchmark router '{LLM_MODEL}' ready.")
         print("Benchmark mode: every question runs with the LLM and with the decision model.")

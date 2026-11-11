@@ -1,0 +1,27 @@
+index_dir: data/indexes
+limit_per_source: 5
+k1: 1.5
+b: 0.75
+search_fields:
+  title:
+    method: bm25
+    weight: 3.0
+  director:
+    method: bm25
+    weight: 2.0
+  cast:
+    method: bm25
+    weight: 2.0
+  genres:
+    method: bm25
+    weight: 2.0
+  keywords:
+    method: bm25
+    weight: 1.5
+  description:
+    method: bm25
+    weight: 1.0
+  releaseDate:
+    method: filter
+  rating:
+    method: filter

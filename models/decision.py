@@ -27,11 +27,13 @@ from typesafe_sdk import Choice, TypeSafeClient
 from models.llm import KEEP_ALIVE, client
 from models.query_builder import NUMBER, load_template, parse_limit
 from models.tool import LLM_ANSWER, LLM_TOOL, SEARCH_DB, SEARCH_TOOL, TOOL_NAMES, TOOLS
+from config import load_yaml
 
 load_dotenv()
+DECISION_CONFIG = load_yaml("decision.yaml")
 
 # FunctionGemma on the Ollama server (downloaded there if missing)
-FUNCTIONGEMMA_MODEL = "functiongemma:latest"
+FUNCTIONGEMMA_MODEL = DECISION_CONFIG["model"]
 
 ROUTER_SYSTEM_PROMPT = (
     "You are a router for a movie assistant. Pick exactly one tool for the user's message.\n"
@@ -370,7 +372,7 @@ DECISION_MODELS = {
 
 def load_decision_model():
     """Return the router named by DECISION_MODEL in .env (functiongemma by default)."""
-    name = os.getenv("DECISION_MODEL", "functiongemma").lower()
+    name = os.getenv("DECISION_MODEL", DECISION_CONFIG["provider"]).lower()
     if name not in DECISION_MODELS:
         raise ValueError(f"DECISION_MODEL must be one of {list(DECISION_MODELS)}, not '{name}'")
     print(f"Decision model: {name}")

@@ -1,0 +1,7 @@
+host: http://172.24.198.45:11434
+model: gpt-oss:20b
+keep_alive: 1h
+health_check_timeout: 2
+request:
+  num_predict: 30000
+  temperature: 0.3

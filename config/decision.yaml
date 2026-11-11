@@ -1,0 +1,4 @@
+model: functiongemma:latest
+num_predict: 96
+think: null
+provider: functiongemma

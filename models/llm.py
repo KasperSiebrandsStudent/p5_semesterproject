@@ -2,21 +2,24 @@ import requests
 import os
 
 from ollama import Client
+from config import load_yaml
 
-HOST = os.getenv("OLLAMA_HOST", "http://172.24.198.45:11434")
+LLM_CONFIG = load_yaml("llm.yaml")
+
+HOST = os.getenv("OLLAMA_HOST", LLM_CONFIG["host"])
 client = Client(host=HOST)
 
-MODEL = "gpt-oss:20b"
+MODEL = LLM_CONFIG["model"]
 
 # Ollama unloads a model after 5 minutes without calls, and the next question
 # then waits for it to load again. Keep both models in memory for an hour.
-KEEP_ALIVE = "1h"
+KEEP_ALIVE = LLM_CONFIG["keep_alive"]
 # kasper has installed 0.8 and the 2b versions
 
 
 def ensure_ollama_running():
     try:
-        requests.get(HOST, timeout=2)
+        requests.get(HOST, timeout=LLM_CONFIG["health_check_timeout"])
         print("Ollama is running.")
     except requests.exceptions.RequestException:
         raise RuntimeError(f"Cannot reach Ollama at {HOST}. Start it with the Jenkins job (ACTION=START).")
@@ -69,7 +72,7 @@ def ask_llm(system_prompt, user_input, llm_rewrite=None, db_output=None, think_e
         think=think_effort,
         stream=True,
         keep_alive=KEEP_ALIVE,
-        options={"num_predict": 30000, "temperature": 0.3},
+        options=LLM_CONFIG["request"],
     )
 
     thinking_started = False

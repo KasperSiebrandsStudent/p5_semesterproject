@@ -2,7 +2,9 @@ import json
 import time
 from pathlib import Path
 
-TRACE_DIR = Path("traces")
+from config import project_path, load_yaml
+
+TRACE_DIR = project_path(load_yaml("eval.yaml")["trace_dir"])
 
 
 class Trace:

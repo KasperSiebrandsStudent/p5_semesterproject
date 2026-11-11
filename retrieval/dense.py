@@ -6,11 +6,15 @@ import os
 import numpy as np
 import yaml
 
+from config import load_yaml, project_path
 
-DEFAULT_MODEL = "bge-m3"
-DEFAULT_OLLAMA_HOST = "http://172.24.198.45:11434"
-DEFAULT_CACHE_DIR = Path("data") / "indexes" / "dense"
-MAPPING_PATH = Path(__file__).parent / "metadata_mapping.yaml"
+
+DENSE_CONFIG = load_yaml("dense.yaml")
+DEFAULT_MODEL = DENSE_CONFIG["model"]
+DEFAULT_OLLAMA_HOST = DENSE_CONFIG["ollama_host"]
+DEFAULT_CACHE_DIR = project_path(DENSE_CONFIG["cache_dir"])
+DEFAULT_BATCH_SIZE = DENSE_CONFIG["batch_size"]
+MAPPING_PATH = project_path("config/dense.yaml")
 
 
 def movie_text(movie, mapping_path=MAPPING_PATH):
@@ -18,6 +22,7 @@ def movie_text(movie, mapping_path=MAPPING_PATH):
     fields = ("title", "description", "director", "genres", "keywords", "cast")
     with open(mapping_path, encoding="utf-8") as stream:
         mapping = yaml.safe_load(stream) or {}
+        mapping = mapping.get("metadata", mapping)
     return " ".join(
         str(movie.get(field) or "")
         for field in fields
@@ -44,7 +49,7 @@ class OllamaEncoder:
         try:
             import ollama
             self.client = self.client or ollama.Client(host=self.host)
-            batch_size = _.get("batch_size", 32)
+            batch_size = _.get("batch_size", DEFAULT_BATCH_SIZE)
             embeddings = []
             total = len(texts)
             for start in range(0, total, batch_size):
@@ -82,7 +87,7 @@ class BGERetriever:
         model_name=DEFAULT_MODEL,
         cache_path=None,
         encoder=None,
-        batch_size=32,
+        batch_size=DEFAULT_BATCH_SIZE,
     ):
         self.movies = movies
         self.model_name = model_name

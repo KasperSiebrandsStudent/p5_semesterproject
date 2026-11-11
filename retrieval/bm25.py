@@ -17,11 +17,14 @@ from .fusion import reciprocal_rank_fusion
 from eval.sources import SOURCES, load_metadata_mapping, load_source
 from models.query_builder import matches, run_query, parse_filled_query
 from models.generation import ask_llm
+from config import load_yaml, project_path
 
 
 # Constants used by the orchestrator logic
-RRF_K = 60
-FINAL_RESULTS = 5
+FUSION_CONFIG = load_yaml("fusion.yaml")
+BM25_CONFIG = load_yaml("bm25.yaml")
+RRF_K = FUSION_CONFIG["rrf_k"]
+FINAL_RESULTS = FUSION_CONFIG["final_results"]
 
 ANSWER_PROMPT = (
     "You recommend movies using ONLY the database results provided. "
@@ -263,7 +266,7 @@ class BM25Search:
     def _load_or_build_index(self, name):
         """Load an existing BM25 index or build a new one."""
 
-        index_dir = Path("data", "indexes")
+        index_dir = project_path(load_yaml("bm25.yaml")["index_dir"])
         index_path = index_dir / f"{name}.pkl"
 
         if index_path.exists():
@@ -285,7 +288,12 @@ class BM25Search:
         # Build a new index.
         movies = load_source(name)
         # Indexing progress can be monitored here if desired
-        index = BM25(movies, field_config=load_metadata_mapping())
+        index = BM25(
+            movies,
+            field_config=load_metadata_mapping(),
+            k1=BM25_CONFIG["k1"],
+            b=BM25_CONFIG["b"],
+        )
 
         index_dir.mkdir(parents=True, exist_ok=True)
 
@@ -311,22 +319,14 @@ class BM25Search:
                 name: BGERetriever(
                     index.movies,
                     model_name=self.dense_model or DEFAULT_MODEL,
-                    cache_path=Path("data", "indexes", "dense", f"{name}.npz"),
+                    cache_path=project_path(
+                        load_yaml("dense.yaml")["cache_dir"]
+                    ) / f"{name}.npz",
                 ).prepare()
                 for name, index in self.indexes.items()
             }
 
         # Create a metadata mapping file if it doesn't exist.
-        info_path = Path("retrieval", "metadata_mapping.yaml")
-
-        info_path.parent.mkdir(parents=True, exist_ok=True)
-
-        if not info_path.exists():
-            info_path.write_text(
-                "title: bm25\ndescription: bm25\n",
-                encoding="utf-8"
-            )
-
     def _load_or_build_index_with_logging(self, name):
         print(f"Loading BM25 index '{name}'...", flush=True)
         index = self._load_or_build_index(name)

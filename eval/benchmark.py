@@ -27,6 +27,7 @@ from models.decision import DecisionModel, load_decision_model
 from models.llm import MODEL as LLM_MODEL, start_llm
 from models.tool import LLM_ANSWER, SEARCH_DB
 from retrieval.bm25 import BM25Search
+from config import load_yaml, project_path
 
 QUERIES = [
     "I want to watch a movie about boats",
@@ -41,7 +42,7 @@ QUERIES = [
 
 REPEATS = 3
 
-RESULTS_DIR = Path("eval", "results")
+RESULTS_DIR = project_path(load_yaml("eval.yaml")["results_dir"])
 
 # headings printed for each mode
 LABELS = {"llm": "LLM", "decision_model": "Decision model"}
@@ -107,7 +108,12 @@ def main():
     orchestrator.warm_up(decision_model)
 
     # the LLM as router, with the same prompt and tools as the decision model
-    llm_router = DecisionModel(model=LLM_MODEL, num_predict=512, think="low")
+    benchmark_config = load_yaml("eval.yaml")["benchmark_router"]
+    llm_router = DecisionModel(
+        model=LLM_MODEL,
+        num_predict=benchmark_config["num_predict"],
+        think=benchmark_config["think"],
+    )
     llm_router.route("hi")
     routers = {"llm": llm_router, "decision_model": decision_model}
 
