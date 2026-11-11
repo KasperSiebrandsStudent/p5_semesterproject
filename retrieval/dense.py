@@ -44,7 +44,19 @@ class OllamaEncoder:
         try:
             import ollama
             self.client = self.client or ollama.Client(host=self.host)
-            response = self.client.embed(model=self.model, input=texts)
+            batch_size = _.get("batch_size", 32)
+            embeddings = []
+            total = len(texts)
+            for start in range(0, total, batch_size):
+                batch = texts[start:start + batch_size]
+                response = self.client.embed(model=self.model, input=batch)
+                embeddings.extend(response["embeddings"])
+                completed = min(start + len(batch), total)
+                if total > batch_size and (completed == total or completed % (batch_size * 10) == 0):
+                    print(
+                        f"Embedded {completed}/{total} documents with '{self.model}'.",
+                        flush=True,
+                    )
         except ImportError as exc:
             raise RuntimeError(
                 "Dense retrieval requires the ollama Python client."
@@ -54,7 +66,7 @@ class OllamaEncoder:
                 f"Could not create embeddings with Ollama model {self.model!r} "
                 f"at {self.host}."
             ) from exc
-        return np.asarray(response["embeddings"], dtype=np.float32)
+        return np.asarray(embeddings, dtype=np.float32)
 
 
 class BGERetriever:
@@ -106,13 +118,19 @@ class BGERetriever:
             with np.load(self.cache_path) as cached:
                 embeddings = cached["embeddings"]
                 if len(embeddings) == len(self.movies):
+                    print(f"Loaded dense index from {self.cache_path}.")
                     self._embeddings = embeddings
                     return embeddings
 
+        print(
+            f"Building dense index for {len(self.movies)} documents "
+            f"with '{self.model_name}'..."
+        )
         embeddings = self._encode([movie_text(movie) for movie in self.movies])
         if self.cache_path:
             self.cache_path.parent.mkdir(parents=True, exist_ok=True)
             np.savez_compressed(self.cache_path, embeddings=embeddings)
+            print(f"Saved dense index to {self.cache_path}.")
         self._embeddings = embeddings
         return embeddings
 

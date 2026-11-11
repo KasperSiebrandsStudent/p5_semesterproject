@@ -302,7 +302,7 @@ class BM25Search:
 
         # Build an index for each source.
         self.indexes = {
-            name: self._load_or_build_index(name)
+            name: self._load_or_build_index_with_logging(name)
             for name in sources
         }
         self.dense_indexes = {}
@@ -326,6 +326,12 @@ class BM25Search:
                 "title: bm25\ndescription: bm25\n",
                 encoding="utf-8"
             )
+
+    def _load_or_build_index_with_logging(self, name):
+        print(f"Loading BM25 index '{name}'...", flush=True)
+        index = self._load_or_build_index(name)
+        print(f"BM25 index '{name}' ready.", flush=True)
+        return index
 
     def search(self, filled, limit_per_source=5):
         """Run BM25 and BGE-M3, then fuse their rankings with RRF."""
