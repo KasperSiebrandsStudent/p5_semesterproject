@@ -1,7 +1,29 @@
 # Implementeringsplan: livestreams fra ARD og 3Cat
 
-Dato: 11. november 2026. Status: plan, ikke implementeret.
+Dato: 11. november 2026. Status: ARD-live, indeks, søgekontrakt og Jenkins-pilot implementeret; første automatiske friske kæde afventer.
 Arbejdsbranch: `codex/minio-integration`. Jonas ejer routing og modelprompter.
+
+
+## Implementeringsstatus 11. november
+
+- Implementering pushet på `codex/minio-integration` i GitHub-commit `76c96bf`.
+- Jenkins `ebu-live-refresh` #2 bestod kl. 09.48 CET: 47 ARD-poster
+  (12 kanaler, 35 events), verificeret MinIO-returkontrol af katalog og indeks,
+  samt 51/51 direkte søgekontroller. De 96 offline regressionstests bestod.
+- Piloten genbrugte observationer fra 10. november. Den er eksplicit markeret
+  `historical_pilot=true`, `fresh_source_harvest_verified=false`. Den er ikke
+  dokumentation for en ny netværkshøst eller aktuelt sendte programmer.
+- Vores daglige VOD-job er sat til kl. 03.56 Europe/Copenhagen, første kommende
+  kørsel 12. november. Det gemmer et byggespecifikt release-ID og starter derefter
+  live-jobbet med `HISTORICAL_PILOT=false`. Konfigurationen er gemt; den samlede
+  friske høst og automatiske overdragelse er endnu ikke kørt med denne ændring.
+- 3Cat-adapteren er implementeret og testet. Den lokale XML har fire tjenester,
+  men en aktuel, verificeret serviceliste-kilde mangler før publicering.
+- Jonas' routingintegration, EPG/nu-og-næste og afspilningstest er stadig egne
+  leverancer. Den eksisterende chat bruger ikke automatisk den nye live-facade.
+
+Detaljer, kørselshenvisninger og driftsregler: [LIVE_OPERATIONS.md](LIVE_OPERATIONS.md).
+Den oprindelige plan nedenfor beskriver også de resterende leverancer.
 
 ## 1. Formål og første leverance
 

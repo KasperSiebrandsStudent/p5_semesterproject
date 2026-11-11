@@ -133,3 +133,52 @@ Tests include scope separation, unknown metadata, time-sensitive expiry,
 identity/hash mismatch, corrupt manifests/indexes, source freshness, count guards,
 pointer preservation on failure, rollback, evidence binding and successful-only
 VOD handoff. This does not certify natural-language routing or EPG completeness.
+
+
+## Observed deployment on 11 November 2026
+
+GitHub implementation commit: `76c96bfbfba2b2ed94c7891f7c36d2eeb0910d36`.
+The tracked source bundle deployed to Worker 2 has SHA256
+`4181642a822454efde23360cb06519b7508b2b265d344074b6227f7f58261689`.
+The source pin remains at that commit when documentation-only commits follow.
+GitHub and Forgejo have independent histories: the new live implementation runs
+from this pinned GitHub archive. The two VOD handoff files alone were applied to
+Forgejo integration commit `bb1dbe07faf75540b5dd991b760eebbfe51ed72e`.
+
+[Live Jenkins build #2](http://172.24.198.42:8080/job/Daki_p5_ebu_project/job/ebu-live-refresh/2/)
+finished SUCCESS at 09:48:29 CET. Run `20261111T084822Z-b5aecb723114` published
+47 ARD records (12 channels, 35 events), verified dataset and index round trips,
+and passed 51/51 direct search controls. Offline tests passed 96/96. The bootstrap
+build #1 failed before publication because its initial SOURCE_RELEASE was empty;
+#2 supplied the explicit source release. No model generation calls were made.
+
+This was a historical pilot using observations from 10 November 17:57–19:15 UTC,
+not a new network harvest. It explicitly reports `historical_pilot=true` and
+`fresh_source_harvest_verified=false`. All 47 schedules remain unknown; event
+availability is not a broadcast schedule. Playback is untested.
+
+The saved live job defaults have now been reset to empty SOURCE_RELEASE and
+`HISTORICAL_PILOT=false`. It has no independent cron. Our saved daily VOD job
+uses the build-specific handoff and enqueues it after success. The VOD cron is
+03:56 Europe/Copenhagen; next scheduled run is 12 November 2026. The newly saved
+handoff configuration has not yet been exercised by a fresh daily harvest. Do
+not describe that first automatic end-to-end source refresh as already passed.
+
+Expected source checksums for the VOD deployment:
+
+- `Jenkinsfile.refresh`: `971b31fe696f20abaa32a929c04c5888bab807b727af8fbf6ef28ee7219e38c2`
+- `data/refresh.py`: `af7a7616d690e66ff4d28fc6cca1335e196ec02e97d6f3d743279f7b5377f83f`
+
+The saved inline VOD job verifies the Jenkinsfile checksum after its authenticated
+worker checkout. An unauthenticated raw URL returns a login HTML page, not source;
+its checksum is not a source verification result.
+
+The 3Cat file supplied by the user has four linear services. Neither it nor the
+DVB-I registry lookup performed on 11 November established a currently observed
+3Cat service-list URL. The mixed 167-service German XML was inspected as reference,
+not imported wholesale. Original files under dvbi were not modified. EPG, 3Cat
+source activation and Jonas' production routing integration remain pending.
+
+Only the integration branch and our separate jobs were changed. The shared
+`run_local_model` job, Jenkins controller/agents and model containers were not
+reconfigured or restarted as part of this live implementation.
