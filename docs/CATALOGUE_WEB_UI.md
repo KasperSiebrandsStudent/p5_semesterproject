@@ -41,4 +41,17 @@ Enabling a user service starts it with that user's service manager. Availability
 
 Regression tests cover request admission, timeout/release, foreign-origin rejection and invalid input, alongside the query/citation regression suite. Syntax checks cover JS/Python. Browser and live model checks are recorded in the deployment report.
 
-The query engine's 27-case run passed 21 cases. Known limits remain: citation checks can falsely flag overlapping titles; models can emit invalid/truncated citations, invent facts, or take a long time. The UI surfaces diagnostics and source metadata; it does not certify model output. Timing is whole-stage wall time, not GPU-only inference time.
+The earlier query engine's 27-case run passed 21 cases on the older 9,392-record snapshot; it is not a new 27-case certification of this 9,672-record UI. Known limits remain: citation checks can falsely flag overlapping titles; models can emit invalid/truncated citations, invent facts, or take a long time. The UI surfaces diagnostics and source metadata; it does not certify model output. Timing is whole-stage wall time, not GPU-only inference time.
+
+
+## Hybrid and progress verification (11 November 2026)
+
+UI implementation commit: `8e7bb44fe4f2e5914a69fea39804c3690fc4a5be`. The prior terminal and 9,392-record UI deployments are retained separately.
+
+75 relevant offline tests passed across the web boundary, progress transitions/skipped steps, backend/source validation, Qdrant contracts and query/citation/smoke regression. JavaScript syntax and Python compilation passed.
+
+Both actual retrieval choices were checked on Worker 2 against the pinned 9,672-record source: a known ARD title was found with the correct provider; a pure source+duration filter returned only allowed records. The hybrid textual probe recorded `retrieval_mode=qdrant-hybrid`, collection `ebu_vod_20261111T140510Z_7c2a5b4fdc42_49de6837`, and 0.8404 seconds retrieval in that specific direct probe. A pure-filter hybrid probe recorded `bm25-filter-only`, 0.0281 seconds. These are individual measurements, not performance guarantees.
+
+Browser verification also checks actual progress while the model is running and actual model-completed results. Long calls still use the web wrapper's 240-second local process limit. Qdrant remains in its existing Docker container on Worker 2 with localhost-only REST access; UI reads with the existing read-only key. No model/Qdrant service restart, source harvest, new embeddings index or current-pointer change is required for this UI integration.
+
+Final browser checks completed for the same title request with both choices. Both found and correctly cited “Mein Körper. Meine Hände.” on the same 9,672-record release, with no invalid/uncited markers. Hybrid recorded a real Qdrant retrieval (0.0951 s) and 46.4555 s query-pipeline time; BM25 recorded 15.0429 s query-pipeline time. These are individual sequential runs with shared models, not a controlled speed benchmark. The progress list also includes data/index preparation; the lower timing summary measures the query pipeline after preparation. Live progress was visibly observed at step 4/6 and completion at 6/6.
