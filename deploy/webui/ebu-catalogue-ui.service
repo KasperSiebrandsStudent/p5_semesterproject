@@ -5,7 +5,7 @@ After=network-online.target
 [Service]
 Type=simple
 WorkingDirectory=/home/daki/p5-catalogue-ui/current
-ExecStart=/home/daki/p5-query-chat/.venv/bin/python -u -m webui.server --deployment /home/daki/p5-query-chat/releases/973296204a053ed2194bf4f1c15ad0409959464e --jobs /home/daki/p5-catalogue-ui/jobs --host 172.24.198.44 --port 8765
+ExecStart=/home/daki/p5-query-chat/.venv/bin/python -u -m webui.server --deployment /home/daki/p5-catalogue-ui/datasets/20261111T140510Z-7c2a5b4fdc42 --jobs /home/daki/p5-catalogue-ui/jobs --host 172.24.198.44 --port 8765
 Restart=on-failure
 RestartSec=5
 TimeoutStopSec=10

@@ -24,14 +24,16 @@ class Jobs:
         self.guard = threading.Lock()
         self.states = {}
 
-    def start(self, question):
+    def start(self, question, backend='bm25'):
+        if backend not in ('bm25', 'qdrant-hybrid'):
+            raise ValueError('Unknown retrieval backend')
         if not self.lock.acquire(blocking=False):
             return None
         identifier = uuid4().hex
         job = self.root/identifier
         try:
             job.mkdir(mode=0o700)
-            (job/'request.json').write_text(json.dumps({'question': question}))
+            (job/'request.json').write_text(json.dumps({'question': question, 'backend': backend}))
             with self.guard:
                 # Bound in-memory history without deleting stored reports.
                 while len(self.states) >= 100:
@@ -48,7 +50,7 @@ class Jobs:
         job = self.root/identifier
         error = None
         try:
-            # Inherit no MinIO/SSH credentials. Only model endpoint access is needed.
+            # Inherit no MinIO/SSH credentials. The hybrid worker reads its existing read-only key file.
             env = {k: v for k, v in os.environ.items() if k in ('PATH', 'LANG', 'LC_ALL', 'HOME')}
             env['PYTHONPATH'] = str(Path(__file__).resolve().parent.parent)
             with (job/'worker.log').open('w') as log:
@@ -76,6 +78,7 @@ class Jobs:
         progress = self.root/identifier/'progress.json'
         if progress.exists():
             state.update(json.loads(progress.read_text()))
+            state['phase_elapsed'] = round(max(0, state.get('finished', time.time())-state.get('phase_started', time.time())), 2)
         if state['status'] == 'complete':
             state['result'] = json.loads((self.root/identifier/'result.json').read_text())
         return state
@@ -106,7 +109,7 @@ class Handler(BaseHTTPRequestHandler):
         if path == '/api/status':
             metadata = json.loads((self.server.jobs.deployment/'deployment.json').read_text())
             return self.send(200, {'metadata': {k: metadata[k] for k in ('commit', 'release', 'counts')},
-                                   'backend': 'BM25', 'scope': 'VOD', 'timeout': self.server.jobs.timeout,
+                                   'backends': ['bm25', 'qdrant-hybrid'], 'scope': 'VOD', 'timeout': self.server.jobs.timeout,
                                    'server_time': datetime.now(timezone.utc).isoformat()})
         if path.startswith('/api/jobs/'):
             state = self.server.jobs.get(path.rsplit('/', 1)[-1])
@@ -126,11 +129,14 @@ class Handler(BaseHTTPRequestHandler):
                 raise ValueError()
             data = json.loads(self.rfile.read(length))
             question = data['question']
+            backend = data.get('backend', 'bm25')
+            if backend not in ('bm25', 'qdrant-hybrid'):
+                raise ValueError()
             if not isinstance(question, str) or not 1 <= len(question.strip()) <= 1500:
                 raise ValueError()
         except (ValueError, KeyError, TypeError):
-            return self.send(400, {'error': 'Skriv et spørgsmål på højst 1.500 tegn'})
-        identifier = self.server.jobs.start(question.strip())
+            return self.send(400, {'error': 'Vælg BM25 eller hybrid, og skriv et spørgsmål på højst 1.500 tegn'})
+        identifier = self.server.jobs.start(question.strip(), backend)
         if identifier is None:
             return self.send(409, {'error': 'En forespørgsel kører allerede. Vent et øjeblik og prøv igen.'})
         self.send(202, {'id': identifier})

@@ -51,3 +51,42 @@ def test_api_rejects_foreign_origin_and_invalid_question(tmp_path):
             assert "frame-ancestors 'none'" in response.headers['Content-Security-Policy']
     finally:
         server.shutdown();server.server_close();thread.join()
+
+
+def test_backend_is_pinned_in_request_and_unknown_backend_rejected(tmp_path):
+    import pytest
+    jobs=Jobs(tmp_path,tmp_path/'jobs')
+    with pytest.raises(ValueError,match='backend'):
+        jobs.start('question','unknown')
+    assert not jobs.lock.locked()
+    with patch('webui.server.threading.Thread'):
+        identifier=jobs.start('question','qdrant-hybrid')
+    assert json.loads((jobs.root/identifier/'request.json').read_text())['backend']=='qdrant-hybrid'
+    jobs.lock.release()
+
+
+def test_progress_records_skipped_steps_and_times():
+    from webui.progress import Progress
+    ticks=[0]
+    values=[]
+    progress=Progress(lambda data: values.append(json.loads(json.dumps(data))),clock=lambda:ticks[0])
+    ticks[0]=2;progress.phase('Route query')
+    ticks[0]=3;progress.phase('Direct answer')
+    ticks[0]=6;progress.finish()
+    final=values[-1]
+    assert final['steps'][0]['seconds']==2
+    assert final['steps'][1]['seconds']==1
+    assert final['steps'][2]['status']=='skipped'
+    assert final['steps'][3]['seconds']==3
+    assert final['steps'][4]['status']=='skipped'
+    assert not any(s['status']=='running' for s in final['steps'])
+
+
+def test_ui_backend_source_mismatch_fails_before_query(tmp_path):
+    import pytest
+    from webui.worker import load_backend
+    with patch('retrieval.hybrid_source.validate',return_value=({'counts':{'ard':2}}, {}, {})):
+        with pytest.raises(ValueError,match='counts mismatch'):
+            load_backend(tmp_path,'bm25',{'release':'pinned','counts':{'ard':1}})
+    with pytest.raises(ValueError,match='backend'):
+        load_backend(tmp_path,'unknown',{})
