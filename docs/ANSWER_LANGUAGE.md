@@ -54,7 +54,8 @@ Mechanical results are at
 `/home/daki/p5-catalogue-ui/evaluations/input-language-76e5dbc/report.json`;
 manual language review supplements that report's pending language-review field.
 
-No live service was switched. The running UI remains on `a1a0633`, using the
+Historical status at that initial probe: no live service was switched, and the UI
+was on `a1a0633`, using the
 existing compatible source/index release `20261112T084333Z-aefc41f1155b`.
 No index fingerprints were bypassed or edited. Deployment of this branch and
 broader paired-language acceptance remain separate next steps.

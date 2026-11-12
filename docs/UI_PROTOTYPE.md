@@ -69,3 +69,48 @@ strict identity/missing-field validation. It has a separate bounded title pass;
 episode prefixes are preserved outside the model. Some proper titles may still
 be retained; the UI labels an unchanged original title explicitly. Machine
 translation quality still needs review against the preserved original text.
+
+
+## Cluster rollout: 2026-11-12
+
+Deployed code: `d1ce7e4fec0fee3bea2ea4b484640250043bd60b`, on Worker 2 at
+`http://172.24.198.44:8765` (VPN). This includes the UI, language fixes,
+translation control and retrieval timing breakdown.
+
+- 233 automatic tests passed in PSM mode, excluding the separate legacy rating suite.
+- Compatible hybrid candidate: 9,702 persisted vectors verified, all 9,702 reused
+  from the checked embedding cache, 27/27 direct title/filter controls passed.
+- Dataset: 2,643 3Cat + 7,059 ARD VOD records, source release
+  `20261112T084333Z-aefc41f1155b`; source timestamps and the existing quarantine
+  policy are preserved. No new harvest or shared pointer activation occurred.
+- UI collection: `ebu_vod_20261112T084333Z_aefc41f1155b_fe877d04`.
+- Focused browser acceptance: Danish/3Cat/hybrid-filter-only and English/ARD/BM25,
+  each with five records, generated answer and optional card translation. Both
+  source/audio/duration filters, exact citation IDs, translations' source IDs,
+  restoration/caching and new timing fields passed. Answer languages were
+  manually reviewed; this is not a broad relevance or translation quality study.
+- The final Danish probe took 19.176 s in pipeline + 21.733 s translation;
+  English took 26.377 s + 14.902 s translation. These sequential probes are not
+  controlled performance comparisons.
+- A further production question, “Find ARD programmes about Natur.”, exercised
+  actual semantic hybrid retrieval: query embedding 0.811 s, BM25 0.001 s,
+  Qdrant 0.012 s, catalogue preparation 7.953 s, pipeline 26.002 s and worker
+  elapsed 34.108 s. Citation checks passed. Embedding/Qdrant are explicitly
+  absent in filter-only/BM25 probes.
+- Desktop and mobile layouts were inspected; English interface text, exact
+  terminal step/timing names and machine-translation/original data views remain.
+
+The temporary preview service was stopped after rollout. Acceptance and build
+reports plus rollback configuration are under
+`/home/daki/p5-catalogue-ui/rollouts/ui-prototype-*.json`.
+The rollback file preserves the previous source, unit and status. The live
+service uses a separate systemd override; old source/data remain available.
+Shared Jenkins publishers were not changed. The UI remains a pinned snapshot.
+
+Preview testing caught malformed JSON, exhausted translation completion budgets,
+Danish/Swedish confusion and a copied long-ID error. Structured output with
+bounded short references, supported low reasoning, explicit target language,
+and guarded source-ID restoration address those failures. Model translations
+can still have wording errors or retain a proper title; the UI marks them as
+machine translations, flags retained original titles, and keeps originals.
+3Cat episode-prefix cleanup remains separate work.
