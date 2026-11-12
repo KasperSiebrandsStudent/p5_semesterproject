@@ -129,3 +129,15 @@ def test_http_translation_validates_origin_and_source_and_preserves_question(tmp
         server.jobs.lock.release()
     finally:
         server.shutdown();server.server_close();thread.join()
+
+
+@pytest.mark.parametrize('content', ['{"translations":[]}', '```json\n{"translations":[]}\n```'])
+def test_parse_translation_accepts_only_json_or_a_single_complete_fence(content):
+    from webui.translation import parse_translation
+    assert parse_translation(content)=={"translations":[]}
+
+
+@pytest.mark.parametrize('content', ['', 'Here is the result: {"translations":[]}', '```json\n{}\n``` extra'])
+def test_parse_translation_rejects_empty_or_mixed_prose(content):
+    from webui.translation import parse_translation
+    with pytest.raises(ValueError):parse_translation(content)
