@@ -14,6 +14,7 @@ The router model is selected with DECISION_MODEL in .env.
 
 import os
 import re
+from copy import deepcopy
 from xml.etree import ElementTree as ET
 
 from dotenv import load_dotenv
@@ -428,6 +429,7 @@ class DecisionModel:
         raw = self._generate(query)
         decision = self._parse(raw)
         parsed_ok = decision is not None
+        model_call = deepcopy(decision)
 
         if decision is None:
             decision = {"tool": LLM_ANSWER}
@@ -451,6 +453,7 @@ class DecisionModel:
         if trace is not None:
             trace.add(
                 router_raw=raw,
+                router_model_call=model_call,
                 parsed=parsed_ok,
                 overridden=overridden,
                 route=decision["tool"],

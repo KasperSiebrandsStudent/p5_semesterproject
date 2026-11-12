@@ -2,6 +2,7 @@
 from contextlib import redirect_stdout
 import io
 import time
+from webui.request_trace import public_trace
 
 LABELS = ('Route query', 'Search database', 'BM25 database search', 'Decision model',
           'Fuse results', 'Merge sources', 'Format LLM context', 'LLM rewrite',
@@ -26,6 +27,8 @@ class Progress:
         """Numbers/names come from Trace, never from an independently grouped list."""
         steps = record['steps']
         if not steps:
+            self.save({'phase': 'Preparing request', 'step': 0, 'phase_started': self.clock(),
+                       'steps': [], 'request_trace': public_trace(record)})
             return
         if self.query_started is None:
             self.query_started = self.clock()-steps[0]['start']
@@ -41,4 +44,5 @@ class Progress:
                          'status': 'complete' if duration is not None else 'running', 'seconds': duration})
         self.save({'phase': steps[-1]['title'], 'step': steps[-1]['step'],
                    'phase_started': self.query_started+steps[-1]['start'], 'steps': rows,
-                   'search_text': search_text, 'marks': record.get('marks', {})})
+                   'search_text': search_text, 'marks': record.get('marks', {}),
+                   'request_trace': public_trace(record)})

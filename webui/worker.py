@@ -59,8 +59,16 @@ def run(deployment, job):
     import orchestrator
     from retrieval.catalogue_search import CatalogueSearch
     from models.decision import DecisionModel
+    from webui.request_trace import ObservedBackend, observed_answer_call, public_trace
 
+    active_trace = None
     class ObservedTrace(Trace):
+        def __init__(self, question):
+            nonlocal active_trace
+            super().__init__(question)
+            active_trace = self
+            progress.update(self.record)
+
         def step(self, title):
             super().step(title)
             progress.update(self.record)
@@ -87,7 +95,17 @@ def run(deployment, job):
     decision_model = DecisionModel()
     router_setup_seconds = time.monotonic()-measured
     question = request['question']
-    trace = orchestrator.answer_query(question, CatalogueSearch(vod=search, enable_live=False, vod_backend=backend), decision_model)
+    def emit(**values):
+        active_trace.add(**values)
+
+    import retrieval.bm25 as answer_pipeline
+    import models.generation as direct_pipeline
+    def writing_answer():
+        return active_trace.record['steps'][-1]['title'] in ('Write answer', 'Direct answer')
+    answer_pipeline.ask_llm = observed_answer_call(answer_pipeline.ask_llm, emit, writing_answer)
+    direct_pipeline.ask_llm = observed_answer_call(direct_pipeline.ask_llm, emit, writing_answer)
+    trace = orchestrator.answer_query(question, CatalogueSearch(vod=ObservedBackend(search, emit),
+                                      enable_live=False, vod_backend=backend), decision_model)
     data = {}
     for step in trace.record['steps']:
         data.update(step['data'])
@@ -110,6 +128,7 @@ def run(deployment, job):
               'language':resolve_input_language(question), 'backend': backend, 'retrieval': retrieval, 'question': question, 'answer': data.get('answer', ''), 'route': route,
               'programmes': programmes, 'citation_reference_map': data.get('citation_reference_map', {}),
               'model_citations': data.get('model_citations', []), 'timing': trace.record['timing'], 'timing_text': timing_text(trace),
+              'request_trace': public_trace(trace.record),
               'checks': {k: data.get(k) for k in ('invalid', 'uncited', 'cited', 'verdict')},
               'message': data.get('error') or data.get('result'),
               'metadata': {k: metadata[k] for k in ('commit', 'release', 'counts')}}

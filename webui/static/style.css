@@ -14,3 +14,13 @@ aside{background:#f8fafc;border-left:1px solid var(--line);display:flex;flex-dir
 /* Reserve the value column only for the timing; labels use the remaining width. */
 .timing-breakdown{grid-template-columns:minmax(0,1fr) max-content;column-gap:12px}
 .timing-breakdown dt,.timing-breakdown dd{white-space:nowrap}
+
+/* Exact request text stays readable without widening the dashboard. */
+.request-trace{list-style:none;padding:0;margin:14px 0;display:grid;gap:10px}
+.trace-event{border-left:2px solid #b9dbe6;padding:0 0 2px 10px;min-width:0}
+.trace-event-heading{display:flex;justify-content:space-between;gap:10px;font-size:10px;align-items:baseline}
+.trace-event-heading strong{font-weight:600}.trace-event-heading>span{color:var(--muted);font:9px ui-monospace,monospace;white-space:nowrap}
+.trace-query{font-size:10px;line-height:1.7;white-space:pre-wrap;overflow-wrap:anywhere;margin:5px 0;color:var(--ink)}
+.trace-event details{margin-top:5px}.trace-fields{font:9px/1.7 ui-monospace,SFMono-Regular,Consolas,monospace;white-space:pre-wrap;overflow-wrap:anywhere;max-height:300px;overflow:auto;background:#edf2f7;border-radius:6px;padding:9px}
+.trace-download{border:1px solid #c9d4e1;background:white;border-radius:7px;padding:7px 10px;color:var(--green);font-size:10px}
+.trace-download:disabled{cursor:default}.trace-download:hover:not(:disabled){background:#e5f9fd}
