@@ -168,3 +168,18 @@ def test_titles_are_translated_separately_from_long_descriptions():
     result=translate_programmes('Find programmer på dansk',ROWS,generate)
     assert result[0]['title']=='Translated '+ROWS[0]['title']
     assert result[0]['description']==ROWS[0]['description']
+
+
+
+def test_model_receives_only_short_ids_and_plain_title_with_prefix_restored():
+    calls=[]
+    def generate(payload):
+        calls.append(payload)
+        assert {r['uid'] for r in payload['programmes']}=={'P1','P2'}
+        if payload['task']=='titles_only':
+            assert payload['programmes'][1]['title']=='De pel·lícula'
+        return translated(payload)
+    result=translate_programmes('Find programmer på dansk',ROWS,generate)
+    assert result[1]['uid']=='3cat:2'
+    assert result[1]['title']=='T1xC12 - Translated De pel·lícula'
+    assert all('ard:1' not in json.dumps(call) and '3cat:2' not in json.dumps(call) for call in calls)

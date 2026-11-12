@@ -48,6 +48,8 @@ def translate_programmes(question, programmes, generate=None):
         raise ValueError('Missing programme identity')
     if len({r['uid'] for r in records}) != len(records):
         raise ValueError('Duplicate programme identity')
+    source_ids = {f'P{i+1}':row['uid'] for i,row in enumerate(records)}
+    records = [{**row, 'uid':f'P{i+1}'} for i,row in enumerate(records)]
     if len(json.dumps(records, ensure_ascii=False)) > 60000:
         raise ValueError('Programme text exceeds the translation limit')
     if generate is None:
@@ -101,11 +103,17 @@ def translate_programmes(question, programmes, generate=None):
     # Separate the brief title task so the model does not silently preserve titles
     # while concentrating on much longer descriptions.
     titles = {}
+    prefixes = {}
+    plain_titles = []
+    for row in records:
+        match = re.fullmatch(r'(T\d+xC\d+\s*[-–]\s*)(.+)', row['title'] or '')
+        prefixes[row['uid']] = match.group(1) if match else ''
+        plain_titles.append({**row, 'title':match.group(2) if match else row['title'], 'description':None})
     for start in range(0, len(records), 3):
-        batch = [{**r, 'description':None} for r in records[start:start+3]]
+        batch = plain_titles[start:start+3]
         for row in run_batch(batch, 'titles_only'):
-            titles[row['uid']] = row['title']
-    translated = [{**row, 'title':titles[row['uid']]} for row in translated]
+            titles[row['uid']] = (prefixes[row['uid']]+row['title']) if row['title'] else row['title']
+    translated = [{**row, 'title':titles[row['uid']], 'uid':source_ids[row['uid']]} for row in translated]
 
     return translated
 
