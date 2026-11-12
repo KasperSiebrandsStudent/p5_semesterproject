@@ -62,3 +62,10 @@ Final browser checks completed for the same title request with both choices. Bot
 The current UI retains the EBU visual design but uses exact terminal pipeline labels. A successful search normally has 14 steps from `[1] Route query` to `[14] Show summary`; the actual trace determines names, order and count. Even when hybrid retrieval is selected the existing trace's stage is named `BM25 database search`. The UI does not rename that engine stage.
 
 `--- TIMING ---` includes every recorded step, `mark database_search_done`, `mark llm_answer_done`, `(from start)`, `total` and the terminal's closing separator. Times use a decimal point, three decimal places and `s`, through the same Python formatter. Data/index preparation is a separate unnumbered initial status, outside the query trace and its total.
+
+
+## Citation overlap fix — 12 November 2026
+
+The citation check now considers actual bounded title occurrences. A short title contained in a longer matched title does not require a second record citation. A separate mention of that short title still requires its own citation. Identical candidate titles are grouped; a citation to one matching record does not require citations to every record sharing the name. Missing citations and unknown/truncated IDs remain errors.
+
+82 relevant tests passed. All 26 saved search-case answers from smoke #3 were rechecked without model calls or changes to the historical report: the five overlap false positives disappeared, and the real truncated-ID failure remained. This is a recheck of saved answers, not a fresh 27-case model run. Earlier overlap limitations described in the historical sections above are superseded by this fix. Existing limitations of model factuality, truncated IDs, runtime and response language remain.
