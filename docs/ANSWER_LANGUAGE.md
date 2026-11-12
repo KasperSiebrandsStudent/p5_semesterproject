@@ -26,6 +26,30 @@ German and Catalan original input, both answer paths, citation preservation,
 existing caveat instructions and request-local trace metadata. These tests mock
 the model and do not establish actual multilingual generation quality.
 
-An isolated cluster probe will validate Danish/English generated answers with
-both backend choices plus direct answers. Deployment and broader multilingual
-acceptance must be distinguished from this initial probe.
+An isolated cluster probe of code commit `76e5dbc685fb4d1e0e198e2e6154e754570fb7b8`
+completed six real model calls. Manual review found the intended Danish/English
+prose in all six answers, with original German programme titles retained:
+
+| Path | Danish elapsed | English elapsed |
+| --- | --- | --- |
+| BM25 catalogue pipeline | 19.33 s | 21.69 s |
+| Hybrid backend catalogue pipeline | 25.30 s | 28.63 s |
+| Direct answer generation | 3.34 s | 3.17 s |
+
+Catalogue probes requested ARD/German-audio/under-30-minute programmes.
+Source, audio and duration checks passed, and citation checks found no unknown
+IDs or uncited titles. These were filter-only requests: the hybrid backend
+correctly used its lexical filter-only path, not query embedding. This tests
+the shared answer language path, not semantic hybrid retrieval quality. Direct
+probes exercised `handle_direct` explicitly, not the router's route choice.
+
+The six-case result is a focused smoke test, not broad multilingual assurance,
+a full factual/relevance evaluation, or a controlled latency comparison.
+Mechanical results are at
+`/home/daki/p5-catalogue-ui/evaluations/input-language-76e5dbc/report.json`;
+manual language review supplements that report's pending language-review field.
+
+No live service was switched. The running UI remains on `a1a0633`, using the
+existing compatible source/index release `20261112T084333Z-aefc41f1155b`.
+No index fingerprints were bypassed or edited. Deployment of this branch and
+broader paired-language acceptance remain separate next steps.
