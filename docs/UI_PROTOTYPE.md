@@ -29,8 +29,8 @@ and displays originals. Machine translations are labelled and their timing is
 separate from the unchanged terminal pipeline timing. Translation can add model
 latency; no catalogue/index/embedding or daily publisher changes are needed.
 
-Titles containing 3Cat episode prefixes are still original source titles;
-normalizing those prefixes is separate work. This UI remains VOD-only.
+Original 3Cat source titles are preserved. Presentation titles separate episode
+prefixes as described in the correction below. This UI remains VOD-only.
 
 
 ## Explicit output language
@@ -113,7 +113,7 @@ bounded short references, supported low reasoning, explicit target language,
 and guarded source-ID restoration address those failures. Model translations
 can still have wording errors or retain a proper title; the UI marks them as
 machine translations, flags retained original titles, and keeps originals.
-3Cat episode-prefix cleanup remains separate work.
+The initial rollout retained 3Cat prefixes; the subsequent correction below separates them for display.
 
 ## 3Cat display-title correction
 
@@ -130,3 +130,14 @@ embedding and Dense result checks stay on one line.
 
 Validation: 244 automatic PSM tests passed; original/clean title aliases, source
 immutability, provider scoping, separators and unknown/missing titles are covered.
+
+
+The title/label correction was deployed on the same URL from code commit
+`fcdd4fd2f602931eb5c00b480a934cf9e306b7fd`. The exact test question,
+`Find the 3Cat programme titled "De pel·lícula".`, returned `1. De pel·lícula`
+on the card and the clean title in the generated answer. Original metadata
+retained `T1xC12 - De pel·lícula`, episode code `T1xC12` and the same stable UID.
+Browser layout checks measured all eight timing labels at one line (16.5 px)
+with `white-space: nowrap`. Existing compatible BM25/Qdrant artifacts were reused;
+no source records or old manifests were edited. Rollback information is in
+`/home/daki/p5-catalogue-ui/rollouts/title-fix-rollback.json`.
