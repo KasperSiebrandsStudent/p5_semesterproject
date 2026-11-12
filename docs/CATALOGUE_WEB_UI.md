@@ -69,3 +69,10 @@ The current UI retains the EBU visual design but uses exact terminal pipeline la
 The citation check now considers actual bounded title occurrences. A short title contained in a longer matched title does not require a second record citation. A separate mention of that short title still requires its own citation. Identical candidate titles are grouped; a citation to one matching record does not require citations to every record sharing the name. Missing citations and unknown/truncated IDs remain errors.
 
 82 relevant tests passed. All 26 saved search-case answers from smoke #3 were rechecked without model calls or changes to the historical report: the five overlap false positives disappeared, and the real truncated-ID failure remained. This is a recheck of saved answers, not a fresh 27-case model run. Earlier overlap limitations described in the historical sections above are superseded by this fix. Existing limitations of model factuality, truncated IDs, runtime and response language remain.
+
+
+## Short citation references — 12 November 2026
+
+The answer model now receives request-local `[P1]`, `[P2]`, ... references rather than complete PSM IDs. The generation context omits the competing long source_id/uid/id fields. A deterministic map expands only supplied references to the exact full catalogue UIDs before citation verification, critic input and display. The full source context remains available to the critic. Unknown or truncated references are not guessed; unresolved Pn references remain validation errors. The map and original model citation tokens are recorded for audit in the result JSON. Other answer facts still require independent checking.
+
+The original movie-context path is preserved. All data/index/Qdrant manifests and current pointers remain unchanged. This change does not add model retries or change model limits, source retrieval or response-language handling.

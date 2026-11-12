@@ -97,7 +97,8 @@ def run(deployment, job):
     route = trace.record['steps'][0]['data'].get('route')
     retrieval = getattr(search, 'last_query', None) or {'retrieval_mode': 'not-used' if isinstance(route, dict) and route.get('tool') == 'llm_answer' else 'bm25', 'source_release': metadata['release']}
     result = {'backend': backend, 'retrieval': retrieval, 'question': question, 'answer': data.get('answer', ''), 'route': route,
-              'programmes': programmes, 'timing': trace.record['timing'], 'timing_text': timing_text(trace),
+              'programmes': programmes, 'citation_reference_map': data.get('citation_reference_map', {}),
+              'model_citations': data.get('model_citations', []), 'timing': trace.record['timing'], 'timing_text': timing_text(trace),
               'checks': {k: data.get(k) for k in ('invalid', 'uncited', 'cited', 'verdict')},
               'message': data.get('error') or data.get('result'),
               'metadata': {k: metadata[k] for k in ('commit', 'release', 'counts')}}

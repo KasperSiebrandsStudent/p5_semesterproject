@@ -59,3 +59,50 @@ def test_unknown_and_truncated_ids_are_still_invalid():
 def test_title_inside_unrelated_word_is_not_a_mention():
     assert check('An update about nature.',[('ard:up','Up')])['uncited']==[]
     assert check('Try Up.',[('ard:up','Up')])['uncited']==['Up']
+
+
+def test_short_context_hides_long_ids_and_maps_identical_titles_by_record():
+    from retrieval.bm25 import short_psm_context, resolve_psm_references
+    data=context(uid='ard:one',source_id='crid://one')+'\n'+context(uid='ard:two',source_id='crid://two')
+    compact, refs=short_psm_context(data)
+    assert refs=={'P1':'ard:one','P2':'ard:two'}
+    assert 'ard:one' not in compact and 'crid://one' not in compact
+    assert compact.startswith('- [P1] ')
+    assert resolve_psm_references('Programme [P2] and [P1].',refs)=='Programme [ard:two] and [ard:one].'
+
+
+def test_references_are_request_local_and_unknown_or_truncated_ones_not_guessed():
+    from retrieval.bm25 import short_psm_context, resolve_psm_references
+    _, first=short_psm_context(context(uid='ard:first'))
+    _, second=short_psm_context(context(uid='ard:second'))
+    assert resolve_psm_references('[P1]',first)=='[ard:first]'
+    assert resolve_psm_references('[P1]',second)=='[ard:second]'
+    answer='[P99] [P1...] [ard:broken...] https://example/P1'
+    assert resolve_psm_references(answer,first)==answer
+    report=check('Title '+answer,[('ard:first','Title')])
+    assert set(report['invalid'])=={'P99','P1...','ard:broken...'}
+    assert report['uncited']==['Title']
+
+
+def test_write_answer_passes_only_short_refs_to_model_and_stores_full_ids(monkeypatch):
+    import retrieval.bm25 as module
+    from eval.tracing import Trace
+    observed={}
+    def model(**kwargs):
+        observed.update(kwargs)
+        return 'Title [P1]'
+    monkeypatch.setattr(module,'ask_llm',model)
+    trace=Trace('test')
+    answer=module.write_answer('Find Title',context(uid='ard:complete'),trace)
+    assert answer=='Title [ard:complete]'
+    assert '[P1]' in observed['db_output'] and 'ard:complete' not in observed['db_output']
+    assert observed['quiet'] is True
+    assert trace.record['steps'][-1]['data']['citation_reference_map']=={'P1':'ard:complete'}
+    assert trace.record['steps'][-1]['data']['model_citations']==['P1']
+    assert check(answer,[('ard:complete','Title')])['invalid']==[]
+
+
+def test_legacy_movie_context_keeps_its_original_ids():
+    from retrieval.bm25 import short_psm_context
+    text='- [PSM1:123] Movie (2020)\n  Description'
+    assert short_psm_context(text)==(text,{})
