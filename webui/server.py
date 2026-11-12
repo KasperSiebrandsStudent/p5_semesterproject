@@ -27,19 +27,33 @@ class Jobs:
     def start(self, question, backend='bm25'):
         if backend not in ('bm25', 'qdrant-hybrid'):
             raise ValueError('Unknown retrieval backend')
+        return self._start({'question':question, 'backend':backend}, 'question')
+
+    def start_translation(self, source_id):
+        source = self.get(source_id) if isinstance(source_id, str) else None
+        if not source or source.get('kind') != 'question' or source['status'] != 'complete' or not source['result'].get('programmes'):
+            raise ValueError('Choose a completed search with programme results')
+        with self.guard:
+            for identifier, state in self.states.items():
+                if state.get('source_question_job') == source_id and state['status'] in ('running','complete'):
+                    return identifier
+        return self._start({'source_question_job':source_id}, 'translation')
+
+    def _start(self, request, kind):
         if not self.lock.acquire(blocking=False):
             return None
         identifier = uuid4().hex
         job = self.root/identifier
         try:
             job.mkdir(mode=0o700)
-            (job/'request.json').write_text(json.dumps({'question': question, 'backend': backend}))
+            (job/'request.json').write_text(json.dumps(request, ensure_ascii=False))
             with self.guard:
                 # Bound in-memory history without deleting stored reports.
                 while len(self.states) >= 100:
                     old = next(iter(self.states))
                     self.states.pop(old)
-                self.states[identifier] = {'status': 'running', 'started': time.time()}
+                self.states[identifier] = {'status':'running', 'started':time.time(), 'kind':kind,
+                    'source_question_job':request.get('source_question_job')}
             threading.Thread(target=self.execute, args=(identifier,), daemon=True).start()
             return identifier
         except Exception:
@@ -54,13 +68,15 @@ class Jobs:
             env = {k: v for k, v in os.environ.items() if k in ('PATH', 'LANG', 'LC_ALL', 'HOME')}
             env['PYTHONPATH'] = str(Path(__file__).resolve().parent.parent)
             with (job/'worker.log').open('w') as log:
-                subprocess.run([sys.executable, '-u', '-m', 'webui.worker', str(self.deployment), str(job)],
+                module = 'webui.translation' if self.states[identifier].get('kind') == 'translation' else 'webui.worker'
+                args = [str(self.root), identifier] if module == 'webui.translation' else [str(self.deployment), str(job)]
+                subprocess.run([sys.executable, '-u', '-m', module, *args],
                                cwd=str(job), env=env, stdout=log, stderr=log,
                                timeout=self.timeout, check=True)
         except subprocess.TimeoutExpired:
-            error = f'Modellen nåede ikke at afslutte inden {self.timeout} sekunder. Prøv et mere præcist spørgsmål.'
+            error = f'The model did not finish within {self.timeout} seconds. Please try again.'
         except Exception:
-            error = 'Spørgsmålet kunne ikke gennemføres. Prøv igen; en teknisk log er gemt på serveren.'
+            error = 'The request could not be completed. Original programme data is preserved. A technical log was saved on the server.'
         finally:
             with self.guard:
                 self.states[identifier].update(status='error' if error else 'complete', error=error,
@@ -118,32 +134,39 @@ class Handler(BaseHTTPRequestHandler):
                                    'server_time': datetime.now(timezone.utc).isoformat()})
         if path.startswith('/api/jobs/'):
             state = self.server.jobs.get(path.rsplit('/', 1)[-1])
-            return self.send(200, state) if state else self.send(404, {'error': 'Ukendt forespørgsel'})
-        self.send(404, {'error': 'Siden findes ikke'})
+            return self.send(200, state) if state else self.send(404, {'error': 'Unknown request'})
+        self.send(404, {'error': 'Page not found'})
 
     def do_POST(self):
-        if self.path != '/api/questions':
-            return self.send(404, {'error': 'Ukendt handling'})
+        if self.path not in ('/api/questions', '/api/translations'):
+            return self.send(404, {'error': 'Unknown action'})
         # Browsers may only submit from this exact origin. No CORS is enabled.
         origin = self.headers.get('Origin')
         if origin and origin != 'http://'+self.headers.get('Host', ''):
-            return self.send(403, {'error': 'Forespørgslen skal komme fra denne side'})
+            return self.send(403, {'error': 'Requests must originate from this page'})
         try:
             length = int(self.headers.get('Content-Length', '0'))
             if length < 1 or length > 8192:
                 raise ValueError()
             data = json.loads(self.rfile.read(length))
+            if not isinstance(data, dict):
+                raise ValueError()
+            if self.path == '/api/translations':
+                identifier = self.server.jobs.start_translation(data.get('source_question_job'))
+                if identifier is None:
+                    return self.send(409, {'error':'Another model request is running. Please wait.'})
+                return self.send(202, {'id':identifier})
             question = data['question']
             backend = data.get('backend', 'bm25')
             if backend not in ('bm25', 'qdrant-hybrid'):
                 raise ValueError()
-            if not isinstance(question, str) or not 1 <= len(question.strip()) <= 1500:
+            if not isinstance(question, str) or not question.strip() or len(question) > 1500:
                 raise ValueError()
         except (ValueError, KeyError, TypeError):
-            return self.send(400, {'error': 'Vælg BM25 eller hybrid, og skriv et spørgsmål på højst 1.500 tegn'})
-        identifier = self.server.jobs.start(question.strip(), backend)
+            return self.send(400, {'error': 'Choose BM25 or hybrid and enter a question of 1–1,500 characters, or select a completed search to translate.'})
+        identifier = self.server.jobs.start(question, backend)
         if identifier is None:
-            return self.send(409, {'error': 'En forespørgsel kører allerede. Vent et øjeblik og prøv igen.'})
+            return self.send(409, {'error': 'Another model request is running. Please wait and try again.'})
         self.send(202, {'id': identifier})
 
 

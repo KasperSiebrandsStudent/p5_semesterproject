@@ -20,7 +20,7 @@ def test_timeout_releases_slot(tmp_path):
         jobs.execute(identifier)
     assert jobs.get(identifier)['status']=='error'
     assert not jobs.lock.locked()
-    assert '1 sekunder' in jobs.get(identifier)['error']
+    assert '1 seconds' in jobs.get(identifier)['error']
 
 
 def test_one_job_at_a_time_and_invalid_id(tmp_path):
