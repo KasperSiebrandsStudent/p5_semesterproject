@@ -1,0 +1,5 @@
+trace_dir: traces
+results_dir: eval/results
+benchmark_router:
+  num_predict: 512
+  think: low

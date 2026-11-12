@@ -1,0 +1,23 @@
+model: bge-m3
+ollama_host: http://172.24.198.45:11434
+cache_dir: data/indexes/dense
+batch_size: 64
+metadata:
+  title:
+    method: [bm25, dense]
+    weight: 3.0
+  description:
+    method: [bm25, dense]
+    weight: 1.0
+  director:
+    method: [bm25, dense]
+    weight: 2.0
+  cast:
+    method: [bm25, dense]
+    weight: 2.0
+  genres:
+    method: [bm25, dense]
+    weight: 2.0
+  keywords:
+    method: [bm25, dense]
+    weight: 1.5

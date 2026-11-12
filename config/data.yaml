@@ -1,0 +1,14 @@
+dataset_dir: dataset
+synthetic_dir: synthetic_data
+kaggle_dataset: rounakbanik/the-movies-dataset
+files:
+  metadata: movies_metadata.csv
+  credits: credits.csv
+  keywords: keywords.csv
+  links: links.csv
+  ratings: ratings.csv
+synthetic_files:
+  metadata: movies_metadata_append.csv
+  credits: credits_append.csv
+  keywords: keywords_append.csv
+  links: links_small_append.csv

@@ -32,7 +32,7 @@ def build_system_prompt(template):
         "Example request: a movie about a sinking ship with Tom Cruise\n"
         "<movieQuery>\n"
         "  <keywords>sinking ship ocean disaster rescue</keywords>\n"
-        "  <actor>Tom Cruise</actor>\n"
+        "  <cast>Tom Cruise</cast>\n"
         "</movieQuery>\n\n"
         "Example request: who are you\n"
         "I'm a movie assistant. Ask me for recommendations and I'll search the catalogue for you."

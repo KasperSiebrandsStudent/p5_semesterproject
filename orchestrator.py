@@ -4,7 +4,7 @@ Top-level interactive orchestrator for the project.
 Pipeline:
 
     user query
-      -> FunctionGemma or Jev picks a tool (search_db or llm_answer)
+      -> FunctionGemma picks a tool (search_db or llm_answer)
       -> search_db:  per-field BM25 + typed filters -> decide -> fuse -> LLM rewrite -> checks
       -> llm_answer: LLM answers directly, no search
 
@@ -12,8 +12,8 @@ Building blocks:
 
 * :mod:`data.catalogs` - resolve local or MinIO XML catalogues.
 * :mod:`retrieval.bm25` - BM25 search and the answer/check helpers.
-* :mod:`retrieval.bm25_core` - per-field BM25 index, configured by search_fields.yaml.
-* :mod:`models.decision` - FunctionGemma or Jev router (DECISION_MODEL in .env) and search builder.
+* :mod:`retrieval.bm25_core` - per-field BM25 index, configured by config/bm25.yaml.
+* :mod:`models.decision` - FunctionGemma router and search builder.
 * :mod:`models.generation` - LLM answer generation.
 """
 
@@ -35,24 +35,22 @@ from retrieval.bm25 import (
     show_summary,
 )
 from eval.tracing import Trace
+from config import load_yaml
+from data.catalogs import catalog_format
+
+ORCHESTRATOR_CONFIG = load_yaml("orchestrator.yaml")
+BM25_CONFIG = load_yaml("bm25.yaml")
 
 
 # ---------------------------------------------------------------------------
 # Configuration
 # ---------------------------------------------------------------------------
 
-# Number of hits per source that the BM25 wrapper will fetch.
-BM25_LIMIT_PER_SOURCE = 5
-
 # Set to False to silence the search plan and result printing.
-PRINT_SEARCH = True
+PRINT_SEARCH = ORCHESTRATOR_CONFIG["print_search"]
 
 # System prompt used when the router sends a query to llm_answer.
-DIRECT_PROMPT = (
-    "You are a friendly media assistant. Answer in one or two plain sentences, "
-    "and briefly say why your answer fits the question. "
-    "Never name movies from memory and never output XML."
-)
+DIRECT_PROMPT = ORCHESTRATOR_CONFIG.get("psm_direct_prompt", ORCHESTRATOR_CONFIG["direct_prompt"]) if catalog_format() == "psm-jsonl" else ORCHESTRATOR_CONFIG["direct_prompt"]
 
 EXIT_COMMANDS = {"exit", "quit"}
 
@@ -182,14 +180,20 @@ def print_search_results(per_source):
 
 def warm_up(decision_model):
     """Run one throwaway call per model so the first real query is not slowed
-    down by loading the weights. Nothing is printed or traced.
+    down by loading the weights.
     """
-    print("Warming up models...")
-
+    decision_model_name = getattr(
+        decision_model,
+        "model",
+        decision_model.__class__.__name__,
+    )
+    print(f"Loading decision model '{decision_model_name}'...")
     decision_model.route("hi")
-    ask_llm(system_prompt=DIRECT_PROMPT, user_input="hi", quiet=True)
+    print(f"Decision model '{decision_model_name}' ready.")
 
-    print("Models ready.")
+    print(f"Loading LLM '{LLM_MODEL}'...")
+    ask_llm(system_prompt=DIRECT_PROMPT, user_input="hi", quiet=True)
+    print(f"LLM '{LLM_MODEL}' ready.")
 
 
 # ---------------------------------------------------------------------------
@@ -272,7 +276,7 @@ def handle_search(
     try:
         per_source = bm25_search.search(
             filled,
-            limit_per_source=BM25_LIMIT_PER_SOURCE,
+            limit_per_source=BM25_CONFIG["psm_limit_per_source"] if catalog_format() == "psm-jsonl" else BM25_CONFIG["limit_per_source"],
         )
     except InvalidSearch as error:
         # the search contract rejects the request instead of dropping a condition
@@ -426,7 +430,7 @@ def answer_query(query, bm25_search, decision_model):
     trace = Trace(query)
 
     # -------------------------------------------------------------------
-    # Routing (FunctionGemma or Jev)
+    # Routing (FunctionGemma)
     # -------------------------------------------------------------------
 
     # decision_model.route() opens the "Route query" step itself.
@@ -531,7 +535,7 @@ def main():
 
     1. Resolve the local or MinIO XML snapshot.
     2. Load or build the per-field BM25 indices.
-    3. Create the decision model (FunctionGemma or Jev router, see .env).
+    3. Create the decision model (configured FunctionGemma router).
     4. Start the LLM runtime and warm up both models.
     5. Loop: read query -> route -> run chosen tool -> print answer.
        In benchmark mode (answer y at the start) every question runs twice,
@@ -539,6 +543,7 @@ def main():
        and the time is compared.
     """
 
+    print("Starting orchestrator...")
     print("Welcome to the movie assistant. Type 'exit' to quit.")
 
     # Benchmark mode: every question runs through both pipelines.
@@ -547,8 +552,10 @@ def main():
     print("Preparing the dataset and loading models...")
     # Resolve XML input and initialise the BM25 searcher.
     bm25_search = BM25Search()
+    print("BM25 indexes ready.")
 
-    # 3. Initialise the decision model (FunctionGemma or Jev, set in .env).
+    # 3. Initialise the FunctionGemma decision model.
+    print("Initializing decision model...")
     decision_model = load_decision_model()
 
     # 4. Start the LLM runtime, then warm up both models.
@@ -558,8 +565,15 @@ def main():
     # In benchmark mode the LLM also picks tools, with the same prompt and tools.
     llm_router = None
     if benchmark:
-        llm_router = DecisionModel(model=LLM_MODEL, num_predict=512, think="low")
+        print(f"Loading benchmark router '{LLM_MODEL}'...")
+        benchmark_config = load_yaml("eval.yaml")["benchmark_router"]
+        llm_router = DecisionModel(
+            model=LLM_MODEL,
+            num_predict=benchmark_config["num_predict"],
+            think=benchmark_config["think"],
+        )
         llm_router.route("hi")
+        print(f"Benchmark router '{LLM_MODEL}' ready.")
         print("Benchmark mode: every question runs with the LLM and with the decision model.")
     print("Ready. Type 'exit' to quit.")
 

@@ -6,7 +6,7 @@ router prompt, the same tools in models/tool.py, the same parsing and the same
 search and answer steps. The only difference is the model that picks the tool:
 
 llm:            the LLM (gpt-oss) as router
-decision_model: the decision model (DECISION_MODEL in .env)
+decision_model: the FunctionGemma decision model
 
 This is the same as benchmark mode in the orchestrator chat, only for a fixed
 list of queries. Each query is run REPEATS times per mode, and the modes are
@@ -30,6 +30,7 @@ from models.tool import LLM_ANSWER, SEARCH_DB
 from retrieval.bm25 import BM25Search
 from data.minio_store import sha256
 from data.catalogs import catalog_format, catalog_files
+from config import load_yaml, project_path
 
 QUERIES = [
     "I want to watch a movie about boats",
@@ -51,7 +52,7 @@ if catalog_format() == "psm-jsonl":
         "hi", "what can you help me with?",
     ]
 
-RESULTS_DIR = Path(os.getenv("RESULTS_DIR", str(Path("eval", "results"))))
+RESULTS_DIR = Path(os.getenv("RESULTS_DIR", str(project_path(load_yaml("eval.yaml")["results_dir"]))))
 
 # headings printed for each mode
 LABELS = {"llm": "LLM", "decision_model": "Decision model"}
@@ -132,7 +133,12 @@ def main():
     orchestrator.warm_up(decision_model)
 
     # the LLM as router, with the same prompt and tools as the decision model
-    llm_router = DecisionModel(model=LLM_MODEL, num_predict=512, think="low")
+    benchmark_config = load_yaml("eval.yaml")["benchmark_router"]
+    llm_router = DecisionModel(
+        model=LLM_MODEL,
+        num_predict=benchmark_config["num_predict"],
+        think=benchmark_config["think"],
+    )
     llm_router.route("hi")
     routers = {"llm": llm_router, "decision_model": decision_model}
 

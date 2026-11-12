@@ -19,7 +19,7 @@ desktopapp med samme projektmappe.
 
 ## Aktuel pipeline
 
-`import_data.py` indlæser egne originaldata og syntetiske append-filer.
+`data/import_data.py` indlæser egne originaldata og syntetiske append-filer.
 `links_small_append.csv` kombineres med den indlæste `links.csv`.
 Der kontrolleres for ID-kollisioner og matchende syntetiske relationer.
 Originalfilerne ændres ikke; tilføjelsen sker i hukommelsen.
@@ -80,9 +80,13 @@ Lav et større, separat testsæt med nye temaer og kombinationer af filtre,
 
 ## Ny strukturelt layout og nye filer
 
-- `data/`: indeholder en downloader‑wrapper der henter og forbereder dataen.
+- `data/`: indeholder funktioner til at hente, validere, indlæse og flette data.
 - `models/`: pakker LLM‑logik og et interface til at generere svar.
 - `retrieval/`: indeholder en minimal BM25‑wrapper for de to PSM‑kilder.
+- `config/`: indeholder én YAML-fil pr. komponent for data, kilder, BM25,
+  dense retrieval, fusion, modeller, orkestrering og evaluering.
+  `config/sources.yaml` mapper hvert kildes egne feltnavne til projektets
+  standardfelter, så en kilde med `beschrijving` kan mappes til `description`.
 - `orchestrator.py`: en interaktiv chat‑loop der kombinerer alle ovenstående moduler og har et hook til beslutningsmodellen.
 
 Denne struktur giver klare, kortfattede moduler, som kan importeres som

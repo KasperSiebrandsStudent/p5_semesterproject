@@ -1,0 +1,30 @@
+base_dir: data
+sources:
+  PSM1:
+    file: psm1.xml
+    record_path: ./serviceList/service/contentGuide/movie
+    mapping:
+      title: title
+      description: description
+      releaseDate: releaseDate
+      rating: rating
+      director: director
+      genres: genres/genre
+      keywords: keywords/keyword
+      cast: cast/actor
+  PSM2:
+    file: psm2.xml
+    record_path: ./serviceList/service/contentGuide/movie
+    mapping:
+      title: title
+      description: description
+      releaseDate: releaseDate
+      rating: rating
+      director: director
+      genres: genres/genre
+      keywords: keywords/keyword
+      cast: cast/actor
+
+# The keys on the left are the project's canonical fields. The values on the
+# right are paths in that source's XML record. For another source, a mapping
+# could for example use: description: beschrijving

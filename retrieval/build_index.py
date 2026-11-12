@@ -28,7 +28,8 @@ def load_indexes(directory, expected_catalogue_sha256):
             or set(manifest.get('files', {})) != set(NAMES.values())):
         raise ValueError('Incompatible index manifest')
     expected_code = {name: sha256(ROOT / name) for name in (
-        'retrieval/bm25_core.py', 'retrieval/build_index.py', 'models/query_builder.py')}
+        'retrieval/bm25_core.py', 'retrieval/build_index.py', 'models/query_builder.py',
+        'config/bm25.yaml', 'config/fusion.yaml', 'retrieval/search_fields_psm.yaml')}
     if manifest.get('code_sha256') != expected_code:
         raise ValueError('Index code version mismatch; build a release with this code first')
     indexes = {}
@@ -89,7 +90,8 @@ def build(output, publish=False, store=None):
         'python': list(sys.version_info[:2]), 'git_commit': os.getenv('GIT_COMMIT'),
         'counts': counts, 'field_config': config,
         'code_sha256': {name: sha256(ROOT / name) for name in (
-            'retrieval/bm25_core.py', 'retrieval/build_index.py', 'models/query_builder.py')},
+            'retrieval/bm25_core.py', 'retrieval/build_index.py', 'models/query_builder.py',
+            'config/bm25.yaml', 'config/fusion.yaml', 'retrieval/search_fields_psm.yaml')},
         'files': {name: {'size': (output / name).stat().st_size, 'sha256': sha256(output / name)}
                   for name in NAMES.values()},
     }

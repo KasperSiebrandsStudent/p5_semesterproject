@@ -1,7 +1,7 @@
 """
 Field-aware BM25 search for the DVB-I movie catalogue.
 
-Each field in retrieval/search_fields.yaml with method "bm25" gets its own
+Each field in config/bm25.yaml with method "bm25" gets its own
 BM25 index. A row's score is the weighted sum of its per-field scores.
 Fields with any other method are not indexed; they are only used as typed
 filters in models/query_builder.py.
@@ -15,9 +15,11 @@ from xml.etree import ElementTree as ET
 
 import yaml
 
+from config import load_yaml, project_path
 
 TOKEN_RE = re.compile(r"\w+", re.UNICODE)
-FIELD_CONFIG_PATH = Path(__file__).parent / "search_fields.yaml"
+BM25_CONFIG = load_yaml("bm25.yaml")
+FIELD_CONFIG_PATH = project_path("config/bm25.yaml")
 
 # Some loaders store a field under a different key. Try these in order.
 FIELD_ALIASES = {
@@ -37,6 +39,8 @@ def tokenize(text):
 
 
 def load_field_config(path=FIELD_CONFIG_PATH):
+    if Path(path).resolve() == FIELD_CONFIG_PATH.resolve():
+        return load_yaml("bm25.yaml")["search_fields"]
     with open(path, encoding="utf-8") as f:
         config = yaml.safe_load(f) or {}
     return {name: dict(cfg or {}) for name, cfg in config.items()}
@@ -109,9 +113,11 @@ class BM25Field:
 class BM25:
     """Per-field BM25 index over a list of movie dicts."""
 
-    def __init__(self, movies, field_config=None, k1=1.5, b=0.75):
+    def __init__(self, movies, field_config=None, k1=None, b=None):
         self.movies = movies
         self.field_config = field_config if field_config is not None else load_field_config()
+        k1 = BM25_CONFIG["k1"] if k1 is None else k1
+        b = BM25_CONFIG["b"] if b is None else b
         self.fields = {}
         for name, cfg in self.field_config.items():
             if not has_method(cfg, "bm25"):
@@ -155,7 +161,7 @@ class BM25:
 
 
 def create_index(xml_file=None):
-    xml_file = xml_file or Path(__file__).parent.parent / "data" / "movies_dvb-i.xml"
+    xml_file = xml_file or project_path("data/movies_dvb-i.xml")
     return BM25(load_movies(xml_file))
 
 

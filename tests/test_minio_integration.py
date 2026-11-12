@@ -157,7 +157,7 @@ class MinioIntegrationTests(unittest.TestCase):
             # Alter the hash seen for config without modifying repository files.
             from data.minio_store import sha256
             def different_hash(path):
-                return "0" * 64 if path.name == "search_fields.yaml" else sha256(path)
+                return "0" * 64 if path.name == "bm25.yaml" else sha256(path)
             with patch("retrieval.bm25.sha256", side_effect=different_hash):
                 BM25Search(sources=["PSM1"])
             self.assertEqual(len(list((self.root / "indexes").glob("PSM1-*.pkl"))), 2)

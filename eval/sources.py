@@ -3,47 +3,23 @@ from xml.etree import ElementTree as ET
 from tqdm import tqdm
 import yaml
 
+from config import load_yaml, project_path
 from retrieval.bm25_core import has_method
 
-BASE = Path(__file__).parent.parent / "data"
-
-# Load metadata mapping
-METADATA_PATH = Path(__file__).parent.parent / "retrieval" / "metadata_mapping.yaml"
-
+SOURCE_CONFIG = load_yaml("sources.yaml")
+BASE = project_path(SOURCE_CONFIG["base_dir"])
 
 def load_metadata_mapping():
-    if METADATA_PATH.exists():
-        with METADATA_PATH.open("r", encoding="utf-8") as handle:
-            return yaml.safe_load(handle) or {}
-    # Default mapping if file missing
-    return {
-        "title": {"method": "bm25"},
-        "description": {"method": "bm25"},
-        "releaseDate": {"method": "bm25"},
-        "rating": {"method": "bm25"},
-        "director": {"method": "bm25"},
-        "genres": {"method": "bm25"},
-        "keywords": {"method": "bm25"},
-        "cast": {"method": "bm25"},
-    }
+    return load_yaml("dense.yaml").get("metadata", {})
 
-
-STANDARD_WIRING = {
-    "title": "title",
-    "description": "description",
-    "releaseDate": "releaseDate",
-    "rating": "rating",
-    "director": "director",
-    "genres": "genres/genre",
-    "keywords": "keywords/keyword",
-    "cast": "cast/actor",
-}
-
-RECORD_PATH = "./serviceList/service/contentGuide/movie"
 
 SOURCES = {
-    "PSM1": {"file": BASE / "psm1.xml", "records": RECORD_PATH, "wiring": STANDARD_WIRING},
-    "PSM2": {"file": BASE / "psm2.xml", "records": RECORD_PATH, "wiring": STANDARD_WIRING},
+    name: {
+        "file": BASE / source["file"],
+        "records": source["record_path"],
+        "wiring": source["mapping"],
+    }
+    for name, source in SOURCE_CONFIG["sources"].items()
 }
 
 
@@ -64,14 +40,25 @@ def load_source(name, file_path=None):
     movies = []
     for node in tqdm(root.findall(config["records"]), desc=f"Loading {name}"):
         values = {
-            field: " ".join(child.text or "" for child in node.findall(path)).strip()
+            field: " ".join(
+                child.text or "" for child in node.findall(path)
+            ).strip()
             for field, path in wiring.items()
         }
         values["id"] = node.get("id", "")
         values["uid"] = f"{name}:{values['id']}"
         values["source"] = name
         values["file"] = file_path.name
-        values["castList"] = [child.text for child in node.findall(wiring["cast"]) if child.text]
-        values["text"] = " ".join(values[field] for field in text_fields)
+        cast_path = wiring.get("cast")
+        values["castList"] = (
+            [
+                child.text
+                for child in node.findall(cast_path)
+                if child.text
+            ]
+            if cast_path
+            else []
+        )
+        values["text"] = " ".join(values.get(field, "") for field in text_fields)
         movies.append(values)
     return movies

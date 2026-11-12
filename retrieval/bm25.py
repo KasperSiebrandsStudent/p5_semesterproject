@@ -22,11 +22,14 @@ from data.minio_store import sha256
 from eval.sources import SOURCES, load_source
 from models.query_builder import matches, run_query, parse_filled_query
 from models.generation import ask_llm
+from config import load_yaml, project_path
 
 
 # Constants used by the orchestrator logic
-RRF_K = 60
-FINAL_RESULTS = 5
+FUSION_CONFIG = load_yaml("fusion.yaml")
+BM25_CONFIG = load_yaml("bm25.yaml")
+RRF_K = FUSION_CONFIG["rrf_k"]
+FINAL_RESULTS = FUSION_CONFIG["final_results"]
 
 ANSWER_PROMPT = (
     "You recommend movies using ONLY the database results provided. "
@@ -396,11 +399,11 @@ class BM25Search:
         is_psm = self.format == "psm-jsonl"
         source_path = (self.catalog_dir / "catalogue.jsonl" if is_psm
                        else self.catalog_dir / SOURCES[name]["file"].name)
-        field_path = root / "retrieval" / ("search_fields_psm.yaml" if is_psm else "search_fields.yaml")
+        field_path = root / "retrieval" / ("search_fields_psm.yaml" if is_psm else "../config/bm25.yaml")
         # A changed XML file, mapping, implementation, or interpreter needs a new index.
         dependencies = (
             source_path, field_path, root / "data" / "psm.py",
-            root / "retrieval" / "metadata_mapping.yaml",
+            root / "config" / "dense.yaml", root / "config" / "bm25.yaml",
             root / "retrieval" / "bm25_core.py", root / "eval" / "sources.py",
         )
         fingerprint = hashlib.sha256(
@@ -408,7 +411,7 @@ class BM25Search:
                 sha256(path) if path.exists() else "missing" for path in dependencies
             )).encode()
         ).hexdigest()[:20]
-        index_dir = Path(os.getenv("INDEX_DIR", str(root / "data" / "indexes")))
+        index_dir = Path(os.getenv("INDEX_DIR", str(project_path(BM25_CONFIG["index_dir"]))))
         index_path = index_dir / f"{name}-{fingerprint}.pkl"
 
         if index_path.exists():
@@ -438,7 +441,7 @@ class BM25Search:
         self.format = catalog_format()
         self.dense = (os.getenv("RETRIEVAL_DENSE", "false").lower() in ("1", "true", "yes")
                       if dense is None else dense)
-        self.dense_model = dense_model or os.getenv("EMBEDDING_MODEL", "bge-m3")
+        self.dense_model = dense_model or os.getenv("EMBEDDING_MODEL", load_yaml("dense.yaml")["model"])
         self.release = None
         pinned_indexes = None
         release_mode = os.getenv("MINIO_RELEASE")
@@ -459,24 +462,32 @@ class BM25Search:
 
         # Build an index for each source.
         self.indexes = ({name: pinned_indexes[name] for name in sources} if pinned_indexes is not None
-                        else {name: self._load_or_build_index(name) for name in sources})
+                        else {name: self._load_or_build_index_with_logging(name) for name in sources})
 
         self.dense_indexes = {}
         if self.dense:
             from .dense import BGERetriever
             field_path = Path(__file__).parent / (
-                "search_fields_psm.yaml" if self.format == "psm-jsonl" else "metadata_mapping.yaml")
-            dense_fields = load_field_config(field_path)
+                "search_fields_psm.yaml" if self.format == "psm-jsonl" else "../config/dense.yaml")
+            dense_fields = load_field_config(field_path) if self.format == "psm-jsonl" else load_yaml("dense.yaml")["metadata"]
             if self.format == "psm-jsonl":
                 dense_fields = {name: dict(config, method="dense")
                                 for name, config in dense_fields.items()}
-            index_dir = Path(os.getenv("INDEX_DIR", str(Path(__file__).resolve().parent.parent / "data" / "indexes")))
+            dense_dir = (Path(os.environ["INDEX_DIR"]) / "dense" if os.getenv("INDEX_DIR")
+                         else project_path(load_yaml("dense.yaml")["cache_dir"]))
             self.dense_indexes = {
                 name: BGERetriever(index.movies, model_name=self.dense_model,
-                    cache_path=index_dir / "dense" / f"{name}.npz",
+                    batch_size=load_yaml("dense.yaml")["batch_size"],
+                    cache_path=dense_dir / f"{name}.npz",
                     field_config=dense_fields).prepare()
                 for name, index in self.indexes.items()
             }
+
+    def _load_or_build_index_with_logging(self, name):
+        print(f"Loading BM25 index '{name}'...", flush=True)
+        index = self._load_or_build_index(name)
+        print(f"BM25 index '{name}' ready.", flush=True)
+        return index
 
     def search(self, filled, limit_per_source=5):
         """Search each provider, applying the same filters to lexical and dense hits."""

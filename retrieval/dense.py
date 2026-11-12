@@ -9,11 +9,15 @@ import tempfile
 import numpy as np
 import yaml
 
+from config import load_yaml, project_path
 
-DEFAULT_MODEL = "bge-m3"
-DEFAULT_OLLAMA_HOST = "http://172.24.198.45:11434"
-DEFAULT_CACHE_DIR = Path("data") / "indexes" / "dense"
-MAPPING_PATH = Path(__file__).parent / "metadata_mapping.yaml"
+
+DENSE_CONFIG = load_yaml("dense.yaml")
+DEFAULT_MODEL = DENSE_CONFIG["model"]
+DEFAULT_OLLAMA_HOST = DENSE_CONFIG["ollama_host"]
+DEFAULT_CACHE_DIR = project_path(DENSE_CONFIG["cache_dir"])
+DEFAULT_BATCH_SIZE = DENSE_CONFIG["batch_size"]
+MAPPING_PATH = project_path("config/dense.yaml")
 
 
 def movie_text(movie, mapping_path=MAPPING_PATH, field_config=None):
@@ -22,6 +26,7 @@ def movie_text(movie, mapping_path=MAPPING_PATH, field_config=None):
     if field_config is None:
         with open(mapping_path, encoding="utf-8") as stream:
             field_config = yaml.safe_load(stream) or {}
+        field_config = field_config.get("metadata", field_config)
     return " ".join(field_text(movie, field) for field, config in field_config.items()
                     if _has_method(config, "dense")).strip()
 
@@ -45,7 +50,19 @@ class OllamaEncoder:
         try:
             import ollama
             self.client = self.client or ollama.Client(host=self.host)
-            response = self.client.embed(model=self.model, input=texts)
+            batch_size = _.get("batch_size", DEFAULT_BATCH_SIZE)
+            embeddings = []
+            total = len(texts)
+            for start in range(0, total, batch_size):
+                batch = texts[start:start + batch_size]
+                response = self.client.embed(model=self.model, input=batch)
+                embeddings.extend(response["embeddings"])
+                completed = min(start + len(batch), total)
+                if total > batch_size and (completed == total or completed % (batch_size * 10) == 0):
+                    print(
+                        f"Embedded {completed}/{total} documents with '{self.model}'.",
+                        flush=True,
+                    )
         except ImportError as exc:
             raise RuntimeError(
                 "Dense retrieval requires the ollama Python client."
@@ -55,7 +72,7 @@ class OllamaEncoder:
                 f"Could not create embeddings with Ollama model {self.model!r} "
                 f"at {self.host}."
             ) from exc
-        return np.asarray(response["embeddings"], dtype=np.float32)
+        return np.asarray(embeddings, dtype=np.float32)
 
 
 class BGERetriever:
@@ -71,7 +88,7 @@ class BGERetriever:
         model_name=DEFAULT_MODEL,
         cache_path=None,
         encoder=None,
-        batch_size=32,
+        batch_size=DEFAULT_BATCH_SIZE,
         field_config=None,
     ):
         self.movies = movies
@@ -82,6 +99,7 @@ class BGERetriever:
         if field_config is None:
             with open(MAPPING_PATH, encoding="utf-8") as stream:
                 field_config = yaml.safe_load(stream) or {}
+            field_config = field_config.get("metadata", field_config)
         self.field_config = field_config
         self._embeddings = None
 
