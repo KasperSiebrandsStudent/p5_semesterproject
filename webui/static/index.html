@@ -14,7 +14,8 @@
 <div id="cards"><div class="empty"><span class="empty-symbol">↗</span><h3>A good question opens a world.</h3><p>Explore programmes across public service catalogues. Ask about a topic, a title, or requirements for language and duration.</p><div class="examples"><button type="button" data-question="Find ARD programmes with German audio under 30 minutes.">ARD · under 30 min ↗</button><button type="button" data-question="Find 3Cat programmes with Catalan audio.">3Cat · Catalan audio ↗</button></div><span class="fine">Each question starts a new search. Conversation history is not used.</span></div></div>
 </div>
 <form id="question-form">
-<label class="sr-only" for="question">Your question</label><div class="input-row"><textarea id="question" rows="2" maxlength="1500" required placeholder="Ask about programmes…"></textarea><button id="submit" type="submit" aria-label="Send question">Send <span>↑</span></button></div>
+<label class="sr-only" for="question">Your question</label><div class="input-row"><textarea id="question" aria-describedby="keyboard-hint" rows="2" maxlength="1500" required placeholder="Ask about programmes…"></textarea><button id="submit" type="submit" aria-label="Send question">Send <span>↑</span></button></div>
+<p id="keyboard-hint" class="fine">Enter to send · Shift+Enter for a new line.</p>
 <div class="form-footer"><label class="translate-switch"><input id="translate" type="checkbox" role="switch"><span class="switch-track" aria-hidden="true"></span><span>Translate titles and descriptions</span></label><span id="counter">0 / 1500</span></div><p id="translation-status" class="fine" role="status">Programme text stays in its original language. Answers follow your question’s language.</p>
 </form>
 </section>
