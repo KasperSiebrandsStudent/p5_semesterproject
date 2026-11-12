@@ -1,6 +1,6 @@
 # UI + Kasper integration
 
-Branch: `codex/ui-kasper-integration`.
+Branch: `ui-kasper-integration`.
 
 ## Included history and behavior
 
