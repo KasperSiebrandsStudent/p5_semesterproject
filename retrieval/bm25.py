@@ -229,14 +229,29 @@ def verify(answer, entries, trace):
 
     invalid = sorted(cited - valid)
 
-    uncited = [
-        entry["movie"]["title"]
-        for entry in entries
-        if (
-            entry["movie"]["title"].lower() in answer.lower()
-            and entry["movie"]["uid"] not in cited
-        )
-    ]
+    # A title mention identifies one candidate, not every candidate whose
+    # shorter title happens to be a substring of it. Identical titles likewise
+    # cannot establish that every record with that title was mentioned.
+    folded = answer.casefold()
+    titles = {}
+    for entry in entries:
+        movie = entry["movie"]
+        title = movie.get("title", "")
+        if isinstance(title, str) and title.strip():
+            group = titles.setdefault(title.casefold(), {"title": title, "uids": set()})
+            group["uids"].add(movie["uid"])
+    mentions = []
+    for title in titles:
+        pattern = (r"(?<!\w)" if title[0].isalnum() else "") + re.escape(title)
+        pattern += r"(?!\w)" if title[-1].isalnum() else ""
+        mentions.extend((match.start(), match.end(), title) for match in re.finditer(pattern, folded))
+    # Suppress only occurrences contained in an actual longer title mention.
+    # A separate occurrence of the short title is still checked.
+    mentioned = {title for start, end, title in mentions if not any(
+        other_start <= start and other_end >= end and other_end-other_start > end-start
+        for other_start, other_end, _ in mentions)}
+    uncited = [group["title"] for title, group in titles.items()
+               if title in mentioned and not group["uids"].intersection(cited)]
 
     report = {
         "cited": sorted(cited),
