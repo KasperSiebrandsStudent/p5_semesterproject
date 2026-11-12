@@ -208,10 +208,10 @@ def handle_direct(query, trace):
     """
 
     trace.step("Direct answer")
-    record_answer_language(trace)
+    record_answer_language(trace, query)
 
     answer = generate_llm_answer(
-        system_prompt=with_answer_language(DIRECT_PROMPT),
+        system_prompt=with_answer_language(DIRECT_PROMPT, query),
         user_input=query,
     )
 

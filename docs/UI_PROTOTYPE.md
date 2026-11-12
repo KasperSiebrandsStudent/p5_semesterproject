@@ -31,3 +31,19 @@ latency; no catalogue/index/embedding or daily publisher changes are needed.
 
 Titles containing 3Cat episode prefixes are still original source titles;
 normalizing those prefixes is separate work. This UI remains VOD-only.
+
+
+## Explicit output language
+
+Preview testing caught a Danish question answered in Swedish. This branch now
+uses seeded local `langdetect==1.0.9` and passes an explicit target language to
+both the answer and translation models. Audio/subtitle/provider fields are not
+used for detection. A detector score is an estimate, not calibrated confidence;
+very short/ambiguous input falls back to Danish and is labelled as a fallback
+in the dashboard. Detection does not guarantee the generated language is correct.
+See [langdetect documentation](https://github.com/Mimino666/langdetect).
+
+GPT-OSS translation requests use `think=low` and bounded context/output. The
+original `think=false` translation probe exhausted its output budget without a
+final answer; only final answer content may be parsed as translations. No
+reasoning text is used as programme data. See [Ollama thinking controls](https://docs.ollama.com/capabilities/thinking).

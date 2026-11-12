@@ -37,11 +37,12 @@ def translate_programmes(question, programmes, generate=None):
         raise ValueError('Programme text exceeds the translation limit')
     if generate is None:
         from models.llm import client, MODEL
+        from models.answer_language import target_language_instruction
         def generate(payload):
             response = client.chat(model=MODEL, messages=[
-                {'role':'system','content':PROMPT},
+                {'role':'system','content':PROMPT+target_language_instruction(question)},
                 {'role':'user','content':json.dumps(payload, ensure_ascii=False)}],
-                think=False, stream=False, keep_alive='1h',
+                think='low', stream=False, keep_alive='1h',
                 options={'temperature':0, 'num_predict':8000, 'num_ctx':32768})
             content = response['message']['content']
             if not content or not content.strip():
@@ -95,11 +96,14 @@ def main(root, identifier):
         raise ValueError('Invalid source job')
     source = json.loads((root/source_id/'result.json').read_text())
     os.environ.update(OLLAMA_HOST='http://172.24.198.45:11434', OLLAMA_MODEL='gpt-oss:20b')
+    from models.answer_language import resolve_input_language
     started = time.monotonic()
     translations = translate_programmes(source['question'], source['programmes'])
     write(job/'result.json', {'source_question_job':source_id,
         'translations':translations,'machine_translated':True,
-        'language_policy':'match_original_input','elapsed_seconds':time.monotonic()-started})
+        'language_policy':'match_original_input',
+        'language':resolve_input_language(source['question']),
+        'elapsed_seconds':time.monotonic()-started})
 
 
 if __name__ == '__main__':

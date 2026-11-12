@@ -141,3 +141,17 @@ def test_parse_translation_accepts_only_json_or_a_single_complete_fence(content)
 def test_parse_translation_rejects_empty_or_mixed_prose(content):
     from webui.translation import parse_translation
     with pytest.raises(ValueError):parse_translation(content)
+
+
+def test_model_call_uses_explicit_danish_and_supported_thinking_level(monkeypatch):
+    from models import llm
+    calls=[]
+    def chat(**kwargs):
+        calls.append(kwargs)
+        payload=json.loads(kwargs['messages'][1]['content'])
+        return {'message':{'content':json.dumps(translated(payload))}}
+    monkeypatch.setattr(llm.client,'chat',chat)
+    result=translate_programmes('Find 3Cat-programmer med catalansk lyd under 30 minutter.',ROWS)
+    assert len(result)==2
+    assert calls[0]['think']=='low'
+    assert 'Required output language: Danish (da)' in calls[0]['messages'][0]['content']

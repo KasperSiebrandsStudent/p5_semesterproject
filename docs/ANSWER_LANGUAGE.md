@@ -1,5 +1,10 @@
 # Answer language: first implementation
 
+Update on `ui-prototype`: real preview testing exposed a Danish/Swedish
+confusion. That branch extends the initial prompt-only policy with seeded local
+language detection and an explicit target language. See `UI_PROTOTYPE.md`.
+The historical six-case probe below describes the earlier implementation.
+
 Branch: `user-input-language`, based on `ui-kasper-integration`.
 
 Both catalogue answer generation and direct answers now share a system-level
