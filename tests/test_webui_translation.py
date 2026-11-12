@@ -57,7 +57,7 @@ def test_batches_are_bounded_and_complete():
         assert len(json.dumps(payload['programmes'],ensure_ascii=False)) <= 12000
         return translated(payload)
     assert len(translate_programmes('Find programmer',rows,generate)) == 7
-    assert len(calls) == 4
+    assert len(calls) == 7
 
 
 def source_job(jobs):
@@ -155,3 +155,16 @@ def test_model_call_uses_explicit_danish_and_supported_thinking_level(monkeypatc
     assert len(result)==2
     assert calls[0]['think']=='low'
     assert 'Required output language: Danish (da)' in calls[0]['messages'][0]['content']
+
+
+
+def test_titles_are_translated_separately_from_long_descriptions():
+    def generate(payload):
+        if payload['task']=='programme_text':
+            return {'translations':[dict(row) for row in payload['programmes']]}
+        assert payload['task']=='titles_only'
+        assert all(row['description'] is None for row in payload['programmes'])
+        return translated(payload)
+    result=translate_programmes('Find programmer på dansk',ROWS,generate)
+    assert result[0]['title']=='Translated '+ROWS[0]['title']
+    assert result[0]['description']==ROWS[0]['description']
