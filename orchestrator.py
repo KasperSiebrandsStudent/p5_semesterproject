@@ -21,6 +21,7 @@ import json
 
 from models.decision import DecisionModel, load_decision_model
 from models.generation import generate_llm_answer, start_llm
+from models.answer_language import with_answer_language, record_answer_language
 from models.llm import MODEL as LLM_MODEL, ask_llm
 from models.query_builder import matches
 from models.tool import LLM_ANSWER
@@ -207,9 +208,10 @@ def handle_direct(query, trace):
     """
 
     trace.step("Direct answer")
+    record_answer_language(trace)
 
     answer = generate_llm_answer(
-        system_prompt=DIRECT_PROMPT,
+        system_prompt=with_answer_language(DIRECT_PROMPT),
         user_input=query,
     )
 
