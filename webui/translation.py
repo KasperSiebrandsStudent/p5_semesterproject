@@ -56,7 +56,13 @@ def translate_programmes(question, programmes, generate=None):
         from models.llm import client, MODEL
         from models.answer_language import target_language_instruction
         def generate(payload):
-            response = client.chat(model=MODEL, messages=[
+            schema = {'type':'object','required':['translations'],'additionalProperties':False,
+                'properties':{'translations':{'type':'array','minItems':len(payload['programmes']),
+                    'maxItems':len(payload['programmes']),'items':{'type':'object',
+                    'required':['uid','title','description'],'additionalProperties':False,
+                    'properties':{'uid':{'type':'string','enum':[r['uid'] for r in payload['programmes']]},
+                        'title':{'type':['string','null']},'description':{'type':['string','null']}}}}}}
+            response = client.chat(model=MODEL, format=schema, messages=[
                 {'role':'system','content':(TITLE_PROMPT if payload['task']=='titles_only' else PROMPT)+target_language_instruction(question)},
                 {'role':'user','content':json.dumps(payload, ensure_ascii=False)}],
                 think='low', stream=False, keep_alive='1h',

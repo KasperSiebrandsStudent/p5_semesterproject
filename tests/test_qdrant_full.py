@@ -143,3 +143,48 @@ def test_backend_is_explicit_and_defaults_to_bm25(monkeypatch):
     with pytest.raises(InvalidSearch): CatalogueSearch(vod_backend='unknown')
     monkeypatch.setenv('VOD_RETRIEVAL_BACKEND','qdrant-hybrid')
     assert CatalogueSearch().vod_backend=='qdrant-hybrid'
+
+
+def test_retrieval_component_timings_measure_calls_without_double_counting(monkeypatch):
+    import retrieval.qdrant_search as module
+    search=search_fixture()
+    class Clock:
+        now=0.0
+        def __call__(self):return self.now
+    clock=Clock()
+    monkeypatch.setattr(module.time,'monotonic',clock)
+    original_encode, original_store=search.encoder.encode,search.store.request
+    original_lexical, original_fusion=module.run_query,module.reciprocal_rank_fusion
+    def encode(*a,**kw):
+        clock.now+=.3
+        return original_encode(*a,**kw)
+    def store(*a,**kw):
+        clock.now+=.2
+        return original_store(*a,**kw)
+    def lexical(*a,**kw):
+        clock.now+=.05
+        return original_lexical(*a,**kw)
+    def fusion(*a,**kw):
+        clock.now+=.1
+        return original_fusion(*a,**kw)
+    monkeypatch.setattr(search.encoder,'encode',encode)
+    monkeypatch.setattr(search.store,'request',store)
+    monkeypatch.setattr(module,'run_query',lexical)
+    monkeypatch.setattr(module,'reciprocal_rank_fusion',fusion)
+    search.search_request({'query':'birds'})
+    components=search.last_query['components_seconds']
+    assert components['query_embedding']==pytest.approx(.3)
+    assert components['qdrant_search']==pytest.approx(.4)
+    assert components['bm25_search']==pytest.approx(.1)
+    assert components['hybrid_rank_fusion']==pytest.approx(.2)
+    assert sum(components.values())==pytest.approx(search.last_query['elapsed_seconds'])
+
+
+def test_filter_only_reports_embedding_and_qdrant_as_not_used():
+    search=search_fixture()
+    search.search_request({'filters':{'source':'ard'}})
+    parts=search.last_query['components_seconds']
+    assert parts['query_embedding'] is None
+    assert parts['qdrant_search'] is None
+    assert parts['hybrid_rank_fusion'] is None
+    assert parts['bm25_search']>=0

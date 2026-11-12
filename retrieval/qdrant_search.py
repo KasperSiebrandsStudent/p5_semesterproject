@@ -93,16 +93,27 @@ class QdrantHybridSearch:
         if len(query) > 10000:
             raise InvalidSearch('Query too long')
         started = time.monotonic()
+        components = {'query_embedding':None, 'bm25_search':0.0, 'qdrant_search':None,
+                      'dense_result_validation':None, 'hybrid_rank_fusion':None}
+        measured = time.monotonic()
         vector = self.encoder.encode([query])[0] if query else None
+        if query:
+            components['query_embedding'] = time.monotonic()-measured
+            components.update(qdrant_search=0.0, dense_result_validation=0.0, hybrid_rank_fusion=0.0)
         limit = max(50, limit_per_source)
         output = {}
         for provider, index in self.indexes.items():
+            measured = time.monotonic()
             lexical = run_query(index, conditions, limit=limit)
+            components['bm25_search'] += time.monotonic()-measured
             dense = []
             if vector is not None:
+                measured = time.monotonic()
                 result = self.store.request('POST', f'/collections/{self.manifest["collection"]}/points/query', {
                     'query': vector, 'filter': dense_filter(conditions, provider),
                     'limit': limit, 'with_payload': True, 'params': {'exact': True}})['points']
+                components['qdrant_search'] += time.monotonic()-measured
+                measured = time.monotonic()
                 for point in result:
                     p = point['payload']
                     row = self.by_uid.get(p.get('uid'))
@@ -111,8 +122,13 @@ class QdrantHybridSearch:
                             or not all(matches(row, spec, value) for spec,value in conditions)):
                         raise ValueError('Dense result violates pinned source or filters')
                     dense.append((point['score'], row))
+                components['dense_result_validation'] += time.monotonic()-measured
+            measured = time.monotonic()
             output[provider] = reciprocal_rank_fusion(lexical, dense, limit=limit_per_source) if vector else lexical[:limit_per_source]
-        self.last_query = {'retrieval_mode': 'qdrant-hybrid' if vector else 'bm25-filter-only',
+            if vector is not None:
+                components['hybrid_rank_fusion'] += time.monotonic()-measured
+        self.last_query = {'components_seconds':{k:round(v,6) if v is not None else None for k,v in components.items()},
+                           'retrieval_mode': 'qdrant-hybrid' if vector else 'bm25-filter-only',
                            'source_release': self.release['release'], 'collection': self.manifest['collection'],
                            'elapsed_seconds': round(time.monotonic()-started, 4)}
         return output

@@ -14,6 +14,7 @@ import hashlib
 import os
 import sys
 import tempfile
+import time
 
 from .bm25_core import BM25, load_field_config
 from .fusion import reciprocal_rank_fusion
@@ -493,6 +494,7 @@ class BM25Search:
 
     def search(self, filled, limit_per_source=5):
         """Search each provider, applying the same filters to lexical and dense hits."""
+        started = time.monotonic()
         filled = list(filled)
         results = {}
         for name, index in self.indexes.items():
@@ -508,6 +510,12 @@ class BM25Search:
                 if all(matches(movie, spec, value) for spec, value in filters)
             ]
             results[name] = reciprocal_rank_fusion(lexical, dense_hits, limit=limit_per_source)
+        if not self.dense:
+            elapsed = time.monotonic()-started
+            self.last_query = {'retrieval_mode':'bm25', 'elapsed_seconds':round(elapsed,6),
+                'source_release':self.release.get('release') if self.release else None,
+                'components_seconds':{'bm25_search':round(elapsed,6),'query_embedding':None,
+                    'qdrant_search':None,'dense_result_validation':None,'hybrid_rank_fusion':None}}
         return results
 
 

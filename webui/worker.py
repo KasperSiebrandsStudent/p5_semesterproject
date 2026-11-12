@@ -3,6 +3,7 @@ import json
 import os
 from pathlib import Path
 import sys
+import time
 
 
 def write(path, data):
@@ -42,6 +43,7 @@ def load_backend(root, backend, metadata):
 
 
 def run(deployment, job):
+    worker_started = time.monotonic()
     root, job = Path(deployment).resolve(), Path(job).resolve()
     from webui.progress import Progress, timing_text
     progress = Progress(lambda data: write(job/'progress.json', data))
@@ -78,9 +80,14 @@ def run(deployment, job):
 
     orchestrator.Trace = ObservedTrace
     orchestrator.PRINT_SEARCH = False
+    measured = time.monotonic()
     search, rows = load_backend(root, backend, metadata)
+    catalogue_seconds = time.monotonic()-measured
+    measured = time.monotonic()
+    decision_model = DecisionModel()
+    router_setup_seconds = time.monotonic()-measured
     question = request['question']
-    trace = orchestrator.answer_query(question, CatalogueSearch(vod=search, enable_live=False, vod_backend=backend), DecisionModel())
+    trace = orchestrator.answer_query(question, CatalogueSearch(vod=search, enable_live=False, vod_backend=backend), decision_model)
     data = {}
     for step in trace.record['steps']:
         data.update(step['data'])
@@ -97,7 +104,9 @@ def run(deployment, job):
     route = trace.record['steps'][0]['data'].get('route')
     retrieval = getattr(search, 'last_query', None) or {'retrieval_mode': 'not-used' if isinstance(route, dict) and route.get('tool') == 'llm_answer' else 'bm25', 'source_release': metadata['release']}
     from models.answer_language import resolve_input_language
-    result = {'language':resolve_input_language(question), 'backend': backend, 'retrieval': retrieval, 'question': question, 'answer': data.get('answer', ''), 'route': route,
+    result = {'extra_timing':{'catalogue_preparation':round(catalogue_seconds,6),
+              'router_setup':round(router_setup_seconds,6), 'worker_elapsed':round(time.monotonic()-worker_started,6)},
+              'language':resolve_input_language(question), 'backend': backend, 'retrieval': retrieval, 'question': question, 'answer': data.get('answer', ''), 'route': route,
               'programmes': programmes, 'citation_reference_map': data.get('citation_reference_map', {}),
               'model_citations': data.get('model_citations', []), 'timing': trace.record['timing'], 'timing_text': timing_text(trace),
               'checks': {k: data.get(k) for k in ('invalid', 'uncited', 'cited', 'verdict')},

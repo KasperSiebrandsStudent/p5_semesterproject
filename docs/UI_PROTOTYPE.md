@@ -47,3 +47,25 @@ GPT-OSS translation requests use `think=low` and bounded context/output. The
 original `think=false` translation probe exhausted its output budget without a
 final answer; only final answer content may be parsed as translations. No
 reasoning text is used as programme data. See [Ollama thinking controls](https://docs.ollama.com/capabilities/thinking).
+
+## Timing breakdown
+
+The existing 14 trace steps and terminal formatter are unchanged. Beneath that
+report, the UI shows measured query embedding, lexical BM25 search, Qdrant
+requests, dense result validation and hybrid rank fusion. Query embedding includes
+model-digest checks and HTTP time, not just GPU computation. Component times are
+included in retrieval/stage time and must not be added to the pipeline total.
+BM25 and hybrid filter-only requests show embedding/Qdrant as “Not used”.
+Catalogue/index preparation, router setup and worker elapsed are shown separately;
+worker elapsed includes preparation and the pipeline, ending before the result
+file is written. Translation has its own separate elapsed time.
+
+The hybrid implementation fingerprint changes with retrieval instrumentation.
+Build a genuinely compatible new hybrid candidate from the same approved source
+and verified embedding cache; never edit an old manifest to bypass the guard.
+
+Translation now uses structured JSON with per-batch short-reference enums and
+strict identity/missing-field validation. It has a separate bounded title pass;
+episode prefixes are preserved outside the model. Some proper titles may still
+be retained; the UI labels an unchanged original title explicitly. Machine
+translation quality still needs review against the preserved original text.
