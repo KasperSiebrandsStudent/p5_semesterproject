@@ -95,11 +95,12 @@ def run(deployment, job):
     allowed = ('uid', 'title', 'description', 'source_psm', 'duration_s', 'audio_languages',
                'subtitle_languages', 'categories', 'age_min', 'programme_url',
                'availability_status', 'availability_evaluated_at', 'playback_tested')
+    from data.presentation import title_parts
     programmes = []
     for entry in data.get('merged', []):
         row = lookup.get(entry['uid'])
         if row:
-            programmes.append({**{k: row.get(k) for k in allowed}, 'rrf': entry.get('rrf'),
+            programmes.append({**{k: row.get(k) for k in allowed}, **title_parts(row), 'rrf': entry.get('rrf'),
                                'cited': row['uid'] in data.get('cited', [])})
     route = trace.record['steps'][0]['data'].get('route')
     retrieval = getattr(search, 'last_query', None) or {'retrieval_mode': 'not-used' if isinstance(route, dict) and route.get('tool') == 'llm_answer' else 'bm25', 'source_release': metadata['release']}

@@ -19,6 +19,7 @@ import time
 from .bm25_core import BM25, load_field_config
 from .fusion import reciprocal_rank_fusion
 from data.catalogs import prepare_catalogs, catalog_format
+from data.presentation import title_parts
 from data.minio_store import sha256
 from eval.sources import SOURCES, load_source
 from models.query_builder import matches, run_query, parse_filled_query
@@ -150,6 +151,7 @@ def format_for_llm(entries):
                 "duration_s", "audio_languages", "subtitle_languages", "age_min",
                 "programme_url", "availability_status", "availability_evaluated_at",
                 "playback_tested")}
+            fields["title"] = title_parts(movie)["title"]
             import json
             lines.append(f"- [{movie['uid']}] " + json.dumps(fields, ensure_ascii=False))
             continue
@@ -243,6 +245,7 @@ def write_answer(query, context, trace, feedback=""):
         "Each record starts with a short reference such as [P1] or [P2]. "
         "For every programme you recommend, put its exact short reference immediately after its title. "
         "Example: **Programme title** [P1] - one short reason supported by the record. "
+        "Use programme titles exactly as supplied, without adding episode codes. "
         "Use only references supplied in this request. Never invent, expand, shorten or combine references. "
         "Never write a CRID or a long programme identifier. "
         "If no record fits, say so without recommending an unrelated programme. "
@@ -293,10 +296,11 @@ def verify(answer, entries, trace):
     titles = {}
     for entry in entries:
         movie = entry["movie"]
-        title = movie.get("title", "")
-        if isinstance(title, str) and title.strip():
-            group = titles.setdefault(title.casefold(), {"title": title, "uids": set()})
-            group["uids"].add(movie["uid"])
+        # Both source and presentation titles remain checkable; neither changes IDs.
+        for title in {movie.get("title", ""), title_parts(movie)["title"]}:
+            if isinstance(title, str) and title.strip():
+                group = titles.setdefault(title.casefold(), {"title": title, "uids": set()})
+                group["uids"].add(movie["uid"])
     mentions = []
     for title in titles:
         pattern = (r"(?<!\w)" if title[0].isalnum() else "") + re.escape(title)

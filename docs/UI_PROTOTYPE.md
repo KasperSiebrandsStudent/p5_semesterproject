@@ -114,3 +114,19 @@ and guarded source-ID restoration address those failures. Model translations
 can still have wording errors or retain a proper title; the UI marks them as
 machine translations, flags retained original titles, and keeps originals.
 3Cat episode-prefix cleanup remains separate work.
+
+## 3Cat display-title correction
+
+For 3Cat only, a leading episode prefix such as `T1xC12 - ` is separated from
+an otherwise nonempty descriptive title at presentation time. The same clean
+title is supplied to the answer model and translation jobs. Source records,
+indexes and stable IDs remain unchanged. Original title and episode code are
+available in card metadata. Citation checks recognize both title forms. A title
+consisting only of an episode code is not guessed or replaced with a made-up name.
+
+Card numbering uses `1. ` rather than `01` concatenated with the title. The timing
+breakdown reserves only the necessary width for values; labels such as Query
+embedding and Dense result checks stay on one line.
+
+Validation: 244 automatic PSM tests passed; original/clean title aliases, source
+immutability, provider scoping, separators and unknown/missing titles are covered.
