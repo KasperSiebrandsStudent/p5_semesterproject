@@ -26,4 +26,4 @@ class OrchestratorState(TypedDict, total=False):
     # Output
     answer: str
     report: Any           # verify() result
-    verdict: Any          # critique() result
+    semantic_scores: list  # embedding-based faithfulness scores per cited movie

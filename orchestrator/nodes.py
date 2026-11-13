@@ -15,7 +15,7 @@ from retrieval.bm25 import (
     format_for_llm,
     write_answer,
     verify,
-    critique,
+    semantic_faithfulness,
     show_summary,
 )
 
@@ -166,12 +166,14 @@ class Nodes:
         report = verify(state["answer"], state["entries"], trace)
         return {"report": report}
 
-    def critique_answer(self, state: OrchestratorState):
+    def semantic_faithfulness(self, state: OrchestratorState):
         trace = state["trace"]
-        trace.step("Critique answer")
-
-        verdict = critique(state["answer"], state["context"], trace)
-        return {"verdict": verdict}
+        scores = semantic_faithfulness(
+            state["answer"],
+            state["entries"],
+            trace,
+        )
+        return {"semantic_scores": scores}
 
     def summary(self, state: OrchestratorState):
         trace = state["trace"]
@@ -180,7 +182,7 @@ class Nodes:
         # The answer was already streamed, so only sources and checks print.
         show_summary(
             state["report"],
-            state["verdict"],
+            state["semantic_scores"],
             state["entries"],
             trace,
         )

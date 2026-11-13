@@ -20,7 +20,7 @@
                                |                |
                           no_results       verify_answer
                                |                |
-                              END        critique_answer
+                              END             semantic_faithfulness
                                                 |
                                              summary
                                                 |
@@ -77,7 +77,7 @@ def build_graph(bm25_search, decision_model):
     graph.add_node("no_results", nodes.no_results)
     graph.add_node("llm_rewrite", nodes.llm_rewrite)
     graph.add_node("verify_answer", nodes.verify_answer)
-    graph.add_node("critique_answer", nodes.critique_answer)
+    graph.add_node("semantic_faithfulness", nodes.semantic_faithfulness)
     graph.add_node("summary", nodes.summary)
 
     # Add edges
@@ -107,8 +107,8 @@ def build_graph(bm25_search, decision_model):
     graph.add_edge("no_results", END)
 
     graph.add_edge("llm_rewrite", "verify_answer")
-    graph.add_edge("verify_answer", "critique_answer")
-    graph.add_edge("critique_answer", "summary")
+    graph.add_edge("verify_answer", "semantic_faithfulness")
+    graph.add_edge("semantic_faithfulness", "summary")
     graph.add_edge("summary", END)
 
     return graph.compile()

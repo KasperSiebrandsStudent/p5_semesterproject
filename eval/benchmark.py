@@ -21,11 +21,13 @@ import statistics
 import time
 from pathlib import Path
 
-import orchestrator
 from data.downloader import download_and_prepare
 from models.decision import DecisionModel, load_decision_model
 from models.llm import MODEL as LLM_MODEL, start_llm
 from models.tool import LLM_ANSWER, SEARCH_DB
+from orchestrator.graph import answer_query, build_graph
+from orchestrator.main import warm_up
+from orchestrator import nodes
 from retrieval.bm25 import BM25Search
 from config import load_yaml, project_path
 
@@ -105,7 +107,7 @@ def main():
     bm25_search = BM25Search()
     decision_model = load_decision_model()
     start_llm()
-    orchestrator.warm_up(decision_model)
+    warm_up(decision_model)
 
     # the LLM as router, with the same prompt and tools as the decision model
     benchmark_config = load_yaml("eval.yaml")["benchmark_router"]
@@ -117,15 +119,18 @@ def main():
     llm_router.route("hi")
     routers = {"llm": llm_router, "decision_model": decision_model}
 
-    # the search plan and hit list are extra work that is not part of the pipeline
-    orchestrator.PRINT_SEARCH = False
+    # The search plan and hit list are extra work that is not part of the pipeline.
+    nodes.PRINT_SEARCH = False
+    decision_graph = build_graph(bm25_search, decision_model)
+    llm_graph = build_graph(bm25_search, llm_router)
 
     rows = []
     for query in QUERIES:
         for repeat in range(REPEATS):
             for mode, router in routers.items():
                 print(f"\n=== {LABELS[mode]} | run {repeat + 1}/{REPEATS} | {query}")
-                trace = orchestrator.answer_query(query, bm25_search, router)
+                graph = llm_graph if mode == "llm" else decision_graph
+                trace = answer_query(graph, query)
                 rows.append(to_row(mode, query, tool_of(trace), trace))
 
     print_summary(rows)

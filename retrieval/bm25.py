@@ -17,6 +17,7 @@ from .fusion import reciprocal_rank_fusion
 from eval.sources import SOURCES, load_metadata_mapping, load_source
 from models.query_builder import matches, run_query, parse_filled_query
 from models.generation import ask_llm
+from eval.semantics import score_answer
 from config import load_yaml, project_path
 
 
@@ -36,13 +37,6 @@ ANSWER_PROMPT = (
     "Never mention a movie that is not in the results. "
     "If no result fits the request, say so clearly and explain why."
 )
-
-CRITIC_PROMPT = (
-    "You are a strict fact checker. Compare the ANSWER with the DATABASE RESULTS. "
-    "Reply with exactly 'OK' if every claim in the answer is supported by the results. "
-    "Otherwise list each unsupported claim on its own line."
-)
-
 
 def year_of(movie):
     return (movie.get("releaseDate") or "")[:4] or "?"
@@ -193,22 +187,14 @@ def verify(answer, entries, trace):
     return report
 
 
-def critique(answer, context, trace):
-    trace.step("Fact-check")
-
-    verdict = ask_llm(
-        system_prompt=CRITIC_PROMPT,
-        user_input=f"ANSWER:\n{answer}",
-        db_output=context,
-        quiet=True
-    )
-
-    trace.add(verdict=verdict)
-
-    return verdict.strip()
+def semantic_faithfulness(answer, entries, trace):
+    trace.step("Semantic faithfulness")
+    scores = score_answer(answer, entries)
+    trace.add(semantic_faithfulness=scores)
+    return scores
 
 
-def show_summary(report, verdict, entries, trace):
+def show_summary(report, semantic_scores, entries, trace):
     by_uid = {
         entry["movie"]["uid"]: entry["movie"]
         for entry in entries
@@ -245,13 +231,12 @@ def show_summary(report, verdict, entries, trace):
             f"uncited: {report['uncited'] or 'none'})"
         )
 
-    fact_check = (
-        "fact-check OK"
-        if verdict.upper().startswith("OK")
-        else f"fact-check: {verdict}"
-    )
-
-    print(f"Checks: {citation_check} | {fact_check}")
+    print(f"Checks: {citation_check}")
+    if semantic_scores:
+        for item in semantic_scores:
+            print(f"  semantic similarity [{item['uid']}]: {item['score']:.6f}")
+    else:
+        print("  semantic similarity: no valid cited records")
 
     trace.add(sources=sources)
 
