@@ -105,3 +105,18 @@ den syntetiske pipelines datasæt/XML og den oprindelige pipelines traces og
 PSM-kataloger er alle ignoreret. De indgående ændringer omfatter også
 `advanced_rag/` og `requirements.txt`. Den eksisterende lokale commit med
 syntetiske data bevares; historikken omskrives ikke.
+
+
+## 13. november 2026 — genbrugelige QA-spørgsmål
+
+Tilføjet `eval/psm_qa_pairs_v1.json` og læseversionen `docs/QA_TEST_PAIRS_V1.md`: 20 dansk/engelske regressionstestpar, 40 spørgsmål. Sættet bevarer spørgsmål fra 12. november og angiver forventet route, filtre, sprog, to kendte titel-ID’er og to katalogafhængige nul-fund-cases. Syv emnepar har relevanskriterier, men mangler manuelt bedømte program-ID’er. Tidligere modelbesvarelser er ikke facit.
+
+JSON-struktur, unikke ID’er/spørgsmål, numeriske filtre, antal cases og de to titel-ID’er er kontrolleret; titel-ID’er stemmer med den separate metadataeksport. De to kopier af JSON-filen er byte-identiske. Reference er `20261112T084333Z-aefc41f1155b`; en ny høst kræver nye katalogkontroller. Der er ikke ændret runtime, UI eller Jenkins, og der er ikke kørt modeller. En runner til det nye format og de manuelle relevansbedømmelser er næste skridt.
+
+### Udvidelse samme dag: 25 par
+
+QA-sættet er udvidet til 25 par / 50 spørgsmål (revision 2). De første 20 par er uændrede. Fem nye, endnu ikke kørte par dækker to aldersfiltercases, manglende lydmetadata for Albert Sàbat, en opdigtet præcis titel og manglende garanti for aktuel afspilning i Danmark. Antal katalogmatch for aldersfiltrene og den opdigtede titels fravær er eksplicit markeret som uverificeret. JSON, unikke spørgsmål og bevarelse af de oprindelige par er kontrolleret. Ingen modelkørsler eller runtimeændringer.
+
+## 14. november 2026 — push og 50-spørgsmåls testkørsel
+
+25-pars JSON-sættet og læsedokumentationen gøres klar til push på ui-prototype sammen med `eval/qa_pairs.py`. Runneren tester den aktive UI-worker på en fast kode-/katalogrelease, gemmer request-spor, svar, tider, modeldigests og særskilte automatiske/manuelle kontroller. Ubedømte emnecases bliver ikke automatisk semantisk bestået. Nye katalogoracles beregnes for alder og negativ titel før modelkørsler. Testen køres isoleret uden ændring af UI-service, daglig pipeline eller publiceringspointere. Resultatstatus føjes til en separat kørselsrapport efter afslutning.

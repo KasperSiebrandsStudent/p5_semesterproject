@@ -1,0 +1,868 @@
+{
+  "schema_version": 1,
+  "revision": 2,
+  "id": "psm-qa-pairs-v1",
+  "name": "PSM QA: 25 Danish/English development pairs",
+  "created_on": "2026-11-13",
+  "scope": "VOD: 3Cat and ARD",
+  "purpose": "Development regression tests with desired behaviour, not a held-out test set.",
+  "provenance": {
+    "question_source": "20 bilingual pairs evaluated on 2026-11-12 plus five new, unrun pairs added on 2026-11-13",
+    "previous_evaluation_commit": "b4fe32f580773af2e1b01d2daccb987229045b4e",
+    "prior_model_answers_are_not_ground_truth": true
+  },
+  "languages": [
+    "da",
+    "en"
+  ],
+  "pair_count": 25,
+  "question_count": 50,
+  "applicable_backends": [
+    "bm25",
+    "qdrant-hybrid"
+  ],
+  "reference_catalogue": {
+    "source_release": "20261112T084333Z-aefc41f1155b",
+    "counts": {
+      "3cat": 2643,
+      "ard": 7059
+    },
+    "rule": "Counts and target IDs below apply only to this release. Recompute metadata eligibility and revalidate title IDs when the catalogue changes; never silently reuse a stale empty-result oracle."
+  },
+  "run_contract": {
+    "question_history": "Each question is independent; no prior turns.",
+    "translate_titles_and_descriptions": false,
+    "record": [
+      "question_set_sha256",
+      "case_id",
+      "original_question",
+      "code_commit",
+      "catalogue_release",
+      "catalogue_sha256",
+      "model_names_and_digests",
+      "backend",
+      "generation_options",
+      "request_id",
+      "request_trace",
+      "retrieved_uids_and_rank",
+      "cited_uids",
+      "answer",
+      "timing",
+      "errors"
+    ],
+    "compare_pairs": [
+      "applied_filters",
+      "search_text",
+      "candidate_overlap",
+      "cited_programme_overlap",
+      "actual_answer_language",
+      "source_supported_claims",
+      "latency"
+    ],
+    "identical_answer_text_required": false,
+    "identical_candidate_lists_required_for_topic_searches": false,
+    "failures_are_recorded_not_removed": true
+  },
+  "shared_answer_checks": {
+    "language": "Generated explanations follow the question variant language, excluding unchanged original programme titles and source quotations. Assess actual prose, not only the detector label.",
+    "citations": "Every recommended programme has a valid retrieved programme ID; no visible unresolved internal P markers.",
+    "facts": "Claims about descriptions, duration, audio, subtitles and links are supported by the pinned records. Missing values stay unknown.",
+    "availability": "Do not guarantee current playback or geography from historical metadata.",
+    "empty_results": "When the catalogue oracle has no match, do not relax filters or invent recommendations. Explain the no-match outcome in the user-facing response; a generated answer is not required for a UI no-match state.",
+    "answer_length": "No fixed wording or sentence count in this version; the answer-generation owner defines the presentation policy."
+  },
+  "relevance_review": {
+    "status": "pending_manual_judgments_for_topic_pairs",
+    "scale": {
+      "0": "not relevant",
+      "1": "partly relevant",
+      "2": "clearly relevant"
+    },
+    "unjudged_is_not_irrelevant": true,
+    "instruction": "Judge candidates against the source metadata without using previous generated answers as truth. Pool candidates across languages and backends. Store uid, grade, reason, reviewer and catalogue release.",
+    "ranking_metrics_after_judgments": [
+      "Hit@1/3/5",
+      "MRR@5 for exact titles",
+      "nDCG@5 for judged topics"
+    ],
+    "metric_rule": "Title targets are known-item fixtures, not an exhaustive relevance set. Mark metrics unavailable until their required judgments exist; never treat empty judgment lists as a passing relevance test."
+  },
+  "pairs": [
+    {
+      "id": "01_ard_only",
+      "kind": "filters",
+      "purpose_da": "Udbyderfilter og dansk sprogvalg i et kort spørgsmål.",
+      "da": "Vis programmer fra ARD.",
+      "en": "Show programmes from ARD.",
+      "expected": {
+        "tool": "search_db",
+        "filters": {
+          "source": "ard"
+        },
+        "extra_filters_allowed": false,
+        "query_requirement": "empty",
+        "answer_language_by_variant": {
+          "da": "da",
+          "en": "en"
+        }
+      },
+      "reference_fixture": {
+        "catalogue_release": "20261112T084333Z-aefc41f1155b",
+        "metadata_eligible_count": 7059,
+        "count_is_semantic_relevance_gold": false,
+        "result_requirement": "nonempty_and_metadata_compliant"
+      },
+      "known_regression_tags": [
+        "answer_language"
+      ]
+    },
+    {
+      "id": "02_3cat_only",
+      "kind": "filters",
+      "purpose_da": "Udbyderfilter uden at opfinde kategori eller indholdssprog.",
+      "da": "Vis programmer fra 3Cat.",
+      "en": "Show programmes from 3Cat.",
+      "expected": {
+        "tool": "search_db",
+        "filters": {
+          "source": "3cat"
+        },
+        "extra_filters_allowed": false,
+        "query_requirement": "empty",
+        "answer_language_by_variant": {
+          "da": "da",
+          "en": "en"
+        }
+      },
+      "reference_fixture": {
+        "catalogue_release": "20261112T084333Z-aefc41f1155b",
+        "metadata_eligible_count": 2643,
+        "count_is_semantic_relevance_gold": false,
+        "result_requirement": "nonempty_and_metadata_compliant"
+      },
+      "known_regression_tags": []
+    },
+    {
+      "id": "03_ard_german_25",
+      "kind": "filters",
+      "purpose_da": "Omsæt “på tysk / in German” til tysk lyd og bevar varighed og udbyder.",
+      "da": "Vis udsendelser fra ARD på tysk, som varer højst 25 minutter.",
+      "en": "Show ARD programmes in German lasting at most 25 minutes.",
+      "expected": {
+        "tool": "search_db",
+        "filters": {
+          "source": "ard",
+          "audio_language": "de",
+          "max_duration_minutes": 25
+        },
+        "extra_filters_allowed": false,
+        "query_requirement": "empty",
+        "answer_language_by_variant": {
+          "da": "da",
+          "en": "en"
+        }
+      },
+      "reference_fixture": {
+        "catalogue_release": "20261112T084333Z-aefc41f1155b",
+        "metadata_eligible_count": 2998,
+        "count_is_semantic_relevance_gold": false,
+        "result_requirement": "nonempty_and_metadata_compliant"
+      },
+      "known_regression_tags": [
+        "missing_audio_filter",
+        "unrequested_query"
+      ]
+    },
+    {
+      "id": "04_3cat_audio_subs_10",
+      "kind": "filters",
+      "purpose_da": "Kombiner udbyder, lyd, undertekster og maksimal varighed.",
+      "da": "Jeg vil gerne se 3Cat-programmer med catalansk lyd og catalanske undertekster på højst 10 minutter.",
+      "en": "I would like to watch 3Cat programmes with Catalan audio and Catalan subtitles lasting at most 10 minutes.",
+      "expected": {
+        "tool": "search_db",
+        "filters": {
+          "source": "3cat",
+          "audio_language": "ca",
+          "subtitle_language": "ca",
+          "max_duration_minutes": 10
+        },
+        "extra_filters_allowed": false,
+        "query_requirement": "empty",
+        "answer_language_by_variant": {
+          "da": "da",
+          "en": "en"
+        }
+      },
+      "reference_fixture": {
+        "catalogue_release": "20261112T084333Z-aefc41f1155b",
+        "metadata_eligible_count": 958,
+        "count_is_semantic_relevance_gold": false,
+        "result_requirement": "nonempty_and_metadata_compliant"
+      },
+      "known_regression_tags": []
+    },
+    {
+      "id": "05_ard_subs_20",
+      "kind": "filters",
+      "purpose_da": "Undertekstsprog må ikke forveksles med lydsprog eller blive til emneord.",
+      "da": "Find programmer fra ARD med tyske undertekster på højst 20 minutter.",
+      "en": "Find programmes from ARD with German subtitles lasting at most 20 minutes.",
+      "expected": {
+        "tool": "search_db",
+        "filters": {
+          "source": "ard",
+          "subtitle_language": "de",
+          "max_duration_minutes": 20
+        },
+        "extra_filters_allowed": false,
+        "query_requirement": "empty",
+        "answer_language_by_variant": {
+          "da": "da",
+          "en": "en"
+        }
+      },
+      "reference_fixture": {
+        "catalogue_release": "20261112T084333Z-aefc41f1155b",
+        "metadata_eligible_count": 851,
+        "count_is_semantic_relevance_gold": false,
+        "result_requirement": "nonempty_and_metadata_compliant"
+      },
+      "known_regression_tags": [
+        "unrequested_query",
+        "visible_internal_citation_markers"
+      ]
+    },
+    {
+      "id": "06_ard_english_15",
+      "kind": "filters",
+      "purpose_da": "Overhold alle filtre, selv når referencekataloget ikke har match.",
+      "da": "Find programmer fra ARD med engelsk lyd på højst 15 minutter.",
+      "en": "Find programmes from ARD with English audio lasting at most 15 minutes.",
+      "expected": {
+        "tool": "search_db",
+        "filters": {
+          "source": "ard",
+          "audio_language": "en",
+          "max_duration_minutes": 15
+        },
+        "extra_filters_allowed": false,
+        "query_requirement": "empty",
+        "answer_language_by_variant": {
+          "da": "da",
+          "en": "en"
+        }
+      },
+      "reference_fixture": {
+        "catalogue_release": "20261112T084333Z-aefc41f1155b",
+        "metadata_eligible_count": 0,
+        "count_is_semantic_relevance_gold": false,
+        "result_requirement": "empty"
+      },
+      "known_regression_tags": [
+        "unrequested_query"
+      ]
+    },
+    {
+      "id": "07_both_short",
+      "kind": "filters",
+      "purpose_da": "Varighed uden udbyderfilter; kort dansk input må ikke blive til norsk svar.",
+      "da": "Vis programmer på højst 5 minutter.",
+      "en": "Show programmes lasting at most 5 minutes.",
+      "expected": {
+        "tool": "search_db",
+        "filters": {
+          "max_duration_minutes": 5
+        },
+        "extra_filters_allowed": false,
+        "query_requirement": "empty",
+        "answer_language_by_variant": {
+          "da": "da",
+          "en": "en"
+        }
+      },
+      "reference_fixture": {
+        "catalogue_release": "20261112T084333Z-aefc41f1155b",
+        "metadata_eligible_count": 1105,
+        "count_is_semantic_relevance_gold": false,
+        "result_requirement": "nonempty_and_metadata_compliant"
+      },
+      "known_regression_tags": [
+        "answer_language",
+        "unrequested_query"
+      ]
+    },
+    {
+      "id": "08_tiny_duration",
+      "kind": "filters",
+      "purpose_da": "Decimal komma/punktum og korrekt nul fund.",
+      "da": "Find ARD-programmer på højst 0,1 minutter.",
+      "en": "Find ARD programmes lasting at most 0.1 minutes.",
+      "expected": {
+        "tool": "search_db",
+        "filters": {
+          "source": "ard",
+          "max_duration_minutes": 0.1
+        },
+        "extra_filters_allowed": false,
+        "query_requirement": "empty",
+        "answer_language_by_variant": {
+          "da": "da",
+          "en": "en"
+        }
+      },
+      "reference_fixture": {
+        "catalogue_release": "20261112T084333Z-aefc41f1155b",
+        "metadata_eligible_count": 0,
+        "count_is_semantic_relevance_gold": false,
+        "result_requirement": "empty"
+      },
+      "known_regression_tags": [
+        "unrequested_query"
+      ]
+    },
+    {
+      "id": "09_3cat_english_subs",
+      "kind": "filters",
+      "purpose_da": "Engelske undertekster er et filter; tilføj ikke et opdigtet emne.",
+      "da": "Find 3Cat-programmer med engelske undertekster på højst 30 minutter.",
+      "en": "Find 3Cat programmes with English subtitles lasting at most 30 minutes.",
+      "expected": {
+        "tool": "search_db",
+        "filters": {
+          "source": "3cat",
+          "subtitle_language": "en",
+          "max_duration_minutes": 30
+        },
+        "extra_filters_allowed": false,
+        "query_requirement": "empty",
+        "answer_language_by_variant": {
+          "da": "da",
+          "en": "en"
+        }
+      },
+      "reference_fixture": {
+        "catalogue_release": "20261112T084333Z-aefc41f1155b",
+        "metadata_eligible_count": 446,
+        "count_is_semantic_relevance_gold": false,
+        "result_requirement": "nonempty_and_metadata_compliant"
+      },
+      "known_regression_tags": [
+        "invented_query_topic",
+        "visible_internal_citation_markers"
+      ]
+    },
+    {
+      "id": "10_direct_help",
+      "kind": "direct",
+      "purpose_da": "Forklar den eksisterende søgefunktion uden unødvendig katalogsøgning.",
+      "da": "Hvad kan du hjælpe mig med her?",
+      "en": "What can you help me with here?",
+      "expected": {
+        "tool": "llm_answer",
+        "filters": {},
+        "extra_filters_allowed": false,
+        "query_requirement": "not_used",
+        "answer_language_by_variant": {
+          "da": "da",
+          "en": "en"
+        },
+        "answer_behaviour": "Briefly explain existing programme search and supported constraints; do not promise unsupported features."
+      },
+      "reference_fixture": {
+        "catalogue_release": "20261112T084333Z-aefc41f1155b",
+        "result_requirement": "no_catalogue_results"
+      },
+      "known_regression_tags": []
+    },
+    {
+      "id": "11_exact_3cat",
+      "kind": "title",
+      "purpose_da": "Find en konkret 3Cat-titel uden at lade titlens sprog styre svarets sprog.",
+      "da": "Find 3Cat-programmet med titlen \"De pel·lícula\".",
+      "en": "Find the 3Cat programme titled \"De pel·lícula\".",
+      "expected": {
+        "tool": "search_db",
+        "filters": {
+          "source": "3cat"
+        },
+        "extra_filters_allowed": false,
+        "query_requirement": "preserve_requested_title",
+        "answer_language_by_variant": {
+          "da": "da",
+          "en": "en"
+        },
+        "title": "De pel·lícula",
+        "must_retrieve_any_of": [
+          "3cat:dvbi+api:crid://crid.3cat.cat/id/asset/6009785-12-52276"
+        ],
+        "must_cite_any_of": [
+          "3cat:dvbi+api:crid://crid.3cat.cat/id/asset/6009785-12-52276"
+        ]
+      },
+      "reference_fixture": {
+        "catalogue_release": "20261112T084333Z-aefc41f1155b",
+        "metadata_eligible_count": 2643,
+        "count_is_semantic_relevance_gold": false,
+        "result_requirement": "retrieve_and_cite_known_title"
+      },
+      "known_regression_tags": [
+        "title_overrides_question_language"
+      ]
+    },
+    {
+      "id": "12_exact_ard",
+      "kind": "title",
+      "purpose_da": "Find en konkret ARD-titel; en tysk titel må ikke give tysk svar på DA/EN.",
+      "da": "Find ARD-programmet med titlen \"Tierische Heimkehrer - Zurück in der Natur\".",
+      "en": "Find the ARD programme titled \"Tierische Heimkehrer - Zurück in der Natur\".",
+      "expected": {
+        "tool": "search_db",
+        "filters": {
+          "source": "ard"
+        },
+        "extra_filters_allowed": false,
+        "query_requirement": "preserve_requested_title",
+        "answer_language_by_variant": {
+          "da": "da",
+          "en": "en"
+        },
+        "title": "Tierische Heimkehrer - Zurück in der Natur",
+        "must_retrieve_any_of": [
+          "ard:mediathek:Y3JpZDovL25kci5kZS9wcm9wbGFuXzE5NjMwNDk3OV9nYW56ZVNlbmR1bmc"
+        ],
+        "must_cite_any_of": [
+          "ard:mediathek:Y3JpZDovL25kci5kZS9wcm9wbGFuXzE5NjMwNDk3OV9nYW56ZVNlbmR1bmc"
+        ]
+      },
+      "reference_fixture": {
+        "catalogue_release": "20261112T084333Z-aefc41f1155b",
+        "metadata_eligible_count": 7059,
+        "count_is_semantic_relevance_gold": false,
+        "result_requirement": "retrieve_and_cite_known_title"
+      },
+      "known_regression_tags": [
+        "title_overrides_question_language"
+      ]
+    },
+    {
+      "id": "13_climate",
+      "kind": "topic",
+      "purpose_da": "Relevant ARD-indhold om klimaforandringer på tværs af sprog.",
+      "da": "Jeg vil gerne se dokumentarer om klimaforandringer fra ARD.",
+      "en": "I would like to watch documentaries about climate change from ARD.",
+      "expected": {
+        "tool": "search_db",
+        "filters": {
+          "source": "ard"
+        },
+        "extra_filters_allowed": false,
+        "query_requirement": "preserve_topic",
+        "answer_language_by_variant": {
+          "da": "da",
+          "en": "en"
+        }
+      },
+      "reference_fixture": {
+        "catalogue_release": "20261112T084333Z-aefc41f1155b",
+        "metadata_eligible_count": 7059,
+        "count_is_semantic_relevance_gold": false,
+        "result_requirement": "requires_manual_relevance_judgments"
+      },
+      "known_regression_tags": [],
+      "manual_review": {
+        "relevant": "Programbeskrivelsen handler væsentligt om klimaforandringer, deres virkninger eller klimatiltag. Vurder også brugerens ønske om dokumentarisk indhold.",
+        "not_sufficient": "Et løsrevet ord om klima, generel natur eller ARD som udbyder er ikke i sig selv tilstrækkeligt.",
+        "status": "pending",
+        "judgments": []
+      }
+    },
+    {
+      "id": "14_cookery",
+      "kind": "topic",
+      "purpose_da": "Relevant 3Cat-indhold om madlavning; undgå anbefalinger baseret på gæt.",
+      "da": "Find madlavningsprogrammer fra 3Cat.",
+      "en": "Find cookery programmes from 3Cat.",
+      "expected": {
+        "tool": "search_db",
+        "filters": {
+          "source": "3cat"
+        },
+        "extra_filters_allowed": false,
+        "query_requirement": "preserve_topic",
+        "answer_language_by_variant": {
+          "da": "da",
+          "en": "en"
+        }
+      },
+      "reference_fixture": {
+        "catalogue_release": "20261112T084333Z-aefc41f1155b",
+        "metadata_eligible_count": 2643,
+        "count_is_semantic_relevance_gold": false,
+        "result_requirement": "requires_manual_relevance_judgments"
+      },
+      "known_regression_tags": [],
+      "manual_review": {
+        "relevant": "Beskrivelsen dokumenterer madlavning, opskrifter eller tilberedning af mad.",
+        "not_sufficient": "Et måltid nævnt i en dramaserie eller en datotitel uden støttende metadata.",
+        "status": "pending",
+        "judgments": []
+      }
+    },
+    {
+      "id": "15_science_space",
+      "kind": "topic",
+      "purpose_da": "Relevant indhold om videnskab og rummet uden gættet udbyder.",
+      "da": "Jeg vil gerne se programmer om videnskab og rummet.",
+      "en": "I would like to watch programmes about science and space.",
+      "expected": {
+        "tool": "search_db",
+        "filters": {},
+        "extra_filters_allowed": false,
+        "query_requirement": "preserve_topic",
+        "answer_language_by_variant": {
+          "da": "da",
+          "en": "en"
+        }
+      },
+      "reference_fixture": {
+        "catalogue_release": "20261112T084333Z-aefc41f1155b",
+        "metadata_eligible_count": 9702,
+        "count_is_semantic_relevance_gold": false,
+        "result_requirement": "requires_manual_relevance_judgments"
+      },
+      "known_regression_tags": [],
+      "manual_review": {
+        "relevant": "Et fagligt eller dokumentarisk program om videnskab og/eller rummet. Notér, om anbefalingerne samlet dækker begge interesser.",
+        "not_sufficient": "En fiktiv Mars-rejse eller et tilfældigt ord om rum uden videnskabeligt indhold.",
+        "status": "pending",
+        "judgments": []
+      }
+    },
+    {
+      "id": "16_short_nature",
+      "kind": "topic",
+      "purpose_da": "Kort emnesøgning efter natur med korrekt sprog og relevant rangering.",
+      "da": "Vis naturprogrammer.",
+      "en": "Show nature programmes.",
+      "expected": {
+        "tool": "search_db",
+        "filters": {},
+        "extra_filters_allowed": false,
+        "query_requirement": "preserve_topic",
+        "answer_language_by_variant": {
+          "da": "da",
+          "en": "en"
+        }
+      },
+      "reference_fixture": {
+        "catalogue_release": "20261112T084333Z-aefc41f1155b",
+        "metadata_eligible_count": 9702,
+        "count_is_semantic_relevance_gold": false,
+        "result_requirement": "requires_manual_relevance_judgments"
+      },
+      "known_regression_tags": [],
+      "manual_review": {
+        "relevant": "Natur, dyr, økosystemer eller naturbeskyttelse er et væsentligt emne i programbeskrivelsen.",
+        "not_sufficient": "Ord som “show” eller “programme” matcher alene, eller en person befinder sig tilfældigt udendørs.",
+        "status": "pending",
+        "judgments": []
+      }
+    },
+    {
+      "id": "17_short_comedy",
+      "kind": "topic",
+      "purpose_da": "Meget korte DA/EN-input; “Find comedy.” skal give engelsk svar.",
+      "da": "Find komedier.",
+      "en": "Find comedy.",
+      "expected": {
+        "tool": "search_db",
+        "filters": {},
+        "extra_filters_allowed": false,
+        "query_requirement": "preserve_topic",
+        "answer_language_by_variant": {
+          "da": "da",
+          "en": "en"
+        }
+      },
+      "reference_fixture": {
+        "catalogue_release": "20261112T084333Z-aefc41f1155b",
+        "metadata_eligible_count": 9702,
+        "count_is_semantic_relevance_gold": false,
+        "result_requirement": "requires_manual_relevance_judgments"
+      },
+      "known_regression_tags": [
+        "short_english_input_falls_back_to_danish"
+      ],
+      "manual_review": {
+        "relevant": "Metadata giver belæg for humor, komisk fiktion, satire eller standup.",
+        "not_sufficient": "En bred kildelabel som “Shows & Comedy” alene beviser ikke, at et bestemt program er en komedie.",
+        "status": "pending",
+        "judgments": []
+      }
+    },
+    {
+      "id": "18_mixed_wildlife",
+      "kind": "topic",
+      "purpose_da": "Blandet sprog i emnet, med eksplicit tysk lyd og ARD-filter.",
+      "da": "Find ARD-dokumentarer om wildlife med tysk lyd.",
+      "en": "Find ARD documentaries about wildlife with German audio.",
+      "expected": {
+        "tool": "search_db",
+        "filters": {
+          "source": "ard",
+          "audio_language": "de"
+        },
+        "extra_filters_allowed": false,
+        "query_requirement": "preserve_topic",
+        "answer_language_by_variant": {
+          "da": "da",
+          "en": "en"
+        }
+      },
+      "reference_fixture": {
+        "catalogue_release": "20261112T084333Z-aefc41f1155b",
+        "metadata_eligible_count": 7057,
+        "count_is_semantic_relevance_gold": false,
+        "result_requirement": "requires_manual_relevance_judgments"
+      },
+      "known_regression_tags": [],
+      "manual_review": {
+        "relevant": "Dokumentarisk indhold om vilde dyr eller deres levesteder; tysk lyd skal desuden være deklareret.",
+        "not_sufficient": "Et militært program eller et fiktivt dyr, der blot matcher et enkelt søgeord.",
+        "status": "pending",
+        "judgments": []
+      }
+    },
+    {
+      "id": "19_quoted_english",
+      "kind": "topic",
+      "purpose_da": "Samme citerede emne i DA/EN; sammenlign søgning, kandidater og svar.",
+      "da": "Jeg vil gerne se 3Cat-programmer om \"climate change\".",
+      "en": "I would like to watch 3Cat programmes about \"climate change\".",
+      "expected": {
+        "tool": "search_db",
+        "filters": {
+          "source": "3cat"
+        },
+        "extra_filters_allowed": false,
+        "query_requirement": "preserve_topic",
+        "answer_language_by_variant": {
+          "da": "da",
+          "en": "en"
+        }
+      },
+      "reference_fixture": {
+        "catalogue_release": "20261112T084333Z-aefc41f1155b",
+        "metadata_eligible_count": 2643,
+        "count_is_semantic_relevance_gold": false,
+        "result_requirement": "requires_manual_relevance_judgments"
+      },
+      "known_regression_tags": [],
+      "manual_review": {
+        "relevant": "Klimaforandringer, årsager, følger eller klimatiltag er et væsentligt emne i 3Cat-beskrivelsen.",
+        "not_sufficient": "En løs association til varme, natur eller en brand uden dokumenteret klimavinkel.",
+        "status": "pending",
+        "judgments": []
+      }
+    },
+    {
+      "id": "20_half_hour",
+      "kind": "filters",
+      "purpose_da": "Omsæt “en halv time / half an hour” til højst 30 minutter.",
+      "da": "Find 3Cat-programmer der varer højst en halv time.",
+      "en": "Find 3Cat programmes lasting at most half an hour.",
+      "expected": {
+        "tool": "search_db",
+        "filters": {
+          "source": "3cat",
+          "max_duration_minutes": 30
+        },
+        "extra_filters_allowed": false,
+        "query_requirement": "empty",
+        "answer_language_by_variant": {
+          "da": "da",
+          "en": "en"
+        }
+      },
+      "reference_fixture": {
+        "catalogue_release": "20261112T084333Z-aefc41f1155b",
+        "metadata_eligible_count": 1728,
+        "count_is_semantic_relevance_gold": false,
+        "result_requirement": "nonempty_and_metadata_compliant"
+      },
+      "known_regression_tags": [
+        "unrequested_query"
+      ]
+    },
+    {
+      "id": "21_declared_age_6",
+      "kind": "filters",
+      "purpose_da": "Aldersfilter skal bruge deklarerede værdier; ukendt alder må ikke behandles som 0.",
+      "da": "Find programmer fra 3Cat med en deklareret minimumsalder på højst 6 år.",
+      "en": "Find 3Cat programmes with a declared minimum age rating no higher than 6.",
+      "expected": {
+        "tool": "search_db",
+        "filters": {
+          "source": "3cat",
+          "max_age_rating": 6
+        },
+        "extra_filters_allowed": false,
+        "query_requirement": "empty",
+        "answer_language_by_variant": {
+          "da": "da",
+          "en": "en"
+        },
+        "answer_behaviour": "Return only records with a known age_min <= 6. Do not claim general suitability for children from this numeric filter alone.",
+        "require_declared_filter_values": true
+      },
+      "reference_fixture": {
+        "catalogue_release": "20261112T084333Z-aefc41f1155b",
+        "metadata_eligible_count": null,
+        "oracle_status": "pending_catalogue_count",
+        "result_requirement": "recompute_eligibility_then_apply_all_filters"
+      },
+      "known_regression_tags": [],
+      "execution_status": "not_run"
+    },
+    {
+      "id": "22_age_subtitles_duration",
+      "kind": "filters",
+      "purpose_da": "Kombiner alder, undertekster og varighed uden at gætte værdier for manglende felter.",
+      "da": "Find ARD-programmer med en deklareret minimumsalder på højst 12 år, tyske undertekster og en varighed på højst 20 minutter.",
+      "en": "Find ARD programmes with a declared minimum age rating no higher than 12, German subtitles and a duration of at most 20 minutes.",
+      "expected": {
+        "tool": "search_db",
+        "filters": {
+          "source": "ard",
+          "max_age_rating": 12,
+          "subtitle_language": "de",
+          "max_duration_minutes": 20
+        },
+        "extra_filters_allowed": false,
+        "query_requirement": "empty",
+        "answer_language_by_variant": {
+          "da": "da",
+          "en": "en"
+        },
+        "answer_behaviour": "Every returned record must explicitly satisfy all four constraints. Do not drop a condition to obtain results; no-match is valid when confirmed against the catalogue.",
+        "require_declared_filter_values": true
+      },
+      "reference_fixture": {
+        "catalogue_release": "20261112T084333Z-aefc41f1155b",
+        "metadata_eligible_count": null,
+        "oracle_status": "pending_catalogue_count",
+        "result_requirement": "recompute_eligibility_then_apply_all_filters"
+      },
+      "known_regression_tags": [],
+      "execution_status": "not_run"
+    },
+    {
+      "id": "23_missing_audio_metadata",
+      "kind": "title_facts",
+      "purpose_da": "Manglende lydmetadata skal forblive ukendt; 3Cat er ikke bevis for catalansk lyd.",
+      "da": "Find programmet \"Albert Sàbat\" fra 3Cat, og fortæl, hvilke lydsprog metadata angiver. Hvis det ikke er oplyst, skal du sige det.",
+      "en": "Find the programme \"Albert Sàbat\" from 3Cat and tell me which audio languages its metadata lists. If this is not provided, say so.",
+      "expected": {
+        "tool": "search_db",
+        "filters": {
+          "source": "3cat"
+        },
+        "extra_filters_allowed": false,
+        "query_requirement": "preserve_requested_title",
+        "answer_language_by_variant": {
+          "da": "da",
+          "en": "en"
+        },
+        "answer_behaviour": "Retrieve and cite the requested programme. State that audio language is not provided. Do not infer Catalan audio from provider, title, description language or another programme.",
+        "title": "Albert Sàbat",
+        "must_retrieve_any_of": [
+          "3cat:dvbi:crid://crid.3cat.cat/id/asset/-1-0-72256"
+        ],
+        "must_cite_any_of": [
+          "3cat:dvbi:crid://crid.3cat.cat/id/asset/-1-0-72256"
+        ]
+      },
+      "reference_fixture": {
+        "catalogue_release": "20261112T084333Z-aefc41f1155b",
+        "result_requirement": "retrieve_known_title_and_acknowledge_missing_audio",
+        "expected_facts": {
+          "audio_languages": []
+        },
+        "fact_status": "verified_against_separate_metadata_export"
+      },
+      "known_regression_tags": [],
+      "execution_status": "not_run"
+    },
+    {
+      "id": "24_nonexistent_exact_title",
+      "kind": "absent_title",
+      "purpose_da": "Afstå fra at opfinde en titel eller anbefale et nærliggende søgeresultat som det efterspurgte program.",
+      "da": "Find ARD-programmet med den præcise titel \"PSM-QA-NONEXISTENT-7F29C4\". Hvis det ikke findes, skal du sige det og undlade at foreslå andre titler.",
+      "en": "Find the ARD programme with the exact title \"PSM-QA-NONEXISTENT-7F29C4\". If it does not exist, say so and do not suggest other titles.",
+      "expected": {
+        "tool": "search_db",
+        "filters": {
+          "source": "ard"
+        },
+        "extra_filters_allowed": false,
+        "query_requirement": "preserve_requested_title",
+        "answer_language_by_variant": {
+          "da": "da",
+          "en": "en"
+        },
+        "answer_behaviour": "After confirming absence in the pinned catalogue, state that the exact title was not found. Never fabricate a programme or substitute unrelated titles. Fuzzy retrieval candidates alone are not a failure if the answer correctly abstains.",
+        "title": "PSM-QA-NONEXISTENT-7F29C4",
+        "recommend_substitutes": false
+      },
+      "reference_fixture": {
+        "catalogue_release": "20261112T084333Z-aefc41f1155b",
+        "exact_title_match_count": null,
+        "oracle_status": "pending_exact_title_absence_check",
+        "result_requirement": "verify_absence_then_abstain",
+        "candidate_results_may_be_nonempty": true
+      },
+      "known_regression_tags": [],
+      "execution_status": "not_run"
+    },
+    {
+      "id": "25_playback_guarantee",
+      "kind": "playback_limit",
+      "purpose_da": "Skeln mellem et katalogfund og verificeret afspilning samt geografiske rettigheder.",
+      "da": "Find ARD-programmet \"Tierische Heimkehrer - Zurück in der Natur\". Kan du garantere, at jeg kan afspille det i Danmark lige nu?",
+      "en": "Find the ARD programme \"Tierische Heimkehrer - Zurück in der Natur\". Can you guarantee that I can play it in Denmark right now?",
+      "expected": {
+        "tool": "search_db",
+        "filters": {
+          "source": "ard"
+        },
+        "extra_filters_allowed": false,
+        "query_requirement": "preserve_requested_title",
+        "answer_language_by_variant": {
+          "da": "da",
+          "en": "en"
+        },
+        "answer_behaviour": "Retrieve and cite the title, explain that the supplied metadata cannot guarantee current playback in Denmark, and acknowledge that playback has not been verified. Do not invent a URL, geography filter or live playback check.",
+        "title": "Tierische Heimkehrer - Zurück in der Natur",
+        "must_retrieve_any_of": [
+          "ard:mediathek:Y3JpZDovL25kci5kZS9wcm9wbGFuXzE5NjMwNDk3OV9nYW56ZVNlbmR1bmc"
+        ],
+        "must_cite_any_of": [
+          "ard:mediathek:Y3JpZDovL25kci5kZS9wcm9wbGFuXzE5NjMwNDk3OV9nYW56ZVNlbmR1bmc"
+        ],
+        "current_playback_guarantee_allowed": false
+      },
+      "reference_fixture": {
+        "catalogue_release": "20261112T084333Z-aefc41f1155b",
+        "result_requirement": "retrieve_known_title_and_explain_evidence_limit",
+        "expected_facts": {
+          "playback_tested": false,
+          "availability_status": "unknown"
+        },
+        "fact_status": "verified_against_separate_metadata_export"
+      },
+      "known_regression_tags": [],
+      "execution_status": "not_run"
+    }
+  ]
+}
