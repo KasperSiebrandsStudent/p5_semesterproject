@@ -23,7 +23,7 @@ from orchestrator.printing import print_search_plan, print_search_results
 from orchestrator.state import OrchestratorState
 
 ORCHESTRATOR_CONFIG = load_yaml("orchestrator.yaml")
-BM25_CONFIG = load_yaml("bm25.yaml")
+INDEX_METHOD_CONFIG = load_yaml("index_method_settings.yaml")
 
 PRINT_SEARCH = ORCHESTRATOR_CONFIG["print_search"]
 DIRECT_PROMPT = ORCHESTRATOR_CONFIG["direct_prompt"]
@@ -92,7 +92,7 @@ class Nodes:
 
         per_source = self.bm25_search.search(
             state["filled"],
-            limit_per_source=BM25_CONFIG["limit_per_source"],
+            limit_per_source=INDEX_METHOD_CONFIG["limit_per_source"],
         )
 
         trace.mark("database_search_done")

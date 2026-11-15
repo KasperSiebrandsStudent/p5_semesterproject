@@ -1,8 +1,9 @@
 """
 Field-aware BM25 search for the DVB-I movie catalogue.
 
-Each field in config/bm25.yaml with method "bm25" gets its own
-BM25 index. A row's score is the weighted sum of its per-field scores.
+Each field in config/index_method_settings.yaml with method including "bm25"
+gets its own BM25 index. A row's score is the weighted sum of its per-field
+scores.
 Fields with any other method are not indexed; they are only used as typed
 filters in models/query_builder.py.
 """
@@ -18,8 +19,8 @@ import yaml
 from config import load_yaml, project_path
 
 TOKEN_RE = re.compile(r"\w+", re.UNICODE)
-BM25_CONFIG = load_yaml("bm25.yaml")
-FIELD_CONFIG_PATH = project_path("config/bm25.yaml")
+INDEX_METHOD_CONFIG = load_yaml("index_method_settings.yaml")
+FIELD_CONFIG_PATH = project_path("config/index_method_settings.yaml")
 
 # Some loaders store a field under a different key. Try these in order.
 FIELD_ALIASES = {
@@ -40,7 +41,7 @@ def tokenize(text):
 
 def load_field_config(path=FIELD_CONFIG_PATH):
     if path == FIELD_CONFIG_PATH:
-        return BM25_CONFIG["search_fields"]
+        return INDEX_METHOD_CONFIG["search_fields"]
     with open(path, encoding="utf-8") as f:
         config = yaml.safe_load(f) or {}
     return {name: dict(cfg or {}) for name, cfg in config.items()}
@@ -116,8 +117,8 @@ class BM25:
     def __init__(self, movies, field_config=None, k1=None, b=None):
         self.movies = movies
         self.field_config = field_config if field_config is not None else load_field_config()
-        k1 = BM25_CONFIG["k1"] if k1 is None else k1
-        b = BM25_CONFIG["b"] if b is None else b
+        k1 = INDEX_METHOD_CONFIG["k1"] if k1 is None else k1
+        b = INDEX_METHOD_CONFIG["b"] if b is None else b
         self.fields = {}
         for name, cfg in self.field_config.items():
             if not has_method(cfg, "bm25"):

@@ -14,7 +14,7 @@ DEFAULT_MODEL = DENSE_CONFIG["model"]
 DEFAULT_OLLAMA_HOST = DENSE_CONFIG["ollama_host"]
 DEFAULT_CACHE_DIR = project_path(DENSE_CONFIG["cache_dir"])
 DEFAULT_BATCH_SIZE = DENSE_CONFIG["batch_size"]
-MAPPING_PATH = project_path("config/dense.yaml")
+MAPPING_PATH = project_path("config/index_method_settings.yaml")
 
 
 def movie_text(movie, mapping_path=MAPPING_PATH):
@@ -22,7 +22,7 @@ def movie_text(movie, mapping_path=MAPPING_PATH):
     fields = ("title", "description", "director", "genres", "keywords", "cast")
     with open(mapping_path, encoding="utf-8") as stream:
         mapping = yaml.safe_load(stream) or {}
-        mapping = mapping.get("metadata", mapping)
+        mapping = mapping.get("search_fields", mapping)
     return " ".join(
         str(movie.get(field) or "")
         for field in fields

@@ -23,7 +23,7 @@ from config import load_yaml, project_path
 
 # Constants used by the orchestrator logic
 FUSION_CONFIG = load_yaml("fusion.yaml")
-BM25_CONFIG = load_yaml("bm25.yaml")
+INDEX_METHOD_CONFIG = load_yaml("index_method_settings.yaml")
 RRF_K = FUSION_CONFIG["rrf_k"]
 FINAL_RESULTS = FUSION_CONFIG["final_results"]
 
@@ -251,7 +251,7 @@ class BM25Search:
     def _load_or_build_index(self, name):
         """Load an existing BM25 index or build a new one."""
 
-        index_dir = project_path(load_yaml("bm25.yaml")["index_dir"])
+        index_dir = project_path(load_yaml("index_method_settings.yaml")["index_dir"])
         index_path = index_dir / f"{name}.pkl"
 
         if index_path.exists():
@@ -276,8 +276,8 @@ class BM25Search:
         index = BM25(
             movies,
             field_config=load_metadata_mapping(),
-            k1=BM25_CONFIG["k1"],
-            b=BM25_CONFIG["b"],
+            k1=INDEX_METHOD_CONFIG["k1"],
+            b=INDEX_METHOD_CONFIG["b"],
         )
 
         index_dir.mkdir(parents=True, exist_ok=True)
