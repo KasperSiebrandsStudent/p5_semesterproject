@@ -1,11 +1,11 @@
 <?xml version="1.0" encoding="utf-8"?>
 <movieQueryTemplate>
-    <title mode="search" field="title" hint="The movie title or part of it"/>
-    <description mode="contains" field="description" hint="Brief plot or story summary"/>
-    <releaseDate mode="year_min" field="releaseDate" hint="Earliest release year, for example 2010"/>
-    <rating mode="min" field="rating" hint="Minimum rating from 0.5 to 5, for example 3.5"/>
-    <director mode="contains" field="director" hint="Director name"/>
-    <genres mode="contains" field="genres" hint="Genre, for example documentary or thriller"/>
-    <keywords mode="contains" field="keywords" hint="Specific search term or theme"/>
-    <cast mode="contains" field="cast" hint="Actor or actress name"/>
+    <title mode="search" field="title" type="string" format="movie title or partial title" hint="Movie title or partial title"/>
+    <description mode="contains" field="description" type="string" format="plot or story description" hint="Brief plot or story description"/>
+    <releaseDate mode="year_min" field="releaseDate" type="integer" format="4-digit year, e.g. 2010" hint="Earliest release year" minimum="1000" maximum="9999"/>
+    <rating mode="min" field="rating" type="number" format="numeric value from 0.5 to 5.0, e.g. 3.5" hint="Minimum rating" minimum="0.5" maximum="5.0"/>
+    <director mode="contains" field="director" type="string" format="director name" hint="Director name"/>
+    <genres mode="contains" field="genres" type="string" format="genre such as documentary or thriller" hint="Genre"/>
+    <keywords mode="contains" field="keywords" type="string" format="specific theme/search term such as time travel" hint="Specific search term or theme"/>
+    <cast mode="contains" field="cast" type="string" format="actor or actress name" hint="Actor or actress name"/>
 </movieQueryTemplate>

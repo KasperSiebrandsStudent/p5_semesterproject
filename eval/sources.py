@@ -10,7 +10,8 @@ SOURCE_CONFIG = load_yaml("sources.yaml")
 BASE = project_path(SOURCE_CONFIG["base_dir"])
 
 def load_metadata_mapping():
-    return load_yaml("dense.yaml").get("metadata", {})
+    """Return the shared field policy used by lexical and dense retrieval."""
+    return load_yaml("index_method_settings.yaml").get("search_fields", {})
 
 
 SOURCES = {

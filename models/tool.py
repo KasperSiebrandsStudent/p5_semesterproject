@@ -17,30 +17,51 @@ LLM_ANSWER = "llm_answer"
 
 def _search_properties():
     """Build the tool schema from the shared search template."""
+    template = load_template()
     properties = {
         "query": {
             "type": "string",
             "description": (
-                "Main topic or keywords describing the movie the user wants, "
-                "such as a plot, theme, or type of film."
+                "Required main natural-language movie request describing the overall "
+                "plot, theme, or type of film."
             ),
         }
     }
 
-    for field, spec in load_template().items():
-        properties[field] = {
-            "type": "string",
-            "description": spec.get("hint", ""),
+    for field, spec in template.items():
+        description = spec.get("hint", "")
+        value_format = spec.get("format")
+        if value_format:
+            description = f"{description}. Expected format: {value_format}."
+
+        schema = {
+            "type": spec.get("type", "string"),
+            "description": description,
         }
+        for attribute, schema_key in (("minimum", "minimum"), ("maximum", "maximum")):
+            value = spec.get(attribute)
+            if value is not None:
+                schema[schema_key] = float(value)
+                if schema["type"] == "integer":
+                    schema[schema_key] = int(value)
+        properties[field] = schema
 
     return properties
 
+
+_TEMPLATE = load_template()
+_METADATA_FIELDS = ", ".join(_TEMPLATE)
 
 SEARCH_TOOL = {
     "type": "function",
     "function": {
         "name": SEARCH_DB,
-        "description": "Search the movie database for movies matching the user's request.",
+        "description": (
+            "Search the movie database for movies matching the user's request. "
+            f"Available metadata fields: {_METADATA_FIELDS}. "
+            "Use only fields provided in this schema. Keep optional metadata fields "
+            "omitted unless the user explicitly specifies the corresponding constraint."
+        ),
         "parameters": {
             "type": "object",
             "properties": _search_properties(),
