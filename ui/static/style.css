@@ -55,6 +55,10 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 .msg.bot p { margin: 0 0 10px; }
 .msg.bot strong { font-weight: 600; }
 .msg.bot sup { color: var(--signal); font-size: 11px; font-weight: 600; margin-left: 2px; }
+.msg.bot ul { margin: 0 0 10px; padding-left: 20px; }
+.msg.bot li { margin: 0 0 6px; }
+.msg.bot li::marker { color: var(--signal); }
+.also { color: var(--muted); font-size: 14px; margin-top: 12px !important; }
 .thinking { display: flex; align-items: center; gap: 10px; color: var(--muted); }
 .thinking::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--model); animation: breathe 1.2s ease-in-out infinite; }
 .note { color: var(--muted); font-size: 14px; }
@@ -62,10 +66,13 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 .cards { display: grid; gap: 8px; margin-top: 14px; }
 .card { display: grid; grid-template-columns: auto 1fr; gap: 2px 12px; padding: 12px 14px; border: 1px solid var(--line);
   border-left: 4px solid var(--signal); border-radius: 12px; background: var(--surface); }
-.card .n { grid-row: span 2; color: var(--signal); font-weight: 600; }
+.card .n { grid-row: span 3; color: var(--signal); font-weight: 600; }
 .card .t { font-weight: 600; }
 .card .meta { color: var(--muted); font-size: 14px; }
-.card a { color: var(--signal); }
+.card a { color: var(--signal); font-weight: 600; margin-left: 10px; text-decoration: none; }
+.card a:hover { text-decoration: underline; }
+.card .about { grid-column: 2; color: var(--muted); font-size: 14px; margin-top: 4px;
+  display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .badge { display: inline-block; margin-right: 8px; padding: 0 8px; border-radius: 6px; background: var(--text); color: #fff; font-size: 12px; font-weight: 600; }
 
 .composer { display: flex; gap: 8px; align-items: flex-end; margin: 0 0 22px; padding: 8px 8px 8px 18px; background: var(--surface);
@@ -170,7 +177,7 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 .chip.limit { background: #fdf1dd; border-color: #f2d7a6; }
 .list { margin: 0; padding-left: 16px; font-weight: 600; }
 .list li { margin: 1px 0; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
-.bar { display: grid; grid-template-columns: 34px 1fr 18px; align-items: center; gap: 6px; font-weight: 600; }
+.bar { display: grid; grid-template-columns: 58px 1fr 18px; align-items: center; gap: 6px; font-weight: 600; white-space: nowrap; }
 .bar span:nth-child(2) { height: 7px; border-radius: 4px; background: linear-gradient(90deg, var(--signal), var(--signal-2)); animation: grow .6s ease-out; transform-origin: left; }
 .dim { color: var(--muted); }
 
@@ -187,6 +194,7 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 @media (max-width: 600px) {
   .chat { padding: 0 14px; }
   .invite { top: auto; bottom: 96px; }
+  .log { padding-bottom: 72px; }
   .flow { padding: 8px; }
   .sheet { padding: 16px 14px 20px; }
   .flow-top h2 { font-size: 17px; }

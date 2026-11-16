@@ -19,7 +19,7 @@ const NODES = [
 
 const EDGES = [
   { from: 'input', to: 'route', path: `M160 ${MID} H190` },
-  { from: 'route', to: 'search', path: `M260 222 V${TOP} H363`, branch: 'search', label: 'Search the catalogues', x: 270, y: 170 },
+  { from: 'route', to: 'search', path: `M260 222 V${TOP} H363`, branch: 'search', label: 'Search the catalogues', x: 250, y: 160, anchor: 'end' },
   { from: 'search', to: 'filter', path: `M515 ${TOP} H543`, branch: 'search' },
   { from: 'filter', to: 'rank', path: `M695 ${TOP} H723`, branch: 'search' },
   { from: 'rank', to: 'answer', path: `M875 ${TOP} H990 V262`, branch: 'search' },
@@ -38,9 +38,11 @@ const STEP_NODE = {
 };
 
 const FILTER_NAMES = { source: 'Broadcaster', audio_language: 'Audio', subtitle_language: 'Subtitles',
-  max_duration_minutes: 'At most', max_age_rating: 'Age up to', category: 'Category', content_scope: 'Scope', live_kind: 'Live' };
+  max_duration_minutes: 'At most', max_age_rating: 'Age up to', category: 'Category', content_scope: 'Scope', live_kind: 'Live',
+  keywords: 'Keywords', cast: 'Cast', director: 'Director', genres: 'Genre', rating: 'Rating', releaseDate: 'Year' };
 const LANGUAGES = { de: 'German', ca: 'Catalan', en: 'English', da: 'Danish', es: 'Spanish' };
-const BROADCASTERS = { ard: 'ARD', '3cat': '3Cat' };
+const BROADCASTERS = { ard: 'ARD', '3cat': '3Cat', psm1: 'Movies 1', psm2: 'Movies 2' };
+const broadcaster = (name) => BROADCASTERS[String(name).toLowerCase()] || name;
 
 const $ = (id) => document.getElementById(id);
 const log = $('log'), form = $('composer'), input = $('question'), send = $('send');
@@ -61,7 +63,7 @@ function icon(name) {
 }
 
 function filterValue(key, value) {
-  if (key === 'source') return BROADCASTERS[value] || value;
+  if (key === 'source') return broadcaster(value);
   if (key === 'max_duration_minutes') return `${value} min`;
   if (key === 'audio_language' || key === 'subtitle_language') return LANGUAGES[value] || value;
   return value;
@@ -92,7 +94,7 @@ function drawChart() {
   const edges = EDGES.map((edge, i) =>
     `<path id="edge-${i}" class="edge" d="${edge.path}" marker-end="url(#arrow)"/>` +
     `<g id="dots-${i}" class="dots">${dots(edge.path)}</g>` +
-    (edge.label ? `<text id="label-${i}" class="edge-label" x="${edge.x}" y="${edge.y}">${edge.label}</text>` : '')).join('');
+    (edge.label ? `<text id="label-${i}" class="edge-label" x="${edge.x}" y="${edge.y}" text-anchor="${edge.anchor || 'start'}">${edge.label}</text>` : '')).join('');
   const boxes = NODES.map((node) => {
     const text = `<span class="text"><b>${node.name}</b><span class="by">${node.by}</span></span>`;
     // the routing diamond only holds its icon, its name goes underneath
@@ -157,7 +159,7 @@ function nodeOutputs(question, trace) {
     const counts = search.results_per_source || {};
     const most = Math.max(1, ...Object.values(counts));
     out.search = Object.entries(counts).map(([source, n]) =>
-      `<div class="bar"><span>${esc(BROADCASTERS[source] || source)}</span><span data-width="${Math.max(4, (n / most) * 100)}"></span><span>${n}</span></div>`
+      `<div class="bar"><span>${esc(broadcaster(source))}</span><span data-width="${Math.max(4, (n / most) * 100)}"></span><span>${n}</span></div>`
     ).join('') || '<span class="dim">No hits</span>';
   }
   if (merged) {
@@ -241,26 +243,38 @@ function message(kind, html) {
   return el;
 }
 
-// The answer with **bold**, citations as small numbers and one card per programme
+// The answer with **bold**, lists, citations as small numbers, one card per cited programme
+// and the other results on one line underneath
 function answerHtml(result) {
-  const programmes = result.programmes || [];
+  const all = result.programmes || [];
+  const cited = all.filter((p) => p.cited);
+  const shown = cited.length ? cited : all.slice(0, 3);
   const references = result.citation_reference_map || {};
   const number = (token) => {
-    const i = programmes.findIndex((p) => p.uid === (references[token] || token));
+    const i = shown.findIndex((p) => p.uid === (references[token] || token));
     return i < 0 ? '' : `<sup>${i + 1}</sup>`;
   };
   const text = esc(result.answer || result.message || 'No answer was written.')
     .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
     .replace(/\[([^\]\s]+)\]/g, (_, token) => number(token));
-  const paragraphs = text.split(/\n{2,}/).map((p) => `<p>${p.replace(/\n/g, '<br>')}</p>`).join('');
-  const cards = programmes.slice(0, 5).map((p, i) => {
-    const audio = (p.audio_languages || []).map((l) => (LANGUAGES[l] || l) + ' audio').join(', ');
-    const facts = [BROADCASTERS[p.source_psm] || p.source_psm, p.duration_s && Math.round(p.duration_s / 60) + ' min', audio];
-    const link = /^https?:\/\//.test(p.programme_url || '') ? ` <a href="${esc(p.programme_url)}" target="_blank" rel="noopener">Open</a>` : '';
-    return `<div class="card"><span class="n">${i + 1}</span><span class="t">${esc(p.display_title || p.title)}</span>` +
-      `<span class="meta"><span class="badge">${esc(facts[0])}</span>${esc(facts.slice(1).filter(Boolean).join(', '))}${link}</span></div>`;
+  const blocks = text.split(/\n{2,}/).map((block) => {
+    const lines = block.split('\n').map((line) => line.trim()).filter(Boolean);
+    if (lines.length > 1 && lines.every((line) => /^[-*] /.test(line))) {
+      return '<ul>' + lines.map((line) => `<li>${line.slice(2)}</li>`).join('') + '</ul>';
+    }
+    return `<p>${lines.map((line) => line.replace(/^[-*] /, '')).join('<br>')}</p>`;
   }).join('');
-  return paragraphs + (cards ? `<div class="cards">${cards}</div>` : '');
+  const cards = shown.map((p, i) => {
+    const audio = (p.audio_languages || []).map((l) => LANGUAGES[l] || l).join(', ');
+    const facts = [p.year, p.duration_s && Math.round(p.duration_s / 60) + ' min', audio && audio + ' audio'].filter(Boolean);
+    const link = /^https?:\/\//.test(p.programme_url || '') ? `<a href="${esc(p.programme_url)}" target="_blank" rel="noopener">Watch</a>` : '';
+    const about = p.description ? `<span class="about">${esc(p.description)}</span>` : '';
+    return `<div class="card"><span class="n">${i + 1}</span><span class="t">${esc(p.display_title || p.title)}</span>` +
+      `<span class="meta"><span class="badge">${esc(broadcaster(p.source_psm))}</span>${esc(facts.join(' \u00b7 '))}${link}</span>${about}</div>`;
+  }).join('');
+  const others = all.filter((p) => !shown.includes(p)).map((p) => esc(p.title));
+  const more = others.length ? `<p class="also">Also found: ${others.join(', ')}</p>` : '';
+  return blocks + (cards ? `<div class="cards">${cards}</div>` : '') + more;
 }
 
 async function ask(question) {

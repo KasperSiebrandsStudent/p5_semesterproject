@@ -11,7 +11,9 @@ from urllib.parse import urlsplit
 
 STATIC = Path(__file__).parent / 'static'
 FILES = {'/': ('index.html', 'text/html'), '/app.js': ('app.js', 'text/javascript'),
-         '/style.css': ('style.css', 'text/css')}
+         '/style.css': ('style.css', 'text/css'),
+         '/brand/Poppins-Regular.woff2': ('brand/Poppins-Regular.woff2', 'font/woff2'),
+         '/brand/Poppins-SemiBold.woff2': ('brand/Poppins-SemiBold.woff2', 'font/woff2')}
 POLICY = ("default-src 'self'; img-src 'self' data:; frame-ancestors 'none'; "
           "base-uri 'none'; form-action 'self'")
 
@@ -35,7 +37,8 @@ class Handler(BaseHTTPRequestHandler):
         path = urlsplit(self.path).path
         if path in FILES:
             name, kind = FILES[path]
-            return self.send(200, (STATIC / name).read_bytes(), kind + '; charset=utf-8')
+            charset = '' if kind.startswith('font') else '; charset=utf-8'
+            return self.send(200, (STATIC / name).read_bytes(), kind + charset)
         if path == '/api/status':
             return self.send(200, {'demo': self.server.demo})
         if path.startswith('/api/jobs/'):

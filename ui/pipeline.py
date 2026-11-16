@@ -104,8 +104,10 @@ def result(state, record):
     for entry in state.get('entries') or []:
         movie = entry['movie']
         programmes.append({'uid': movie['uid'], 'title': movie['title'],
-                           'source_psm': movie['uid'].split(':')[0],
-                           'description': movie.get('description'), 'cited': movie['uid'] in cited})
+                           'source_psm': movie['uid'].split(':')[0], 'description': movie.get('description'),
+                           'duration_s': movie.get('duration'), 'audio_languages': movie.get('audio_languages'),
+                           'year': (movie.get('releaseDate') or '')[:4], 'programme_url': movie.get('programme_url'),
+                           'cited': movie['uid'] in cited})
     programmes.sort(key=lambda programme: not programme['cited'])
     return {'question': record['query'], 'answer': state.get('answer'), 'route': state.get('route'),
             'programmes': programmes, 'timing': {'total_seconds': record['timing']['total_seconds']}}
