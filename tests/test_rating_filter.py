@@ -167,6 +167,18 @@ def test_route_keeps_multiple_actors_out_of_keywords():
     assert "keywords" not in route["filters"], route
 
 
+def test_short_title_or_actor_lookup_uses_database():
+    router = make_router("")
+
+    title_route = router.route("mission impossible")
+    actor_route = router.route("tom cruise")
+
+    assert title_route["tool"] == SEARCH_DB
+    assert title_route["query"] == "mission impossible"
+    assert actor_route["tool"] == SEARCH_DB
+    assert actor_route["query"] == "tom cruise"
+
+
 if __name__ == "__main__":
     tests = [value for name, value in sorted(globals().items()) if name.startswith("test_")]
     for test in tests:

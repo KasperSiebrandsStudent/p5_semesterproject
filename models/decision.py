@@ -77,6 +77,11 @@ NON_SEARCH_QUESTION = re.compile(
     r"^(?:who are you|what can you do)\??$",
     re.IGNORECASE,
 )
+GREETING_RE = re.compile(
+    r"^(?:hi|hello|hey|hej|hallo|good morning|good evening|"
+    r"thanks|thank you)\b[!.?]*$",
+    re.IGNORECASE,
+)
 TITLE_RE = re.compile(
     r"\b(?:called|titled|named)\s+(.+?)(?:[.!?]|$)",
     re.IGNORECASE,
@@ -108,6 +113,18 @@ def _has_grounded_search_values(decision, user_query):
         for word in re.findall(r"\w+", str(value).casefold())
     )
     return bool(user_words & value_words)
+
+
+def _looks_like_catalog_lookup(query):
+    """Treat a short non-conversational phrase as a title/name lookup."""
+    text = (query or "").strip()
+    words = re.findall(r"\w+", text)
+    return (
+        1 <= len(words) <= 5
+        and not NON_SEARCH_QUESTION.match(text)
+        and not GREETING_RE.match(text)
+        and not text.endswith("?")
+    )
 
 
 CAST_RE = re.compile(
@@ -351,7 +368,7 @@ class DecisionModel:
             or bool(re.search(r"\b(?:called|titled|named)\b", query, re.I))
         )
         if (
-            (MOVIE_HINTS.search(query) or title_like)
+            (MOVIE_HINTS.search(query) or title_like or _looks_like_catalog_lookup(query))
             and not NON_SEARCH_QUESTION.match(query.strip())
             and decision["tool"] != SEARCH_DB
         ):
