@@ -1,55 +1,97 @@
-// Watches main: every new commit is tested, built into a container and started on Worker 2.
-// The chat is then on http://172.24.198.44:8766
+// The whole pipeline in Docker, one stage per step. Tick the steps to run under "Build with Parameters".
+// A new commit on main (checked every 5 minutes) runs with the defaults: code test, host UI and run test.
+// The chat is on http://172.24.198.44:8766
 pipeline {
-    agent { label 'GPU Worker 2' }
+    agent none
     triggers {
         pollSCM('H/5 * * * *')
+    }
+    parameters {
+        booleanParam(name: 'CODE_TEST', defaultValue: true, description: 'Run the unit tests in the container')
+        booleanParam(name: 'LOAD_MODELS', defaultValue: false, description: 'Start Ollama on GPU Worker 3 and pull the models')
+        booleanParam(name: 'DATABASE', defaultValue: false, description: 'Build the database again from 3Cat and ARD')
+        booleanParam(name: 'ALL_PROGRAMMES', defaultValue: false, description: 'With DATABASE: the whole catalogues (hours), not limit_per_source')
+        booleanParam(name: 'HOST_UI', defaultValue: true, description: 'Start the chat with this commit')
+        booleanParam(name: 'RUN_TEST', defaultValue: true, description: 'Ask the running chat two questions')
     }
     options {
         disableConcurrentBuilds()
         timestamps()
-        timeout(time: 30, unit: 'MINUTES')
-        buildDiscarder(logRotator(numToKeepStr: '14'))
+        timeout(time: 12, unit: 'HOURS')
+        buildDiscarder(logRotator(numToKeepStr: '20'))
     }
     environment {
+        IMAGE = "ebu-chat-ui:${env.BUILD_NUMBER}"
         PORT = '8766'
+        VOLUMES = '-v ebu-chat-qdrant:/app/data/qdrant -v ebu-chat-indexes:/app/data/indexes'
     }
     stages {
-        stage('Test') {
+        stage('Build image') {
+            agent { label 'GPU Worker 2' }
             steps {
-                sh 'python3 -m venv .venv-ui'
-                sh '.venv-ui/bin/python -m pip install -r requirements.txt'
-                sh '.venv-ui/bin/python -m pytest -q tests/test_chat_demo.py tests/test_chat_pipeline.py tests/test_psm_data.py'
+                sh 'docker build -f deploy/ui/Dockerfile -t $IMAGE -t ebu-chat-ui:latest .'
             }
         }
-        stage('Build') {
+        stage('Code test') {
+            when { expression { params.CODE_TEST } }
+            agent { label 'GPU Worker 2' }
             steps {
-                sh 'docker build -f deploy/ui/Dockerfile -t ebu-chat-ui:$BUILD_NUMBER -t ebu-chat-ui:latest .'
+                sh 'docker run --rm $IMAGE python -m pytest -q tests/test_chat_demo.py tests/test_chat_pipeline.py tests/test_psm_data.py'
             }
         }
-        stage('Start') {
+        stage('Load models') {
+            when { expression { params.LOAD_MODELS } }
+            agent { label 'GPU Worker 3' }
             steps {
-                // the database (Jenkinsfile.database) and the indexes are kept in volumes
+                // starts Ollama only if it is not running, so loaded models stay loaded
+                sh '''
+                    docker start ebu-ollama 2>/dev/null || docker run -d --name ebu-ollama --restart unless-stopped --gpus all \
+                        -p 11434:11434 -v ebu-ollama-models:/root/.ollama -e OLLAMA_CONTEXT_LENGTH=131072 ollama/ollama
+                    timeout 60 sh -c 'until curl -sf http://127.0.0.1:11434/api/tags >/dev/null; do sleep 1; done'
+                    for model in gpt-oss:20b functiongemma:latest bge-m3; do docker exec ebu-ollama ollama pull $model; done
+                    docker exec ebu-ollama ollama list
+                '''
+            }
+        }
+        stage('Database') {
+            when { expression { params.DATABASE } }
+            agent { label 'GPU Worker 2' }
+            steps {
+                script { env.SIZE = params.ALL_PROGRAMMES ? '--all' : '' }
+                sh 'docker run --rm --network host $VOLUMES $IMAGE python -m data.psm.build_database $SIZE'
+                // the chat builds its search indexes from the new records when it starts again
+                sh 'docker restart ebu-chat-ui 2>/dev/null || true'
+            }
+        }
+        stage('Host UI') {
+            when { expression { params.HOST_UI } }
+            agent { label 'GPU Worker 2' }
+            steps {
                 sh '''
                     # the first time there is no database yet, so a small one is built
-                    docker run --rm -v ebu-chat-qdrant:/app/data/qdrant ebu-chat-ui:$BUILD_NUMBER \
-                        test -d data/qdrant/collection/programmes || docker run --rm --network host \
-                        -v ebu-chat-qdrant:/app/data/qdrant ebu-chat-ui:$BUILD_NUMBER python -m data.psm.build_database
+                    docker run --rm $VOLUMES $IMAGE test -d data/qdrant/collection/programmes \
+                        || docker run --rm --network host $VOLUMES $IMAGE python -m data.psm.build_database
                     docker rm -f ebu-chat-ui 2>/dev/null || true
-                    docker run -d --name ebu-chat-ui --restart unless-stopped --network host \
-                        -v ebu-chat-qdrant:/app/data/qdrant \
-                        -v ebu-chat-indexes:/app/data/indexes \
-                        ebu-chat-ui:$BUILD_NUMBER \
-                        python -m ui.server --host 0.0.0.0 --port $PORT
-                    echo "Chat: http://172.24.198.44:$PORT (it answers when the indexes and models are loaded)"
+                    docker run -d --name ebu-chat-ui --restart unless-stopped --network host $VOLUMES \
+                        $IMAGE python -m ui.server --host 0.0.0.0 --port $PORT
+                    echo "Chat: http://172.24.198.44:$PORT"
                 '''
+            }
+        }
+        stage('Run test') {
+            when { expression { params.RUN_TEST } }
+            agent { label 'GPU Worker 2' }
+            steps {
+                sh 'docker run --rm --network host $IMAGE python -m eval.smoke --url http://127.0.0.1:$PORT'
             }
         }
     }
     post {
         success {
-            // keep the running image and the one before it
-            sh 'docker image ls ebu-chat-ui --format "{{.Tag}}" | sort -n | grep -v latest | head -n -2 | xargs -r -I{} docker rmi ebu-chat-ui:{} || true'
+            node('GPU Worker 2') {
+                // keep the running image and the one before it
+                sh 'docker image ls ebu-chat-ui --format "{{.Tag}}" | grep -v latest | sort -n | head -n -2 | xargs -r -I{} docker rmi ebu-chat-ui:{} || true'
+            }
         }
     }
 }
