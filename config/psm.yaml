@@ -6,7 +6,7 @@
 # below, a folder that config/sources.yaml reads them from.
 database: data/qdrant
 collection: programmes
-limit_per_source: 10   # null fetches the whole catalogue
+limit_per_source: 100   # null fetches the whole catalogue
 sources:
   3cat:
     url: https://dvbi-api.3cat.cat/group_info
