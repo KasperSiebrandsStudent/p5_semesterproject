@@ -25,28 +25,17 @@ SOURCES = {
 
 
 def load_from_database(name):
-    """Programmes stored by data/psm/build_database.py, with the same keys as load_source."""
-    from qdrant_client import models
-    from data.psm.build_database import CONFIG, connect
+    """3Cat and ARD from the database of data/psm, with the keys load_source gives."""
+    from data.psm.database import connect, read
 
-    config = SOURCES[name]
     client = connect()
-    only_this_psm = models.Filter(must=[models.FieldCondition(key="source", match=models.MatchValue(value=config["psm"]))])
-    points, _ = client.scroll(CONFIG["collection"], scroll_filter=only_this_psm, limit=100000)
+    stored = read(client, SOURCES[name]["psm"])
     client.close()
-
     programmes = []
-    for point in sorted(points, key=lambda point: point.id):
-        programme = dict(point.payload)
-        for field, value in programme.items():
-            if isinstance(value, list) and field in ("genres", "keywords"):
-                programme[field] = " ".join(value)
-        programme["id"] = str(point.id)
-        programme["uid"] = f"{name}:{point.id}"
-        programme["file"] = CONFIG["database"]
-        programme["castList"] = []
-        programme["text"] = " ".join(str(programme.get(field) or "") for field in ("title", "description", "genres"))
-        programmes.append(programme)
+    for number, programme in stored:
+        genres = " ".join(programme.get("genres") or [])
+        programmes.append(dict(programme, id=str(number), uid=f"{name}:{number}", file="database", castList=[],
+                               genres=genres, text=f"{programme['title']} {programme.get('description') or ''} {genres}"))
     print(f"Loaded {len(programmes)} programmes of {name} from the database.")
     return programmes
 

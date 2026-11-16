@@ -9,17 +9,10 @@ again from the new records.
 """
 import argparse
 
-from qdrant_client import QdrantClient, models
-
 from config import load_yaml, project_path
+from data.psm.database import CONFIG, connect, store
 from data.psm.mapping import records
 from retrieval.dense import DEFAULT_MODEL, OllamaEncoder, movie_text
-
-CONFIG = load_yaml("psm.yaml")
-
-
-def connect():
-    return QdrantClient(path=str(project_path(CONFIG["database"])))
 
 
 def embed(programmes):
@@ -27,19 +20,6 @@ def embed(programmes):
     texts = [movie_text({field: " ".join(value) if isinstance(value, list) else value
                          for field, value in programme.items()}) for programme in programmes]
     return OllamaEncoder(DEFAULT_MODEL).encode(texts)
-
-
-def store(client, programmes, vectors):
-    """Replace the collection with these programmes. Point ids are 1, 2, 3..."""
-    collection = CONFIG["collection"]
-    if client.collection_exists(collection):
-        client.delete_collection(collection)
-    client.create_collection(collection, vectors_config=models.VectorParams(
-        size=len(vectors[0]), distance=models.Distance.COSINE))
-    points = [models.PointStruct(id=number, vector=vector.tolist(), payload=programme)
-              for number, (programme, vector) in enumerate(zip(programmes, vectors), start=1)]
-    for start in range(0, len(points), 256):
-        client.upsert(collection, points[start:start + 256])
 
 
 def remove_old_indexes():

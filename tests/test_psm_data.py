@@ -116,15 +116,15 @@ def test_text_and_lists():
 def test_programmes_in_the_database_are_read_like_any_source(monkeypatch):
     import numpy as np
     from qdrant_client import QdrantClient
-    from data.psm import build_database
+    from data.psm import database
     from eval import sources
 
     client = QdrantClient(":memory:")
-    monkeypatch.setattr(build_database, "connect", lambda: client)
+    monkeypatch.setattr(database, "connect", lambda: client)
     monkeypatch.setattr(client, "close", lambda: None)
     programmes = [{"id": "a", "title": "Tatort", "description": "Krimi", "genres": ["Krimi"], "source": "ard"},
                   {"id": "b", "title": "Polonia", "description": "Humor", "genres": [], "source": "3cat"}]
-    build_database.store(client, programmes, np.ones((2, 4)))
+    database.store(client, programmes, np.ones((2, 4)))
 
     ard = sources.load_source("ARD")
     assert [(p["uid"], p["title"], p["genres"]) for p in ard] == [("ARD:1", "Tatort", "Krimi")]
