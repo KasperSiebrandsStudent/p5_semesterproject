@@ -24,6 +24,7 @@ def split_search(filled):
 def print_search_plan(filled, bm25_search):
     """Print, per source, how the search narrows the rows.
 
+    text_query: one BM25 query evaluated against every indexed BM25 field.
     bm25_fields:          each indexed field, its weight, and rows it matched.
     rows_with_text_match: rows matching the text query in any field.
     filters:              each typed check, and how many rows it keeps on its own.
@@ -33,10 +34,25 @@ def print_search_plan(filled, bm25_search):
 
     plan = {
         "text_query": text or None,
+        "text_query_scope": (
+            "all BM25-indexed fields, with the per-field weights shown below"
+            if text
+            else None
+        ),
+        "retrieval_methods": (
+            ["bm25", "dense_embeddings"]
+            if getattr(bm25_search, "dense", False)
+            else ["bm25"]
+        ),
         "filters": [
             {
                 "field": spec.get("field") or spec.tag,
                 "mode": spec.get("mode"),
+                "operation": (
+                    "contains"
+                    if spec.get("mode") == "contains"
+                    else spec.get("mode")
+                ),
                 "value": value,
             }
             for spec, value in filters

@@ -40,6 +40,7 @@ ROUTER_SYSTEM_PROMPT = (
     "- 'I want to watch a movie about boats' -> search_db with query 'boats'\n"
     "- 'a thriller with Tom Cruise from after 2010' -> search_db with query 'thriller', "
     "cast 'Tom Cruise', releaseDate '2010'\n"
+    "- 'movies with Tom Hanks' -> search_db with cast 'Tom Hanks'\n"
     "- 'who are you?' -> llm_answer\n"
     "- 'hi' -> llm_answer\n"
 )
@@ -60,14 +61,6 @@ MOVIE_HINTS = re.compile(
     re.IGNORECASE,
 )
 
-STOPWORDS = {
-    "i", "want", "to", "watch", "a", "an", "the", "about", "movie", "movies",
-    "film", "films", "show", "me", "some", "please", "find", "good", "any",
-    "would", "could", "like", "give", "recommend", "something", "have",
-    "for", "in", "of", "with", "that", "is", "it", "can", "you",
-}
-
-
 # A rating limit in the user's text, e.g. "rating above 3", "rated at least 3.5",
 # "a score over 2.5", "rating 4 or more". parse_limit() reads the operator.
 RATING_RE = re.compile(
@@ -78,9 +71,26 @@ RATING_RE = re.compile(
 
 
 def _clean(text):
-    """Lowercase, keep word tokens, drop filler words."""
+    """Normalize query text without assuming a particular language."""
     words = re.findall(r"\w+", (text or "").lower())
-    return " ".join(w for w in words if w not in STOPWORDS)
+    return " ".join(words)
+
+
+CAST_RE = re.compile(
+    r"\b(?:with|starring|featuring|played by)\s+"
+    r"(.+?)(?=\s+\b(?:from|before|after|in|released|made|rated|rating|"
+    r"about|and)\b|[,.!?;]|$)",
+    re.IGNORECASE,
+)
+
+
+def _extract_cast(text):
+    """Extract an actor name introduced by a cast-related phrase."""
+    match = CAST_RE.search(text or "")
+    if not match:
+        return None
+    value = re.sub(r"\s+", " ", match.group(1)).strip()
+    return value if re.search(r"[^\W\d_]", value) else None
 
 
 def _extract_rating(text):
@@ -114,6 +124,27 @@ def _apply_rating(decision, query):
     _, rest = _extract_rating(decision["query"])
     decision["query"] = _clean(rest)
     decision["filters"]["rating"] = rating
+    return decision
+
+
+def _apply_cast(decision, query):
+    """Move an explicitly named actor from free text into the cast filter."""
+    if decision["tool"] != SEARCH_DB:
+        return decision
+
+    cast = _extract_cast(query)
+    if cast is None:
+        return decision
+
+    decision["query"] = re.sub(
+        re.escape(cast),
+        " ",
+        decision.get("query", ""),
+        count=1,
+        flags=re.IGNORECASE,
+    )
+    decision["query"] = _clean(decision["query"])
+    decision["filters"]["cast"] = cast
     return decision
 
 
@@ -257,6 +288,7 @@ class DecisionModel:
             decision["query"] = _clean(query) or query.strip()
 
         decision = _apply_rating(decision, query)
+        decision = _apply_cast(decision, query)
 
         if trace is not None:
             trace.add(

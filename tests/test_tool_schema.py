@@ -26,3 +26,11 @@ def test_search_tool_description_explains_metadata_usage():
     assert "only fields provided in this schema" in description
     assert "optional metadata fields" in description
     assert "omitted unless the user explicitly specifies" in description
+
+
+def test_search_query_description_explains_field_scope():
+    description = SEARCH_TOOL["function"]["parameters"]["properties"]["query"]["description"]
+
+    assert "one BM25 query" in description
+    assert "across all indexed text fields" in description
+    assert "not a value copied into each field" in description

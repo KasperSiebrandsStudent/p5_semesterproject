@@ -22,8 +22,12 @@ def _search_properties():
         "query": {
             "type": "string",
             "description": (
-                "Required main natural-language movie request describing the overall "
-                "plot, theme, or type of film."
+                "Required free-text search query. It is one BM25 query searched "
+                "across all indexed text fields (such as title, director, cast, "
+                "genres, keywords, and description), not a value copied into each "
+                "field. Use the cast field for named actors, including multi-word "
+                "names such as 'Tom Hanks', and use the other fields for explicit "
+                "metadata constraints."
             ),
         }
     }

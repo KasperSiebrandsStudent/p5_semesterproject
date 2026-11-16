@@ -12,7 +12,7 @@ Run from the repo root (no cluster needed, the router model is not called):
     python -m tests.test_rating_filter
 """
 
-from models.decision import DecisionModel
+from models.decision import DecisionModel, _clean
 from models.query_builder import load_template, matches, run_query
 from models.tool import SEARCH_DB
 
@@ -95,6 +95,18 @@ def test_search_excludes_ratings_at_or_below_three():
 
     assert titles == EXPECTED_TITLES, titles
     assert all(float(movie["rating"]) > 3 for _, movie in hits)
+
+
+def test_route_moves_multiword_actor_to_cast_filter():
+    router = make_router("call:search_db{query:<escape>Tom Hanks<escape>}")
+    route = router.route("Find movies with Tom Hanks")
+
+    assert route["query"] == "", route
+    assert route["filters"] == {"cast": "Tom Hanks"}, route
+
+
+def test_query_cleanup_is_language_agnostic():
+    assert _clean("Jeg vil gerne se en film om natur") == "jeg vil gerne se en film om natur"
 
 
 if __name__ == "__main__":
