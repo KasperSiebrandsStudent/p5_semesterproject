@@ -1,0 +1,50 @@
+// Watches main: every new commit is tested, built into a container and started on Worker 2.
+// The chat is then on http://172.24.198.44:8766
+pipeline {
+    agent { label 'GPU Worker 2' }
+    triggers {
+        pollSCM('H/5 * * * *')
+    }
+    options {
+        disableConcurrentBuilds()
+        timestamps()
+        timeout(time: 30, unit: 'MINUTES')
+        buildDiscarder(logRotator(numToKeepStr: '14'))
+    }
+    environment {
+        PORT = '8766'
+    }
+    stages {
+        stage('Test') {
+            steps {
+                sh 'python3 -m venv .venv-ui'
+                sh '.venv-ui/bin/python -m pip install -r requirements.txt'
+                sh '.venv-ui/bin/python -m pytest -q tests/test_chat_demo.py tests/test_chat_pipeline.py'
+            }
+        }
+        stage('Build') {
+            steps {
+                sh 'docker build -f deploy/ui/Dockerfile -t ebu-chat-ui:$BUILD_NUMBER .'
+            }
+        }
+        stage('Start') {
+            steps {
+                // the indexes are kept in a volume, so they are only built the first time
+                sh '''
+                    docker rm -f ebu-chat-ui 2>/dev/null || true
+                    docker run -d --name ebu-chat-ui --restart unless-stopped --network host \
+                        -v ebu-chat-indexes:/app/data/indexes \
+                        ebu-chat-ui:$BUILD_NUMBER \
+                        python -m ui.server --host 0.0.0.0 --port $PORT
+                    echo "Chat: http://172.24.198.44:$PORT (it answers when the indexes and models are loaded)"
+                '''
+            }
+        }
+    }
+    post {
+        success {
+            // keep the running image and the one before it
+            sh 'docker image ls ebu-chat-ui --format "{{.Tag}}" | sort -n | head -n -2 | xargs -r -I{} docker rmi ebu-chat-ui:{} || true'
+        }
+    }
+}

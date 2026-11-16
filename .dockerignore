@@ -1,0 +1,11 @@
+.git
+.venv*
+.env
+**/__pycache__
+dataset
+data/indexes
+traces
+rag_experiment
+advanced_rag
+bm25
+bm25_med_syntetisk_data
