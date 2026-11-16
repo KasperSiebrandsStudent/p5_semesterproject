@@ -1,12 +1,17 @@
 // The whole pipeline in Docker, one stage per step. Tick the steps to run under "Build with Parameters".
 // A new commit on main (checked every 5 minutes) runs with the defaults: code test, host UI and run test.
-// Every night the database is also built again with the whole catalogues.
+// The database is also built again with the whole catalogues, as often as UPDATE_DATABASE says.
 // The chat is on http://172.24.198.44:8766
+
+// How often the database is built again from 3Cat and ARD (Jenkins cron, Danish time).
+// 'H 4 * * *' is every night at about 4, 'H 4 * * 1' every Monday, '' never (only the Database step).
+def UPDATE_DATABASE = 'H 4 * * *'
+
 pipeline {
     agent none
     triggers {
         pollSCM('H/5 * * * *')
-        cron('TZ=Europe/Copenhagen\nH 4 * * *')
+        cron(UPDATE_DATABASE ? "TZ=Europe/Copenhagen\n${UPDATE_DATABASE}" : '')
     }
     parameters {
         booleanParam(name: 'CODE_TEST', defaultValue: true, description: 'Run the unit tests in the container')
