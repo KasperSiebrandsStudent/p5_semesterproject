@@ -1,0 +1,34 @@
+// Builds the Qdrant database with the programmes of 3Cat and ARD, in the volume the chat reads,
+// and restarts the chat so it builds its search indexes from the new records.
+// Run it by hand in Jenkins. ALL fetches the whole catalogues, which takes hours.
+pipeline {
+    agent { label 'GPU Worker 2' }
+    parameters {
+        booleanParam(name: 'ALL', defaultValue: false, description: 'Whole catalogues instead of limit_per_source')
+    }
+    options {
+        disableConcurrentBuilds()
+        timestamps()
+        timeout(time: 12, unit: 'HOURS')
+    }
+    stages {
+        stage('Build the database') {
+            steps {
+                script {
+                    def size = params.ALL ? '--all' : ''
+                    sh """
+                        docker run --rm --network host \\
+                            -v ebu-chat-qdrant:/app/data/qdrant \\
+                            -v ebu-chat-indexes:/app/data/indexes \\
+                            ebu-chat-ui:latest python -m data.psm.build_database ${size}
+                    """
+                }
+            }
+        }
+        stage('Restart the chat') {
+            steps {
+                sh 'docker restart ebu-chat-ui'
+            }
+        }
+    }
+}
