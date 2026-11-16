@@ -1,0 +1,322 @@
+// Chat with a live flowchart of the pipeline. The page sends the question to
+// /api/questions and then reads /api/jobs/<id>, which is filled from the real
+// Trace of the orchestrator graph (ui/pipeline.py), or from a recorded run (ui/demo.py).
+
+// The flowchart is drawn in a fixed space of 1260 x 560 and zoomed to fit.
+// Routing is a decision: the search path goes up through search, filter and
+// rank, the direct path goes straight on to the answer.
+const W = 1260, H = 560, TOP = 90, MID = 290;
+
+const NODES = [
+  { id: 'input', name: 'Your question', by: '', icon: 'chat', x: 85, y: MID },
+  { id: 'route', name: 'Route', by: 'FunctionGemma', icon: 'gemma', model: true, decision: true, x: 260, y: MID },
+  { id: 'search', name: 'Search', by: 'BM25, BGE-M3', icon: 'search', x: 440, y: TOP },
+  { id: 'filter', name: 'Filter', by: 'Code', icon: 'filter', x: 620, y: TOP },
+  { id: 'rank', name: 'Rank', by: 'Rank fusion', icon: 'rank', x: 800, y: TOP },
+  { id: 'answer', name: 'Answer', by: 'gpt-oss:20b', icon: 'openai', model: true, x: 990, y: MID },
+  { id: 'check', name: 'Check sources', by: 'Code', icon: 'check', x: 1170, y: MID },
+];
+
+const EDGES = [
+  { from: 'input', to: 'route', path: `M160 ${MID} H190` },
+  { from: 'route', to: 'search', path: `M260 222 V${TOP} H363`, branch: 'search', label: 'Search the catalogues', x: 270, y: 170 },
+  { from: 'search', to: 'filter', path: `M515 ${TOP} H543`, branch: 'search' },
+  { from: 'filter', to: 'rank', path: `M695 ${TOP} H723`, branch: 'search' },
+  { from: 'rank', to: 'answer', path: `M875 ${TOP} H990 V262`, branch: 'search' },
+  { from: 'route', to: 'answer', path: `M328 ${MID} H913`, branch: 'direct', label: 'No search needed', x: 600, y: MID - 10 },
+  { from: 'answer', to: 'check', path: `M1065 ${MID} H1093`, branch: 'search' },
+];
+
+// The Trace step names in orchestrator/nodes.py and retrieval/bm25.py, and the box each belongs to.
+// Filters are applied inside the database search, so the filter box follows the search box.
+const STEP_NODE = {
+  'Route query': 'route',
+  'Search database': 'search', 'Build search plan': 'search', 'BM25 database search': 'search', 'Print search results': 'search',
+  'Decision model': 'rank', 'Fuse results': 'rank', 'Merge sources': 'rank',
+  'Format LLM context': 'answer', 'LLM rewrite': 'answer', 'Write answer': 'answer', 'Direct answer': 'answer',
+  'Check citations': 'check', 'Verify answer': 'check', 'Critique answer': 'check', 'Fact-check': 'check', 'Semantic faithfulness': 'check', 'Show summary': 'check',
+};
+
+const FILTER_NAMES = { source: 'Broadcaster', audio_language: 'Audio', subtitle_language: 'Subtitles',
+  max_duration_minutes: 'At most', max_age_rating: 'Age up to', category: 'Category', content_scope: 'Scope', live_kind: 'Live' };
+const LANGUAGES = { de: 'German', ca: 'Catalan', en: 'English', da: 'Danish', es: 'Spanish' };
+const BROADCASTERS = { ard: 'ARD', '3cat': '3Cat' };
+
+const $ = (id) => document.getElementById(id);
+const log = $('log'), form = $('composer'), input = $('question'), send = $('send');
+const invite = $('invite'), inviteText = $('invite-text'), flow = $('flow'), canvas = $('canvas'), flowStatus = $('flow-status');
+let started = {};  // when each box became active, for the live timer
+
+
+// ---------------------------------------------------------------------------
+// Small helpers
+// ---------------------------------------------------------------------------
+
+function esc(text) {
+  return String(text ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
+}
+
+function icon(name) {
+  return `<svg><use href="#icon-${name}"/></svg>`;
+}
+
+function filterValue(key, value) {
+  if (key === 'source') return BROADCASTERS[value] || value;
+  if (key === 'max_duration_minutes') return `${value} min`;
+  if (key === 'audio_language' || key === 'subtitle_language') return LANGUAGES[value] || value;
+  return value;
+}
+
+// broadcaster, language and limits each get their own chip colour
+function chipKind(key) {
+  if (key === 'source') return 'broadcaster';
+  if (key.endsWith('language')) return 'language';
+  return 'limit';
+}
+
+function chips(filters) {
+  const keys = Object.keys(filters || {});
+  if (!keys.length) return '<span class="dim">No constraints</span>';
+  return '<div class="chips">' + keys.map((key) =>
+    `<span class="chip ${chipKind(key)}"><em>${esc(FILTER_NAMES[key] || key)}</em>${esc(filterValue(key, filters[key]))}</span>`).join('') + '</div>';
+}
+
+
+// ---------------------------------------------------------------------------
+// Flowchart
+// ---------------------------------------------------------------------------
+
+function drawChart() {
+  const dots = (path) => [0, 0.4, 0.8].map((delay) =>
+    `<circle r="4"><animateMotion dur="1.2s" begin="${delay}s" repeatCount="indefinite" path="${path}"/></circle>`).join('');
+  const edges = EDGES.map((edge, i) =>
+    `<path id="edge-${i}" class="edge" d="${edge.path}" marker-end="url(#arrow)"/>` +
+    `<g id="dots-${i}" class="dots">${dots(edge.path)}</g>` +
+    (edge.label ? `<text id="label-${i}" class="edge-label" x="${edge.x}" y="${edge.y}">${edge.label}</text>` : '')).join('');
+  const boxes = NODES.map((node) => {
+    const text = `<span class="text"><b>${node.name}</b><span class="by">${node.by}</span></span>`;
+    // the routing diamond only holds its icon, its name goes underneath
+    return `<div class="node waiting" id="node-${node.id}">
+        <div class="box"><span class="icon ${node.icon}">${icon(node.icon)}</span>${node.decision ? '' : text}</div>
+        ${node.decision ? `<div class="caption">${node.name} with ${node.by}</div>` : ''}
+        <span class="time"></span>
+        <div class="out"></div>
+      </div>`;
+  }).join('');
+  canvas.innerHTML = `<svg class="edges" viewBox="0 0 ${W} ${H}" aria-hidden="true">
+      <defs><marker id="arrow" viewBox="0 0 10 10" refX="8" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse">
+        <path d="M0 0L10 5L0 10z"/></marker></defs>${edges}</svg>${boxes}`;
+  for (const node of NODES) {
+    const box = $('node-' + node.id);
+    box.style.left = (node.x - 75) + 'px';
+    box.style.top = (node.y - 26) + 'px';
+  }
+  started = {};
+  fit();
+}
+
+function fit() {
+  const width = canvas.parentElement.clientWidth;
+  if (!width) return;
+  // below 0.6 the text gets too small, then the chart scrolls sideways instead
+  canvas.style.zoom = Math.max(0.6, Math.min(1, width / W));
+}
+
+// The status of every box: waiting, active, done or skipped
+function nodeStatus(state, branch) {
+  const status = { input: 'done' }, seconds = {};
+  for (const step of state.steps || []) {
+    const id = STEP_NODE[step.label];
+    if (!id) continue;
+    if (step.status === 'running') status[id] = 'active';
+    else if (status[id] !== 'active') status[id] = 'done';
+    if (step.seconds != null) seconds[id] = (seconds[id] || 0) + step.seconds;
+  }
+  status.filter = status.search;
+  if (state.status === 'complete') {
+    for (const node of NODES) if (status[node.id] === 'active') status[node.id] = 'done';
+  }
+  if (branch === 'direct') {
+    for (const id of ['search', 'filter', 'rank', 'check']) status[id] = 'skipped';
+  }
+  return { status, seconds };
+}
+
+// What each box shows underneath, taken from the public request trace
+function nodeOutputs(question, trace) {
+  const out = { input: `<div class="say">${esc(question)}</div>` };
+  const { route, search, merged, answerIn, answerOut, citations } = trace;
+  if (route && route.tool === 'llm_answer') {
+    out.route = '<div class="chips"><span class="chip">No search needed</span></div>';
+  } else if (route) {
+    const text = route.query ? `<span class="chip"><em>Search for</em>${esc(route.query)}</span>` : '<span class="chip">Filters only</span>';
+    out.route = `<div class="chips">${text}</div>` + (Object.keys(route.filters || {}).length ? chips(route.filters) : '');
+    out.filter = chips(route.filters);
+  }
+  if (search) {
+    const counts = search.results_per_source || {};
+    const most = Math.max(1, ...Object.values(counts));
+    out.search = Object.entries(counts).map(([source, n]) =>
+      `<div class="bar"><span>${esc(BROADCASTERS[source] || source)}</span><span data-width="${Math.max(4, (n / most) * 100)}"></span><span>${n}</span></div>`
+    ).join('') || '<span class="dim">No hits</span>';
+  }
+  if (merged) {
+    const titles = merged.programmes.slice(0, 3).map((p) => `<li>${esc(p.title)}</li>`).join('');
+    out.rank = titles ? `<ol class="list">${titles}</ol>` : '<span class="dim">No candidates left</span>';
+  }
+  const lines = [];
+  if (answerIn) lines.push(`Reads ${answerIn.context_characters} characters of programme data`);
+  if (answerOut) lines.push(`Wrote ${answerOut.characters} characters`);
+  if (lines.length) out.answer = lines.map((line) => `<span class="dim">${line}</span>`).join('');
+  if (citations) {
+    const n = (citations.cited || []).length, wrong = (citations.invalid || []).length;
+    out.check = `<span class="dim">${n} source${n === 1 ? '' : 's'} checked, ${wrong ? wrong + ' not in the results' : 'none invented'}</span>`;
+  }
+  return out;
+}
+
+// Draws one /api/jobs/<id> state and returns what the pipeline is doing
+function drawState(question, state) {
+  const events = Object.fromEntries(((state.request_trace || {}).events || []).map((e) => [e.id, e.data]));
+  const trace = { route: events['applied-route'], search: events['search-execution'], merged: events['merged-candidates'],
+    answerIn: events['answer-input'], answerOut: events['answer-output'], citations: events['citations'] };
+  const branch = !trace.route ? null : trace.route.tool === 'llm_answer' ? 'direct' : 'search';
+  const { status, seconds } = nodeStatus(state, branch);
+  const outputs = nodeOutputs(question, trace);
+  const now = performance.now();
+
+  for (const node of NODES) {
+    const el = $('node-' + node.id);
+    const s = status[node.id] || 'waiting';
+    el.className = `node ${s}${node.model ? ' model' : ''}${node.decision ? ' decision' : ''}`;
+
+    if (s === 'active' && !started[node.id]) started[node.id] = now;
+    const time = el.querySelector('.time');
+    if (s === 'active') time.textContent = ((now - started[node.id]) / 1000).toFixed(1) + ' s';
+    else if (s === 'done' && seconds[node.id] != null) time.textContent = seconds[node.id].toFixed(2) + ' s';
+    else time.textContent = '';
+
+    // only redraw an output when it changed, so its fade-in runs once
+    const out = el.querySelector('.out');
+    const html = s === 'skipped' ? '' : outputs[node.id] || '';
+    if (out.dataset.html !== html) {
+      out.dataset.html = html;
+      out.innerHTML = html;
+      out.querySelectorAll('[data-width]').forEach((bar) => { bar.style.width = bar.dataset.width + '%'; });
+    }
+  }
+
+  // live: data is flowing into the active box, off: the branch routing did not take
+  EDGES.forEach((edge, i) => {
+    const from = status[edge.from] || 'waiting', to = status[edge.to] || 'waiting';
+    let s = 'idle';
+    if (branch && edge.branch && edge.branch !== branch) s = 'off';
+    else if (to === 'active' && from !== 'waiting') s = 'live';
+    else if (from === 'done' && to === 'done') s = 'done';
+    $('edge-' + i).setAttribute('class', 'edge ' + s);
+    $('dots-' + i).setAttribute('class', 'dots ' + s);
+    $('label-' + i)?.setAttribute('class', 'edge-label ' + s);
+  });
+
+  const active = NODES.find((node) => status[node.id] === 'active');
+  const doing = active ? active.name + (active.model ? ' with ' + active.by : '') : 'Starting';
+  flowStatus.textContent = state.status === 'complete'
+    ? `Answered in ${(state.result?.timing?.total_seconds ?? state.elapsed ?? 0).toFixed(1)} s` : doing;
+  flowStatus.classList.toggle('running', state.status === 'running');
+  return doing;
+}
+
+
+// ---------------------------------------------------------------------------
+// Chat
+// ---------------------------------------------------------------------------
+
+function message(kind, html) {
+  $('empty')?.remove();
+  const el = document.createElement('div');
+  el.className = 'msg ' + kind;
+  el.innerHTML = html;
+  log.appendChild(el);
+  log.scrollTop = log.scrollHeight;
+  return el;
+}
+
+// The answer with **bold**, citations as small numbers and one card per programme
+function answerHtml(result) {
+  const programmes = result.programmes || [];
+  const references = result.citation_reference_map || {};
+  const number = (token) => {
+    const i = programmes.findIndex((p) => p.uid === (references[token] || token));
+    return i < 0 ? '' : `<sup>${i + 1}</sup>`;
+  };
+  const text = esc(result.answer || result.message || 'No answer was written.')
+    .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
+    .replace(/\[([^\]\s]+)\]/g, (_, token) => number(token));
+  const paragraphs = text.split(/\n{2,}/).map((p) => `<p>${p.replace(/\n/g, '<br>')}</p>`).join('');
+  const cards = programmes.slice(0, 5).map((p, i) => {
+    const audio = (p.audio_languages || []).map((l) => (LANGUAGES[l] || l) + ' audio').join(', ');
+    const facts = [BROADCASTERS[p.source_psm] || p.source_psm, p.duration_s && Math.round(p.duration_s / 60) + ' min', audio];
+    const link = /^https?:\/\//.test(p.programme_url || '') ? ` <a href="${esc(p.programme_url)}" target="_blank" rel="noopener">Open</a>` : '';
+    return `<div class="card"><span class="n">${i + 1}</span><span class="t">${esc(p.display_title || p.title)}</span>` +
+      `<span class="meta"><span class="badge">${esc(facts[0])}</span>${esc(facts.slice(1).filter(Boolean).join(', '))}${link}</span></div>`;
+  }).join('');
+  return paragraphs + (cards ? `<div class="cards">${cards}</div>` : '');
+}
+
+async function ask(question) {
+  send.disabled = true;
+  message('user', esc(question));
+  const bot = message('bot', '<div class="thinking">Reading your question</div>');
+  drawChart();
+  $('flow-title').textContent = question;
+  invite.hidden = !flow.hidden;
+  invite.classList.remove('done');
+  inviteText.textContent = 'Watch the pipeline live';
+  try {
+    const response = await fetch('/api/questions', { method: 'POST', headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ question }) });
+    const job = await response.json();
+    if (!response.ok) throw new Error(job.error || 'The question could not be sent.');
+    let state = { status: 'running' };
+    while (state.status === 'running') {
+      await new Promise((resolve) => setTimeout(resolve, 400));
+      state = await (await fetch('/api/jobs/' + job.id)).json();
+      bot.querySelector('.thinking').textContent = drawState(question, state);
+    }
+    if (state.status !== 'complete') throw new Error(state.error || 'The request failed.');
+    bot.innerHTML = answerHtml(state.result);
+    invite.classList.add('done');
+    inviteText.textContent = 'See how it was answered';
+  } catch (error) {
+    bot.innerHTML = `<p class="note">${esc(error.message)}</p>`;
+    flowStatus.textContent = error.message;
+  } finally {
+    send.disabled = false;
+    log.scrollTop = log.scrollHeight;
+    input.focus();
+  }
+}
+
+function openChart() { flow.hidden = false; invite.hidden = true; fit(); $('close').focus(); }
+function closeChart() { flow.hidden = true; invite.hidden = false; }
+
+form.addEventListener('submit', (event) => {
+  event.preventDefault();
+  const question = input.value.trim();
+  if (!question || send.disabled) return;
+  input.value = '';
+  input.style.height = '';
+  ask(question);
+});
+// Enter sends, Shift+Enter makes a new line, and the box grows with the text
+input.addEventListener('keydown', (event) => {
+  if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); form.requestSubmit(); }
+});
+input.addEventListener('input', () => { input.style.height = ''; input.style.height = input.scrollHeight + 'px'; });
+$('examples')?.addEventListener('click', (event) => { if (event.target.tagName === 'BUTTON') ask(event.target.textContent); });
+invite.addEventListener('click', openChart);
+$('close').addEventListener('click', closeChart);
+flow.addEventListener('click', (event) => { if (event.target === flow) closeChart(); });
+document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && !flow.hidden) closeChart(); });
+window.addEventListener('resize', fit);
+drawChart();

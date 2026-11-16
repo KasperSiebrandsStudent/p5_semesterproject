@@ -4,3 +4,9 @@ wheel==0.48.0
 python-dotenv==1.2.3
 numpy>=1.26
 PyYAML>=6.0
+langgraph>=1.0
+pandas>=2.0
+kagglehub>=0.3
+tqdm>=4.66
+requests>=2.32
+pytest>=8.0
