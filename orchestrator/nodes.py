@@ -151,7 +151,6 @@ class Nodes:
     def llm_rewrite(self, state: OrchestratorState):
         """Written from the database results only; streamed by ask_llm."""
         trace = state["trace"]
-        trace.step("LLM rewrite")
 
         answer = write_answer(
             state["query"],

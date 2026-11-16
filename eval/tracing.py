@@ -69,18 +69,35 @@ class Trace:
         if timing is None:
             raise RuntimeError("call finish() before print_timing_summary()")
 
-        print("\n--- TIMING ---")
-        for s in timing["steps"]:
-            print(f"  {s['title']:<28} {s['seconds']:7.3f} s")
         mark_labels = {
+            "database_search_done": "search done",
             "llm_called": "LLM called",
             "llm_start_writing": "start writing",
             "llm_done_writing": "done writing",
+            "llm_answer_done": "answer done",
         }
-        for name, t in timing["marks"].items():
-            label = mark_labels.get(name, f"mark {name}")
-            print(f"  {label:<28} {t:7.3f} s")
-        print(f"  {'total':<28} {timing['total_seconds']:7.3f} s")
+        marks = [
+            (mark_labels.get(name, name), timestamp)
+            for name, timestamp in timing["marks"].items()
+        ]
+
+        print("\n--- TIMING ---")
+        print("  timestamps")
+        for label, timestamp in marks:
+            print(f"    {label:<26} {timestamp:7.3f} s")
+        print(f"    {'total':<26} {timing['total_seconds']:7.3f} s")
+        print("  milestone durations")
+        previous_label, previous_timestamp = ("start", 0.0)
+        for label, timestamp in marks:
+            print(
+                f"    {previous_label} -> {label}: "
+                f"{timestamp - previous_timestamp:7.3f} s"
+            )
+            previous_label, previous_timestamp = label, timestamp
+        print(
+            f"    {previous_label} -> total: "
+            f"{timing['total_seconds'] - previous_timestamp:7.3f} s"
+        )
         print("--------------")
 
     def save(self, suffix=""):
