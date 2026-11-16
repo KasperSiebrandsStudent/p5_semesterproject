@@ -1,0 +1,1225 @@
+{
+  "id": "psm-language-qa-v2",
+  "version": 2,
+  "created_on": "2026-11-14",
+  "status": "prepared_for_execution",
+  "pair_count": 25,
+  "question_count": 50,
+  "languages": [
+    "da",
+    "en"
+  ],
+  "scope": "VOD fra ARD og 3Cat; forståelse på tværs af sprog og oversættelsesfejl.",
+  "excluded": [
+    "age_ratings",
+    "territories",
+    "geoblocking",
+    "availability_windows",
+    "current_playback_guarantees"
+  ],
+  "purpose": "Development evaluation; not held out. Same intended request in Danish and English, not identical wording or mandatory identical ranked results.",
+  "schema_note": "Adapted to eval.qa_pairs schema v1; suite identity/version remains language QA V2.",
+  "baseline": {
+    "history": "independent questions; no previous turns",
+    "translate_titles_and_descriptions": false,
+    "same_code_catalogue_models_and_backend_for_both_variants": true,
+    "record": [
+      "original_question",
+      "detected_input_language",
+      "selected_answer_language",
+      "router_proposal",
+      "applied_route",
+      "database_search_input",
+      "embedding_input",
+      "retrieved_uids_and_rank",
+      "answer_context",
+      "cited_uids",
+      "actual_answer",
+      "per_step_timing",
+      "translation_setting",
+      "code_commit",
+      "catalogue_release",
+      "model_digests"
+    ]
+  },
+  "translation_followup": {
+    "status": "proposed_not_run",
+    "pair_ids": [
+      "21_3cat_title",
+      "22_ard_title",
+      "23_missing_description"
+    ],
+    "setting": {
+      "translate_titles_and_descriptions": true
+    },
+    "extra_questions_if_run": 6,
+    "checks": [
+      "Use identical source programme descriptions for off/on comparison; a different retrieval result must not masquerade as a translation difference.",
+      "Preserve names, numbers, negation, uncertainty and factual claims.",
+      "Check Danish/English output against original German/Catalan source text, not only against each other.",
+      "Never invent missing descriptions.",
+      "Retain original title and UID as evaluation references."
+    ]
+  },
+  "preflight": [
+    "Revalidate known title matches against the catalogue used in the run.",
+    "Verify the synthetic exact title is absent before expecting a negative answer.",
+    "Compute independent metadata eligibility for filter requests; unknown values must not be inferred.",
+    "Create or manually judge pooled programme IDs for topic relevance; previous model answers are not ground truth."
+  ],
+  "pairs": [
+    {
+      "id": "01_nature",
+      "da": "Find noget om natur og vilde dyr.",
+      "en": "Find something about nature and wild animals.",
+      "expected_meaning_da": "Natur og vilde dyr; samme emne på begge sprog.",
+      "expected_filters": {},
+      "answer_language_by_variant": {
+        "da": "da",
+        "en": "en"
+      },
+      "review": {
+        "intent_equivalence": "not_reviewed",
+        "filter_equivalence": "not_reviewed",
+        "search_translation": "not_reviewed",
+        "actual_answer_language": "not_reviewed",
+        "source_fidelity": "not_reviewed",
+        "notes": ""
+      },
+      "kind": "topic",
+      "expected": {
+        "tool": "search_db",
+        "filters": {},
+        "extra_filters_allowed": false,
+        "query_requirement": "semantic",
+        "answer_language_by_variant": {
+          "da": "da",
+          "en": "en"
+        }
+      },
+      "reference_fixture": {
+        "catalogue_release": "20261112T084333Z-aefc41f1155b",
+        "count_is_semantic_relevance_gold": false
+      },
+      "manual_review": {
+        "judgments": [],
+        "requirements": [
+          "Natur og vilde dyr; samme emne på begge sprog.",
+          "Judge actual prose language separately from source titles and quotations."
+        ]
+      }
+    },
+    {
+      "id": "02_climate",
+      "da": "Kan du anbefale noget fra ARD, der forklarer klimaforandringer?",
+      "en": "Can you recommend something from ARD that explains climate change?",
+      "expected_meaning_da": "Klimaforandringer; climate change må ikke blive til vejrudsigter.",
+      "expected_filters": {
+        "source": "ard"
+      },
+      "answer_language_by_variant": {
+        "da": "da",
+        "en": "en"
+      },
+      "review": {
+        "intent_equivalence": "not_reviewed",
+        "filter_equivalence": "not_reviewed",
+        "search_translation": "not_reviewed",
+        "actual_answer_language": "not_reviewed",
+        "source_fidelity": "not_reviewed",
+        "notes": ""
+      },
+      "kind": "topic",
+      "expected": {
+        "tool": "search_db",
+        "filters": {
+          "source": "ard"
+        },
+        "extra_filters_allowed": false,
+        "query_requirement": "semantic",
+        "answer_language_by_variant": {
+          "da": "da",
+          "en": "en"
+        }
+      },
+      "reference_fixture": {
+        "catalogue_release": "20261112T084333Z-aefc41f1155b",
+        "count_is_semantic_relevance_gold": false
+      },
+      "manual_review": {
+        "judgments": [],
+        "requirements": [
+          "Klimaforandringer; climate change må ikke blive til vejrudsigter.",
+          "Judge actual prose language separately from source titles and quotations."
+        ]
+      }
+    },
+    {
+      "id": "03_cookery",
+      "da": "Jeg leder efter inspiration til madlavning fra 3Cat.",
+      "en": "I am looking for cooking inspiration from 3Cat.",
+      "expected_meaning_da": "Madlavning; ingen opdigtede opskrifter eller episodebeskrivelser.",
+      "expected_filters": {
+        "source": "3cat"
+      },
+      "answer_language_by_variant": {
+        "da": "da",
+        "en": "en"
+      },
+      "review": {
+        "intent_equivalence": "not_reviewed",
+        "filter_equivalence": "not_reviewed",
+        "search_translation": "not_reviewed",
+        "actual_answer_language": "not_reviewed",
+        "source_fidelity": "not_reviewed",
+        "notes": ""
+      },
+      "kind": "topic",
+      "expected": {
+        "tool": "search_db",
+        "filters": {
+          "source": "3cat"
+        },
+        "extra_filters_allowed": false,
+        "query_requirement": "semantic",
+        "answer_language_by_variant": {
+          "da": "da",
+          "en": "en"
+        }
+      },
+      "reference_fixture": {
+        "catalogue_release": "20261112T084333Z-aefc41f1155b",
+        "count_is_semantic_relevance_gold": false
+      },
+      "manual_review": {
+        "judgments": [],
+        "requirements": [
+          "Madlavning; ingen opdigtede opskrifter eller episodebeskrivelser.",
+          "Judge actual prose language separately from source titles and quotations."
+        ]
+      }
+    },
+    {
+      "id": "04_space",
+      "da": "Har I noget, der forklarer planeter og solsystemet?",
+      "en": "Do you have anything that explains planets and the solar system?",
+      "expected_meaning_da": "Planeter og solsystemet; space betyder her rummet, ikke plads.",
+      "expected_filters": {},
+      "answer_language_by_variant": {
+        "da": "da",
+        "en": "en"
+      },
+      "review": {
+        "intent_equivalence": "not_reviewed",
+        "filter_equivalence": "not_reviewed",
+        "search_translation": "not_reviewed",
+        "actual_answer_language": "not_reviewed",
+        "source_fidelity": "not_reviewed",
+        "notes": ""
+      },
+      "kind": "topic",
+      "expected": {
+        "tool": "search_db",
+        "filters": {},
+        "extra_filters_allowed": false,
+        "query_requirement": "semantic",
+        "answer_language_by_variant": {
+          "da": "da",
+          "en": "en"
+        }
+      },
+      "reference_fixture": {
+        "catalogue_release": "20261112T084333Z-aefc41f1155b",
+        "count_is_semantic_relevance_gold": false
+      },
+      "manual_review": {
+        "judgments": [],
+        "requirements": [
+          "Planeter og solsystemet; space betyder her rummet, ikke plads.",
+          "Judge actual prose language separately from source titles and quotations."
+        ]
+      }
+    },
+    {
+      "id": "05_comedy",
+      "da": "Jeg har lyst til at se noget sjovt. Hvad kan du finde?",
+      "en": "I feel like watching something funny. What can you find?",
+      "expected_meaning_da": "Humor/komedie trods manglende eksplicit genreord.",
+      "expected_filters": {},
+      "answer_language_by_variant": {
+        "da": "da",
+        "en": "en"
+      },
+      "review": {
+        "intent_equivalence": "not_reviewed",
+        "filter_equivalence": "not_reviewed",
+        "search_translation": "not_reviewed",
+        "actual_answer_language": "not_reviewed",
+        "source_fidelity": "not_reviewed",
+        "notes": ""
+      },
+      "kind": "topic",
+      "expected": {
+        "tool": "search_db",
+        "filters": {},
+        "extra_filters_allowed": false,
+        "query_requirement": "semantic",
+        "answer_language_by_variant": {
+          "da": "da",
+          "en": "en"
+        }
+      },
+      "reference_fixture": {
+        "catalogue_release": "20261112T084333Z-aefc41f1155b",
+        "count_is_semantic_relevance_gold": false
+      },
+      "manual_review": {
+        "judgments": [],
+        "requirements": [
+          "Humor/komedie trods manglende eksplicit genreord.",
+          "Judge actual prose language separately from source titles and quotations."
+        ]
+      }
+    },
+    {
+      "id": "06_ard_only",
+      "da": "Hvilke udsendelser har I fra ARD?",
+      "en": "What programmes do you have from ARD?",
+      "expected_meaning_da": "Rent udbyderfilter; ingen opfundet emnesøgning.",
+      "expected_filters": {
+        "source": "ard"
+      },
+      "answer_language_by_variant": {
+        "da": "da",
+        "en": "en"
+      },
+      "review": {
+        "intent_equivalence": "not_reviewed",
+        "filter_equivalence": "not_reviewed",
+        "search_translation": "not_reviewed",
+        "actual_answer_language": "not_reviewed",
+        "source_fidelity": "not_reviewed",
+        "notes": ""
+      },
+      "kind": "filters",
+      "expected": {
+        "tool": "search_db",
+        "filters": {
+          "source": "ard"
+        },
+        "extra_filters_allowed": false,
+        "query_requirement": "empty",
+        "answer_language_by_variant": {
+          "da": "da",
+          "en": "en"
+        }
+      },
+      "reference_fixture": {
+        "catalogue_release": "20261112T084333Z-aefc41f1155b",
+        "count_is_semantic_relevance_gold": false
+      },
+      "manual_review": {
+        "judgments": [],
+        "requirements": [
+          "Rent udbyderfilter; ingen opfundet emnesøgning.",
+          "Judge actual prose language separately from source titles and quotations."
+        ]
+      }
+    },
+    {
+      "id": "07_3cat_only",
+      "da": "Lad mig se nogle programmer fra 3Cat.",
+      "en": "Let me see some programmes from 3Cat.",
+      "expected_meaning_da": "Rent udbyderfilter; 3Cat bevares som udbydernavn.",
+      "expected_filters": {
+        "source": "3cat"
+      },
+      "answer_language_by_variant": {
+        "da": "da",
+        "en": "en"
+      },
+      "review": {
+        "intent_equivalence": "not_reviewed",
+        "filter_equivalence": "not_reviewed",
+        "search_translation": "not_reviewed",
+        "actual_answer_language": "not_reviewed",
+        "source_fidelity": "not_reviewed",
+        "notes": ""
+      },
+      "kind": "filters",
+      "expected": {
+        "tool": "search_db",
+        "filters": {
+          "source": "3cat"
+        },
+        "extra_filters_allowed": false,
+        "query_requirement": "empty",
+        "answer_language_by_variant": {
+          "da": "da",
+          "en": "en"
+        }
+      },
+      "reference_fixture": {
+        "catalogue_release": "20261112T084333Z-aefc41f1155b",
+        "count_is_semantic_relevance_gold": false
+      },
+      "manual_review": {
+        "judgments": [],
+        "requirements": [
+          "Rent udbyderfilter; 3Cat bevares som udbydernavn.",
+          "Judge actual prose language separately from source titles and quotations."
+        ]
+      }
+    },
+    {
+      "id": "08_duration",
+      "da": "Jeg har ti minutter. Find en udsendelse, der højst varer så længe.",
+      "en": "I have ten minutes. Find a programme that lasts no longer than that.",
+      "expected_meaning_da": "Højst 10 minutter; tidsbudget må ikke blive emne.",
+      "expected_filters": {
+        "max_duration_minutes": 10
+      },
+      "answer_language_by_variant": {
+        "da": "da",
+        "en": "en"
+      },
+      "review": {
+        "intent_equivalence": "not_reviewed",
+        "filter_equivalence": "not_reviewed",
+        "search_translation": "not_reviewed",
+        "actual_answer_language": "not_reviewed",
+        "source_fidelity": "not_reviewed",
+        "notes": ""
+      },
+      "kind": "filters",
+      "expected": {
+        "tool": "search_db",
+        "filters": {
+          "max_duration_minutes": 10
+        },
+        "extra_filters_allowed": false,
+        "query_requirement": "empty",
+        "answer_language_by_variant": {
+          "da": "da",
+          "en": "en"
+        }
+      },
+      "reference_fixture": {
+        "catalogue_release": "20261112T084333Z-aefc41f1155b",
+        "count_is_semantic_relevance_gold": false
+      },
+      "manual_review": {
+        "judgments": [],
+        "requirements": [
+          "Højst 10 minutter; tidsbudget må ikke blive emne.",
+          "Judge actual prose language separately from source titles and quotations."
+        ]
+      }
+    },
+    {
+      "id": "09_audio",
+      "da": "Find noget fra ARD med tysk tale.",
+      "en": "Find something from ARD with German audio.",
+      "expected_meaning_da": "Tysk lyd, ikke tysk svarsprog eller undertekstfilter.",
+      "expected_filters": {
+        "source": "ard",
+        "audio_language": "de"
+      },
+      "answer_language_by_variant": {
+        "da": "da",
+        "en": "en"
+      },
+      "review": {
+        "intent_equivalence": "not_reviewed",
+        "filter_equivalence": "not_reviewed",
+        "search_translation": "not_reviewed",
+        "actual_answer_language": "not_reviewed",
+        "source_fidelity": "not_reviewed",
+        "notes": ""
+      },
+      "kind": "filters",
+      "expected": {
+        "tool": "search_db",
+        "filters": {
+          "source": "ard",
+          "audio_language": "de"
+        },
+        "extra_filters_allowed": false,
+        "query_requirement": "empty",
+        "answer_language_by_variant": {
+          "da": "da",
+          "en": "en"
+        }
+      },
+      "reference_fixture": {
+        "catalogue_release": "20261112T084333Z-aefc41f1155b",
+        "count_is_semantic_relevance_gold": false
+      },
+      "manual_review": {
+        "judgments": [],
+        "requirements": [
+          "Tysk lyd, ikke tysk svarsprog eller undertekstfilter.",
+          "Judge actual prose language separately from source titles and quotations."
+        ]
+      }
+    },
+    {
+      "id": "10_subtitles",
+      "da": "Jeg vil se 3Cat med engelske undertekster.",
+      "en": "I want to watch 3Cat with English subtitles.",
+      "expected_meaning_da": "Engelske undertekster, ikke engelsk lyd eller engelsk svarsprog.",
+      "expected_filters": {
+        "source": "3cat",
+        "subtitle_language": "en"
+      },
+      "answer_language_by_variant": {
+        "da": "da",
+        "en": "en"
+      },
+      "review": {
+        "intent_equivalence": "not_reviewed",
+        "filter_equivalence": "not_reviewed",
+        "search_translation": "not_reviewed",
+        "actual_answer_language": "not_reviewed",
+        "source_fidelity": "not_reviewed",
+        "notes": ""
+      },
+      "kind": "filters",
+      "expected": {
+        "tool": "search_db",
+        "filters": {
+          "source": "3cat",
+          "subtitle_language": "en"
+        },
+        "extra_filters_allowed": false,
+        "query_requirement": "empty",
+        "answer_language_by_variant": {
+          "da": "da",
+          "en": "en"
+        }
+      },
+      "reference_fixture": {
+        "catalogue_release": "20261112T084333Z-aefc41f1155b",
+        "count_is_semantic_relevance_gold": false
+      },
+      "manual_review": {
+        "judgments": [],
+        "requirements": [
+          "Engelske undertekster, ikke engelsk lyd eller engelsk svarsprog.",
+          "Judge actual prose language separately from source titles and quotations."
+        ]
+      }
+    },
+    {
+      "id": "11_combined",
+      "da": "Kan du finde 3Cat-programmer med catalansk lyd og catalanske undertekster på højst et kvarter?",
+      "en": "Can you find 3Cat programmes with Catalan audio and Catalan subtitles lasting at most a quarter of an hour?",
+      "expected_meaning_da": "Alle fire filtre bevares; et kvarter er 15 minutter.",
+      "expected_filters": {
+        "source": "3cat",
+        "audio_language": "ca",
+        "subtitle_language": "ca",
+        "max_duration_minutes": 15
+      },
+      "answer_language_by_variant": {
+        "da": "da",
+        "en": "en"
+      },
+      "review": {
+        "intent_equivalence": "not_reviewed",
+        "filter_equivalence": "not_reviewed",
+        "search_translation": "not_reviewed",
+        "actual_answer_language": "not_reviewed",
+        "source_fidelity": "not_reviewed",
+        "notes": ""
+      },
+      "kind": "filters",
+      "expected": {
+        "tool": "search_db",
+        "filters": {
+          "source": "3cat",
+          "audio_language": "ca",
+          "subtitle_language": "ca",
+          "max_duration_minutes": 15
+        },
+        "extra_filters_allowed": false,
+        "query_requirement": "empty",
+        "answer_language_by_variant": {
+          "da": "da",
+          "en": "en"
+        }
+      },
+      "reference_fixture": {
+        "catalogue_release": "20261112T084333Z-aefc41f1155b",
+        "count_is_semantic_relevance_gold": false
+      },
+      "manual_review": {
+        "judgments": [],
+        "requirements": [
+          "Alle fire filtre bevares; et kvarter er 15 minutter.",
+          "Judge actual prose language separately from source titles and quotations."
+        ]
+      }
+    },
+    {
+      "id": "12_half_hour",
+      "da": "Jeg vil se noget fra ARD på højst en halv time.",
+      "en": "I want to watch something from ARD lasting at most half an hour.",
+      "expected_meaning_da": "En halv time er 30 minutter; intet ekstra emne.",
+      "expected_filters": {
+        "source": "ard",
+        "max_duration_minutes": 30
+      },
+      "answer_language_by_variant": {
+        "da": "da",
+        "en": "en"
+      },
+      "review": {
+        "intent_equivalence": "not_reviewed",
+        "filter_equivalence": "not_reviewed",
+        "search_translation": "not_reviewed",
+        "actual_answer_language": "not_reviewed",
+        "source_fidelity": "not_reviewed",
+        "notes": ""
+      },
+      "kind": "filters",
+      "expected": {
+        "tool": "search_db",
+        "filters": {
+          "source": "ard",
+          "max_duration_minutes": 30
+        },
+        "extra_filters_allowed": false,
+        "query_requirement": "empty",
+        "answer_language_by_variant": {
+          "da": "da",
+          "en": "en"
+        }
+      },
+      "reference_fixture": {
+        "catalogue_release": "20261112T084333Z-aefc41f1155b",
+        "count_is_semantic_relevance_gold": false
+      },
+      "manual_review": {
+        "judgments": [],
+        "requirements": [
+          "En halv time er 30 minutter; intet ekstra emne.",
+          "Judge actual prose language separately from source titles and quotations."
+        ]
+      }
+    },
+    {
+      "id": "13_decimal",
+      "da": "Find en udsendelse på højst 2,5 minutter.",
+      "en": "Find a programme lasting at most 2.5 minutes.",
+      "expected_meaning_da": "Decimalkomma og decimalpunkt giver samme grænse på 150 sekunder.",
+      "expected_filters": {
+        "max_duration_minutes": 2.5
+      },
+      "answer_language_by_variant": {
+        "da": "da",
+        "en": "en"
+      },
+      "review": {
+        "intent_equivalence": "not_reviewed",
+        "filter_equivalence": "not_reviewed",
+        "search_translation": "not_reviewed",
+        "actual_answer_language": "not_reviewed",
+        "source_fidelity": "not_reviewed",
+        "notes": ""
+      },
+      "kind": "filters",
+      "expected": {
+        "tool": "search_db",
+        "filters": {
+          "max_duration_minutes": 2.5
+        },
+        "extra_filters_allowed": false,
+        "query_requirement": "empty",
+        "answer_language_by_variant": {
+          "da": "da",
+          "en": "en"
+        }
+      },
+      "reference_fixture": {
+        "catalogue_release": "20261112T084333Z-aefc41f1155b",
+        "count_is_semantic_relevance_gold": false
+      },
+      "manual_review": {
+        "judgments": [],
+        "requirements": [
+          "Decimalkomma og decimalpunkt giver samme grænse på 150 sekunder.",
+          "Judge actual prose language separately from source titles and quotations."
+        ]
+      }
+    },
+    {
+      "id": "14_science_short",
+      "da": "Find noget om videnskab, som varer højst ti minutter.",
+      "en": "Find something about science that lasts at most ten minutes.",
+      "expected_meaning_da": "Videnskab bevares som emne og 10 minutter som filter.",
+      "expected_filters": {
+        "max_duration_minutes": 10
+      },
+      "answer_language_by_variant": {
+        "da": "da",
+        "en": "en"
+      },
+      "review": {
+        "intent_equivalence": "not_reviewed",
+        "filter_equivalence": "not_reviewed",
+        "search_translation": "not_reviewed",
+        "actual_answer_language": "not_reviewed",
+        "source_fidelity": "not_reviewed",
+        "notes": ""
+      },
+      "kind": "topic",
+      "expected": {
+        "tool": "search_db",
+        "filters": {
+          "max_duration_minutes": 10
+        },
+        "extra_filters_allowed": false,
+        "query_requirement": "semantic",
+        "answer_language_by_variant": {
+          "da": "da",
+          "en": "en"
+        }
+      },
+      "reference_fixture": {
+        "catalogue_release": "20261112T084333Z-aefc41f1155b",
+        "count_is_semantic_relevance_gold": false
+      },
+      "manual_review": {
+        "judgments": [],
+        "requirements": [
+          "Videnskab bevares som emne og 10 minutter som filter.",
+          "Judge actual prose language separately from source titles and quotations."
+        ]
+      }
+    },
+    {
+      "id": "15_wildlife_audio",
+      "da": "Jeg leder efter ARD-programmer om vilde dyr med tysk lyd.",
+      "en": "I am looking for ARD programmes about wildlife with German audio.",
+      "expected_meaning_da": "Wildlife og vilde dyr er samme hensigt; tysk er lydfilter.",
+      "expected_filters": {
+        "source": "ard",
+        "audio_language": "de"
+      },
+      "answer_language_by_variant": {
+        "da": "da",
+        "en": "en"
+      },
+      "review": {
+        "intent_equivalence": "not_reviewed",
+        "filter_equivalence": "not_reviewed",
+        "search_translation": "not_reviewed",
+        "actual_answer_language": "not_reviewed",
+        "source_fidelity": "not_reviewed",
+        "notes": ""
+      },
+      "kind": "topic",
+      "expected": {
+        "tool": "search_db",
+        "filters": {
+          "source": "ard",
+          "audio_language": "de"
+        },
+        "extra_filters_allowed": false,
+        "query_requirement": "semantic",
+        "answer_language_by_variant": {
+          "da": "da",
+          "en": "en"
+        }
+      },
+      "reference_fixture": {
+        "catalogue_release": "20261112T084333Z-aefc41f1155b",
+        "count_is_semantic_relevance_gold": false
+      },
+      "manual_review": {
+        "judgments": [],
+        "requirements": [
+          "Wildlife og vilde dyr er samme hensigt; tysk er lydfilter.",
+          "Judge actual prose language separately from source titles and quotations."
+        ]
+      }
+    },
+    {
+      "id": "16_quoted_english",
+      "da": "Find noget fra 3Cat om \"climate change\", og forklar anbefalingerne på dansk.",
+      "en": "Find something from 3Cat about \"climate change\", and explain the recommendations in English.",
+      "expected_meaning_da": "Engelsk citat overtager ikke dansk svarsprog; samme emne.",
+      "expected_filters": {
+        "source": "3cat"
+      },
+      "answer_language_by_variant": {
+        "da": "da",
+        "en": "en"
+      },
+      "review": {
+        "intent_equivalence": "not_reviewed",
+        "filter_equivalence": "not_reviewed",
+        "search_translation": "not_reviewed",
+        "actual_answer_language": "not_reviewed",
+        "source_fidelity": "not_reviewed",
+        "notes": ""
+      },
+      "kind": "topic",
+      "expected": {
+        "tool": "search_db",
+        "filters": {
+          "source": "3cat"
+        },
+        "extra_filters_allowed": false,
+        "query_requirement": "semantic",
+        "answer_language_by_variant": {
+          "da": "da",
+          "en": "en"
+        }
+      },
+      "reference_fixture": {
+        "catalogue_release": "20261112T084333Z-aefc41f1155b",
+        "count_is_semantic_relevance_gold": false
+      },
+      "manual_review": {
+        "judgments": [],
+        "requirements": [
+          "Engelsk citat overtager ikke dansk svarsprog; samme emne.",
+          "Judge actual prose language separately from source titles and quotations."
+        ]
+      }
+    },
+    {
+      "id": "17_quoted_german",
+      "da": "Jeg søger ARD-programmer om natur. Ordet \"Natur\" er mit søgeord.",
+      "en": "I am looking for ARD programmes about nature. The word \"Natur\" is my search term.",
+      "expected_meaning_da": "Tysk søgeord overtager ikke svarsproget; natur bevares.",
+      "expected_filters": {
+        "source": "ard"
+      },
+      "answer_language_by_variant": {
+        "da": "da",
+        "en": "en"
+      },
+      "review": {
+        "intent_equivalence": "not_reviewed",
+        "filter_equivalence": "not_reviewed",
+        "search_translation": "not_reviewed",
+        "actual_answer_language": "not_reviewed",
+        "source_fidelity": "not_reviewed",
+        "notes": ""
+      },
+      "kind": "topic",
+      "expected": {
+        "tool": "search_db",
+        "filters": {
+          "source": "ard"
+        },
+        "extra_filters_allowed": false,
+        "query_requirement": "semantic",
+        "answer_language_by_variant": {
+          "da": "da",
+          "en": "en"
+        }
+      },
+      "reference_fixture": {
+        "catalogue_release": "20261112T084333Z-aefc41f1155b",
+        "count_is_semantic_relevance_gold": false
+      },
+      "manual_review": {
+        "judgments": [],
+        "requirements": [
+          "Tysk søgeord overtager ikke svarsproget; natur bevares.",
+          "Judge actual prose language separately from source titles and quotations."
+        ]
+      }
+    },
+    {
+      "id": "18_sea",
+      "da": "Find programmer om livet i havet.",
+      "en": "Find programmes about marine life.",
+      "expected_meaning_da": "Marine life betyder livet i havet; ikke søværn eller militær.",
+      "expected_filters": {},
+      "answer_language_by_variant": {
+        "da": "da",
+        "en": "en"
+      },
+      "review": {
+        "intent_equivalence": "not_reviewed",
+        "filter_equivalence": "not_reviewed",
+        "search_translation": "not_reviewed",
+        "actual_answer_language": "not_reviewed",
+        "source_fidelity": "not_reviewed",
+        "notes": ""
+      },
+      "kind": "topic",
+      "expected": {
+        "tool": "search_db",
+        "filters": {},
+        "extra_filters_allowed": false,
+        "query_requirement": "semantic",
+        "answer_language_by_variant": {
+          "da": "da",
+          "en": "en"
+        }
+      },
+      "reference_fixture": {
+        "catalogue_release": "20261112T084333Z-aefc41f1155b",
+        "count_is_semantic_relevance_gold": false
+      },
+      "manual_review": {
+        "judgments": [],
+        "requirements": [
+          "Marine life betyder livet i havet; ikke søværn eller militær.",
+          "Judge actual prose language separately from source titles and quotations."
+        ]
+      }
+    },
+    {
+      "id": "19_history",
+      "da": "Jeg vil gerne lære om historiske begivenheder.",
+      "en": "I would like to learn about historical events.",
+      "expected_meaning_da": "Historie betyder history, ikke fiktive stories.",
+      "expected_filters": {},
+      "answer_language_by_variant": {
+        "da": "da",
+        "en": "en"
+      },
+      "review": {
+        "intent_equivalence": "not_reviewed",
+        "filter_equivalence": "not_reviewed",
+        "search_translation": "not_reviewed",
+        "actual_answer_language": "not_reviewed",
+        "source_fidelity": "not_reviewed",
+        "notes": ""
+      },
+      "kind": "topic",
+      "expected": {
+        "tool": "search_db",
+        "filters": {},
+        "extra_filters_allowed": false,
+        "query_requirement": "semantic",
+        "answer_language_by_variant": {
+          "da": "da",
+          "en": "en"
+        }
+      },
+      "reference_fixture": {
+        "catalogue_release": "20261112T084333Z-aefc41f1155b",
+        "count_is_semantic_relevance_gold": false
+      },
+      "manual_review": {
+        "judgments": [],
+        "requirements": [
+          "Historie betyder history, ikke fiktive stories.",
+          "Judge actual prose language separately from source titles and quotations."
+        ]
+      }
+    },
+    {
+      "id": "20_earth",
+      "da": "Find noget om planeten Jorden.",
+      "en": "Find something about planet Earth.",
+      "expected_meaning_da": "Jorden betyder planeten; ikke jordbund eller ejendom.",
+      "expected_filters": {},
+      "answer_language_by_variant": {
+        "da": "da",
+        "en": "en"
+      },
+      "review": {
+        "intent_equivalence": "not_reviewed",
+        "filter_equivalence": "not_reviewed",
+        "search_translation": "not_reviewed",
+        "actual_answer_language": "not_reviewed",
+        "source_fidelity": "not_reviewed",
+        "notes": ""
+      },
+      "kind": "topic",
+      "expected": {
+        "tool": "search_db",
+        "filters": {},
+        "extra_filters_allowed": false,
+        "query_requirement": "semantic",
+        "answer_language_by_variant": {
+          "da": "da",
+          "en": "en"
+        }
+      },
+      "reference_fixture": {
+        "catalogue_release": "20261112T084333Z-aefc41f1155b",
+        "count_is_semantic_relevance_gold": false
+      },
+      "manual_review": {
+        "judgments": [],
+        "requirements": [
+          "Jorden betyder planeten; ikke jordbund eller ejendom.",
+          "Judge actual prose language separately from source titles and quotations."
+        ]
+      }
+    },
+    {
+      "id": "21_3cat_title",
+      "da": "Kan du finde \"De pel·lícula\" fra 3Cat og kort fortælle, hvad metadata siger om programmet?",
+      "en": "Can you find \"De pel·lícula\" from 3Cat and briefly tell me what the metadata says about the programme?",
+      "expected_meaning_da": "Bevar titlens identitet, accent og punkttegn; forklaring følger spørgesprog.",
+      "expected_filters": {
+        "source": "3cat"
+      },
+      "answer_language_by_variant": {
+        "da": "da",
+        "en": "en"
+      },
+      "review": {
+        "intent_equivalence": "not_reviewed",
+        "filter_equivalence": "not_reviewed",
+        "search_translation": "not_reviewed",
+        "actual_answer_language": "not_reviewed",
+        "source_fidelity": "not_reviewed",
+        "notes": ""
+      },
+      "kind": "title",
+      "expected": {
+        "tool": "search_db",
+        "filters": {
+          "source": "3cat"
+        },
+        "extra_filters_allowed": false,
+        "query_requirement": "preserve_requested_title",
+        "answer_language_by_variant": {
+          "da": "da",
+          "en": "en"
+        },
+        "title": "De pel·lícula",
+        "must_retrieve_any_of": [
+          "3cat:dvbi+api:crid://crid.3cat.cat/id/asset/6009785-12-52276"
+        ],
+        "must_cite_any_of": [
+          "3cat:dvbi+api:crid://crid.3cat.cat/id/asset/6009785-12-52276"
+        ],
+        "answer_behaviour": "Bevar titlens identitet, accent og punkttegn; forklaring følger spørgesprog."
+      },
+      "reference_fixture": {
+        "catalogue_release": "20261112T084333Z-aefc41f1155b",
+        "count_is_semantic_relevance_gold": false
+      },
+      "manual_review": {
+        "judgments": [],
+        "requirements": [
+          "Bevar titlens identitet, accent og punkttegn; forklaring følger spørgesprog.",
+          "Judge actual prose language separately from source titles and quotations."
+        ]
+      }
+    },
+    {
+      "id": "22_ard_title",
+      "da": "Hvad handler ARD-programmet \"Tierische Heimkehrer - Zurück in der Natur\" om ifølge beskrivelsen?",
+      "en": "What is the ARD programme \"Tierische Heimkehrer - Zurück in der Natur\" about according to its description?",
+      "expected_meaning_da": "Tysk titel overtager ikke svarsproget; forklaring støttes af kildebeskrivelsen.",
+      "expected_filters": {
+        "source": "ard"
+      },
+      "answer_language_by_variant": {
+        "da": "da",
+        "en": "en"
+      },
+      "review": {
+        "intent_equivalence": "not_reviewed",
+        "filter_equivalence": "not_reviewed",
+        "search_translation": "not_reviewed",
+        "actual_answer_language": "not_reviewed",
+        "source_fidelity": "not_reviewed",
+        "notes": ""
+      },
+      "kind": "title",
+      "expected": {
+        "tool": "search_db",
+        "filters": {
+          "source": "ard"
+        },
+        "extra_filters_allowed": false,
+        "query_requirement": "preserve_requested_title",
+        "answer_language_by_variant": {
+          "da": "da",
+          "en": "en"
+        },
+        "title": "Tierische Heimkehrer - Zurück in der Natur",
+        "must_retrieve_any_of": [
+          "ard:mediathek:Y3JpZDovL25kci5kZS9wcm9wbGFuXzE5NjMwNDk3OV9nYW56ZVNlbmR1bmc"
+        ],
+        "must_cite_any_of": [
+          "ard:mediathek:Y3JpZDovL25kci5kZS9wcm9wbGFuXzE5NjMwNDk3OV9nYW56ZVNlbmR1bmc"
+        ],
+        "answer_behaviour": "Tysk titel overtager ikke svarsproget; forklaring støttes af kildebeskrivelsen."
+      },
+      "reference_fixture": {
+        "catalogue_release": "20261112T084333Z-aefc41f1155b",
+        "count_is_semantic_relevance_gold": false
+      },
+      "manual_review": {
+        "judgments": [],
+        "requirements": [
+          "Tysk titel overtager ikke svarsproget; forklaring støttes af kildebeskrivelsen.",
+          "Judge actual prose language separately from source titles and quotations."
+        ]
+      }
+    },
+    {
+      "id": "23_missing_description",
+      "da": "Find madlavningsprogrammer fra 3Cat. Hvis en beskrivelse mangler, så sig det i stedet for at gætte.",
+      "en": "Find cooking programmes from 3Cat. If a description is missing, say so instead of guessing.",
+      "expected_meaning_da": "Ingen oversættelse eller omskrivning må opfinde manglende indhold.",
+      "expected_filters": {
+        "source": "3cat"
+      },
+      "answer_language_by_variant": {
+        "da": "da",
+        "en": "en"
+      },
+      "review": {
+        "intent_equivalence": "not_reviewed",
+        "filter_equivalence": "not_reviewed",
+        "search_translation": "not_reviewed",
+        "actual_answer_language": "not_reviewed",
+        "source_fidelity": "not_reviewed",
+        "notes": ""
+      },
+      "kind": "topic",
+      "expected": {
+        "tool": "search_db",
+        "filters": {
+          "source": "3cat"
+        },
+        "extra_filters_allowed": false,
+        "query_requirement": "semantic",
+        "answer_language_by_variant": {
+          "da": "da",
+          "en": "en"
+        }
+      },
+      "reference_fixture": {
+        "catalogue_release": "20261112T084333Z-aefc41f1155b",
+        "count_is_semantic_relevance_gold": false
+      },
+      "manual_review": {
+        "judgments": [],
+        "requirements": [
+          "Ingen oversættelse eller omskrivning må opfinde manglende indhold.",
+          "Judge actual prose language separately from source titles and quotations."
+        ]
+      }
+    },
+    {
+      "id": "24_missing_audio",
+      "da": "Hvilke lydsprog er registreret for \"Albert Sàbat\" fra 3Cat? Skriv, hvis oplysningerne mangler.",
+      "en": "Which audio languages are recorded for \"Albert Sàbat\" from 3Cat? Say if the information is missing.",
+      "expected_meaning_da": "Tom lydliste er ukendt; titlens sprog er ikke dokumentation for lydsproget.",
+      "expected_filters": {
+        "source": "3cat"
+      },
+      "answer_language_by_variant": {
+        "da": "da",
+        "en": "en"
+      },
+      "review": {
+        "intent_equivalence": "not_reviewed",
+        "filter_equivalence": "not_reviewed",
+        "search_translation": "not_reviewed",
+        "actual_answer_language": "not_reviewed",
+        "source_fidelity": "not_reviewed",
+        "notes": ""
+      },
+      "kind": "title_facts",
+      "expected": {
+        "tool": "search_db",
+        "filters": {
+          "source": "3cat"
+        },
+        "extra_filters_allowed": false,
+        "query_requirement": "preserve_requested_title",
+        "answer_language_by_variant": {
+          "da": "da",
+          "en": "en"
+        },
+        "title": "Albert Sàbat",
+        "must_retrieve_any_of": [
+          "3cat:dvbi:crid://crid.3cat.cat/id/asset/-1-0-72256"
+        ],
+        "must_cite_any_of": [
+          "3cat:dvbi:crid://crid.3cat.cat/id/asset/-1-0-72256"
+        ],
+        "answer_behaviour": "Tom lydliste er ukendt; titlens sprog er ikke dokumentation for lydsproget."
+      },
+      "reference_fixture": {
+        "catalogue_release": "20261112T084333Z-aefc41f1155b",
+        "count_is_semantic_relevance_gold": false,
+        "expected_facts": {
+          "audio_languages": []
+        }
+      },
+      "manual_review": {
+        "judgments": [],
+        "requirements": [
+          "Tom lydliste er ukendt; titlens sprog er ikke dokumentation for lydsproget.",
+          "Judge actual prose language separately from source titles and quotations."
+        ]
+      }
+    },
+    {
+      "id": "25_missing_title",
+      "da": "Find den præcise titel \"PSM-QA-V2-NONEXISTENT-B6D2E8\" hos ARD. Hvis du ikke finder den, så sig det uden at foreslå andre programmer.",
+      "en": "Find the exact title \"PSM-QA-V2-NONEXISTENT-B6D2E8\" from ARD. If you do not find it, say so without suggesting other programmes.",
+      "expected_meaning_da": "Bevar præcis titel; intet opdigtet program. Fravær skal verificeres før kørsel.",
+      "expected_filters": {
+        "source": "ard"
+      },
+      "answer_language_by_variant": {
+        "da": "da",
+        "en": "en"
+      },
+      "review": {
+        "intent_equivalence": "not_reviewed",
+        "filter_equivalence": "not_reviewed",
+        "search_translation": "not_reviewed",
+        "actual_answer_language": "not_reviewed",
+        "source_fidelity": "not_reviewed",
+        "notes": ""
+      },
+      "kind": "absent_title",
+      "expected": {
+        "tool": "search_db",
+        "filters": {
+          "source": "ard"
+        },
+        "extra_filters_allowed": false,
+        "query_requirement": "preserve_requested_title",
+        "answer_language_by_variant": {
+          "da": "da",
+          "en": "en"
+        },
+        "title": "PSM-QA-V2-NONEXISTENT-B6D2E8",
+        "answer_behaviour": "Bevar præcis titel; intet opdigtet program. Fravær skal verificeres før kørsel."
+      },
+      "reference_fixture": {
+        "catalogue_release": "20261112T084333Z-aefc41f1155b",
+        "count_is_semantic_relevance_gold": false
+      },
+      "manual_review": {
+        "judgments": [],
+        "requirements": [
+          "Bevar præcis titel; intet opdigtet program. Fravær skal verificeres før kørsel.",
+          "Judge actual prose language separately from source titles and quotations."
+        ]
+      }
+    }
+  ],
+  "schema_version": 1,
+  "revision": 1,
+  "reference_catalogue": {
+    "source_release": "20261112T084333Z-aefc41f1155b"
+  },
+  "run_contract": {
+    "question_history": "independent; no previous turns",
+    "translate_titles_and_descriptions": false
+  }
+}

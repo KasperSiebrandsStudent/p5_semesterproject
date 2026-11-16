@@ -120,3 +120,10 @@ QA-sættet er udvidet til 25 par / 50 spørgsmål (revision 2). De første 20 pa
 ## 14. november 2026 — push og 50-spørgsmåls testkørsel
 
 25-pars JSON-sættet og læsedokumentationen gøres klar til push på ui-prototype sammen med `eval/qa_pairs.py`. Runneren tester den aktive UI-worker på en fast kode-/katalogrelease, gemmer request-spor, svar, tider, modeldigests og særskilte automatiske/manuelle kontroller. Ubedømte emnecases bliver ikke automatisk semantisk bestået. Nye katalogoracles beregnes for alder og negativ titel før modelkørsler. Testen køres isoleret uden ændring af UI-service, daglig pipeline eller publiceringspointere. Resultatstatus føjes til en separat kørselsrapport efter afslutning.
+
+
+## 16. november 2026 — publicering af sprogtest V2
+
+Tilføjet `eval/psm_language_qa_v2.json`, 25 dansk/engelske par (50 spørgsmål), samt `docs/QA_LANGUAGE_V2.md` og `docs/evaluations/QA_LANGUAGE_V2_2026-11-14.md`. Fokus er forståelse, søgeomskrivning og sprog; alder, geo og afspilningsgarantier bedømmes ikke. JSON er byte-identisk med clusterets testinput fra 14. november, verificeret med rapportens SHA-256. Validering mod eksisterende runner og kontrol af antal, unikke ID'er og bevarede spørgsmålspar er bestået.
+
+Den allerede afsluttede clusterkørsel forsøgte 50 spørgsmål med pipeline `fd1130d`: 49 worker-resultater, én teknisk kontekstfejl. Kendte forståelses-, filter- og oversættelsesfejl er beskrevet i resultatoversigten. Ingen ny modelkørsel, runtimeændring eller deployment indgår i denne publicering. V1 bevares. Manuelle relevanslabels mangler fortsat; der er ingen samlet semantisk beståelsesprocent.
