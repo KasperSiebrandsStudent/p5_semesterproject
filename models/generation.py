@@ -9,7 +9,7 @@ changes in the low‑level ``bm25.llm`` module.
 from models.llm import ask_llm, start_llm
 
 
-def generate_llm_answer(system_prompt, user_input, db_output=None):
+def generate_llm_answer(system_prompt, user_input, db_output=None, trace=None):
     """Return an LLM answer.
 
     Parameters
@@ -22,7 +22,12 @@ def generate_llm_answer(system_prompt, user_input, db_output=None):
         Optional text that contains database results.  It is passed to the
         underlying ``ask_llm`` call.
     """
-    return ask_llm(system_prompt=system_prompt, user_input=user_input, db_output=db_output)
+    return ask_llm(
+        system_prompt=system_prompt,
+        user_input=user_input,
+        db_output=db_output,
+        trace=trace,
+    )
 
 
 __all__ = ["generate_llm_answer", "start_llm"]

@@ -168,6 +168,7 @@ def write_answer(query, context, trace, feedback=""):
         system_prompt=ANSWER_PROMPT + feedback,
         user_input=query,
         db_output=context_with_trace,
+        trace=trace,
     )
 
     trace.add(answer=answer)

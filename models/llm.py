@@ -1,6 +1,5 @@
 import requests
 import os
-import time
 
 from ollama import Client
 from config import load_yaml
@@ -44,7 +43,7 @@ def ensure_model():
 
 
 def ask_llm(system_prompt, user_input, llm_rewrite=None, db_output=None, think_effort=False,
-            quiet=False, show_thinking=False):
+            quiet=False, show_thinking=False, trace=None):
     # quiet=True: do not print, only return the text (used for internal steps)
     # show_thinking=True: also print the model's reasoning
 
@@ -58,8 +57,8 @@ def ask_llm(system_prompt, user_input, llm_rewrite=None, db_output=None, think_e
 
     prompt = "\n\n".join(prompt_parts)
 
-    called_at = time.perf_counter()
-    print(f"[LLM] called ({MODEL})", flush=True)
+    if trace is not None:
+        trace.mark("llm_called")
     stream = client.chat(
         model=MODEL,
         messages=[
@@ -95,11 +94,8 @@ def ask_llm(system_prompt, user_input, llm_rewrite=None, db_output=None, think_e
 
         if content:
             if not answer_started:
-                print(
-                    f"[LLM] start writing "
-                    f"({time.perf_counter() - called_at:.3f}s after call)",
-                    flush=True,
-                )
+                if trace is not None:
+                    trace.mark("llm_start_writing")
                 if not quiet:
                     print()
                 answer_started = True
@@ -109,11 +105,8 @@ def ask_llm(system_prompt, user_input, llm_rewrite=None, db_output=None, think_e
 
     if not quiet:
         print()
-    print(
-        f"[LLM] done writing "
-        f"({time.perf_counter() - called_at:.3f}s after call)",
-        flush=True,
-    )
+    if trace is not None:
+        trace.mark("llm_done_writing")
 
     return llm_response
 

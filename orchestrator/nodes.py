@@ -57,6 +57,7 @@ class Nodes:
         answer = generate_llm_answer(
             system_prompt=DIRECT_PROMPT,
             user_input=state["query"],
+            trace=trace,
         )
 
         trace.mark("llm_answer_done")

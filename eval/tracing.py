@@ -72,8 +72,14 @@ class Trace:
         print("\n--- TIMING ---")
         for s in timing["steps"]:
             print(f"  {s['title']:<28} {s['seconds']:7.3f} s")
+        mark_labels = {
+            "llm_called": "LLM called",
+            "llm_start_writing": "start writing",
+            "llm_done_writing": "done writing",
+        }
         for name, t in timing["marks"].items():
-            print(f"  mark {name:<22} {t:7.3f} s (from start)")
+            label = mark_labels.get(name, f"mark {name}")
+            print(f"  {label:<28} {t:7.3f} s")
         print(f"  {'total':<28} {timing['total_seconds']:7.3f} s")
         print("--------------")
 
