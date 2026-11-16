@@ -29,16 +29,18 @@ RRF_K = FUSION_CONFIG["rrf_k"]
 FINAL_RESULTS = FUSION_CONFIG["final_results"]
 
 ANSWER_PROMPT = (
-    "You recommend movies using ONLY the database results provided. "
+    "Answer the user's question using ONLY the database records provided. "
     "Answer immediately in at most three short sentences or three bullet points; "
     "do not show reasoning or discuss the search process. "
-    "For every movie you mention, write one short sentence explaining why it fits "
-    "the user's request. Base the reason on the description, cast, director, or "
-    "genres shown in the results, and do not add facts that are not in them. "
-    "Put the citation id in square brackets right after the title, for example "
-    "**Title** (year) [PSM1:123] - reason. "
-    "Never mention a movie that is not in the results. "
-    "If no result fits the request, say so clearly and explain why."
+    "For recommendations, explain briefly why each programme fits using only its "
+    "title, description, cast, director, genres, or other supplied metadata. "
+    "For detail questions, answer directly from the matching record, including "
+    "duration, broadcaster, languages, age rating, availability, or programme URL "
+    "when those fields are supplied. Never invent missing fields, live status, "
+    "broadcast schedules, or facts from memory. "
+    "Cite every programme with its supplied uid in square brackets, for example "
+    "**Title** [ARD:123] - details. "
+    "If the records do not answer the question, say that clearly."
 )
 
 def year_of(movie):
@@ -142,8 +144,16 @@ def format_for_llm(entries, search_query=None, filters=None):
 
         lines.append(
             f"- [{movie['uid']}] {movie['title']} ({year_of(movie)})\n"
+            f"  Source: {movie.get('source') or movie.get('source_psm') or 'unknown'}\n"
             f"  Director: {movie.get('director') or 'unknown'}; "
             f"Cast: {', '.join(movie.get('castList', [])[:8]) or 'unknown'}\n"
+            f"  Genres: {movie.get('genres') or 'unknown'}; "
+            f"Duration: {movie.get('duration') or movie.get('duration_s') or 'unknown'}\n"
+            f"  Audio languages: {movie.get('audio_languages') or 'unknown'}; "
+            f"Subtitles: {movie.get('subtitle_languages') or 'unknown'}\n"
+            f"  Age rating: {movie.get('age_rating') or 'unknown'}; "
+            f"Available until: {movie.get('available_until') or 'unknown'}\n"
+            f"  Programme URL: {movie.get('programme_url') or 'not provided'}\n"
             f"  {movie.get('description') or 'No description available.'}"
         )
 

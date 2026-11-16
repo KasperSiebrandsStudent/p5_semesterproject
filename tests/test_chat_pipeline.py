@@ -43,10 +43,10 @@ def test_a_string_route_from_another_node_is_not_an_event():
     assert [event['id'] for event in events(record)] == ['original', 'answer-output']
 
 
-def test_cited_records_come_first_in_the_answer():
+def test_only_cited_records_are_returned_to_the_ui():
     state = {'answer': 'x', 'route': {'tool': 'search_db'}, 'report': {'cited': ['PSM2:3']},
              'entries': [{'movie': {'uid': 'PSM1:1', 'title': 'A'}}, {'movie': {'uid': 'PSM2:3', 'title': 'B'}}]}
     out = result(state, dict(RECORD, timing={'total_seconds': 4.0}))
-    assert [p['uid'] for p in out['programmes']] == ['PSM2:3', 'PSM1:1']
+    assert [p['uid'] for p in out['programmes']] == ['PSM2:3']
     assert out['programmes'][0]['source_psm'] == 'PSM2' and out['programmes'][0]['cited']
     assert out['timing'] == {'total_seconds': 4.0}
