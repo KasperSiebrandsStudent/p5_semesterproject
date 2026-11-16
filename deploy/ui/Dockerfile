@@ -1,4 +1,4 @@
-# The chat and the orchestrator in one container. Built and started by Jenkinsfile.ui.
+# The chat and the orchestrator in one container. Built and started by Jenkinsfile.
 FROM python:3.12-slim
 
 WORKDIR /app

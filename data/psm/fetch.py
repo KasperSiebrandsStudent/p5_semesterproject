@@ -15,6 +15,8 @@ from config import load_yaml
 
 PSM = load_yaml("psm.yaml")["sources"]
 
+# only the hosts in config/psm.yaml are asked, also when a response links somewhere else
+HOSTS = {urlsplit(source[key]).hostname for source in PSM.values() for key in ("url", "media_url") if key in source}
 HEADERS = {"User-Agent": "AAU-P5-student-project/1.0 (programme metadata)"}
 PAUSE = 0.5
 RETRIES = 3
@@ -23,9 +25,11 @@ RETRIES = 3
 # HTTP
 def get(url, params=None):
     """GET with a short pause and a retry on 429/5xx. Returns None on 404."""
+    if urlsplit(url).hostname not in HOSTS:
+        raise ValueError(f"{url} is not one of the broadcasters in config/psm.yaml")
     for attempt in range(RETRIES):
         time.sleep(PAUSE)
-        response = requests.get(url, params=params, headers=HEADERS, timeout=30)
+        response = requests.get(url, params=params, headers=HEADERS, timeout=30, allow_redirects=False)
         if response.status_code != 429 and response.status_code < 500:
             break
         print(f"HTTP {response.status_code} on {url}, retry {attempt + 1}")

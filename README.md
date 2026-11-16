@@ -46,18 +46,10 @@ python -m ui.server --demo
 
 ## On the cluster
 
-`Jenkinsfile.ui` watches `main`. Every new commit is tested, built with
+`Jenkinsfile` watches `main`: the Jenkins job `general-pipeline` checks GitHub
+every 5 minutes, and every new commit is tested, built with
 `deploy/ui/Dockerfile` and started as the container `ebu-chat-ui` on Worker 2,
 at http://172.24.198.44:8766. `Jenkinsfile.database` builds the database again,
 by hand, and restarts the chat. The database and the indexes are kept in the
-Docker volumes `ebu-chat-qdrant` and `ebu-chat-indexes`. `JenkinsFile` starts the
-models (Ollama).
-
-Jenkins reads the code from the Forgejo copy of this repo on the cluster
-(http://172.24.198.42:6969/ksiebr24/EBU-project). To push to GitHub and Forgejo
-at the same time:
-
-```sh
-git remote set-url --add --push origin https://github.com/KasperSiebrandsStudent/p5_semesterproject.git
-git remote set-url --add --push origin http://172.24.198.42:6969/ksiebr24/EBU-project.git
-```
+Docker volumes `ebu-chat-qdrant` and `ebu-chat-indexes`. `Jenkinsfile.ollama`
+starts the models (Ollama).
