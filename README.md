@@ -60,5 +60,7 @@ python -m ui.server --demo
 | Run test | Asks the chat two questions (`eval/smoke.py`) | yes |
 
 The Jenkins job `general-pipeline` checks GitHub every 5 minutes and runs a new
-commit on `main` with the defaults. The database and the search indexes are
+commit on `main` with the defaults. Every night at about 4 it also runs the
+Database step with the whole catalogues, so the programmes are updated once a
+day. If there is no database yet, Host UI builds a small one first. The database and the search indexes are
 kept in the Docker volumes `ebu-chat-qdrant` and `ebu-chat-indexes`.
