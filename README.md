@@ -13,7 +13,7 @@ citations. The steps are nodes in a LangGraph graph (`orchestrator/graph.py`).
 | `models/` | Routing (FunctionGemma), the LLM and the search template |
 | `retrieval/` | BM25, the embedding search and the fusion |
 | `orchestrator/` | The graph: its nodes, its state and the terminal chat |
-| `eval/` | Tracing, the benchmark and the fact-check |
+| `eval/` | Tracing, the benchmark, the fact-check and the test of the running chat |
 | `ui/` | The chat page with a live view of the graph |
 | `deploy/` | The container for the chat |
 | `tests/` | Tests, run with `python -m pytest` |
@@ -47,10 +47,18 @@ python -m ui.server --demo
 
 ## On the cluster
 
-`Jenkinsfile` watches `main`: the Jenkins job `general-pipeline` checks GitHub
-every 5 minutes, and every new commit is tested, built with
-`deploy/ui/Dockerfile` and started as the container `ebu-chat-ui` on Worker 2,
-at http://172.24.198.44:8766. `Jenkinsfile.database` builds the database again,
-by hand, and restarts the chat. The database and the indexes are kept in the
-Docker volumes `ebu-chat-qdrant` and `ebu-chat-indexes`. `Jenkinsfile.ollama`
-starts the models (Ollama).
+`Jenkinsfile` is the whole pipeline. Every step runs in Docker, and under
+"Build with Parameters" in Jenkins you tick the steps to run:
+
+| Step | What it does | On a new commit |
+| --- | --- | --- |
+| Build image | Builds `deploy/ui/Dockerfile` on GPU Worker 2 | always |
+| Code test | Runs the unit tests in the container | yes |
+| Load models | Starts Ollama on GPU Worker 3 and pulls the three models | no |
+| Database | Builds the database again, `ALL_PROGRAMMES` for the whole catalogues | no |
+| Host UI | Starts the chat, http://172.24.198.44:8766 | yes |
+| Run test | Asks the chat two questions (`eval/smoke.py`) | yes |
+
+The Jenkins job `general-pipeline` checks GitHub every 5 minutes and runs a new
+commit on `main` with the defaults. The database and the search indexes are
+kept in the Docker volumes `ebu-chat-qdrant` and `ebu-chat-indexes`.
