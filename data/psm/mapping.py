@@ -4,6 +4,7 @@ The `fields` of a source say which path in the raw record becomes which of
 our fields. After mapping, a few fields are cleaned with data/psm/normalize.py.
 """
 
+from config import load_yaml
 from data.psm import normalize
 from data.psm.fetch import PSM, fetch
 
@@ -41,8 +42,16 @@ def clean(record):
     return record
 
 
+def check(source):
+    """Every field in the mapping of a source must be in our standard (config/fields.yaml)."""
+    unknown = set(PSM[source]["fields"]) - set(load_yaml("fields.yaml")["fields"])
+    if unknown:
+        raise ValueError(f"{source} maps to fields that are not in config/fields.yaml: {sorted(unknown)}")
+
+
 def records(source, limit=None):
     """Fetch, map and clean the programmes of one source."""
+    check(source)
     result = []
     for raw in fetch(source, limit):
         record = clean(map_record(raw, PSM[source]["fields"]))

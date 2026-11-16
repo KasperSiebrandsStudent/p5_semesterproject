@@ -30,7 +30,8 @@ python -m ui.server                # chat in the browser, http://127.0.0.1:8765
 
 The programmes of 3Cat and ARD are kept in a Qdrant database in `data/qdrant/`.
 `config/psm.yaml` says where each broadcaster is fetched from and which of its
-fields becomes which of ours. Build it once, with 10 programmes per broadcaster:
+fields becomes which of ours, and `config/fields.yaml` is our metadata standard:
+the fields every programme has, whatever broadcaster it comes from. Build it once, with 10 programmes per broadcaster:
 
 ```sh
 python -m data.psm.build_database           # --all for the whole catalogues

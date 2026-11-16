@@ -1,6 +1,7 @@
 # Programme metadata from public-service broadcasters, fetched by data/psm.
-# Under `fields`, the keys on the left are our field names and the values on the
-# right are paths in the raw record (dots go into nested JSON and into lists).
+# Under `fields`, the keys on the left are our field names (config/fields.yaml)
+# and the values on the right are paths in the raw record (dots go into nested
+# JSON and into lists).
 # python -m data.psm.build_database stores the records in the Qdrant database
 # below, a folder that config/sources.yaml reads them from.
 database: data/qdrant

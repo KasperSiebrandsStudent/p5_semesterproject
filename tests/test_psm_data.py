@@ -129,3 +129,18 @@ def test_programmes_in_the_database_are_read_like_any_source(monkeypatch):
     ard = sources.load_source("ARD")
     assert [(p["uid"], p["title"], p["genres"]) for p in ard] == [("ARD:1", "Tatort", "Krimi")]
     assert "Tatort" in ard[0]["text"] and ard[0]["castList"] == []
+
+
+def test_every_mapping_uses_only_our_standard_fields():
+    from data.psm.mapping import check
+
+    for source in PSM:
+        check(source)
+    PSM["ard"]["fields"]["director"] = "director"
+    try:
+        check("ard")
+        assert False, "a field outside config/fields.yaml was accepted"
+    except ValueError as error:
+        assert "director" in str(error)
+    finally:
+        del PSM["ard"]["fields"]["director"]

@@ -1,0 +1,49 @@
+# Our metadata standard: the fields every programme has in the database, no
+# matter which broadcaster it comes from. config/psm.yaml maps the fields of each
+# broadcaster to these names, and data/psm/mapping.py stops if a mapping uses a
+# field that is not here. A field a broadcaster does not have is left out.
+fields:
+  id:
+    type: text
+    description: The broadcaster's own id of the programme
+    example: crid://crid.3cat.cat/id/asset/1001590-1-137150958
+  title:
+    type: text
+    description: Title of the programme or the episode
+    example: Dream Scenario
+  description:
+    type: text
+    description: Longest description the broadcaster gives, without HTML
+    example: Spielfilm USA/Kanada 2023 ...
+  duration:
+    type: seconds
+    description: Running time
+    example: 5639
+  genres:
+    type: list of text
+    description: The broadcaster's own categories, not mapped to one genre list
+    example: [Filme]
+  audio_languages:
+    type: list of language codes
+    description: Audio languages as two-letter ISO 639-1 codes
+    example: [de, en]
+  subtitle_languages:
+    type: list of language codes
+    description: Subtitle languages as two-letter ISO 639-1 codes
+    example: [de]
+  age_rating:
+    type: text
+    description: Age rating as the broadcaster writes it
+    example: FSK12
+  programme_url:
+    type: url
+    description: Public web page where the programme can be watched
+    example: https://www.3cat.cat/3cat/12-punts/video/5802238/
+  available_until:
+    type: date and time
+    description: When the programme stops being available (ISO 8601)
+    example: 2026-12-13T04:30:00Z
+
+# Added by data/psm/mapping.py for every programme:
+#   source  the broadcaster in config/psm.yaml, for example ard
+#   uid     source and id together, for example ard:Y3JpZDovL2FyZC5kZS9...
