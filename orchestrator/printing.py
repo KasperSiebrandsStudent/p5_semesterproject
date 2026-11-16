@@ -32,7 +32,20 @@ def print_search_plan(filled, bm25_search):
     """
     text, filters = split_search(filled)
 
+    structured_fields = [
+        {
+            "field": spec.get("field") or spec.tag,
+            "mode": spec.get("mode"),
+            "value": value,
+        }
+        for spec, value in filters
+    ]
+
     plan = {
+        "interpreted_search": {
+            "query": text or None,
+            "fields": structured_fields,
+        },
         "text_query": text or None,
         "text_query_scope": (
             "all BM25-indexed fields, with the per-field weights shown below"

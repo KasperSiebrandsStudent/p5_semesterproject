@@ -34,10 +34,20 @@ ROUTER_SYSTEM_PROMPT = (
     "or asks about movies by genre, plot, actor, director, or year.\n"
     f"- Use {LLM_ANSWER} for everything else: greetings, questions about you, small talk, "
     "and general questions that do not need the movie database.\n"
-    "For search_db, put the main topic in query. Add filters only when the user states them: "
-    "genres, director, cast, releaseDate (earliest year), rating (minimum score).\n"
+    "For search_db, keep the user's broad request in query, then add structured fields "
+    "as constraints: use title for a named movie, cast for a named "
+    "actor, genres for a genre, keywords for an additional topic, and query for the "
+    "remaining broad topic. The query is optional when fields fully describe the request. "
+    "Add fields only when the user states them: genres, director, cast, releaseDate "
+    "(earliest year), rating (minimum score), and keywords.\n"
     "Examples:\n"
     "- 'I want to watch a movie about boats' -> search_db with query 'boats'\n"
+    "- 'I want to watch Titanic' -> search_db with title 'Titanic'\n"
+    "- 'a nature documentary with David Attenborough' -> search_db with "
+    "query 'nature documentary', cast 'David Attenborough', genres 'documentary', "
+    "keywords 'nature' (the broad query may overlap with a structured constraint)\n"
+    "- 'Mission Impossible with Tom Cruise, rating 3+, with a train' -> search_db with "
+    "title 'Mission Impossible', cast 'Tom Cruise', rating '>3', keywords 'train'\n"
     "- 'a thriller with Tom Cruise from after 2010' -> search_db with query 'thriller', "
     "cast 'Tom Cruise', releaseDate '2010'\n"
     "- 'movies with Tom Hanks' -> search_db with cast 'Tom Hanks'\n"
@@ -57,7 +67,18 @@ ARG_RE = re.compile(
 # search_db, the router searches anyway.
 MOVIE_HINTS = re.compile(
     r"\b(movies?|films?|watch|recommend\w*|actors?|actress|directors?|"
-    r"thrillers?|comed(?:y|ies)|horror|documentar(?:y|ies)|series)\b",
+    r"thrillers?|comed(?:y|ies)|horror|documentar(?:y|ies)|series|"
+    r"called|titled|named)\b",
+    re.IGNORECASE,
+)
+
+NON_SEARCH_QUESTION = re.compile(
+    r"^(?:who|what|where|when|why|how)\b.*\?$|"
+    r"^(?:who are you|what can you do)\??$",
+    re.IGNORECASE,
+)
+TITLE_RE = re.compile(
+    r"\b(?:called|titled|named)\s+(.+?)(?:[.!?]|$)",
     re.IGNORECASE,
 )
 
@@ -76,21 +97,54 @@ def _clean(text):
     return " ".join(words)
 
 
+def _has_grounded_search_values(decision, user_query):
+    """Reject tool arguments that are unrelated to the user's message."""
+    values = [decision.get("query", "")]
+    values.extend((decision.get("filters") or {}).values())
+    user_words = set(re.findall(r"\w+", user_query.casefold()))
+    value_words = set(
+        word
+        for value in values
+        for word in re.findall(r"\w+", str(value).casefold())
+    )
+    return bool(user_words & value_words)
+
+
 CAST_RE = re.compile(
     r"\b(?:with|starring|featuring|played by)\s+"
     r"(.+?)(?=\s+\b(?:from|before|after|in|released|made|rated|rating|"
-    r"about|and)\b|[,.!?;]|$)",
+    r"about)\b|[.!?;]|$)",
     re.IGNORECASE,
 )
 
 
-def _extract_cast(text):
-    """Extract an actor name introduced by a cast-related phrase."""
+def _extract_casts(text):
+    """Extract multi-word actor names introduced by a cast-related phrase."""
     match = CAST_RE.search(text or "")
     if not match:
-        return None
-    value = re.sub(r"\s+", " ", match.group(1)).strip()
-    return value if re.search(r"[^\W\d_]", value) else None
+        return []
+    candidates = re.split(r"\s+(?:and|&)\s+|,\s*", match.group(1), flags=re.I)
+    values = []
+    for candidate in candidates:
+        value = re.sub(r"\s+", " ", candidate).strip()
+        if len(re.findall(r"[^\W\d_]+", value)) >= 2:
+            values.append(value)
+    return values
+
+
+def _apply_title(decision, query):
+    """Move an explicitly introduced movie title into the title field."""
+    if decision["tool"] != SEARCH_DB or "title" in decision["filters"]:
+        return decision
+    match = TITLE_RE.search(query or "")
+    if not match:
+        return decision
+    title = re.sub(r"\s+", " ", match.group(1)).strip(" ,")
+    if not title:
+        return decision
+    decision["query"] = ""
+    decision["filters"]["title"] = title
+    return decision
 
 
 def _extract_rating(text):
@@ -128,23 +182,31 @@ def _apply_rating(decision, query):
 
 
 def _apply_cast(decision, query):
-    """Move an explicitly named actor from free text into the cast filter."""
+    """Move explicitly named actors from free text into the cast filter."""
     if decision["tool"] != SEARCH_DB:
         return decision
 
-    cast = _extract_cast(query)
-    if cast is None:
+    casts = _extract_casts(query)
+    existing = decision["filters"].get("cast")
+    if existing:
+        casts = [existing] + [cast for cast in casts if cast.casefold() != str(existing).casefold()]
+    if not casts:
         return decision
 
-    decision["query"] = re.sub(
-        re.escape(cast),
-        " ",
-        decision.get("query", ""),
-        count=1,
-        flags=re.IGNORECASE,
-    )
+    for cast in casts:
+        decision["query"] = re.sub(re.escape(cast), " ", decision.get("query", ""), flags=re.I)
+    decision["filters"]["cast"] = casts[0] if len(casts) == 1 else casts
+    for key in ("keywords",):
+        value = decision["filters"].get(key)
+        if value:
+            for cast in casts:
+                value = re.sub(re.escape(cast), " ", str(value), flags=re.I)
+            value = _clean(value)
+            if value:
+                decision["filters"][key] = value
+            else:
+                decision["filters"].pop(key)
     decision["query"] = _clean(decision["query"])
-    decision["filters"]["cast"] = cast
     return decision
 
 
@@ -272,11 +334,27 @@ class DecisionModel:
         decision = self._parse(raw)
         parsed_ok = decision is not None
 
+        if (
+            decision is not None
+            and decision["tool"] == SEARCH_DB
+            and not _has_grounded_search_values(decision, query)
+        ):
+            decision = None
+            parsed_ok = False
+
         if decision is None:
             decision = {"tool": LLM_ANSWER}
 
         overridden = False
-        if MOVIE_HINTS.search(query) and decision["tool"] != SEARCH_DB:
+        title_like = (
+            bool(re.search(r"\d", query))
+            or bool(re.search(r"\b(?:called|titled|named)\b", query, re.I))
+        )
+        if (
+            (MOVIE_HINTS.search(query) or title_like)
+            and not NON_SEARCH_QUESTION.match(query.strip())
+            and decision["tool"] != SEARCH_DB
+        ):
             decision = {
                 "tool": SEARCH_DB,
                 "query": _clean(query) or query.strip(),
@@ -289,6 +367,7 @@ class DecisionModel:
 
         decision = _apply_rating(decision, query)
         decision = _apply_cast(decision, query)
+        decision = _apply_title(decision, query)
 
         if trace is not None:
             trace.add(
@@ -311,18 +390,25 @@ class DecisionModel:
                     any other mode becomes a typed filter (contains, year_min, min, ...)
         Unknown keys are ignored.
         """
-        search_parts = [keywords] if keywords else []
+        search_parts = []
+
+        def add_search_part(value):
+            value = (value or "").strip()
+            if not value:
+                return
+            normalized = value.casefold()
+            if all(existing.casefold() != normalized for existing in search_parts):
+                search_parts.append(value)
+
+        add_search_part(keywords)
         pairs = []
 
         for key, value in (filters or {}).items():
-            if key == "keywords":
-                search_parts.append(value)
-                continue
             spec = self.template.get(key)
             if spec is None:
                 continue
             if spec.get("mode") == "search":
-                search_parts.append(value)
+                add_search_part(value)
             else:
                 pairs.append((spec, value))
 

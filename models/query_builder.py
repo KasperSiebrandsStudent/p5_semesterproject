@@ -104,6 +104,8 @@ def matches(movie, spec, value):
     data = movie.get(spec.get("field"), "") or ""
 
     if mode == "contains":
+        if isinstance(value, (list, tuple)):
+            return all(item.lower() in data.lower() for item in value)
         return value.lower() in data.lower()
 
     if mode in ("year_min", "year_max"):

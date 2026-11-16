@@ -22,12 +22,15 @@ def _search_properties():
         "query": {
             "type": "string",
             "description": (
-                "Required free-text search query. It is one BM25 query searched "
+                "Optional broad free-text search query. It is one BM25 query searched "
                 "across all indexed text fields (such as title, director, cast, "
                 "genres, keywords, and description), not a value copied into each "
-                "field. Use the cast field for named actors, including multi-word "
-                "names such as 'Tom Hanks', and use the other fields for explicit "
-                "metadata constraints."
+                "field. Keep the broad request here, and use structured fields for "
+                "explicit constraints. Use title for a named movie, cast for named "
+                "actors, genres for genres, and keywords for additional topics. "
+                "The broad query may overlap with a structured constraint when that "
+                "helps describe the user's request. The query may be omitted when "
+                "structured fields fully describe the request."
             ),
         }
     }
@@ -69,7 +72,7 @@ SEARCH_TOOL = {
         "parameters": {
             "type": "object",
             "properties": _search_properties(),
-            "required": ["query"],
+            "required": [],
         },
     },
 }

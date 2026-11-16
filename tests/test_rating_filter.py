@@ -109,6 +109,64 @@ def test_query_cleanup_is_language_agnostic():
     assert _clean("Jeg vil gerne se en film om natur") == "jeg vil gerne se en film om natur"
 
 
+def test_build_filled_keeps_keywords_as_a_field_filter():
+    router = make_router("")
+    filled = router.build_filled("nature documentary", {"keywords": "nature"})
+
+    assert len(filled) == 2
+    assert filled[0][1] == "nature documentary"
+    assert filled[1][0].tag == "keywords"
+    assert filled[1][1] == "nature"
+
+
+def test_search_plan_fields_are_structured_separately():
+    from orchestrator.printing import split_search
+
+    router = make_router("")
+    filled = router.build_filled(
+        "nature documentary",
+        {
+            "cast": "David Attenborough",
+            "genres": "documentary",
+            "keywords": "nature",
+        },
+    )
+    text, filters = split_search(filled)
+
+    assert text == "nature documentary"
+    assert {
+        spec.tag: value
+        for spec, value in filters
+    } == {
+        "cast": "David Attenborough",
+        "genres": "documentary",
+        "keywords": "nature",
+    }
+
+
+def test_route_rejects_unrelated_tool_arguments():
+    router = make_router(
+        "call:search_db{keywords:<escape>movies with Tom Hanks<escape>, "
+        "query:<escape>who are you?<escape>}"
+    )
+    route = router.route("I would like to watch a movie called 101 dalmatians")
+
+    assert route["tool"] == SEARCH_DB
+    assert route["query"] == ""
+    assert route["filters"] == {"title": "101 dalmatians"}
+
+
+def test_route_keeps_multiple_actors_out_of_keywords():
+    router = make_router(
+        "call:search_db{keywords:<escape>tom hanks leonardo dicaprio<escape>, "
+        "query:<escape>movie tom hanks leonardo dicaprio<escape>}"
+    )
+    route = router.route("I would like to watch a movie with Tom Hanks and Leonardo DiCaprio")
+
+    assert route["filters"]["cast"] == ["Tom Hanks", "Leonardo DiCaprio"], route
+    assert "keywords" not in route["filters"], route
+
+
 if __name__ == "__main__":
     tests = [value for name, value in sorted(globals().items()) if name.startswith("test_")]
     for test in tests:
