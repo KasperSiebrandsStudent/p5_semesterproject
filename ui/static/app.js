@@ -1,6 +1,6 @@
 // Chat with a live flowchart of the pipeline. The page sends the question to
-// /api/questions and then reads /api/jobs/<id>, which is filled from the real
-// Trace of the orchestrator graph (ui/pipeline.py), or from a recorded run (ui/demo.py).
+// /api/questions and then reads /api/jobs/<id>: the steps of the orchestrator graph
+// with their data (ui/pipeline.py), or a recorded run (ui/demo.py).
 
 // The flowchart is drawn in a fixed space of 1260 x 560 and zoomed to fit.
 // Routing is a decision: the search path goes up through search, filter and
@@ -130,7 +130,7 @@ function nodeStatus(state, branch) {
   for (const step of state.steps || []) {
     const id = STEP_NODE[step.label];
     if (!id) continue;
-    if (step.status === 'running') status[id] = 'active';
+    if (step.seconds == null) status[id] = 'active';
     else if (status[id] !== 'active') status[id] = 'done';
     if (step.seconds != null) seconds[id] = (seconds[id] || 0) + step.seconds;
   }
@@ -144,10 +144,10 @@ function nodeStatus(state, branch) {
   return { status, seconds };
 }
 
-// What each box shows underneath, taken from the public request trace
-function nodeOutputs(question, trace) {
+// What each box shows underneath, from the data of the trace steps (ui/pipeline.py)
+function nodeOutputs(question, data) {
   const out = { input: `<div class="say">${esc(question)}</div>` };
-  const { route, search, merged, answerIn, answerOut, citations } = trace;
+  const route = data('Route query').route;
   if (route && route.tool === 'llm_answer') {
     out.route = '<div class="chips"><span class="chip">No search needed</span></div>';
   } else if (route) {
@@ -155,23 +155,25 @@ function nodeOutputs(question, trace) {
     out.route = `<div class="chips">${text}</div>` + (Object.keys(route.filters || {}).length ? chips(route.filters) : '');
     out.filter = chips(route.filters);
   }
-  if (search) {
-    const counts = search.results_per_source || {};
+  const counts = data('BM25 database search').results_per_source;
+  if (counts) {
     const most = Math.max(1, ...Object.values(counts));
     out.search = Object.entries(counts).map(([source, n]) =>
       `<div class="bar"><span>${esc(broadcaster(source))}</span><span data-width="${Math.max(4, (n / most) * 100)}"></span><span>${n}</span></div>`
     ).join('') || '<span class="dim">No hits</span>';
   }
+  const merged = data('Merge sources').merged;
   if (merged) {
-    const titles = merged.programmes.slice(0, 3).map((p) => `<li>${esc(p.title)}</li>`).join('');
+    const titles = merged.slice(0, 3).map((p) => `<li>${esc(p.title)}</li>`).join('');
     out.rank = titles ? `<ol class="list">${titles}</ol>` : '<span class="dim">No candidates left</span>';
   }
-  const lines = [];
-  if (answerIn) lines.push(`Reads ${answerIn.context_characters} characters of programme data`);
-  if (answerOut) lines.push(`Wrote ${answerOut.characters} characters`);
-  if (lines.length) out.answer = lines.map((line) => `<span class="dim">${line}</span>`).join('');
-  if (citations) {
-    const n = (citations.cited || []).length, wrong = (citations.invalid || []).length;
+  const read = data('Format LLM context').context_length;
+  const answer = data('Write answer').answer || data('Direct answer').answer;
+  const lines = [read && `Reads ${read} characters of programme data`, answer && `Wrote ${answer.length} characters`];
+  if (read || answer) out.answer = lines.filter(Boolean).map((line) => `<span class="dim">${line}</span>`).join('');
+  const check = data('Check citations');
+  if (check.cited) {
+    const n = check.cited.length, wrong = check.invalid.length;
     out.check = `<span class="dim">${n} source${n === 1 ? '' : 's'} checked, ${wrong ? wrong + ' not in the results' : 'none invented'}</span>`;
   }
   return out;
@@ -179,12 +181,11 @@ function nodeOutputs(question, trace) {
 
 // Draws one /api/jobs/<id> state and returns what the pipeline is doing
 function drawState(question, state) {
-  const events = Object.fromEntries(((state.request_trace || {}).events || []).map((e) => [e.id, e.data]));
-  const trace = { route: events['applied-route'], search: events['search-execution'], merged: events['merged-candidates'],
-    answerIn: events['answer-input'], answerOut: events['answer-output'], citations: events['citations'] };
-  const branch = !trace.route ? null : trace.route.tool === 'llm_answer' ? 'direct' : 'search';
+  const data = (label) => ((state.steps || []).find((step) => step.label === label) || {}).data || {};
+  const route = data('Route query').route;
+  const branch = !route ? null : route.tool === 'llm_answer' ? 'direct' : 'search';
   const { status, seconds } = nodeStatus(state, branch);
-  const outputs = nodeOutputs(question, trace);
+  const outputs = nodeOutputs(question, data);
   const now = performance.now();
 
   for (const node of NODES) {
@@ -223,7 +224,7 @@ function drawState(question, state) {
   const active = NODES.find((node) => status[node.id] === 'active');
   const doing = active ? active.name + (active.model ? ' with ' + active.by : '') : 'Starting';
   flowStatus.textContent = state.status === 'complete'
-    ? `Answered in ${(state.result?.timing?.total_seconds ?? state.elapsed ?? 0).toFixed(1)} s` : doing;
+    ? `Answered in ${(state.result?.total_seconds ?? state.elapsed ?? 0).toFixed(1)} s` : doing;
   flowStatus.classList.toggle('running', state.status === 'running');
   return doing;
 }
@@ -243,20 +244,16 @@ function message(kind, html) {
   return el;
 }
 
-// The answer with **bold**, lists, citations as small numbers, one card per cited programme
-// and the other results on one line underneath
+// The answer with **bold**, lists, citations as small numbers and one card per cited programme
 function answerHtml(result) {
-  const all = result.programmes || [];
-  const cited = all.filter((p) => p.cited);
-  const shown = cited.length ? cited : all.slice(0, 3);
-  const references = result.citation_reference_map || {};
-  const number = (token) => {
-    const i = shown.findIndex((p) => p.uid === (references[token] || token));
+  const programmes = result.programmes || [];
+  const number = (uid) => {
+    const i = programmes.findIndex((p) => p.uid === uid);
     return i < 0 ? '' : `<sup>${i + 1}</sup>`;
   };
-  const text = esc(result.answer || result.message || 'No answer was written.')
+  const text = esc(result.answer || 'No answer was written.')
     .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
-    .replace(/\[([^\]\s]+)\]/g, (_, token) => number(token));
+    .replace(/\[([^\]\s]+)\]/g, (_, uid) => number(uid));
   const blocks = text.split(/\n{2,}/).map((block) => {
     const lines = block.split('\n').map((line) => line.trim()).filter(Boolean);
     if (lines.length > 1 && lines.every((line) => /^[-*] /.test(line))) {
@@ -264,17 +261,15 @@ function answerHtml(result) {
     }
     return `<p>${lines.map((line) => line.replace(/^[-*] /, '')).join('<br>')}</p>`;
   }).join('');
-  const cards = shown.map((p, i) => {
+  const cards = programmes.map((p, i) => {
     const audio = (p.audio_languages || []).map((l) => LANGUAGES[l] || l).join(', ');
-    const facts = [p.year, p.duration_s && Math.round(p.duration_s / 60) + ' min', audio && audio + ' audio'].filter(Boolean);
-    const link = /^https?:\/\//.test(p.programme_url || '') ? `<a href="${esc(p.programme_url)}" target="_blank" rel="noopener">Watch</a>` : '';
+    const facts = [p.year, p.duration && Math.round(p.duration / 60) + ' min', audio && audio + ' audio'].filter(Boolean);
+    const link = /^https?:\/\//.test(p.url || '') ? `<a href="${esc(p.url)}" target="_blank" rel="noopener">Watch</a>` : '';
     const about = p.description ? `<span class="about">${esc(p.description)}</span>` : '';
-    return `<div class="card"><span class="n">${i + 1}</span><span class="t">${esc(p.display_title || p.title)}</span>` +
-      `<span class="meta"><span class="badge">${esc(broadcaster(p.source_psm))}</span>${esc(facts.join(' \u00b7 '))}${link}</span>${about}</div>`;
+    return `<div class="card"><span class="n">${i + 1}</span><span class="t">${esc(p.title)}</span>` +
+      `<span class="meta"><span class="badge">${esc(broadcaster(p.source))}</span>${esc(facts.join(' \u00b7 '))}${link}</span>${about}</div>`;
   }).join('');
-  const others = all.filter((p) => !shown.includes(p)).map((p) => esc(p.title));
-  const more = others.length ? `<p class="also">Also found: ${others.join(', ')}</p>` : '';
-  return blocks + (cards ? `<div class="cards">${cards}</div>` : '') + more;
+  return blocks + (cards ? `<div class="cards">${cards}</div>` : '');
 }
 
 async function ask(question) {
@@ -295,11 +290,8 @@ async function ask(question) {
     while (state.status === 'running') {
       await new Promise((resolve) => setTimeout(resolve, 400));
       state = await (await fetch('/api/jobs/' + job.id)).json();
-      if (state.result && state.result.answer) {
-        bot.innerHTML = answerHtml(state.result);
-      } else {
-        bot.querySelector('.thinking').textContent = drawState(question, state);
-      }
+      const doing = drawState(question, state);
+      bot.innerHTML = state.result?.answer ? answerHtml(state.result) : `<div class="thinking">${esc(doing)}</div>`;
     }
     if (state.status !== 'complete') throw new Error(state.error || 'The request failed.');
     bot.innerHTML = answerHtml(state.result);

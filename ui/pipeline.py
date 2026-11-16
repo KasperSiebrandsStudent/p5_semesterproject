@@ -13,6 +13,9 @@ from models.generation import start_llm
 from orchestrator.graph import build_graph
 from retrieval.bm25 import BM25Search
 
+# what the flowchart shows from each step of the trace (ui/static/app.js)
+SHOWN = ('route', 'results_per_source', 'merged', 'context_length', 'answer', 'cited', 'invalid')
+
 
 class Jobs:
     def __init__(self):
@@ -26,8 +29,7 @@ class Jobs:
         if not self.busy.acquire(blocking=False):
             return None
         identifier = uuid4().hex
-        trace = Trace(question)
-        self.jobs[identifier] = {'trace': trace, 'state': None, 'error': None, 'started': time.time()}
+        self.jobs[identifier] = {'trace': Trace(question), 'state': None, 'error': None, 'started': time.time()}
         threading.Thread(target=self.run, args=(identifier,), daemon=True).start()
         return identifier
 
@@ -43,76 +45,45 @@ class Jobs:
             self.busy.release()
 
     def get(self, identifier):
-        """The state of a question in the same shape as the recorded demo (ui/demo.py)."""
         job = self.jobs.get(identifier)
         if job is None:
             return None
         record = job['trace'].record
-        done = record['timing'] is not None
-        state = {'status': 'running', 'elapsed': round(time.time() - job['started'], 2),
-                 'steps': steps(record, done), 'request_trace': {'events': events(record)}}
+        state = {'status': 'running', 'elapsed': round(time.time() - job['started'], 2), 'steps': steps(record)}
         if job['error']:
             state.update(status='error', error=job['error'])
-        elif done:
+        elif record['timing']:
             state.update(status='complete', result=result(job['state'], record))
         elif record.get('streamed_answer'):
-            state['result'] = {'question': record['query'],
-                               'answer': record['streamed_answer'],
-                               'programmes': []}
+            state['result'] = {'answer': record['streamed_answer'], 'programmes': []}
         return state
 
 
-def steps(record, done):
-    """The trace steps with their status and time, the last one runs until the trace is done."""
+def steps(record):
+    """The trace steps with their time and data. The last one runs until the trace is done."""
     rows = []
     for i, step in enumerate(record['steps']):
         if i + 1 < len(record['steps']):
             seconds = record['steps'][i + 1]['start'] - step['start']
-        elif done:
+        elif record['timing']:
             seconds = record['timing']['total_seconds'] - step['start']
         else:
             seconds = None
-        rows.append({'number': step['step'], 'label': step['title'],
-                     'status': 'running' if seconds is None else 'complete',
-                     'seconds': None if seconds is None else round(seconds, 2)})
+        rows.append({'label': step['title'], 'seconds': None if seconds is None else round(seconds, 2),
+                     'data': {key: step['data'][key] for key in SHOWN if key in step['data']}})
     return rows
 
 
-def events(record):
-    """What each step produced, read from the data the nodes add to the trace."""
-    found = [{'id': 'original', 'data': {'question': record['query']}}]
-    for step in record['steps']:
-        data = step['data']
-        if 'route' in data and isinstance(data['route'], dict):
-            route = data['route']
-            found.append({'id': 'applied-route', 'data': {
-                'tool': route.get('tool'), 'query': route.get('query'), 'filters': route.get('filters') or {}}})
-        if 'results_per_source' in data and step['title'] == 'BM25 database search':
-            found.append({'id': 'search-execution', 'data': {'results_per_source': data['results_per_source']}})
-        if 'merged' in data:
-            found.append({'id': 'merged-candidates', 'data': {'programmes': data['merged']}})
-        if 'context_length' in data:
-            found.append({'id': 'answer-input', 'data': {'context_characters': data['context_length']}})
-        if 'answer' in data:
-            found.append({'id': 'answer-output', 'data': {'characters': len(data['answer'] or '')}})
-        if 'cited' in data:
-            found.append({'id': 'citations', 'data': {
-                'cited': data['cited'], 'invalid': data['invalid'], 'uncited': data['uncited']}})
-    return found
-
-
 def result(state, record):
-    """The answer and the records it was written from, for the chat message."""
-    cited = set((state.get('report') or {}).get('cited', []))
+    """The answer and the programmes it cites, for the chat message."""
+    cited = (state.get('report') or {}).get('cited', [])
     programmes = []
     for entry in state.get('entries') or []:
         movie = entry['movie']
-        if movie['uid'] not in cited:
-            continue
-        programmes.append({'uid': movie['uid'], 'title': movie['title'],
-                           'source_psm': movie['uid'].split(':')[0], 'description': movie.get('description'),
-                           'duration_s': movie.get('duration'), 'audio_languages': movie.get('audio_languages'),
-                           'year': (movie.get('releaseDate') or '')[:4], 'programme_url': movie.get('programme_url'),
-                           'cited': True})
-    return {'question': record['query'], 'answer': state.get('answer'), 'route': state.get('route'),
-            'programmes': programmes, 'timing': {'total_seconds': record['timing']['total_seconds']}}
+        if movie['uid'] in cited:
+            programmes.append({'uid': movie['uid'], 'title': movie['title'], 'source': movie['uid'].split(':')[0],
+                               'description': movie.get('description'), 'duration': movie.get('duration'),
+                               'audio_languages': movie.get('audio_languages'),
+                               'year': (movie.get('releaseDate') or '')[:4], 'url': movie.get('programme_url')})
+    return {'answer': state.get('answer'), 'programmes': programmes,
+            'total_seconds': record['timing']['total_seconds']}

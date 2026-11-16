@@ -1,0 +1,147 @@
+{
+ "question": "Find the film Dream Scenario and tell me what it is about",
+ "steps": [
+  {
+   "label": "Route query",
+   "seconds": 0.26,
+   "data": {
+    "route": {
+     "tool": "search_db",
+     "query": "find the film dream scenario and tell me what it is about",
+     "filters": {}
+    }
+   }
+  },
+  {
+   "label": "Search database",
+   "seconds": 0.0,
+   "data": {}
+  },
+  {
+   "label": "Build search plan",
+   "seconds": 0.0,
+   "data": {}
+  },
+  {
+   "label": "BM25 database search",
+   "seconds": 0.28,
+   "data": {
+    "results_per_source": {
+     "3CAT": 10,
+     "ARD": 10
+    }
+   }
+  },
+  {
+   "label": "Print search results",
+   "seconds": 0.0,
+   "data": {}
+  },
+  {
+   "label": "Decision model",
+   "seconds": 0.0,
+   "data": {
+    "results_per_source": {
+     "3CAT": 10,
+     "ARD": 10
+    }
+   }
+  },
+  {
+   "label": "Fuse results",
+   "seconds": 0.0,
+   "data": {}
+  },
+  {
+   "label": "Merge sources",
+   "seconds": 0.0,
+   "data": {
+    "merged": [
+     {
+      "uid": "3CAT:6",
+      "title": "T1xC6",
+      "rrf": 0.01639
+     },
+     {
+      "uid": "ARD:12",
+      "title": "Dream Scenario",
+      "rrf": 0.01639
+     },
+     {
+      "uid": "3CAT:4",
+      "title": "T1xC4",
+      "rrf": 0.01613
+     },
+     {
+      "uid": "ARD:18",
+      "title": "Wunschkind (30) - Der Usedom-Krimi",
+      "rrf": 0.01613
+     },
+     {
+      "uid": "3CAT:3",
+      "title": "T1xC3",
+      "rrf": 0.01587
+     }
+    ]
+   }
+  },
+  {
+   "label": "Format LLM context",
+   "seconds": 0.0,
+   "data": {
+    "context_length": 4894
+   }
+  },
+  {
+   "label": "Write answer",
+   "seconds": 8.07,
+   "data": {
+    "answer": "**Dream Scenario** [ARD:12]  \n- A 2023 US/Canada film starring Nicolas Cage as Paul Matthews, a college professor whose appearance in other people's dreams shifts from a passive observer to a terrifying monster.  \n- The media frenzy that follows turns his life upside-down, as a marketing team tries to profit from the phenomenon while Paul's personal and family relationships crumble.  \n- The story follows Paul's struggle to cope with the unintended horror he brings to others' subconscious worlds."
+   }
+  },
+  {
+   "label": "Verify answer",
+   "seconds": 0.0,
+   "data": {}
+  },
+  {
+   "label": "Check citations",
+   "seconds": 0.0,
+   "data": {
+    "cited": [
+     "ARD:12"
+    ],
+    "invalid": []
+   }
+  },
+  {
+   "label": "Semantic faithfulness",
+   "seconds": 0.19,
+   "data": {}
+  },
+  {
+   "label": "Show summary",
+   "seconds": 0.0,
+   "data": {}
+  }
+ ],
+ "result": {
+  "answer": "**Dream Scenario** [ARD:12]  \n- A 2023 US/Canada film starring Nicolas Cage as Paul Matthews, a college professor whose appearance in other people's dreams shifts from a passive observer to a terrifying monster.  \n- The media frenzy that follows turns his life upside-down, as a marketing team tries to profit from the phenomenon while Paul's personal and family relationships crumble.  \n- The story follows Paul's struggle to cope with the unintended horror he brings to others' subconscious worlds.",
+  "programmes": [
+   {
+    "uid": "ARD:12",
+    "title": "Dream Scenario",
+    "source": "ARD",
+    "description": "Spielfilm USA/Kanada 2023 Paul Matthews (Nicolas Cage), College-Professor für Evolutionsbiologie und Familienvater, führt ein unspektakuläres Leben. Ihn schmerzt es, weder im Hörsaal noch zu Hause bei seiner Frau Janet (Julianne Nicholson) und den beiden Töchtern die heimlich ersehnte Bewunderung zu bekommen. Wie durch ein Wunder erfährt er ungeahnte Aufmerksamkeit: Paul erscheint in den Träumen anderer Menschen - zwar nur als passiver Anwesender, aber immerhin! Als die Medien über dieses Phänomen berichten, genießt Paul das unverhoffte Scheinwerferlicht. Der Vermarktungsprofi Trent (Michael Cera) und dessen Team wenden sich an ihn, um Kapital aus dem Hype zu schlagen. Doch dann kippt Pauls Rolle in den Träumen: Aus dem harmlosen Beobachter wird ein angsteinflößendes Monster. Nun schlagen ihm Ablehnung und Hass entgegen - obwohl Paul nichts tut, was mit den Albträumen der Menschen um ihn herum in Verbindung gebracht werden kann. Nach Protesten der Studierenden muss der Unidekan (Tim Meadows), eigentlich Pauls Freund, handeln. Selbst der Rückhalt in der eigenen Familie bröckelt. Während ihm immer mehr sein zuweilen langweiliges, aber wohlgefügtes Leben entgleitet, stemmt sich Paul verzweifelt gegen etwas, wofür er nichts kann ... Mit Nicolas Cage, Julianne Nicholson, Michael Cera, Tim Meadows, Dylan Gelula u.a. | Buch und Regie: Kristoffer Borgli",
+    "duration": 5639,
+    "audio_languages": [
+     "de",
+     "en"
+    ],
+    "year": "",
+    "url": null
+   }
+  ],
+  "total_seconds": 8.8139
+ }
+}

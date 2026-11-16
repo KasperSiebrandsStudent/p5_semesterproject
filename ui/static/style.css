@@ -58,7 +58,6 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 .msg.bot ul { margin: 0 0 10px; padding-left: 20px; }
 .msg.bot li { margin: 0 0 6px; }
 .msg.bot li::marker { color: var(--signal); }
-.also { color: var(--muted); font-size: 14px; margin-top: 12px !important; }
 .thinking { display: flex; align-items: center; gap: 10px; color: var(--muted); }
 .thinking::before { content: ""; width: 8px; height: 8px; border-radius: 50%; background: var(--model); animation: breathe 1.2s ease-in-out infinite; }
 .note { color: var(--muted); font-size: 14px; }

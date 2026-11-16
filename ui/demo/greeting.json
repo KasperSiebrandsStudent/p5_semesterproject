@@ -1,0 +1,27 @@
+{
+ "question": "Hi, what can you help me with?",
+ "steps": [
+  {
+   "label": "Route query",
+   "seconds": 0.13,
+   "data": {
+    "route": {
+     "tool": "llm_answer"
+    }
+   }
+  },
+  {
+   "label": "Direct answer",
+   "seconds": 2.05,
+   "data": {
+    "route": "llm_answer",
+    "answer": "I'm here to help with a wide range of questions and tasks-whether you need information, explanations, or guidance on a specific topic. Just let me know what you'd like to work on!"
+   }
+  }
+ ],
+ "result": {
+  "answer": "I'm here to help with a wide range of questions and tasks-whether you need information, explanations, or guidance on a specific topic. Just let me know what you'd like to work on!",
+  "programmes": [],
+  "total_seconds": 2.1791
+ }
+}
