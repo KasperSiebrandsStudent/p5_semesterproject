@@ -32,7 +32,8 @@ pipeline {
                 // the database (Jenkinsfile.database) and the indexes are kept in volumes
                 sh '''
                     # the first time there is no database yet, so a small one is built
-                    docker volume inspect ebu-chat-qdrant >/dev/null 2>&1 || docker run --rm --network host \
+                    docker run --rm -v ebu-chat-qdrant:/app/data/qdrant ebu-chat-ui:$BUILD_NUMBER \
+                        test -d data/qdrant/collection/programmes || docker run --rm --network host \
                         -v ebu-chat-qdrant:/app/data/qdrant ebu-chat-ui:$BUILD_NUMBER python -m data.psm.build_database
                     docker rm -f ebu-chat-ui 2>/dev/null || true
                     docker run -d --name ebu-chat-ui --restart unless-stopped --network host \
