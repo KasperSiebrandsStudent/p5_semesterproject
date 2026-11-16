@@ -132,7 +132,12 @@ class Nodes:
         trace = state["trace"]
         trace.step("Format LLM context")
 
-        context = format_for_llm(state["entries"])
+        route = state.get("route") or {}
+        context = format_for_llm(
+            state["entries"],
+            search_query=route.get("query"),
+            filters=route.get("filters"),
+        )
         trace.add(context_length=len(context))
 
         return {"context": context}

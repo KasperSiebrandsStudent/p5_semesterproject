@@ -10,6 +10,7 @@ imported from other parts of the project without pulling in the full
 from pathlib import Path
 import pickle
 import re
+import json
 
 from .bm25_core import BM25, has_method
 from .dense import BGERetriever, DEFAULT_MODEL
@@ -29,6 +30,8 @@ FINAL_RESULTS = FUSION_CONFIG["final_results"]
 
 ANSWER_PROMPT = (
     "You recommend movies using ONLY the database results provided. "
+    "Answer immediately in at most three short sentences or three bullet points; "
+    "do not show reasoning or discuss the search process. "
     "For every movie you mention, write one short sentence explaining why it fits "
     "the user's request. Base the reason on the description, cast, director, or "
     "genres shown in the results, and do not add facts that are not in them. "
@@ -123,8 +126,16 @@ def fuse(per_source, trace):
     return entries
 
 
-def format_for_llm(entries):
+def format_for_llm(entries, search_query=None, filters=None):
     lines = []
+
+    if search_query or filters:
+        lines.append("Search interpretation:")
+        if search_query:
+            lines.append(f"- Text query: {search_query}")
+        for field, value in (filters or {}).items():
+            lines.append(f"- Filter {field}: {value}")
+        lines.append("")
 
     for entry in entries:
         movie = entry["movie"]
@@ -141,11 +152,22 @@ def format_for_llm(entries):
 
 def write_answer(query, context, trace, feedback=""):
     trace.step("Write answer")
+    full_trace = json.dumps(
+        trace.record,
+        indent=2,
+        default=str,
+        ensure_ascii=False,
+    )
+    context_with_trace = (
+        f"{context}\n\nFull execution trace:\n{full_trace}"
+        if context
+        else f"Full execution trace:\n{full_trace}"
+    )
 
     answer = ask_llm(
         system_prompt=ANSWER_PROMPT + feedback,
         user_input=query,
-        db_output=context
+        db_output=context_with_trace,
     )
 
     trace.add(answer=answer)

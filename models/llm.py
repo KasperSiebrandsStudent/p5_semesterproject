@@ -1,5 +1,6 @@
 import requests
 import os
+import time
 
 from ollama import Client
 from config import load_yaml
@@ -57,6 +58,8 @@ def ask_llm(system_prompt, user_input, llm_rewrite=None, db_output=None, think_e
 
     prompt = "\n\n".join(prompt_parts)
 
+    called_at = time.perf_counter()
+    print(f"[LLM] called ({MODEL})", flush=True)
     stream = client.chat(
         model=MODEL,
         messages=[
@@ -91,15 +94,26 @@ def ask_llm(system_prompt, user_input, llm_rewrite=None, db_output=None, think_e
             print(thinking, end="", flush=True)
 
         if content:
-            if not quiet:
-                if not answer_started:
+            if not answer_started:
+                print(
+                    f"[LLM] start writing "
+                    f"({time.perf_counter() - called_at:.3f}s after call)",
+                    flush=True,
+                )
+                if not quiet:
                     print()
-                    answer_started = True
+                answer_started = True
+            if not quiet:
                 print(content, end="", flush=True)
             llm_response += content
 
     if not quiet:
         print()
+    print(
+        f"[LLM] done writing "
+        f"({time.perf_counter() - called_at:.3f}s after call)",
+        flush=True,
+    )
 
     return llm_response
 
