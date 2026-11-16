@@ -1,10 +1,12 @@
 // The whole pipeline in Docker, one stage per step. Tick the steps to run under "Build with Parameters".
 // A new commit on main (checked every 5 minutes) runs with the defaults: code test, host UI and run test.
+// Every night the database is also built again with the whole catalogues.
 // The chat is on http://172.24.198.44:8766
 pipeline {
     agent none
     triggers {
         pollSCM('H/5 * * * *')
+        cron('TZ=Europe/Copenhagen\nH 4 * * *')
     }
     parameters {
         booleanParam(name: 'CODE_TEST', defaultValue: true, description: 'Run the unit tests in the container')
@@ -54,10 +56,10 @@ pipeline {
             }
         }
         stage('Database') {
-            when { expression { params.DATABASE } }
+            when { anyOf { expression { params.DATABASE }; triggeredBy 'TimerTrigger' } }
             agent { label 'GPU Worker 2' }
             steps {
-                script { env.SIZE = params.ALL_PROGRAMMES ? '--all' : '' }
+                script { env.SIZE = params.ALL_PROGRAMMES || currentBuild.getBuildCauses('hudson.triggers.TimerTrigger$TimerTriggerCause') ? '--all' : '' }
                 sh 'docker run --rm --network host $VOLUMES $IMAGE python -m data.psm.build_database $SIZE'
                 // the chat builds its search indexes from the new records when it starts again
                 sh 'docker restart ebu-chat-ui 2>/dev/null || true'
