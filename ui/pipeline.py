@@ -55,6 +55,10 @@ class Jobs:
             state.update(status='error', error=job['error'])
         elif done:
             state.update(status='complete', result=result(job['state'], record))
+        elif record.get('streamed_answer'):
+            state['result'] = {'question': record['query'],
+                               'answer': record['streamed_answer'],
+                               'programmes': []}
         return state
 
 

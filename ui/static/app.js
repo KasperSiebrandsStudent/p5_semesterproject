@@ -295,7 +295,11 @@ async function ask(question) {
     while (state.status === 'running') {
       await new Promise((resolve) => setTimeout(resolve, 400));
       state = await (await fetch('/api/jobs/' + job.id)).json();
-      bot.querySelector('.thinking').textContent = drawState(question, state);
+      if (state.result && state.result.answer) {
+        bot.innerHTML = answerHtml(state.result);
+      } else {
+        bot.querySelector('.thinking').textContent = drawState(question, state);
+      }
     }
     if (state.status !== 'complete') throw new Error(state.error || 'The request failed.');
     bot.innerHTML = answerHtml(state.result);

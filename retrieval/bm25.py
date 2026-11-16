@@ -30,8 +30,10 @@ FINAL_RESULTS = FUSION_CONFIG["final_results"]
 
 ANSWER_PROMPT = (
     "Answer the user's question using ONLY the database records provided. "
-    "Answer immediately in at most three short sentences or three bullet points; "
+    "Answer naturally in at most three short sentences or three bullet points; "
     "do not show reasoning or discuss the search process. "
+    "Synthesize the supplied facts into fluent prose; do not copy the metadata "
+    "fields as a checklist or repeat the same fact in several formats. "
     "For recommendations, explain briefly why each programme fits using only its "
     "title, description, cast, director, genres, or other supplied metadata. "
     "For detail questions, answer directly from the matching record, including "

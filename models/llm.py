@@ -102,6 +102,8 @@ def ask_llm(system_prompt, user_input, llm_rewrite=None, db_output=None, think_e
             if not quiet:
                 print(content, end="", flush=True)
             llm_response += content
+            if trace is not None:
+                trace.record["streamed_answer"] = llm_response
 
     if not quiet:
         print()
