@@ -1,5 +1,10 @@
 base_dir: data
 sources:
+  # read from the database that python -m data.psm.build_database builds (config/psm.yaml)
+  3CAT:
+    psm: 3cat
+  ARD:
+    psm: ard
   PSM1:
     file: psm1.xml
     record_path: ./serviceList/service/contentGuide/movie

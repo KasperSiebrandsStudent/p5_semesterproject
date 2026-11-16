@@ -1,0 +1,52 @@
+"""Turn raw broadcaster records into our records with config/psm.yaml.
+
+The `fields` of a source say which path in the raw record becomes which of
+our fields. After mapping, a few fields are cleaned with data/psm/normalize.py.
+"""
+
+from data.psm import normalize
+from data.psm.fetch import PSM, fetch
+
+CLEAN = {
+    "title": normalize.text,
+    "description": normalize.text,
+    "duration": normalize.seconds,
+    "genres": normalize.as_list,
+    "audio_languages": normalize.languages,
+    "subtitle_languages": normalize.languages,
+}
+
+
+def follow(value, path):
+    """Follow a dot path. A list on the way is followed into every item."""
+    if not path:
+        return value
+    if isinstance(value, list):
+        found = [follow(item, path) for item in value]
+        return [x for item in found for x in normalize.as_list(item)]
+    if not isinstance(value, dict):
+        return None
+    key, _, rest = path.partition(".")
+    return follow(value.get(key), rest)
+
+
+def map_record(raw, fields):
+    return {field: follow(raw, path) for field, path in fields.items()}
+
+
+def clean(record):
+    for field, helper in CLEAN.items():
+        if field in record:
+            record[field] = helper(record[field])
+    return record
+
+
+def records(source, limit=None):
+    """Fetch, map and clean the programmes of one source."""
+    result = []
+    for raw in fetch(source, limit):
+        record = clean(map_record(raw, PSM[source]["fields"]))
+        record["uid"] = f"{source}:{record['id']}"
+        record["source"] = source
+        result.append(record)
+    return result

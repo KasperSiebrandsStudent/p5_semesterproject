@@ -1,0 +1,113 @@
+"""
+Offline tests for the broadcaster data in data/psm (no network).
+
+The raw records are small hand-written copies of what fetch_3cat and
+fetch_ard return, and the field paths are the real ones in config/psm.yaml.
+
+Run from the repo root:
+    python -m pytest -q tests/test_psm_data.py
+"""
+
+from data.psm import normalize
+from data.psm.fetch import PSM
+from data.psm.mapping import clean, map_record
+
+# one programme as fetch_3cat flattens it (DVB-I XML + media API)
+RAW_3CAT = {
+    "programId": "crid://crid.3cat.cat/id/asset/6004201-1-8205",
+    "Title": ["T1xC1 - Operacio sortida", "Episodi 1"],
+    "Synopsis": "El Ricard i el Roger son...",
+    "PublishedDuration": "PT28M12S",
+    "ProgramURL": "https://dvbi-api.3cat.cat/crid.3cat.cat/id/asset/ait.aitx?pid=1",
+    "EndOfAvailability": "2099-01-01T00:00:00Z",
+    "category": "series",
+    "media": {
+        "informacio": {
+            "descripcio": "El Ricard i el Roger son pare i fill.",
+            "permalink": "https://www.3cat.cat/3cat/operacio-sortida/video/4213590/",
+            "codi_etic": {"text": "Per a tots els publics", "id": "CE_TP"},
+        },
+        "idiomes": [{"id": "PU_CATALA", "desc": "Catala", "main": True}],
+        "subtitols": [{"text": "Catala (SPS)", "iso": "ca", "format": "ebuttd"}],
+    },
+}
+
+# one player_ondemand widget as fetch_ard returns it
+RAW_ARD = {
+    "id": "Y3JpZDovL2FyZC5kZS9wbGFuQVJE",
+    "title": "Dream Scenario",
+    "synopsis": "Spielfilm 2023\n\nPaul <b>(Nicolas Cage)</b> &amp; Familie.",
+    "maturityContentRating": "FSK12",
+    "availableTo": "2026-12-13T04:30:00Z",
+    "category": "Filme",
+    "mediaCollection": {
+        "embedded": {
+            "meta": {"durationSeconds": 5639},
+            "subtitles": [{"kind": "normal", "languageCode": "deu"}],
+            "streams": [
+                {"kind": "main", "media": [
+                    {"audios": [{"kind": "standard", "languageCode": "deu"}]},
+                    {"audios": [{"kind": "standard", "languageCode": "deu"},
+                                {"kind": "standard", "languageCode": "eng"}]},
+                ]},
+            ],
+        }
+    },
+}
+
+
+def test_map_3cat():
+    record = clean(map_record(RAW_3CAT, PSM["3cat"]["fields"]))
+    assert record["id"] == "crid://crid.3cat.cat/id/asset/6004201-1-8205"
+    assert record["title"] == "T1xC1 - Operacio sortida"
+    assert record["description"] == "El Ricard i el Roger son pare i fill."
+    assert record["duration"] == 28 * 60 + 12
+    assert record["genres"] == ["series"]
+    assert record["audio_languages"] == ["ca"]
+    assert record["subtitle_languages"] == ["ca"]
+    assert record["age_rating"] == "CE_TP"
+    assert record["programme_url"].startswith("https://www.3cat.cat/")
+    assert record["available_until"] == "2099-01-01T00:00:00Z"
+
+
+def test_map_ard():
+    record = clean(map_record(RAW_ARD, PSM["ard"]["fields"]))
+    assert record["title"] == "Dream Scenario"
+    assert record["description"] == "Spielfilm 2023 Paul (Nicolas Cage) & Familie."
+    assert record["duration"] == 5639
+    assert record["genres"] == ["Filme"]
+    assert record["audio_languages"] == ["de", "en"]
+    assert record["subtitle_languages"] == ["de"]
+    assert record["age_rating"] == "FSK12"
+    assert "programme_url" not in record
+
+
+def test_missing_path_gives_none():
+    record = map_record({"title": "x"}, {"title": "title", "duration": "a.b.c"})
+    assert record == {"title": "x", "duration": None}
+
+
+def test_seconds():
+    assert normalize.seconds("PT1H2M3S") == 3723
+    assert normalize.seconds("PT45M") == 2700
+    assert normalize.seconds("P1DT1S") == 86401
+    assert normalize.seconds(90) == 90
+    assert normalize.seconds("90.7") == 90
+    assert normalize.seconds("") is None
+    assert normalize.seconds("soon") is None
+
+
+def test_languages():
+    codes = ["deu", "ger", "cat", "spa", "en"]
+    assert normalize.languages(codes) == ["de", "ca", "es", "en"]
+    assert normalize.languages("PU_CASTELLA") == ["es"]
+    assert normalize.languages(None) == []
+
+
+def test_text_and_lists():
+    assert normalize.text("  a<br/>b \n c ") == "a b c"
+    assert normalize.text(["main", "secondary"]) == "main"
+    assert normalize.text(None) is None
+    assert normalize.as_list("x") == ["x"]
+    assert normalize.as_list(["x"]) == ["x"]
+    assert normalize.as_list(None) == []

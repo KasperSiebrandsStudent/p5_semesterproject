@@ -19,13 +19,42 @@ SOURCES = {
         "file": BASE / source["file"],
         "records": source["record_path"],
         "wiring": source["mapping"],
-    }
+    } if "file" in source else source
     for name, source in SOURCE_CONFIG["sources"].items()
 }
 
 
+def load_from_database(name):
+    """Programmes stored by data/psm/build_database.py, with the same keys as load_source."""
+    from qdrant_client import models
+    from data.psm.build_database import CONFIG, connect
+
+    config = SOURCES[name]
+    client = connect()
+    only_this_psm = models.Filter(must=[models.FieldCondition(key="source", match=models.MatchValue(value=config["psm"]))])
+    points, _ = client.scroll(CONFIG["collection"], scroll_filter=only_this_psm, limit=100000)
+    client.close()
+
+    programmes = []
+    for point in sorted(points, key=lambda point: point.id):
+        programme = dict(point.payload)
+        for field, value in programme.items():
+            if isinstance(value, list) and field in ("genres", "keywords"):
+                programme[field] = " ".join(value)
+        programme["id"] = str(point.id)
+        programme["uid"] = f"{name}:{point.id}"
+        programme["file"] = CONFIG["database"]
+        programme["castList"] = []
+        programme["text"] = " ".join(str(programme.get(field) or "") for field in ("title", "description", "genres"))
+        programmes.append(programme)
+    print(f"Loaded {len(programmes)} programmes of {name} from the database.")
+    return programmes
+
+
 def load_source(name):
     config = SOURCES[name]
+    if "psm" in config:
+        return load_from_database(name)
     wiring = config["wiring"]
     root = ET.parse(config["file"]).getroot()
 

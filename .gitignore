@@ -2,6 +2,7 @@
 
 dataset/
 data/indexes/
+data/qdrant/
 rag_experiment/dataset/
 traces/
 

@@ -1,0 +1,36 @@
+# Programme metadata from public-service broadcasters, fetched by data/psm.
+# Under `fields`, the keys on the left are our field names and the values on the
+# right are paths in the raw record (dots go into nested JSON and into lists).
+# python -m data.psm.build_database stores the records in the Qdrant database
+# below, a folder that config/sources.yaml reads them from.
+database: data/qdrant
+collection: programmes
+limit_per_source: 10   # null fetches the whole catalogue
+sources:
+  3cat:
+    url: https://dvbi-api.3cat.cat/group_info
+    media_url: https://dinamics.3cat.cat/pvideo/media.jsp
+    sid: cgsid_tv3
+    fields:
+      id: programId
+      title: Title
+      description: media.informacio.descripcio
+      duration: PublishedDuration
+      genres: category
+      audio_languages: media.idiomes.id
+      subtitle_languages: media.subtitols.iso
+      age_rating: media.informacio.codi_etic.id
+      programme_url: media.informacio.permalink
+      available_until: EndOfAvailability
+  ard:
+    url: https://api.ardmediathek.de/page-gateway/pages/ard/compilation/alle-rubriken?embedded=true
+    fields:
+      id: id
+      title: title
+      description: synopsis
+      duration: mediaCollection.embedded.meta.durationSeconds
+      genres: category
+      audio_languages: mediaCollection.embedded.streams.media.audios.languageCode
+      subtitle_languages: mediaCollection.embedded.subtitles.languageCode
+      age_rating: maturityContentRating
+      available_until: availableTo
