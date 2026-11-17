@@ -1,6 +1,7 @@
-"""Fetch and query live TV channel schedules and currently airing programmes for 3Cat and ARD.
+"""Query ARD now/next data and route live-TV queries for ARD and 3Cat.
 
-Extracts live programmes from each channel (configurable via `live_limit_per_channel`).
+ARD schedule entries are read from its now/next endpoint. 3Cat has no configured
+schedule endpoint yet, so this module does not fabricate 3Cat programme data.
 
 Usage:
     python -m data.psm.live                      # Show what is on now across all channels
@@ -9,7 +10,7 @@ Usage:
     python -m data.psm.live --extract --limit-per-channel 10
 """
 import argparse
-from datetime import datetime, timezone, timedelta
+from datetime import datetime
 import re
 
 try:
@@ -25,31 +26,30 @@ except ImportError:
             elif not total and count % 50 == 0:
                 print(f"{desc}: {count} {unit}", flush=True)
 
-from config import load_yaml
-from data.psm.fetch import get, xml, flatten
+from data.psm.fetch import PSM, get
 
-# Channel mappings: numbers, aliases and identifiers
+# Channel names and aliases used to resolve user queries.
 CHANNELS_3CAT = {
-    "1": {"id": "cgsid_tv3", "name": "TV3", "aliases": ["1", "tv3", "channel 1", "canal 1"]},
-    "2": {"id": "cgsid_sx3", "name": "SX3", "aliases": ["2", "sx3", "super3", "33", "channel 2"]},
-    "3": {"id": "cgsid_324", "name": "3/24", "aliases": ["3", "324", "3/24", "3catinfo", "channel 3"]},
-    "4": {"id": "cgsid_esport3", "name": "Esport3", "aliases": ["4", "esport3", "channel 4"]},
+    "1": {"name": "TV3", "aliases": ["1", "tv3", "channel 1", "canal 1"]},
+    "2": {"name": "SX3", "aliases": ["2", "sx3", "super3", "33", "channel 2"]},
+    "3": {"name": "3/24", "aliases": ["3", "324", "3/24", "3catinfo", "channel 3"]},
+    "4": {"name": "Esport3", "aliases": ["4", "esport3", "channel 4"]},
 }
 
 CHANNELS_ARD = {
     "1": {
-        "id": "Y3JpZDovL2Rhc2Vyc3RlLmRlL0xpdmVzdHJlYW0tRGFzRXJzdGU",
         "name": "Das Erste",
+        "mediathek_name": "daserste",
         "aliases": ["1", "ard", "daserste", "das erste", "channel 1", "ard 1"],
     },
     "2": {
-        "id": "Y3JpZDovL2FyZG1lZGlhdGhlay5kZS9saXZlc3RyZWFtL3RhZ2Vzc2NoYXUyNA",
         "name": "tagesschau24",
+        "mediathek_name": "tagesschau24",
         "aliases": ["tagesschau24", "tagesschau", "news", "channel 2"],
     },
     "3": {
-        "id": "Y3JpZDovL2FyZG1lZGlhdGhlay5kZS9saXZlc3RyZWFtL29uZXR2",
         "name": "ONE",
+        "mediathek_name": "one",
         "aliases": ["one", "ard one", "channel 3"],
     },
 }
@@ -75,54 +75,12 @@ def resolve_channel_ard(query_channel):
 
 
 def extract_3cat_channel_schedule(channel_key, limit=10):
-    """Extract up to limit schedule items for a 3Cat channel."""
-    if limit <= 0:
-        return []
-    ch = CHANNELS_3CAT.get(str(channel_key)) or resolve_channel_3cat(channel_key)
-    if not ch:
-        return []
-    ch_name = ch["name"]
-    items = []
-
-    # 1. Try DVB-I live endpoint
-    try:
-        config = load_yaml("psm.yaml")["sources"]["3cat"]
-        params = {"sid": ch["id"], "type": "linear"}
-        contents = xml(config["url"] + "/contents", params)
-        info = {p.get("programId"): p for p in contents.findall(".//{*}ProgramInformation")}
-        for location in contents.findall(".//{*}OnDemandProgram"):
-            crid = location.find("{*}Program").get("crid")
-            if crid not in info:
-                continue
-            rec = flatten(info[crid], location)
-            title = rec.get("Title") or "Live Programme"
-            if isinstance(title, list):
-                title = title[0]
-            items.append({
-                "id": crid,
-                "title": title,
-                "description": rec.get("Synopsis") or "",
-                "duration": 1800,
-                "channel": ch_name,
-                "start_time": datetime.now(timezone.utc).isoformat(),
-                "genres": ["Live", ch_name, rec.get("category", "")],
-                "audio_languages": ["ca"],
-                "subtitle_languages": ["ca"],
-                "programme_url": f"https://www.3cat.cat/directes/{ch_name.lower()}/",
-                "available_until": (datetime.now(timezone.utc) + timedelta(days=1)).isoformat(),
-                "source": "3cat",
-                "uid": f"3cat:{crid}",
-                "live": True,
-            })
-            if len(items) >= limit:
-                return items
-    except Exception as exc:
-        print(f"Could not extract 3Cat live schedule for {ch_name}: {exc}", flush=True)
-    return items
+    """Return no 3Cat schedule until a valid schedule endpoint is configured."""
+    return []
 
 
 def extract_ard_channel_schedule(channel_key, limit=10):
-    """Extract up to limit schedule items for an ARD channel."""
+    """Extract current and next schedule entries from ARD's now/next feed."""
     if limit <= 0:
         return []
     ch = CHANNELS_ARD.get(str(channel_key)) or resolve_channel_ard(channel_key)
@@ -130,37 +88,54 @@ def extract_ard_channel_schedule(channel_key, limit=10):
         return []
     ch_name = ch["name"]
     items = []
-
-    # 1. Try ARD live gateway endpoint
     try:
-        url = f"https://api.ardmediathek.de/page-gateway/pages/ard/item/{ch['id']}?devicetype=pc"
-        resp = get(url)
-        if resp:
-            data = resp.json()
-            for widget in data.get("widgets", []):
-                for teaser in widget.get("teasers", []):
-                    title = teaser.get("title") or teaser.get("clipTitle") or ""
-                    if not title:
-                        continue
-                    t_id = teaser.get("id") or f"crid://ard.de/live/{ch_name}/{len(items) + 1}"
-                    items.append({
-                        "id": t_id,
-                        "title": title,
-                        "description": teaser.get("synopsis") or "",
-                        "duration": 1800,
-                        "channel": ch_name,
-                        "start_time": datetime.now(timezone.utc).isoformat(),
-                        "genres": ["Live", ch_name],
-                        "audio_languages": ["de"],
-                        "subtitle_languages": ["de"],
-                        "programme_url": f"https://www.ardmediathek.de/live/{ch['id']}",
-                        "available_until": (datetime.now(timezone.utc) + timedelta(days=1)).isoformat(),
-                        "source": "ard",
-                        "uid": f"ard:{t_id}",
-                        "live": True,
-                    })
-                    if len(items) >= limit:
-                        return items
+        response = get(PSM["ard"]["live_url"])
+        data = response.json() if response else {}
+        channel_data = next(
+            (
+                entry for entry in data.get("channels", {}).values()
+                if entry.get("mediathekName") == ch["mediathek_name"]
+            ),
+            None,
+        )
+        if not channel_data:
+            return []
+        events = channel_data.get("events", [])
+        events.sort(key=lambda event: event.get("runningState") != "now")
+        for event in events:
+            state = event.get("runningState")
+            if state not in ("now", "next"):
+                continue
+            title_data = event.get("title") or {}
+            title = (title_data.get("short") or title_data.get("long")) if isinstance(title_data, dict) else title_data
+            if not title:
+                continue
+            start = event.get("startDate")
+            end = event.get("endDate")
+            try:
+                duration = int((datetime.fromisoformat(end.replace("Z", "+00:00")) - datetime.fromisoformat(start.replace("Z", "+00:00"))).total_seconds())
+            except (AttributeError, TypeError, ValueError):
+                duration = None
+            stable_id = f"live:{ch['mediathek_name']}:{state}"
+            item = {
+                "id": stable_id,
+                "title": title,
+                "description": event.get("synopsis") or "",
+                "duration": duration,
+                "channel": ch_name,
+                "start_time": start,
+                "available_until": end,
+                "running_state": state,
+                "genres": ["Live", ch_name],
+                "audio_languages": ["de"],
+                "programme_url": f"https://www.ardmediathek.de/live/{ch['mediathek_name']}",
+                "source": "ard",
+                "uid": f"ard:{stable_id}",
+                "live": True,
+            }
+            items.append(item)
+            if len(items) >= limit:
+                break
     except Exception as exc:
         print(f"Could not extract ARD live schedule for {ch_name}: {exc}", flush=True)
     return items
@@ -193,10 +168,15 @@ def get_live_now(broadcaster=None, channel=None):
             results.append(item)
     if not b or "ard" in b or "german" in b or "daserste" in b:
         ch = resolve_channel_ard(channel)
-        items = extract_ard_channel_schedule(ch["name"], limit=1) if ch else []
+        items = extract_ard_channel_schedule(ch["name"], limit=10) if ch else []
+        current = next((item for item in items if item.get("running_state") == "now"), None)
+        items = [current] if current else []
         if items:
             item = dict(items[0])
-            item["channel_number"] = "1" if "Erste" in ch["name"] else "2"
+            item["channel_number"] = next(
+                key for key, channel_info in CHANNELS_ARD.items()
+                if channel_info["name"] == ch["name"]
+            )
             item["broadcaster"] = "ARD"
             results.append(item)
     return results

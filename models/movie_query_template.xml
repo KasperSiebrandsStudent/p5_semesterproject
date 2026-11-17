@@ -8,4 +8,5 @@
     <genres mode="contains" field="genres" type="string" format="genre such as documentary or thriller" hint="Genre"/>
     <keywords mode="contains" field="keywords" type="string" format="specific theme/search term such as time travel" hint="Specific search term or theme"/>
     <cast mode="contains" field="cast" type="string" format="actor or actress name" hint="Actor or actress name"/>
+    <source mode="source" field="source" type="string" format="configured broadcaster/source name" hint="Restrict the search to one explicitly requested broadcaster, such as 3Cat or ARD"/>
 </movieQueryTemplate>

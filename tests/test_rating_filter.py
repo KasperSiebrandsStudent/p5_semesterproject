@@ -57,6 +57,35 @@ def test_route_moves_rating_to_filter():
     assert route["filters"] == {"rating": ">3"}, route
 
 
+def test_route_turns_broadcaster_mention_into_source_constraint():
+    router = make_router("call:search_db{query:<escape>3cat standup comedy<escape>}")
+    route = router.route("okay, i want to watch 3cat standup comedy, where?")
+
+    assert route["tool"] == SEARCH_DB
+    assert route["filters"]["source"] == "3cat"
+
+
+def test_source_constraint_is_not_used_as_a_programme_row_filter(monkeypatch):
+    from retrieval.bm25 import BM25Search
+
+    router = make_router("")
+    search = BM25Search.__new__(BM25Search)
+    search.indexes = {"3CAT": object(), "ARD": object()}
+    search.dense = False
+    called = []
+
+    def run_query(index, filled, limit):
+        called.append((index, filled))
+        return []
+
+    monkeypatch.setattr("retrieval.bm25.run_query", run_query)
+    filled = router.build_filled("standup comedy", {"source": "3cat"})
+    search.search(filled, source_constraints="3cat")
+
+    assert [index for index, _ in called] == [search.indexes["3CAT"]]
+    assert all(spec.get("mode") != "source" for _, pairs in called for spec, _ in pairs)
+
+
 def test_route_rating_when_model_picks_llm_answer():
     # the movie-word override searches anyway and must still keep the filter
     router = make_router("call:llm_answer{}")

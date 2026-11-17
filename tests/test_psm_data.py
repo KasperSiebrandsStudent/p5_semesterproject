@@ -192,6 +192,7 @@ def test_live_data_channels_and_queries(monkeypatch):
         resolve_channel_3cat,
         resolve_channel_ard,
         is_live_query,
+        parse_live_request,
         get_live_now,
         get_live_answer,
     )
@@ -206,10 +207,13 @@ def test_live_data_channels_and_queries(monkeypatch):
     assert is_live_query("what is playing on ARD right now?") is True
     assert is_live_query("what is live on sx3?") is True
     assert is_live_query("what's on ONE right now?") is True
+    query = "i want to watch the live stuff on ard channel"
+    assert is_live_query(query) is True
+    assert parse_live_request(query) == ("ard", "Das Erste")
     assert is_live_query("find a crime film with Tom Cruise") is False
 
     def sample(channel, **kwargs):
-        return [{"title": "Verified programme", "description": "Live API result", "channel": channel, "source": "3cat"}]
+        return [{"title": "Verified programme", "description": "Live API result", "channel": channel, "source": "3cat", "running_state": "now"}]
 
     monkeypatch.setattr(live, "extract_3cat_channel_schedule", sample)
     monkeypatch.setattr(live, "extract_ard_channel_schedule", sample)
@@ -241,8 +245,32 @@ def test_get_graceful_on_http_500(monkeypatch):
 def test_live_extraction_returns_no_fabricated_data_when_api_unavailable(monkeypatch):
     from data.psm import live
 
-    monkeypatch.setattr(live, "xml", lambda *args, **kwargs: (_ for _ in ()).throw(RuntimeError("offline")))
     monkeypatch.setattr(live, "get", lambda *args, **kwargs: None)
     assert live.extract_3cat_channel_schedule("1") == []
     assert live.extract_ard_channel_schedule("1") == []
     assert live.extract_all_live(limit_per_channel=10) == []
+
+
+def test_ard_live_schedule_uses_now_next_feed(monkeypatch):
+    from data.psm import live
+
+    class Response:
+        def json(self):
+            return {"channels": {"channel-id": {
+                "mediathekName": "daserste",
+                "events": [{
+                    "id": "event-1",
+                    "runningState": "now",
+                    "title": {"short": "Current show"},
+                    "synopsis": "Current description",
+                    "startDate": "2026-11-17T11:15:00+01:00",
+                    "endDate": "2026-11-17T12:00:00+01:00",
+                }],
+            }}}
+
+    monkeypatch.setattr(live, "get", lambda *args, **kwargs: Response())
+    items = live.extract_ard_channel_schedule("1", limit=1)
+    assert len(items) == 1
+    assert items[0]["title"] == "Current show"
+    assert items[0]["duration"] == 45 * 60
+    assert items[0]["id"] == "live:daserste:now"

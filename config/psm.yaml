@@ -11,6 +11,7 @@ limit_per_source: 50         # alternatively, explicit limit per source
 live_limit_per_channel: 10   # items to extract from each live channel schedule
 sources:
   3cat:
+    query_aliases: ["3 cat", TV3, SX3, Super3, "3/24", "324", Esport3]
     url: https://dvbi-api.3cat.cat/group_info
     media_url: https://dinamics.3cat.cat/pvideo/media.jsp
     sid: cgsid_tv3
@@ -26,7 +27,9 @@ sources:
       programme_url: media.informacio.permalink
       available_until: EndOfAvailability
   ard:
+    query_aliases: [ARD, "Das Erste", DasErste, tagesschau24, "tagesschau 24", "ARD One"]
     url: https://api.ardmediathek.de/page-gateway/pages/ard/compilation/alle-rubriken?embedded=true
+    live_url: https://programm-api.ard.de/nownext/api/now
     fields:
       id: id
       title: title

@@ -19,7 +19,12 @@ from config import load_yaml
 PSM = load_yaml("psm.yaml")["sources"]
 
 # only the hosts in config/psm.yaml are asked, also when a response links somewhere else
-HOSTS = {urlsplit(source[key]).hostname for source in PSM.values() for key in ("url", "media_url") if key in source}
+HOSTS = {
+    urlsplit(source[key]).hostname
+    for source in PSM.values()
+    for key in ("url", "media_url", "live_url")
+    if key in source
+}
 HEADERS = {"User-Agent": "AAU-P5-student-project/1.0 (programme metadata)"}
 PAUSE = 0.0
 RETRIES = 3

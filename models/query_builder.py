@@ -19,6 +19,8 @@ def build_system_prompt(template):
         "You are a friendly movie assistant. First decide what the user wants.\n\n"
         "A) They want movie recommendations or a movie search: fill in the XML template below. "
         "Only include the tags the request actually needs; leave out all others. "
+        "If they name a broadcaster or catalogue organization, include its source tag "
+        "so retrieval searches only that organization's index. "
         "Repeat a tag if there are several values. Output only the filled <movieQuery> XML, nothing else.\n"
         "B) Anything else (greetings, questions about you, small talk, general questions): "
         "answer directly in one or two plain sentences. Never output XML and never name movies from memory.\n\n"
@@ -102,6 +104,9 @@ def compare(number, operator, limit):
 def matches(movie, spec, value):
     mode = spec.get("mode")
     data = movie.get(spec.get("field"), "") or ""
+
+    if mode == "source":
+        return str(data).casefold() == str(value).casefold()
 
     if mode == "contains":
         if isinstance(value, (list, tuple)):

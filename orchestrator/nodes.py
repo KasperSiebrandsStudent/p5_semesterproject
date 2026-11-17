@@ -111,6 +111,7 @@ class Nodes:
         per_source = self.bm25_search.search(
             state["filled"],
             limit_per_source=INDEX_METHOD_CONFIG["limit_per_source"],
+            source_constraints=state["filters"].get("source"),
         )
 
         trace.mark("database_search_done")

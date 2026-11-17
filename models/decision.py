@@ -24,6 +24,7 @@ from config import load_yaml
 
 load_dotenv()
 DECISION_CONFIG = load_yaml("decision.yaml")
+PSM_SOURCES = load_yaml("psm.yaml")["sources"]
 
 # FunctionGemma on the Ollama server (downloaded there if missing)
 FUNCTIONGEMMA_MODEL = DECISION_CONFIG["model"]
@@ -38,8 +39,10 @@ ROUTER_SYSTEM_PROMPT = (
     "as constraints: use title for a named movie, cast for a named "
     "actor, genres for a genre, keywords for an additional topic, and query for the "
     "remaining broad topic. The query is optional when fields fully describe the request. "
-    "Add fields only when the user states them: genres, director, cast, releaseDate "
-    "(earliest year), rating (minimum score), and keywords.\n"
+    "When the user names a broadcaster or catalogue organization, set source to that "
+    "organization so retrieval can search only that source. Add fields only when the "
+    "user states them: source, genres, director, cast, releaseDate (earliest year), "
+    "rating (minimum score), and keywords.\n"
     "Examples:\n"
     "- 'I want to watch a movie about boats' -> search_db with query 'boats'\n"
     "- 'I want to watch Titanic' -> search_db with title 'Titanic'\n"
@@ -51,6 +54,7 @@ ROUTER_SYSTEM_PROMPT = (
     "- 'a thriller with Tom Cruise from after 2010' -> search_db with query 'thriller', "
     "cast 'Tom Cruise', releaseDate '2010'\n"
     "- 'movies with Tom Hanks' -> search_db with cast 'Tom Hanks'\n"
+    "- '3Cat stand-up comedy' -> search_db with source '3cat' and query 'stand-up comedy'\n"
     "- 'who are you?' -> llm_answer\n"
     "- 'hi' -> llm_answer\n"
     "- 'what is on 3cat channel 1 now?' -> llm_answer\n"
@@ -229,6 +233,21 @@ def _apply_cast(decision, query):
     return decision
 
 
+def _apply_source(decision, query):
+    """Convert an explicit configured broadcaster mention into an index constraint."""
+    if decision["tool"] != SEARCH_DB:
+        return decision
+
+    mentioned = set()
+    for source_name, config in PSM_SOURCES.items():
+        aliases = [source_name, *config.get("query_aliases", [])]
+        if any(re.search(rf"(?<!\w){re.escape(alias)}(?!\w)", query or "", re.I) for alias in aliases):
+            mentioned.add(source_name)
+    if len(mentioned) == 1:
+        decision["filters"]["source"] = mentioned.pop()
+    return decision
+
+
 class DecisionModel:
     """Routes user queries with FunctionGemma and builds structured searches.
 
@@ -394,6 +413,7 @@ class DecisionModel:
         decision = _apply_rating(decision, query)
         decision = _apply_cast(decision, query)
         decision = _apply_title(decision, query)
+        decision = _apply_source(decision, query)
 
         if trace is not None:
             trace.add(

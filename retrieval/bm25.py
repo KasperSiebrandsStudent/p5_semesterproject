@@ -353,24 +353,42 @@ class BM25Search:
         print(f"BM25 index '{name}' ready.", flush=True)
         return index
 
-    def search(self, filled, limit_per_source=5):
-        """Run BM25 and BGE-M3, then fuse their rankings with RRF."""
+    def search(self, filled, limit_per_source=5, source_constraints=None):
+        """Search only eligible source indexes, then fuse BM25 and BGE-M3 rankings."""
 
-        results = {}
+        embedded_sources = [
+            value for spec, value in filled
+            if spec.get("mode") == "source"
+        ]
+        requested_sources = embedded_sources[:]
+        if source_constraints is not None:
+            requested_sources.extend(
+                [source_constraints]
+                if isinstance(source_constraints, str)
+                else source_constraints
+            )
+        requested_sources = {str(source).casefold() for source in requested_sources}
+        source_scoped = bool(requested_sources)
+        searchable = [(spec, value) for spec, value in filled if spec.get("mode") != "source"]
+
+        results = {name: [] for name in self.indexes}
         for name, index in self.indexes.items():
-            lexical = run_query(index, filled, limit=len(index.movies))
+            if source_scoped and name.casefold() not in requested_sources:
+                continue
+
+            lexical = run_query(index, searchable, limit=len(index.movies))
             if not self.dense:
                 results[name] = lexical[:limit_per_source]
                 continue
 
             search_text = " ".join(
-                value for spec, value in filled
+                value for spec, value in searchable
                 if spec.get("mode") == "search"
             )
             filters = [
                 (spec, value)
-                for spec, value in filled
-                if spec.get("mode") != "search"
+                for spec, value in searchable
+                if spec.get("mode") not in ("search", "source")
             ]
             dense_index = self.dense_indexes[name]
             dense_hits = [
