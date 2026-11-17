@@ -64,7 +64,7 @@ pipeline {
             when { anyOf { expression { params.DATABASE }; triggeredBy 'TimerTrigger' } }
             agent { label 'GPU Worker 2' }
             steps {
-                script { env.SIZE = params.ALL_PROGRAMMES || currentBuild.getBuildCauses('hudson.triggers.TimerTrigger$TimerTriggerCause') ? '--all' : '' }
+                script { env.SIZE = params.ALL_PROGRAMMES ? '--all' : '' }
                 sh 'docker run --rm --network host $VOLUMES $IMAGE python -m data.psm.build_database $SIZE'
                 // the chat loads the new records and their vectors when it starts again
                 sh 'docker restart ebu-chat-ui 2>/dev/null || true'

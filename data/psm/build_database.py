@@ -41,11 +41,23 @@ def write_indexes(client):
 
 def main():
     parser = argparse.ArgumentParser()
-    parser.add_argument("--limit", type=int, default=CONFIG["limit_per_source"])
+    parser.add_argument("--limit", type=int, default=None, help="limit per source (or total divided by sources)")
+    parser.add_argument("--live-limit", type=int, default=None, help="limit of live schedule items per channel (0 to disable)")
     parser.add_argument("--all", action="store_true", help="fetch the whole catalogues")
     parser.add_argument("--fresh", action="store_true", help="delete the database first and fetch everything again")
     args = parser.parse_args()
-    limit = None if args.all else args.limit
+
+    num_sources = len(CONFIG.get("sources", {})) or 1
+    if args.all:
+        limit = None
+    elif args.limit is not None:
+        limit = args.limit
+    elif "limit" in CONFIG and CONFIG["limit"] is not None:
+        limit = max(1, CONFIG["limit"] // num_sources)
+    else:
+        limit = CONFIG.get("limit_per_source")
+
+    live_limit = args.live_limit if args.live_limit is not None else CONFIG.get("live_limit_per_channel", 0)
 
     client = connect()
     if args.fresh and client.collection_exists(CONFIG["collection"]):
@@ -61,7 +73,21 @@ def main():
         in_catalogue.update((source, programme_id) for programme_id in ids)
         new.extend(found)
 
-    gone = [point_id for key, point_id in stored.items() if key not in in_catalogue]
+    if live_limit and live_limit > 0:
+        print(f"Extracting live channel schedules ({live_limit} items per channel)...", flush=True)
+        from data.psm.live import extract_all_live
+        live_records = extract_all_live(limit_per_channel=live_limit)
+        live_new = 0
+        for rec in live_records:
+            source = rec["source"]
+            key = (source, rec["id"])
+            in_catalogue.add(key)
+            if key not in stored:
+                new.append(rec)
+                live_new += 1
+        print(f"{len(live_records)} live programmes extracted across channels, {live_new} of them new.", flush=True)
+
+    gone = [point_id for key, point_id in stored.items() if key not in in_catalogue] if limit is None else []
     print(f"Embedding {len(new)} new programmes and deleting {len(gone)} that are gone...", flush=True)
     update(client, new, embed(new) if new else [], gone)
     print(f"{len(read(client))} programmes in {CONFIG['database']}.")

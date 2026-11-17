@@ -158,7 +158,7 @@ def test_an_update_only_fetches_new_programmes_and_keeps_the_numbers(monkeypatch
     monkeypatch.setattr(database, "connect", lambda: client)
     monkeypatch.setattr(build_database, "connect", lambda: client)
     monkeypatch.setattr(build_database, "project_path", lambda path: tmp_path / path)
-    monkeypatch.setattr(sys, "argv", ["build_database", "--all"])
+    monkeypatch.setattr(sys, "argv", ["build_database", "--all", "--live-limit", "0"])
     vectors = {"A": [1, 0, 0, 0], "B": [0, 1, 0, 0], "C": [0, 0, 1, 0]}
     embedded = []
     monkeypatch.setattr(build_database, "embed", lambda new: embedded.extend(p["title"] for p in new)
@@ -184,3 +184,67 @@ def test_an_update_only_fetches_new_programmes_and_keeps_the_numbers(monkeypatch
     # the dense index of the chat is the vectors in the database, in the same order
     dense = np.load(tmp_path / "data/indexes/dense/ARD.npz")["embeddings"]
     assert dense.tolist() == [vectors["B"], vectors["C"]]
+
+
+def test_live_data_channels_and_queries():
+    from data.psm.live import (
+        resolve_channel_3cat,
+        resolve_channel_ard,
+        is_live_query,
+        get_live_now,
+        get_live_answer,
+    )
+
+    assert resolve_channel_3cat("1")["name"] == "TV3"
+    assert resolve_channel_3cat("tv3")["name"] == "TV3"
+    assert resolve_channel_ard("1")["name"] == "Das Erste"
+    assert resolve_channel_ard("daserste")["name"] == "Das Erste"
+
+    assert is_live_query("what is on 3cat's channel 1 now?") is True
+    assert is_live_query("what is playing on ARD right now?") is True
+    assert is_live_query("what is live on sx3?") is True
+    assert is_live_query("what's on ONE right now?") is True
+    assert is_live_query("find a crime film with Tom Cruise") is False
+
+    res_3cat = get_live_now(broadcaster="3cat", channel="1")
+    assert len(res_3cat) == 1
+    assert res_3cat[0]["channel"] == "TV3"
+    assert "title" in res_3cat[0]
+
+    answer = get_live_answer("what is on 3cat's channel 1 now?")
+    assert "TV3" in answer and "on air" in answer
+
+    answer_sx3 = get_live_answer("what is live on sx3?")
+    assert "SX3" in answer_sx3 and "on air" in answer_sx3
+
+
+def test_get_graceful_on_http_500(monkeypatch):
+    from data.psm import fetch
+
+    class DummyResponse:
+        status_code = 500
+        url = "https://api.ardmediathek.de/test"
+
+    monkeypatch.setattr(fetch.SESSION, "get", lambda *args, **kwargs: DummyResponse())
+    # Should not raise requests.exceptions.HTTPError, but return None gracefully
+    result = fetch.get("https://api.ardmediathek.de/test")
+    assert result is None
+
+
+def test_extract_all_live_limit():
+    from data.psm.live import extract_all_live, extract_3cat_channel_schedule, extract_ard_channel_schedule
+
+    # Test per channel extraction limits
+    tv3_items = extract_3cat_channel_schedule("1", limit=10)
+    assert len(tv3_items) == 10
+    assert all(it["channel"] == "TV3" for it in tv3_items)
+    assert all(it["live"] is True for it in tv3_items)
+
+    daserste_items = extract_ard_channel_schedule("1", limit=10)
+    assert len(daserste_items) == 10
+    assert all(it["channel"] == "Das Erste" for it in daserste_items)
+
+    # 4 channels for 3cat, 3 channels for ARD -> 7 * 10 = 70 items
+    all_live = extract_all_live(limit_per_channel=10)
+    assert len(all_live) == 70
+    assert all("title" in it and "channel" in it and "source" in it for it in all_live)

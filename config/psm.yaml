@@ -6,7 +6,9 @@
 # below, a folder that config/sources.yaml reads them from.
 database: data/qdrant
 collection: programmes
-limit_per_source: 100   # null fetches the whole catalogue
+limit: 100                    # total limit across all sources (e.g. 100 = 50 per source); null for whole catalogue
+limit_per_source: 50         # alternatively, explicit limit per source
+live_limit_per_channel: 10   # items to extract from each live channel schedule
 sources:
   3cat:
     url: https://dvbi-api.3cat.cat/group_info

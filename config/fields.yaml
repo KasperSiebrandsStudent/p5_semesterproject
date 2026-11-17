@@ -43,6 +43,14 @@ fields:
     type: date and time
     description: When the programme stops being available (ISO 8601)
     example: 2026-12-13T04:30:00Z
+  channel:
+    type: text
+    description: Linear broadcast channel name or number
+    example: TV3
+  start_time:
+    type: date and time
+    description: Scheduled linear broadcast start time (ISO 8601)
+    example: 2026-11-17T14:00:00Z
 
 # Added by data/psm/mapping.py for every programme:
 #   source  the broadcaster in config/psm.yaml, for example ard

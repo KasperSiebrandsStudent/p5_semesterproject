@@ -4,12 +4,14 @@ Each fetcher yields one plain dict per programme, with the field names the
 source uses. data/psm/mapping.py turns them into our records.
 """
 
+from concurrent.futures import ThreadPoolExecutor, as_completed
 from itertools import islice
 import time
 from urllib.parse import parse_qs, urlsplit
 from xml.etree import ElementTree as ET
 
 import requests
+from requests.adapters import HTTPAdapter
 
 from config import load_yaml
 
@@ -18,24 +20,50 @@ PSM = load_yaml("psm.yaml")["sources"]
 # only the hosts in config/psm.yaml are asked, also when a response links somewhere else
 HOSTS = {urlsplit(source[key]).hostname for source in PSM.values() for key in ("url", "media_url") if key in source}
 HEADERS = {"User-Agent": "AAU-P5-student-project/1.0 (programme metadata)"}
-PAUSE = 0.5
+PAUSE = 0.0
 RETRIES = 3
+
+SESSION = requests.Session()
+_adapter = HTTPAdapter(pool_connections=25, pool_maxsize=25, max_retries=0)
+SESSION.mount("https://", _adapter)
+SESSION.mount("http://", _adapter)
 
 
 # HTTP
 def get(url, params=None):
-    """GET with a short pause and a retry on 429/5xx. Returns None on 404."""
+    """GET with connection pooling, retries on 429/5xx, and returns None on 404 or persistent 5xx."""
     if urlsplit(url).hostname not in HOSTS:
         raise ValueError(f"{url} is not one of the broadcasters in config/psm.yaml")
+    response = None
     for attempt in range(RETRIES):
-        time.sleep(PAUSE)
-        response = requests.get(url, params=params, headers=HEADERS, timeout=30, allow_redirects=False)
-        if response.status_code != 429 and response.status_code < 500:
+        if PAUSE:
+            time.sleep(PAUSE)
+        try:
+            response = SESSION.get(url, params=params, headers=HEADERS, timeout=30, allow_redirects=False)
+            if response.status_code == 429:
+                wait_s = 2 * (attempt + 1)
+                print(f"HTTP 429 on {url}, retry {attempt + 1} in {wait_s}s", flush=True)
+                time.sleep(wait_s)
+                continue
+            if response.status_code >= 500:
+                wait_s = 3 * (attempt + 1)
+                print(f"HTTP {response.status_code} on {url}, retry {attempt + 1} in {wait_s}s", flush=True)
+                time.sleep(wait_s)
+                continue
             break
-        print(f"HTTP {response.status_code} on {url}, retry {attempt + 1}")
-        time.sleep(5 * (attempt + 1))
-    if response.status_code == 404:
-        print(f"Not found: {response.url}")
+        except requests.RequestException as exc:
+            if attempt + 1 == RETRIES:
+                print(f"Request failed for {url} after {RETRIES} attempts: {exc}", flush=True)
+                return None
+            time.sleep(2 * (attempt + 1))
+
+    if response is None:
+        return None
+    if response.status_code in (404, 410):
+        print(f"Not found: {response.url}", flush=True)
+        return None
+    if response.status_code >= 500:
+        print(f"Server error {response.status_code} on {response.url} after {RETRIES} retries, skipping.", flush=True)
         return None
     response.raise_for_status()
     return response
@@ -88,6 +116,7 @@ def group_3cat(config, group_id, seen, known):
     params = {"groupId": group_id, "sid": config["sid"], "type": "ondemand"}
     contents = xml(config["url"] + "/contents", params)
     info = {p.get("programId"): p for p in contents.findall(".//{*}ProgramInformation")}
+    candidates = []
     for location in contents.findall(".//{*}OnDemandProgram"):
         crid = location.find("{*}Program").get("crid")
         if crid not in info or crid in seen:
@@ -97,21 +126,41 @@ def group_3cat(config, group_id, seen, known):
             yield crid, None
             continue
         record = flatten(info[crid], location)
-        record["media"] = media_3cat(config, record.get("ProgramURL"))
-        yield crid, record
+        candidates.append((crid, record))
+
+    if not candidates:
+        return
+
+    # Fetch media metadata concurrently for the new items in this group
+    with ThreadPoolExecutor(max_workers=min(8, len(candidates))) as pool:
+        futures = {pool.submit(media_3cat, config, rec.get("ProgramURL")): (crid, rec) for crid, rec in candidates}
+        for future in as_completed(futures):
+            crid, record = futures[future]
+            try:
+                record["media"] = future.result() or {}
+            except Exception as e:
+                print(f"Error fetching media for {crid}: {e}", flush=True)
+                record["media"] = {}
+            yield crid, record
 
 
-def fetch_3cat(config, known):
+def fetch_3cat(config, known, limit=None):
     """3Cat: categories -> their content groups -> the programmes of each group."""
     url, sid = config["url"], config["sid"]
     seen = set()
-    for category in members(xml(url + "/categories", {"sid": sid})):
+    yielded = 0
+    categories = xml(url + "/categories", {"sid": sid})
+    for category in members(categories):
         page = xml(url, {"groupId": category.get("groupId"), "sid": sid})
+        category_title = category.findtext(".//{*}Title")
         for group in members(page, category.get("groupId")):
             for crid, record in group_3cat(config, group.get("groupId"), seen, known):
                 if record:
-                    record["category"] = category.findtext(".//{*}Title")
+                    record["category"] = category_title
                 yield crid, record
+                yielded += 1
+                if limit is not None and yielded >= limit:
+                    return
 
 
 # ARD Mediathek (JSON page gateway)
@@ -140,11 +189,21 @@ def item_ard(url):
     return next((widget for widget in widgets if widget.get("type") == "player_ondemand"), None)
 
 
-def fetch_ard(config, known):
+def fetch_ard(config, known, limit=None):
     """ARD: rubrics -> their list widgets (all pages) -> the page of each programme."""
     seen = set()
-    for rubric in get(config["url"]).json()["widgets"][0]["teasers"]:
-        for widget in get(target(rubric)).json().get("widgets", []):
+    root_resp = get(config["url"])
+    if not root_resp:
+        return
+    teasers = root_resp.json().get("widgets", [{}])[0].get("teasers", [])
+    yielded = 0
+    for rubric in teasers:
+        rubric_resp = get(target(rubric))
+        if not rubric_resp:
+            continue
+        category = rubric.get("longTitle", "").strip()
+        for widget in rubric_resp.json().get("widgets", []):
+            batch = []
             for teaser in widget_teasers(widget):
                 url = target(teaser)
                 # the last part of the link is the id of the programme
@@ -154,11 +213,30 @@ def fetch_ard(config, known):
                 seen.add(item_id)
                 if item_id in known:
                     yield item_id, None
+                    yielded += 1
+                    if limit is not None and yielded >= limit:
+                        return
                     continue
-                record = item_ard(url)
-                if record:
-                    record["category"] = rubric.get("longTitle", "").strip()
-                    yield item_id, record
+                batch.append((item_id, url))
+
+            if not batch:
+                continue
+
+            with ThreadPoolExecutor(max_workers=min(8, len(batch))) as pool:
+                futures = {pool.submit(item_ard, url): (item_id, url) for item_id, url in batch}
+                for future in as_completed(futures):
+                    item_id, url = futures[future]
+                    try:
+                        record = future.result()
+                    except Exception as exc:
+                        print(f"Error fetching ARD item {url}: {exc}", flush=True)
+                        record = None
+                    if record:
+                        record["category"] = category
+                        yield item_id, record
+                        yielded += 1
+                        if limit is not None and yielded >= limit:
+                            return
 
 
 FETCHERS = {"3cat": fetch_3cat, "ard": fetch_ard}
@@ -169,4 +247,9 @@ def fetch(source, limit=None, known=()):
 
     The programmes with an id in known are not fetched again, their record is None.
     """
-    return list(islice(FETCHERS[source](PSM[source], set(known)), limit))
+    fetcher = FETCHERS[source]
+    try:
+        gen = fetcher(PSM[source], set(known), limit=limit)
+    except TypeError:
+        gen = fetcher(PSM[source], set(known))
+    return list(islice(gen, limit))

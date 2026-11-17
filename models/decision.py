@@ -33,7 +33,7 @@ ROUTER_SYSTEM_PROMPT = (
     f"- Use {SEARCH_DB} when the user wants movie recommendations, wants to find a movie, "
     "or asks about movies by genre, plot, actor, director, or year.\n"
     f"- Use {LLM_ANSWER} for everything else: greetings, questions about you, small talk, "
-    "and general questions that do not need the movie database.\n"
+    "live TV status/schedules, and general questions that do not need the movie database.\n"
     "For search_db, keep the user's broad request in query, then add structured fields "
     "as constraints: use title for a named movie, cast for a named "
     "actor, genres for a genre, keywords for an additional topic, and query for the "
@@ -53,6 +53,8 @@ ROUTER_SYSTEM_PROMPT = (
     "- 'movies with Tom Hanks' -> search_db with cast 'Tom Hanks'\n"
     "- 'who are you?' -> llm_answer\n"
     "- 'hi' -> llm_answer\n"
+    "- 'what is on 3cat channel 1 now?' -> llm_answer\n"
+    "- 'what is on ARD right now?' -> llm_answer\n"
 )
 
 # Matches: call:search_db{query:<escape>...<escape>, genres:<escape>...<escape>}
@@ -346,6 +348,13 @@ class DecisionModel:
         # Open the step before the model runs, so its time is measured.
         if trace is not None:
             trace.step("Route query")
+
+        from data.psm.live import is_live_query
+        if is_live_query(query):
+            decision = {"tool": LLM_ANSWER}
+            if trace is not None:
+                trace.add(route={"tool": LLM_ANSWER}, live=True)
+            return decision
 
         raw = self._generate(query)
         decision = self._parse(raw)

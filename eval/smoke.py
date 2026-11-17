@@ -54,19 +54,23 @@ def main():
     for question, tool in QUESTIONS:
         state = ask(args.url, question)
         result = state.get("result") or {}
-        events = {event["id"]: event["data"] for event in state["request_trace"]["events"]}
-        print(f"{question!r}: {state['status']} in {state['elapsed']} s, route {result.get('route')}")
+        steps_by_label = {step["label"]: step.get("data", {}) for step in state.get("steps", [])}
+        route = steps_by_label.get("Route query", {}).get("route", {})
+        tool_picked = route.get("tool") if isinstance(route, dict) else route
+        print(f"{question!r}: {state.get('status')} in {state.get('elapsed')} s, route {route}")
         print("   ", (result.get("answer") or "").replace("\n", " ")[:200])
 
-        if state["status"] != "complete" or not result.get("answer"):
+        if state.get("status") != "complete" or not result.get("answer"):
             raise SystemExit(f"No answer to {question!r}: {state.get('error')}")
-        if result["route"]["tool"] != tool:
-            raise SystemExit(f"{question!r} was routed to {result['route']['tool']}, not {tool}")
+        if tool_picked != tool:
+            raise SystemExit(f"{question!r} was routed to {tool_picked}, not {tool}")
         if tool == "search_db":
-            if not any(events.get("search-execution", {}).get("results_per_source", {}).values()):
+            results_per_source = steps_by_label.get("BM25 database search", {}).get("results_per_source", {})
+            if not any(results_per_source.values()):
                 raise SystemExit(f"The search for {question!r} found nothing")
-            if events["citations"]["invalid"]:
-                raise SystemExit(f"The answer cites programmes that were not found: {events['citations']['invalid']}")
+            invalid = steps_by_label.get("Check citations", {}).get("invalid", [])
+            if invalid:
+                raise SystemExit(f"The answer cites programmes that were not found: {invalid}")
     print("Both questions were answered.")
 
 

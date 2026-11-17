@@ -54,9 +54,21 @@ class Nodes:
         trace = state["trace"]
         trace.step("Direct answer")
 
+        from data.psm.live import is_live_query, get_live_answer
+
+        user_input = state["query"]
+        prompt = DIRECT_PROMPT
+        if is_live_query(user_input):
+            live_info = get_live_answer(user_input)
+            prompt = (
+                f"{DIRECT_PROMPT}\n\n"
+                f"Current live broadcast information:\n{live_info}\n"
+                "State what is currently broadcasting using the live broadcast details above."
+            )
+
         answer = generate_llm_answer(
-            system_prompt=DIRECT_PROMPT,
-            user_input=state["query"],
+            system_prompt=prompt,
+            user_input=user_input,
             trace=trace,
         )
 
