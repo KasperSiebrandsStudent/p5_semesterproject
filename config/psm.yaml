@@ -6,9 +6,9 @@
 # below, a folder that config/sources.yaml reads them from.
 database: data/qdrant
 collection: programmes
-limit: 0                    # total limit across all sources (e.g. 100 = 50 per source); null for whole catalogue
-limit_per_source: 0          # alternatively, explicit limit per source
-live_limit_per_channel: 0   # items to extract from each live channel schedule
+limit: null                    # total limit across all sources (e.g. 100 = 50 per source); null for whole catalogue
+limit_per_source: null          # alternatively, explicit limit per source
+live_limit_per_channel: null   # items to extract from each live channel schedule
 sources:
   3cat:
     query_aliases: ["3 cat", TV3, SX3, Super3, "3/24", "324", Esport3]
