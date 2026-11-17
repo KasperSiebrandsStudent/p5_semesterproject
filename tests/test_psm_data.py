@@ -158,7 +158,7 @@ def test_an_update_only_fetches_new_programmes_and_keeps_the_numbers(monkeypatch
     monkeypatch.setattr(database, "connect", lambda: client)
     monkeypatch.setattr(build_database, "connect", lambda: client)
     monkeypatch.setattr(build_database, "project_path", lambda path: tmp_path / path)
-    monkeypatch.setattr(sys, "argv", ["build_database", "--all", "--live-limit", "0"])
+    monkeypatch.setattr(sys, "argv", ["build_database", "--unlimited", "--live-limit", "0"])
     vectors = {"A": [1, 0, 0, 0], "B": [0, 1, 0, 0], "C": [0, 0, 1, 0]}
     embedded = []
     monkeypatch.setattr(build_database, "embed", lambda new: embedded.extend(p["title"] for p in new)
