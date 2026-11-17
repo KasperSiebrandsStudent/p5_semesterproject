@@ -31,15 +31,21 @@ python -m ui.server                # chat in the browser, http://127.0.0.1:8765
 The programmes of 3Cat and ARD are kept in a Qdrant database in `data/qdrant/`.
 `config/psm.yaml` says where each broadcaster is fetched from and which of its
 fields becomes which of ours, and `config/fields.yaml` is our metadata standard:
-the fields every programme has, whatever broadcaster it comes from. Build it once, with 10 programmes per broadcaster:
+the fields every programme has, whatever broadcaster it comes from. Build it
+with the first `limit_per_source` programmes of each broadcaster (100 now):
 
 ```sh
 python -m data.psm.build_database           # --all for the whole catalogues
+python -m data.psm.build_database --fresh   # start over after a change in config/psm.yaml
 ```
 
-The first start of the chat builds the BM25 and embedding indexes in
-`data/indexes/`, after that they are loaded from there. Without the cluster
-the page can replay recorded runs:
+Running it again updates the database: only the programmes that are new in the
+catalogue are fetched and embedded, the ones that are gone are deleted, and the
+rest keep their number, so `ARD:12` is the same programme every day. The
+embedding index of the chat in `data/indexes/` is written from the vectors in
+the database, so the chat does not embed the programmes again, and the BM25
+index is built at the next start. Without the cluster the page can replay
+recorded runs:
 
 ```sh
 python -m ui.server --demo
@@ -55,12 +61,14 @@ python -m ui.server --demo
 | Build image | Builds `deploy/ui/Dockerfile` on GPU Worker 2 | always |
 | Code test | Runs the unit tests in the container | yes |
 | Load models | Starts Ollama on GPU Worker 3 and pulls the three models | no |
-| Database | Builds the database again, `ALL_PROGRAMMES` for the whole catalogues | no |
+| Database | Updates the database with the new programmes, `ALL_PROGRAMMES` for the whole catalogues | no |
 | Host UI | Starts the chat, http://172.24.198.44:8766 | yes |
 | Run test | Asks the chat two questions (`eval/smoke.py`) | yes |
 
 The Jenkins job `general-pipeline` checks GitHub every 5 minutes and runs a new
 commit on `main` with the defaults. It also runs the Database step with the
 whole catalogues as often as `UPDATE_DATABASE` at the top of the `Jenkinsfile`
-says, now every night at about 4. If there is no database yet, Host UI builds a small one first. The database and the search indexes are
-kept in the Docker volumes `ebu-chat-qdrant` and `ebu-chat-indexes`.
+says, now every night at about 4. The first time this takes hours, after that
+only the new programmes are fetched. If there is no database yet, Host UI
+builds a small one first. The database and the search indexes are kept in the
+Docker volumes `ebu-chat-qdrant` and `ebu-chat-indexes`.

@@ -32,9 +32,10 @@ def load_from_database(name):
     stored = read(client, SOURCES[name]["psm"])
     client.close()
     programmes = []
-    for number, programme in stored:
+    for point in stored:
+        programme = point.payload
         genres = " ".join(programme.get("genres") or [])
-        programmes.append(dict(programme, id=str(number), uid=f"{name}:{number}", file="database", castList=[],
+        programmes.append(dict(programme, id=str(point.id), uid=f"{name}:{point.id}", file="database", castList=[],
                                genres=genres, text=f"{programme['title']} {programme.get('description') or ''} {genres}"))
     print(f"Loaded {len(programmes)} programmes of {name} from the database.")
     return programmes

@@ -124,7 +124,7 @@ def test_programmes_in_the_database_are_read_like_any_source(monkeypatch):
     monkeypatch.setattr(client, "close", lambda: None)
     programmes = [{"id": "a", "title": "Tatort", "description": "Krimi", "genres": ["Krimi"], "source": "ard"},
                   {"id": "b", "title": "Polonia", "description": "Humor", "genres": [], "source": "3cat"}]
-    database.store(client, programmes, np.ones((2, 4)))
+    database.update(client, programmes, np.ones((2, 4)), gone=[])
 
     ard = sources.load_source("ARD")
     assert [(p["uid"], p["title"], p["genres"]) for p in ard] == [("ARD:1", "Tatort", "Krimi")]
@@ -144,3 +144,43 @@ def test_every_mapping_uses_only_our_standard_fields():
         assert "director" in str(error)
     finally:
         del PSM["ard"]["fields"]["director"]
+
+
+def test_an_update_only_fetches_new_programmes_and_keeps_the_numbers(monkeypatch, tmp_path):
+    import sys
+    import numpy as np
+    from qdrant_client import QdrantClient
+    from data.psm import build_database, database, fetch
+    from eval import sources
+
+    client = QdrantClient(":memory:")
+    monkeypatch.setattr(client, "close", lambda: None)
+    monkeypatch.setattr(database, "connect", lambda: client)
+    monkeypatch.setattr(build_database, "connect", lambda: client)
+    monkeypatch.setattr(build_database, "project_path", lambda path: tmp_path / path)
+    monkeypatch.setattr(sys, "argv", ["build_database", "--all"])
+    vectors = {"A": [1, 0, 0, 0], "B": [0, 1, 0, 0], "C": [0, 0, 1, 0]}
+    embedded = []
+    monkeypatch.setattr(build_database, "embed", lambda new: embedded.extend(p["title"] for p in new)
+                        or np.array([vectors[p["title"]] for p in new], dtype=np.float32))
+
+    def catalogue(*titles):
+        """ARD has these programmes, the id of each is its title. 3Cat has none."""
+        def fetch_ard(config, known):
+            for title in titles:
+                yield title, None if title in known else dict(RAW_ARD, id=title, title=title)
+        monkeypatch.setitem(fetch.FETCHERS, "ard", fetch_ard)
+        monkeypatch.setitem(fetch.FETCHERS, "3cat", lambda config, known: iter([]))
+
+    catalogue("A", "B")
+    build_database.main()
+    catalogue("B", "C")
+    embedded.clear()
+    build_database.main()
+
+    assert embedded == ["C"]
+    ard = sources.load_source("ARD")
+    assert [(p["uid"], p["title"]) for p in ard] == [("ARD:2", "B"), ("ARD:3", "C")]
+    # the dense index of the chat is the vectors in the database, in the same order
+    dense = np.load(tmp_path / "data/indexes/dense/ARD.npz")["embeddings"]
+    assert dense.tolist() == [vectors["B"], vectors["C"]]

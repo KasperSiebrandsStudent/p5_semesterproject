@@ -1,9 +1,9 @@
 // The whole pipeline in Docker, one stage per step. Tick the steps to run under "Build with Parameters".
 // A new commit on main (checked every 5 minutes) runs with the defaults: code test, host UI and run test.
-// The database is also built again with the whole catalogues, as often as UPDATE_DATABASE says.
+// The database is also updated with the new programmes of the whole catalogues, as often as UPDATE_DATABASE says.
 // The chat is on http://172.24.198.44:8766
 
-// How often the database is built again from 3Cat and ARD (Jenkins cron, Danish time).
+// How often the database is updated from 3Cat and ARD (Jenkins cron, Danish time).
 // 'H 4 * * *' is every night at about 4, 'H 4 * * 1' every Monday, '' never (only the Database step).
 def UPDATE_DATABASE = 'H 4 * * *'
 
@@ -16,8 +16,8 @@ pipeline {
     parameters {
         booleanParam(name: 'CODE_TEST', defaultValue: true, description: 'Run the unit tests in the container')
         booleanParam(name: 'LOAD_MODELS', defaultValue: false, description: 'Start Ollama on GPU Worker 3 and pull the models')
-        booleanParam(name: 'DATABASE', defaultValue: false, description: 'Build the database again from 3Cat and ARD')
-        booleanParam(name: 'ALL_PROGRAMMES', defaultValue: false, description: 'With DATABASE: the whole catalogues (hours), not limit_per_source')
+        booleanParam(name: 'DATABASE', defaultValue: false, description: 'Update the database with the new programmes of 3Cat and ARD')
+        booleanParam(name: 'ALL_PROGRAMMES', defaultValue: false, description: 'With DATABASE: the whole catalogues (hours the first time), not limit_per_source')
         booleanParam(name: 'HOST_UI', defaultValue: true, description: 'Start the chat with this commit')
         booleanParam(name: 'RUN_TEST', defaultValue: true, description: 'Ask the running chat two questions')
     }
@@ -66,7 +66,7 @@ pipeline {
             steps {
                 script { env.SIZE = params.ALL_PROGRAMMES || currentBuild.getBuildCauses('hudson.triggers.TimerTrigger$TimerTriggerCause') ? '--all' : '' }
                 sh 'docker run --rm --network host $VOLUMES $IMAGE python -m data.psm.build_database $SIZE'
-                // the chat builds its search indexes from the new records when it starts again
+                // the chat loads the new records and their vectors when it starts again
                 sh 'docker restart ebu-chat-ui 2>/dev/null || true'
             }
         }

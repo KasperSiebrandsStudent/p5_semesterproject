@@ -49,13 +49,15 @@ def check(source):
         raise ValueError(f"{source} maps to fields that are not in config/fields.yaml: {sorted(unknown)}")
 
 
-def records(source, limit=None):
-    """Fetch, map and clean the programmes of one source."""
+def records(source, limit=None, known=()):
+    """The ids of the first limit programmes of one source, and our records of the ones not in known."""
     check(source)
-    result = []
-    for raw in fetch(source, limit):
-        record = clean(map_record(raw, PSM[source]["fields"]))
-        record["uid"] = f"{source}:{record['id']}"
-        record["source"] = source
-        result.append(record)
-    return result
+    ids, new = [], []
+    for programme_id, raw in fetch(source, limit, known):
+        ids.append(programme_id)
+        if raw is not None:
+            record = clean(map_record(raw, PSM[source]["fields"]))
+            record["uid"] = f"{source}:{record['id']}"
+            record["source"] = source
+            new.append(record)
+    return ids, new

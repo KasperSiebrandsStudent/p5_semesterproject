@@ -83,30 +83,35 @@ def media_3cat(config, program_url):
     return response.json() if response else {}
 
 
-def group_3cat(config, group_id, seen):
-    """The programmes of one content group not seen before, each with its media API answer."""
+def group_3cat(config, group_id, seen, known):
+    """(id, record) of the programmes of one content group not seen before. Known ones have no record."""
     params = {"groupId": group_id, "sid": config["sid"], "type": "ondemand"}
     contents = xml(config["url"] + "/contents", params)
     info = {p.get("programId"): p for p in contents.findall(".//{*}ProgramInformation")}
     for location in contents.findall(".//{*}OnDemandProgram"):
         crid = location.find("{*}Program").get("crid")
-        if crid in info and crid not in seen:
-            seen.add(crid)
-            record = flatten(info[crid], location)
-            record["media"] = media_3cat(config, record.get("ProgramURL"))
-            yield record
+        if crid not in info or crid in seen:
+            continue
+        seen.add(crid)
+        if crid in known:
+            yield crid, None
+            continue
+        record = flatten(info[crid], location)
+        record["media"] = media_3cat(config, record.get("ProgramURL"))
+        yield crid, record
 
 
-def fetch_3cat(config):
+def fetch_3cat(config, known):
     """3Cat: categories -> their content groups -> the programmes of each group."""
     url, sid = config["url"], config["sid"]
     seen = set()
     for category in members(xml(url + "/categories", {"sid": sid})):
         page = xml(url, {"groupId": category.get("groupId"), "sid": sid})
         for group in members(page, category.get("groupId")):
-            for record in group_3cat(config, group.get("groupId"), seen):
-                record["category"] = category.findtext(".//{*}Title")
-                yield record
+            for crid, record in group_3cat(config, group.get("groupId"), seen, known):
+                if record:
+                    record["category"] = category.findtext(".//{*}Title")
+                yield crid, record
 
 
 # ARD Mediathek (JSON page gateway)
@@ -135,25 +140,33 @@ def item_ard(url):
     return next((widget for widget in widgets if widget.get("type") == "player_ondemand"), None)
 
 
-def fetch_ard(config):
+def fetch_ard(config, known):
     """ARD: rubrics -> their list widgets (all pages) -> the page of each programme."""
     seen = set()
     for rubric in get(config["url"]).json()["widgets"][0]["teasers"]:
         for widget in get(target(rubric)).json().get("widgets", []):
             for teaser in widget_teasers(widget):
                 url = target(teaser)
+                # the last part of the link is the id of the programme
                 item_id = url.split("?")[0].rsplit("/", 1)[-1]
-                if "/item/" in url and item_id not in seen:
-                    seen.add(item_id)
-                    record = item_ard(url)
-                    if record:
-                        record["category"] = rubric.get("longTitle", "").strip()
-                        yield record
+                if "/item/" not in url or item_id in seen:
+                    continue
+                seen.add(item_id)
+                if item_id in known:
+                    yield item_id, None
+                    continue
+                record = item_ard(url)
+                if record:
+                    record["category"] = rubric.get("longTitle", "").strip()
+                    yield item_id, record
 
 
 FETCHERS = {"3cat": fetch_3cat, "ard": fetch_ard}
 
 
-def fetch(source, limit=None):
-    """Raw records from one source, stopping after limit programmes (None = all)."""
-    return list(islice(FETCHERS[source](PSM[source]), limit))
+def fetch(source, limit=None, known=()):
+    """(id, raw record) of the first limit programmes of one source (None = all).
+
+    The programmes with an id in known are not fetched again, their record is None.
+    """
+    return list(islice(FETCHERS[source](PSM[source], set(known)), limit))
