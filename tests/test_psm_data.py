@@ -186,7 +186,8 @@ def test_an_update_only_fetches_new_programmes_and_keeps_the_numbers(monkeypatch
     assert dense.tolist() == [vectors["B"], vectors["C"]]
 
 
-def test_live_data_channels_and_queries():
+def test_live_data_channels_and_queries(monkeypatch):
+    from data.psm import live
     from data.psm.live import (
         resolve_channel_3cat,
         resolve_channel_ard,
@@ -199,6 +200,7 @@ def test_live_data_channels_and_queries():
     assert resolve_channel_3cat("tv3")["name"] == "TV3"
     assert resolve_channel_ard("1")["name"] == "Das Erste"
     assert resolve_channel_ard("daserste")["name"] == "Das Erste"
+    assert resolve_channel_ard("someone") is None
 
     assert is_live_query("what is on 3cat's channel 1 now?") is True
     assert is_live_query("what is playing on ARD right now?") is True
@@ -206,6 +208,11 @@ def test_live_data_channels_and_queries():
     assert is_live_query("what's on ONE right now?") is True
     assert is_live_query("find a crime film with Tom Cruise") is False
 
+    def sample(channel, **kwargs):
+        return [{"title": "Verified programme", "description": "Live API result", "channel": channel, "source": "3cat"}]
+
+    monkeypatch.setattr(live, "extract_3cat_channel_schedule", sample)
+    monkeypatch.setattr(live, "extract_ard_channel_schedule", sample)
     res_3cat = get_live_now(broadcaster="3cat", channel="1")
     assert len(res_3cat) == 1
     assert res_3cat[0]["channel"] == "TV3"
@@ -231,20 +238,11 @@ def test_get_graceful_on_http_500(monkeypatch):
     assert result is None
 
 
-def test_extract_all_live_limit():
-    from data.psm.live import extract_all_live, extract_3cat_channel_schedule, extract_ard_channel_schedule
+def test_live_extraction_returns_no_fabricated_data_when_api_unavailable(monkeypatch):
+    from data.psm import live
 
-    # Test per channel extraction limits
-    tv3_items = extract_3cat_channel_schedule("1", limit=10)
-    assert len(tv3_items) == 10
-    assert all(it["channel"] == "TV3" for it in tv3_items)
-    assert all(it["live"] is True for it in tv3_items)
-
-    daserste_items = extract_ard_channel_schedule("1", limit=10)
-    assert len(daserste_items) == 10
-    assert all(it["channel"] == "Das Erste" for it in daserste_items)
-
-    # 4 channels for 3cat, 3 channels for ARD -> 7 * 10 = 70 items
-    all_live = extract_all_live(limit_per_channel=10)
-    assert len(all_live) == 70
-    assert all("title" in it and "channel" in it and "source" in it for it in all_live)
+    monkeypatch.setattr(live, "xml", lambda *args, **kwargs: (_ for _ in ()).throw(RuntimeError("offline")))
+    monkeypatch.setattr(live, "get", lambda *args, **kwargs: None)
+    assert live.extract_3cat_channel_schedule("1") == []
+    assert live.extract_ard_channel_schedule("1") == []
+    assert live.extract_all_live(limit_per_channel=10) == []

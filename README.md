@@ -31,11 +31,12 @@ python -m ui.server                # chat in the browser, http://127.0.0.1:8765
 The programmes of 3Cat and ARD are kept in a Qdrant database in `data/qdrant/`.
 `config/psm.yaml` says where each broadcaster is fetched from and which of its
 fields becomes which of ours, and `config/fields.yaml` is our metadata standard:
-the fields every programme has, whatever broadcaster it comes from. Build it
-with the first `limit_per_source` programmes of each broadcaster (100 now):
+the fields every programme has, whatever broadcaster it comes from. The current
+total cap is 100 programmes, split evenly across the two broadcasters:
 
 ```sh
-python -m data.psm.build_database           # --all for the whole catalogues
+python -m data.psm.build_database           # uses the configured limit, even with --all
+python -m data.psm.build_database --unlimited # fetch the whole catalogues
 python -m data.psm.build_database --fresh   # start over after a change in config/psm.yaml
 ```
 
@@ -61,14 +62,15 @@ python -m ui.server --demo
 | Build image | Builds `deploy/ui/Dockerfile` on GPU Worker 2 | always |
 | Code test | Runs the unit tests in the container | yes |
 | Load models | Starts Ollama on GPU Worker 3 and pulls the three models | no |
-| Database | Updates the database with the new programmes, `ALL_PROGRAMMES` for the whole catalogues | no |
+| Database | Updates within the configured cap; `ALL_PROGRAMMES` fetches everything; `RESET_DATABASE` clears and rebuilds at the configured cap | no |
 | Host UI | Starts the chat, http://172.24.198.44:8766 | yes |
 | Run test | Asks the chat two questions (`eval/smoke.py`) | yes |
 
 The Jenkins job `general-pipeline` checks GitHub every 5 minutes and runs a new
 commit on `main` with the defaults. It also runs the Database step with the
-whole catalogues as often as `UPDATE_DATABASE` at the top of the `Jenkinsfile`
-says, now every night at about 4. The first time this takes hours, after that
-only the new programmes are fetched. If there is no database yet, Host UI
+configured cap as often as `UPDATE_DATABASE` at the top of the `Jenkinsfile`
+says, now every night at about 4. Select `RESET_DATABASE` under Build with
+Parameters to clear the existing collection and rebuild at the configured cap.
+Select `ALL_PROGRAMMES` to fetch the whole catalogue. If there is no database yet, Host UI
 builds a small one first. The database and the search indexes are kept in the
 Docker volumes `ebu-chat-qdrant` and `ebu-chat-indexes`.

@@ -60,6 +60,11 @@ class Nodes:
         prompt = DIRECT_PROMPT
         if is_live_query(user_input):
             live_info = get_live_answer(user_input)
+            if not live_info:
+                answer = "I couldn't retrieve current live TV information for that channel. Please try again shortly."
+                trace.mark("llm_answer_done")
+                trace.add(answer=answer, route=LLM_ANSWER)
+                return {"answer": answer}
             prompt = (
                 f"{DIRECT_PROMPT}\n\n"
                 f"Current live broadcast information:\n{live_info}\n"

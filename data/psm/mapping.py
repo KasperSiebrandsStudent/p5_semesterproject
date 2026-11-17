@@ -4,6 +4,19 @@ The `fields` of a source say which path in the raw record becomes which of
 our fields. After mapping, a few fields are cleaned with data/psm/normalize.py.
 """
 
+try:
+    from tqdm import tqdm
+except ImportError:
+    def tqdm(iterable, total=None, desc="", unit="items", **kwargs):
+        count = 0
+        for item in iterable:
+            yield item
+            count += 1
+            if total and (count % max(1, total // 10) == 0 or count == total):
+                print(f"{desc}: {count}/{total} {unit}", flush=True)
+            elif not total and count % 50 == 0:
+                print(f"{desc}: {count} {unit}", flush=True)
+
 from config import load_yaml
 from data.psm import normalize
 from data.psm.fetch import PSM, fetch
@@ -53,7 +66,13 @@ def records(source, limit=None, known=()):
     """The ids of the first limit programmes of one source, and our records of the ones not in known."""
     check(source)
     ids, new = [], []
-    for programme_id, raw in fetch(source, limit, known):
+    for programme_id, raw in tqdm(
+        fetch(source, limit, known),
+        total=limit,
+        desc=f"Fetching {source}",
+        unit="prog",
+        mininterval=0.5,
+    ):
         ids.append(programme_id)
         if raw is not None:
             record = clean(map_record(raw, PSM[source]["fields"]))

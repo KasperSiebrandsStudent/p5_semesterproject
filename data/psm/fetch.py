@@ -4,7 +4,8 @@ Each fetcher yields one plain dict per programme, with the field names the
 source uses. data/psm/mapping.py turns them into our records.
 """
 
-from concurrent.futures import ThreadPoolExecutor, as_completed
+from concurrent.futures import ThreadPoolExecutor
+import inspect
 from itertools import islice
 import time
 from urllib.parse import parse_qs, urlsplit
@@ -30,7 +31,7 @@ SESSION.mount("http://", _adapter)
 
 
 # HTTP
-def get(url, params=None):
+def get(url, params=None, raise_server_errors=False):
     """GET with connection pooling, retries on 429/5xx, and returns None on 404 or persistent 5xx."""
     if urlsplit(url).hostname not in HOSTS:
         raise ValueError(f"{url} is not one of the broadcasters in config/psm.yaml")
@@ -63,7 +64,9 @@ def get(url, params=None):
         print(f"Not found: {response.url}", flush=True)
         return None
     if response.status_code >= 500:
-        print(f"Server error {response.status_code} on {response.url} after {RETRIES} retries, skipping.", flush=True)
+        print(f"Server error {response.status_code} on {response.url} after {RETRIES} attempts, skipping.", flush=True)
+        if raise_server_errors:
+            response.raise_for_status()
         return None
     response.raise_for_status()
     return response
@@ -134,8 +137,7 @@ def group_3cat(config, group_id, seen, known):
     # Fetch media metadata concurrently for the new items in this group
     with ThreadPoolExecutor(max_workers=min(8, len(candidates))) as pool:
         futures = {pool.submit(media_3cat, config, rec.get("ProgramURL")): (crid, rec) for crid, rec in candidates}
-        for future in as_completed(futures):
-            crid, record = futures[future]
+        for future, (crid, record) in futures.items():
             try:
                 record["media"] = future.result() or {}
             except Exception as e:
@@ -184,7 +186,7 @@ def widget_teasers(widget):
 
 def item_ard(url):
     """The player widget of one programme page, or None for live streams and missing pages."""
-    response = get(url)
+    response = get(url, raise_server_errors=True)
     widgets = response.json().get("widgets", []) if response else []
     return next((widget for widget in widgets if widget.get("type") == "player_ondemand"), None)
 
@@ -217,20 +219,35 @@ def fetch_ard(config, known, limit=None):
                     if limit is not None and yielded >= limit:
                         return
                     continue
-                batch.append((item_id, url))
+                batch.append((item_id, url, teaser))
 
             if not batch:
                 continue
 
             with ThreadPoolExecutor(max_workers=min(8, len(batch))) as pool:
-                futures = {pool.submit(item_ard, url): (item_id, url) for item_id, url in batch}
-                for future in as_completed(futures):
-                    item_id, url = futures[future]
+                futures = {
+                    pool.submit(item_ard, url): (item_id, url, teaser)
+                    for item_id, url, teaser in batch
+                }
+                for future, (item_id, url, teaser) in futures.items():
                     try:
                         record = future.result()
                     except Exception as exc:
                         print(f"Error fetching ARD item {url}: {exc}", flush=True)
-                        record = None
+                        # A failed detail page can still have useful, source-provided
+                        # catalogue metadata in the teaser. Do not invent missing fields.
+                        is_server_error = (
+                            isinstance(exc, requests.HTTPError)
+                            and exc.response is not None
+                            and exc.response.status_code >= 500
+                        )
+                        record = dict(teaser) if is_server_error else None
+                        if record and (record.get("title") or record.get("clipTitle") or record.get("synopsis")):
+                            record["id"] = item_id
+                            record.setdefault("title", record.get("clipTitle"))
+                            print(f"Using ARD teaser metadata for {item_id} after detail-page failure.", flush=True)
+                        else:
+                            record = None
                     if record:
                         record["category"] = category
                         yield item_id, record
@@ -246,10 +263,19 @@ def fetch(source, limit=None, known=()):
     """(id, raw record) of the first limit programmes of one source (None = all).
 
     The programmes with an id in known are not fetched again, their record is None.
+    Yields items lazily so progress bars (e.g. tqdm) can track extraction in real time.
     """
     fetcher = FETCHERS[source]
     try:
+        signature = inspect.signature(fetcher)
+        accepts_limit = "limit" in signature.parameters or any(
+            parameter.kind == inspect.Parameter.VAR_KEYWORD
+            for parameter in signature.parameters.values()
+        )
+    except (TypeError, ValueError):
+        accepts_limit = True
+    if accepts_limit:
         gen = fetcher(PSM[source], set(known), limit=limit)
-    except TypeError:
+    else:
         gen = fetcher(PSM[source], set(known))
-    return list(islice(gen, limit))
+    return islice(gen, limit)

@@ -1,7 +1,7 @@
 """Build or update the Qdrant database with the programmes of every PSM in config/psm.yaml.
 
-    python -m data.psm.build_database             # limit_per_source from the config
-    python -m data.psm.build_database --all       # the whole catalogues
+    python -m data.psm.build_database             # configured limit
+    python -m data.psm.build_database --unlimited # ignore the configured catalogue limit
     python -m data.psm.build_database --fresh     # start over, after a change in the mapping
 
 Only the programmes that are not in the database yet are fetched and embedded
@@ -43,15 +43,16 @@ def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--limit", type=int, default=None, help="limit per source (or total divided by sources)")
     parser.add_argument("--live-limit", type=int, default=None, help="limit of live schedule items per channel (0 to disable)")
-    parser.add_argument("--all", action="store_true", help="fetch the whole catalogues")
+    parser.add_argument("--all", action="store_true", help="legacy alias; configured limit still applies")
+    parser.add_argument("--unlimited", action="store_true", help="ignore the configured catalogue limit")
     parser.add_argument("--fresh", action="store_true", help="delete the database first and fetch everything again")
     args = parser.parse_args()
 
     num_sources = len(CONFIG.get("sources", {})) or 1
-    if args.all:
-        limit = None
-    elif args.limit is not None:
+    if args.limit is not None:
         limit = args.limit
+    elif args.unlimited:
+        limit = None
     elif "limit" in CONFIG and CONFIG["limit"] is not None:
         limit = max(1, CONFIG["limit"] // num_sources)
     else:
