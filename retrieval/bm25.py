@@ -14,7 +14,7 @@ import json
 
 from .bm25_core import BM25, has_method
 from .dense import BGERetriever, DEFAULT_MODEL
-from .fusion import DEFAULT_MODE, mode_weights, reciprocal_rank_fusion
+from .fusion import DEFAULT_MODE, mode_weights, reciprocal_rank_fusion, title_matches_query
 from eval.sources import SOURCES, load_metadata_mapping, load_source
 from models.query_builder import matches, run_query, parse_filled_query
 from models.generation import ask_llm
@@ -93,7 +93,7 @@ def understand(query, template, system_prompt, trace):
     return filled, None
 
 
-def fuse(per_source, trace):
+def fuse(per_source, trace, query=None):
     """Merge results from different sources using Reciprocal Rank Fusion."""
 
     trace.step("Merge sources")
@@ -109,10 +109,11 @@ def fuse(per_source, trace):
                 "movie": movie
             })
 
-    entries.sort(
-        key=lambda entry: entry["rrf"],
-        reverse=True
-    )
+    entries.sort(key=lambda entry: (
+        -int(title_matches_query(entry["movie"], query)),
+        -entry["rrf"],
+        str(entry["movie"].get("uid") or entry["movie"].get("id") or ""),
+    ))
 
     entries = entries[:FINAL_RESULTS]
 
@@ -444,6 +445,7 @@ class BM25Search:
                 k=RRF_K,
                 limit=limit_per_source,
                 weights=[weights["bm25"], weights["dense"]],
+                query=search_text,
             )
             results[name] = {
                 "bm25": lexical[:limit_per_source],

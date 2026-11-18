@@ -63,7 +63,7 @@ class Jobs:
                 if branches[method]
             ]
             merged = reciprocal_rank_fusion(
-                *source_rankings, k=RRF_K, limit=top_k,
+                *source_rankings, k=RRF_K, limit=top_k, query=query,
             ) if source_rankings else []
             rankings[method] = [movie["uid"] for _score, movie in merged]
             for _score, movie in merged:

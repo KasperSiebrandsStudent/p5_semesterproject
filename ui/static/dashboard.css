@@ -49,3 +49,41 @@
   .eval-form input, .eval-form select, .eval-form button { grid-column: 1; grid-row: auto; }
   .judgment-actions { align-items: flex-start; flex-direction: column; }
 }
+
+/* The evaluation dashboard lives beside the chat and remains available while chatting. */
+.workspace { display: grid; grid-template-columns: minmax(320px, 390px) minmax(0, 1fr); height: 100vh; overflow: hidden; }
+.eval-sidebar.dashboard { width: auto; min-width: 0; height: 100vh; overflow-y: auto; margin: 0; padding: 18px 16px 28px; border-right: 1px solid var(--line); background: rgba(248, 250, 253, .94); }
+.eval-sidebar .dashboard-header { margin-bottom: 14px; }
+.eval-sidebar .dashboard-header h1 { font-size: 23px; }
+.eval-sidebar .dashboard-header p { font-size: 13px; }
+.eval-sidebar .eval-mark { width: 34px; height: 34px; }
+.eval-sidebar .overview, .eval-sidebar .evaluation-panel, .eval-sidebar .history-panel { margin: 12px 0; padding: 14px; border-radius: 14px; }
+.eval-sidebar .overview h2, .eval-sidebar .evaluation-panel h2, .eval-sidebar .history-panel h2 { font-size: 17px; margin-bottom: 10px; }
+.eval-sidebar .metric-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.eval-sidebar .metric-card { min-width: 0; padding: 10px; }
+.eval-sidebar .metric-title, .eval-sidebar .metric-subtitle { font-size: 11px; }
+.eval-sidebar .metric-value { font-size: 20px; }
+.eval-sidebar .eval-form { grid-template-columns: minmax(0, 1fr); align-items: stretch; }
+.eval-sidebar .eval-form label, .eval-sidebar .eval-form label:first-child, .eval-sidebar .eval-form label:nth-of-type(2),
+.eval-sidebar .eval-form input, .eval-sidebar .eval-form select, .eval-sidebar .eval-form button { grid-column: 1; grid-row: auto; }
+.eval-sidebar .eval-form label { margin-top: 3px; }
+.eval-sidebar .eval-message { min-height: 0; }
+.eval-sidebar .judgments { max-height: 52vh; overflow: auto; }
+.eval-sidebar .judgment-table { min-width: 660px; }
+.eval-sidebar .judgment-table td:first-child { min-width: 220px; }
+.eval-sidebar .judgment-table th, .eval-sidebar .judgment-table td { padding: 7px; }
+.eval-sidebar .judgment-actions { align-items: stretch; flex-direction: column; }
+.eval-sidebar .save-evaluation { width: 100%; }
+.dcg-preview { position: sticky; bottom: 0; z-index: 1; margin-top: 10px; padding: 12px; border: 1px solid #a9dce3; border-radius: 12px; background: #effbfc; box-shadow: 0 4px 14px rgba(19,36,58,.08); }
+.dcg-preview > strong { font-size: 13px; }
+.preview-values { display: grid; grid-template-columns: 1fr; gap: 3px; margin: 6px 0; font-size: 13px; }
+.dcg-preview small { display: block; color: var(--muted); font-size: 11px; }
+.eval-sidebar .history-table { min-width: 580px; }
+.chat { width: 100%; min-width: 0; max-width: 900px; }
+
+@media (max-width: 850px) {
+  html, body { height: auto; min-height: 100%; }
+  .workspace { height: auto; min-height: 100vh; grid-template-columns: minmax(0, 1fr); overflow: visible; }
+  .eval-sidebar.dashboard { height: min(52vh, 560px); min-height: 360px; border-right: 0; border-bottom: 1px solid var(--line); }
+  .chat { height: 100vh; min-height: 620px; }
+}

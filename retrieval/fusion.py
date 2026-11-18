@@ -1,6 +1,7 @@
 """Rank-based fusion helpers for retrieval branches."""
 
 from collections import defaultdict
+import re
 
 from config import load_yaml
 
@@ -33,7 +34,14 @@ def mode_weights(mode):
     }
 
 
-def reciprocal_rank_fusion(*ranked_lists, k=60, limit=None, weights=None):
+def title_matches_query(movie, query):
+    """Return whether the query explicitly contains the full programme title."""
+    title = " ".join(re.findall(r"\w+", str(movie.get("title") or "").casefold()))
+    query_text = " ".join(re.findall(r"\w+", str(query or "").casefold()))
+    return bool(title and re.search(rf"(?<!\w){re.escape(title)}(?!\w)", query_text))
+
+
+def reciprocal_rank_fusion(*ranked_lists, k=60, limit=None, weights=None, query=None):
     """Fuse ranked ``(score, movie)`` lists without comparing score scales.
 
     weights gives one multiplier per list (default 1.0 each), so a list with
@@ -66,10 +74,11 @@ def reciprocal_rank_fusion(*ranked_lists, k=60, limit=None, weights=None):
             movies[key] = movie
 
 
-    # Sort by score descending, then by uid ascending for tie-breaking
+    # An explicitly requested full title takes precedence; otherwise preserve RRF.
     fused = sorted(
         ((score, movies[key]) for key, score in scores.items()),
         key=lambda item: (
+            -int(title_matches_query(item[1], query)),
             -item[0],
             str(item[1].get("uid") or item[1].get("id") or ""),
         ),
@@ -84,4 +93,5 @@ __all__ = [
     "mode_weights",
     "reciprocal_rank_fusion",
     "search_mode",
+    "title_matches_query",
 ]
