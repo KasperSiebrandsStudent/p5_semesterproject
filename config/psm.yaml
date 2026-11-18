@@ -6,7 +6,7 @@
 # below, a folder that config/sources.yaml reads them from.
 database: data/qdrant
 collection: programmes
-limit: 10                    # total limit across all sources (e.g. 100 = 50 per source); null for whole catalogue
+limit: 50                    # total limit across all sources (e.g. 100 = 50 per source); null for whole catalogue
 limit_per_source: 10          # alternatively, explicit limit per source
 # Live TV is read from each broadcaster's programme guide (EPG), not stored in
 # the database: data/psm/live.py keeps the guides in a cache, and the chat
