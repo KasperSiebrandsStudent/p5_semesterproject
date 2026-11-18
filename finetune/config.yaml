@@ -4,9 +4,8 @@
 # page and log in with `hf auth login` before the first training.
 base_model: google/functiongemma-270m-it
 
-# The name of the trained model on the Ollama server of the cluster. The chat
-# uses it when it is there (config/decision.yaml).
-ollama_model: functiongemma-p5:latest
+# The name used by the trained router on the cluster CUDA service.
+router_model: functiongemma-p5:latest
 
 data_dir: finetune/data          # train.jsonl, val.jsonl, test.jsonl (build_dataset.py)
 output_dir: finetune/output      # adapter/ and merged/ (train.py), not in git
@@ -28,8 +27,8 @@ lora:
 training:
   epochs: 3
   learning_rate: 2.0e-4
-  batch_size: 8
-  gradient_accumulation: 2
+  batch_size: 4
+  gradient_accumulation: 4
   warmup_ratio: 0.05
   weight_decay: 0.0
   max_length: 2048               # the prompt with the tool schema is about 830 tokens

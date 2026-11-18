@@ -4,14 +4,15 @@ The untrained FunctionGemma (270M) does not route our questions: on the test set
 it makes the right call 0% of the time (`python -m finetune.evaluate --ollama
 functiongemma:latest`). Google publishes it as a base to fine-tune for one's own
 functions, and this folder does that: the base model is frozen and LoRA adapters
-are trained on our tools, then merged and put on the Ollama server of the
-cluster, where the chat picks it up.
+are trained on our tools. The merged Hugging Face checkpoint runs through
+Transformers on the cluster's CUDA GPU, using the same tokenizer as training.
 
 ```
 build_dataset.py  ->  data/{train,val,test}.jsonl
 train.py          ->  output/adapter (LoRA), output/merged (safetensors), output/training_log.json
 evaluate.py       ->  output/eval_<model>_<split>.json
-sync.py           ->  functiongemma-p5:latest on the Ollama server of the cluster
+benchmark.py      ->  output/benchmark_<split>.json (base vs fine-tuned comparison)
+sync.py           ->  functiongemma-p5:latest on the cluster CUDA Transformers service
 ```
 
 ## Steps
@@ -22,13 +23,28 @@ hf auth login                              # once; accept the Gemma licence on t
 python -m finetune.build_dataset           # only after a change in vocab.yaml, seed.jsonl or the tools
 python -m finetune.train                   # CUDA, Apple Silicon (MPS) or CPU
 python -m finetune.evaluate --local finetune/output/merged
-python -m finetune.sync                    # needs the school network or VPN
-python -m finetune.evaluate                # the model on the server, as the chat asks it
+python -m finetune.benchmark                 # base Ollama model vs local fine-tuned model
+python -m finetune.sync                    # needs the school network or VPN; uploads then validates
 ```
 
-The chat uses `functiongemma-p5:latest` from its next start (`config/decision.yaml`).
-Until it is on the server, the chat starts with the untrained `functiongemma:latest`
-and says so. The Jenkins stage "Load models" prints whether it is there.
+The Jenkins `FunctionGemma CUDA service` stage starts the Transformers service on
+GPU Worker 3. Run `python -m finetune.sync` after that deployment; it uploads the
+checkpoint blobs, loads the merged HF model on CUDA, and runs four routing checks.
+The tokenizer JSON from `google/functiongemma-270m-it` is saved with the merged
+checkpoint and loaded unchanged. Only the FunctionGemma model weights are
+fine-tuned.
+
+### Why sync does not use GGUF
+
+Ollama 0.40.16 rejects the safetensors import through its MLX importer. The
+llama.cpp GGUF route imports the file but interprets the BPE tokenizer
+inconsistently with the Hugging Face tokenizer used for training, so its calls
+are wrong. Retraining would not fix that serving mismatch. The CUDA service
+loads the safetensors model and `tokenizer.json` directly, without changing
+token IDs or converting the weights.
+
+Until the model is synced and the four checks pass, the chat uses the base
+`functiongemma:latest` model.
 
 ## What the model is trained on
 

@@ -90,10 +90,10 @@ def test_router_uses_the_trained_model_and_its_prompt(monkeypatch):
     router = decision.DecisionModel(model=trained)
     assert router.model == trained and router.system_prompt == FINETUNED_PROMPT
 
-    # not synced yet: the chat still starts, with the untrained model and the long prompt
+    # not synced yet: the chat starts with the untrained base model but the same prompt
     fake = Client([decision.FALLBACK_MODEL])
     monkeypatch.setattr(decision, "client", fake)
     router = decision.DecisionModel(model=trained)
     assert router.model == decision.FALLBACK_MODEL
-    assert router.system_prompt == decision.ROUTER_SYSTEM_PROMPT
+    assert router.system_prompt == FINETUNED_PROMPT
     assert fake.pulled == []  # a trained model is never pulled from the registry

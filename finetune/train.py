@@ -5,7 +5,7 @@
     python -m finetune.build_dataset
     python -m finetune.train          # -> finetune/output/adapter and finetune/output/merged
     python -m finetune.evaluate --local finetune/output/merged
-    python -m finetune.sync           # -> the Ollama server of the cluster
+    python -m finetune.sync           # -> the cluster CUDA Transformers service
 
 Every example is rendered with the model's own chat template, with the tools of
 models/tool.py and the prompt the chat uses, so the model is trained on exactly
@@ -19,7 +19,7 @@ logits for the last positions, where the calls are.
 
 Runs on CUDA, Apple Silicon (MPS) or CPU. The best epoch (lowest val loss) is
 kept; the adapter is then merged into the base model and saved in bfloat16 as
-safetensors, which finetune/sync.py uploads to Ollama.
+safetensors, which finetune/sync.py uploads to the cluster's CUDA service.
 """
 
 import argparse

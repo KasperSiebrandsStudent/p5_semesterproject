@@ -12,7 +12,7 @@ Run from the repo root (no cluster needed, the router model is not called):
     python -m tests.test_rating_filter
 """
 
-from models.decision import DecisionModel, _clean
+from models.decision import DecisionModel
 from models.query_builder import load_template, matches, run_query
 from models.tool import SEARCH_DB
 
@@ -48,21 +48,21 @@ def make_router(model_output):
     return router
 
 
-def test_route_moves_rating_to_filter():
-    # the bug: the model puts the whole request in query and fills no rating
+def test_route_does_not_infer_rating_from_user_text():
     router = make_router("call:search_db{query:<escape>nature rating above 3<escape>}")
     route = router.route(QUERY)
     assert route["tool"] == SEARCH_DB
-    assert route["query"] == "nature", route
-    assert route["filters"] == {"rating": ">3"}, route
+    assert route["query"] == "nature rating above 3", route
+    assert route["filters"] == {}, route
 
 
-def test_route_turns_broadcaster_mention_into_source_constraint():
+def test_route_does_not_infer_source_from_user_text():
     router = make_router("call:search_db{query:<escape>3cat standup comedy<escape>}")
     route = router.route("okay, i want to watch 3cat standup comedy, where?")
 
     assert route["tool"] == SEARCH_DB
-    assert route["filters"]["source"] == "3cat"
+    assert route["query"] == "3cat standup comedy", route
+    assert route["filters"] == {}, route
 
 
 def test_source_constraint_is_not_used_as_a_programme_row_filter(monkeypatch):
@@ -86,19 +86,16 @@ def test_source_constraint_is_not_used_as_a_programme_row_filter(monkeypatch):
     assert all(spec.get("mode") != "source" for _, pairs in called for spec, _ in pairs)
 
 
-def test_route_rating_when_model_picks_llm_answer():
-    # the movie-word override searches anyway and must still keep the filter
+def test_route_keeps_model_tool_choice():
     router = make_router("call:llm_answer{}")
     route = router.route(QUERY)
-    assert route["query"] == "nature", route
-    assert route["filters"] == {"rating": ">3"}, route
+    assert route == {"tool": "llm_answer"}, route
 
 
-def test_route_overrides_model_rating_without_operator():
-    # "3" alone would mean at least 3; the user asked for above 3
+def test_route_preserves_model_rating_value():
     router = make_router("call:search_db{query:<escape>nature<escape>, rating:<escape>3<escape>}")
     route = router.route(QUERY)
-    assert route["filters"] == {"rating": ">3"}, route
+    assert route["filters"] == {"rating": "3"}, route
 
 
 def test_matches_rating_is_numeric_and_strict():
@@ -114,8 +111,8 @@ def test_bare_rating_is_still_a_minimum():
     assert kept == {"Nature Exactly Three", "Nature Three Point Zero"} | EXPECTED_TITLES, kept
 
 
-def test_search_excludes_ratings_at_or_below_three():
-    router = make_router("call:search_db{query:<escape>nature rating above 3<escape>}")
+def test_search_excludes_ratings_at_or_below_three_when_model_emits_filter():
+    router = make_router("call:search_db{query:<escape>nature<escape>, rating:<escape>>3<escape>}")
     route = router.route(QUERY)
     filled = router.build_filled(route["query"], route["filters"])
 
@@ -126,16 +123,12 @@ def test_search_excludes_ratings_at_or_below_three():
     assert all(float(movie["rating"]) > 3 for _, movie in hits)
 
 
-def test_route_moves_multiword_actor_to_cast_filter():
+def test_route_does_not_extract_actor_from_search_query():
     router = make_router("call:search_db{query:<escape>Tom Hanks<escape>}")
     route = router.route("Find movies with Tom Hanks")
 
-    assert route["query"] == "", route
-    assert route["filters"] == {"cast": "Tom Hanks"}, route
-
-
-def test_query_cleanup_is_language_agnostic():
-    assert _clean("Jeg vil gerne se en film om natur") == "jeg vil gerne se en film om natur"
+    assert route["query"] == "Tom Hanks", route
+    assert route["filters"] == {}, route
 
 
 def test_build_filled_searches_keywords_and_description():
@@ -178,7 +171,7 @@ def test_search_plan_fields_are_structured_separately():
     }
 
 
-def test_route_rejects_unrelated_tool_arguments():
+def test_route_preserves_model_arguments_without_grounding_override():
     router = make_router(
         "call:search_db{keywords:<escape>movies with Tom Hanks<escape>, "
         "query:<escape>who are you?<escape>}"
@@ -186,31 +179,25 @@ def test_route_rejects_unrelated_tool_arguments():
     route = router.route("I would like to watch a movie called 101 dalmatians")
 
     assert route["tool"] == SEARCH_DB
-    assert route["query"] == ""
-    assert route["filters"] == {"title": "101 dalmatians"}
+    assert route["query"] == "who are you?"
+    assert route["filters"] == {"keywords": "movies with Tom Hanks"}
 
 
-def test_route_keeps_multiple_actors_out_of_keywords():
+def test_route_does_not_extract_cast_from_keywords():
     router = make_router(
         "call:search_db{keywords:<escape>tom hanks leonardo dicaprio<escape>, "
         "query:<escape>movie tom hanks leonardo dicaprio<escape>}"
     )
     route = router.route("I would like to watch a movie with Tom Hanks and Leonardo DiCaprio")
 
-    assert route["filters"]["cast"] == ["Tom Hanks", "Leonardo DiCaprio"], route
-    assert "keywords" not in route["filters"], route
+    assert route["filters"] == {"keywords": "tom hanks leonardo dicaprio"}, route
 
 
-def test_short_title_or_actor_lookup_uses_database():
+def test_unparseable_short_lookup_defaults_to_llm_answer():
     router = make_router("")
 
-    title_route = router.route("mission impossible")
-    actor_route = router.route("tom cruise")
-
-    assert title_route["tool"] == SEARCH_DB
-    assert title_route["query"] == "mission impossible"
-    assert actor_route["tool"] == SEARCH_DB
-    assert actor_route["query"] == "tom cruise"
+    assert router.route("mission impossible")["tool"] == "llm_answer"
+    assert router.route("tom cruise")["tool"] == "llm_answer"
 
 
 if __name__ == "__main__":

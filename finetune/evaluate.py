@@ -1,13 +1,11 @@
 """Measure the router on the test set: the base model, the trained one, local or on the server.
 
     python -m finetune.evaluate --ollama functiongemma:latest        # the untrained base on the cluster
-    python -m finetune.evaluate --ollama functiongemma-p5:latest     # the trained model on the cluster
-    python -m finetune.evaluate --local finetune/output/merged       # the trained model, before sync
-    python -m finetune.evaluate --ollama functiongemma-p5:latest --rules   # with the chat's rules after the model
+    python -m finetune.evaluate --transformers                      # the trained model on cluster CUDA
+    python -m finetune.evaluate --local finetune/output/merged       # the trained model before sync
 
---ollama asks the model exactly as the chat does (models/decision.py), so the
-number is what the chat gets. --rules also runs the chat's rules after the
-model (rating, cast, title, source), to see how much they still add.
+--ollama asks the model with the chat's tool schema and prompt. Routes are
+scored from the model's tool call without heuristic corrections.
 
 Scores, overall and per kind and language:
     tool      the right tool (search_db or llm_answer)
@@ -45,24 +43,50 @@ def score(expected, got):
 
 
 class OllamaRouter:
-    """The router of the chat, with or without the rules after the model."""
+    """Call an Ollama model and parse its tool call without route corrections."""
 
-    def __init__(self, model, rules):
+    def __init__(self, model):
         from models.decision import DecisionModel
 
         self.router = DecisionModel(model=model, fallback=False)
-        self.rules = rules
 
     def __call__(self, question):
-        if self.rules:
-            route = self.router.route(question)
-            if route["tool"] != "search_db":
-                return {"name": route["tool"], "arguments": {}}
-            arguments = dict(route.get("filters") or {})
-            if route.get("query"):
-                arguments["query"] = route["query"]
-            return {"name": "search_db", "arguments": arguments}
         return parse_call(self.router._generate(question))
+
+
+class TransformersServiceRouter:
+    """Call the merged HF checkpoint on the cluster's CUDA service."""
+
+    def __init__(self, model, host):
+        import requests
+
+        self.model = model
+        self.host = host.rstrip("/")
+        self.requests = requests
+
+    def __call__(self, question):
+        from finetune.common import FINETUNED_PROMPT
+
+        response = self.requests.post(
+            f"{self.host}/api/chat",
+            json={
+                "model": self.model,
+                "messages": [
+                    {"role": "developer", "content": FINETUNED_PROMPT},
+                    {"role": "user", "content": question},
+                ],
+                "tools": TOOLS,
+                "options": {"temperature": 0, "num_predict": 96},
+            },
+            timeout=180,
+        )
+        response.raise_for_status()
+        message = response.json().get("message", {})
+        calls = message.get("tool_calls") or []
+        if calls:
+            call = calls[0]["function"]
+            return {"name": call["name"], "arguments": call.get("arguments") or {}}
+        return parse_call(message.get("content", ""))
 
 
 class LocalRouter:
@@ -77,53 +101,84 @@ class LocalRouter:
         self.torch = torch
         self.device, dtype = pick_device(torch)
         self.tokenizer = AutoTokenizer.from_pretrained(model_dir)
-        self.model = AutoModelForCausalLM.from_pretrained(model_dir, torch_dtype=dtype).to(self.device).eval()
+        # Decoder-only generation needs left padding so every row's prompt end
+        # is aligned when a batch contains different length questions.
+        self.tokenizer.padding_side = "left"
+        if self.tokenizer.pad_token_id is None:
+            self.tokenizer.pad_token = self.tokenizer.eos_token
+        # Match training's eager attention path; the default fused path can
+        # crash on some Windows CUDA/cuDNN combinations during generation.
+        self.model = AutoModelForCausalLM.from_pretrained(
+            model_dir, torch_dtype=dtype, attn_implementation="eager",
+        ).to(self.device).eval()
 
-    def __call__(self, question):
+    def batch(self, questions):
         from finetune.common import messages
 
-        prompt = self.tokenizer.apply_chat_template(messages(question), tools=TOOLS, tokenize=False,
-                                                    add_generation_prompt=True)
-        ids = self.tokenizer(prompt, add_special_tokens=False, return_tensors="pt").to(self.device)
+        prompts = [self.tokenizer.apply_chat_template(messages(question), tools=TOOLS, tokenize=False,
+                                                     add_generation_prompt=True)
+                   for question in questions]
+        ids = self.tokenizer(prompts, add_special_tokens=False, padding=True, return_tensors="pt").to(self.device)
         with self.torch.no_grad():
             out = self.model.generate(**ids, max_new_tokens=96, do_sample=False)
-        text = self.tokenizer.decode(out[0][ids["input_ids"].shape[1]:], skip_special_tokens=False)
-        return parse_call(text)
+        prompt_width = ids["input_ids"].shape[1]
+        return [parse_call(self.tokenizer.decode(row[prompt_width:], skip_special_tokens=False)) for row in out]
 
 
 def main():
     parser = argparse.ArgumentParser(description="Score the router on the test set.")
     where = parser.add_mutually_exclusive_group()
-    where.add_argument("--ollama", help="a model on the Ollama server (default: the trained one in config.yaml)")
+    where.add_argument("--ollama", help="a model on the Ollama server, usually the untrained base")
     where.add_argument("--local", help="a merged model directory, run with transformers")
+    where.add_argument("--transformers", action="store_true",
+                       help="the fine-tuned model on the cluster CUDA Transformers service")
     parser.add_argument("--split", default="test", choices=["train", "val", "test"])
     parser.add_argument("--limit", type=int, help="only the first N examples")
-    parser.add_argument("--rules", action="store_true", help="with --ollama: also run the chat's rules")
+    parser.add_argument("--batch-size", type=int, default=8,
+                        help="questions generated together for --local (default: 8)")
     args = parser.parse_args()
+    if args.batch_size < 1:
+        parser.error("--batch-size must be at least 1")
 
     config = load_config()
     rows = read_jsonl(path(config["data_dir"]) / f"{args.split}.jsonl")[:args.limit]
+    from config import load_yaml
+
+    use_transformers = args.transformers or (
+        not args.local and not args.ollama and load_yaml("decision.yaml").get("backend") == "transformers"
+    )
     if args.local:
         router, name = LocalRouter(args.local), "local-" + path(args.local).name
+    elif use_transformers:
+        router_model = config["router_model"]
+        host = load_yaml("decision.yaml").get("transformer_host", "http://127.0.0.1:11435")
+        router, name = TransformersServiceRouter(router_model, host), router_model
     else:
-        model = args.ollama or config["ollama_model"]
-        router, name = OllamaRouter(model, args.rules), model + ("+rules" if args.rules else "")
+        model = args.ollama or "functiongemma:latest"
+        router, name = OllamaRouter(model), model
 
     totals = defaultdict(lambda: defaultdict(float))
     failures, started = [], time.time()
     from tqdm import tqdm
 
-    progress = tqdm(rows, desc=name, unit="question", dynamic_ncols=True)
-    for i, row in enumerate(progress, start=1):
-        got = router(row["question"])
-        result = score(row["call"], got)
-        for group in ("all", f"kind:{row['kind']}", f"language:{row['language']}"):
-            totals[group]["n"] += 1
-            for key, value in result.items():
-                totals[group][key] += float(value)
-        if not result["exact"]:
-            failures.append({"question": row["question"], "expected": row["call"], "got": got})
-        progress.set_postfix(exact=f"{totals['all']['exact'] / i:.1%}")
+    batch_size = args.batch_size if args.local else 1
+    progress = tqdm(total=len(rows), desc=name, unit="question", dynamic_ncols=True)
+    for start in range(0, len(rows), batch_size):
+        chunk = rows[start:start + batch_size]
+        if args.local:
+            outputs = router.batch([row["question"] for row in chunk])
+        else:
+            outputs = [router(row["question"]) for row in chunk]
+        for row, got in zip(chunk, outputs):
+            result = score(row["call"], got)
+            for group in ("all", f"kind:{row['kind']}", f"language:{row['language']}"):
+                totals[group]["n"] += 1
+                for key, value in result.items():
+                    totals[group][key] += float(value)
+            if not result["exact"]:
+                failures.append({"question": row["question"], "expected": row["call"], "got": got})
+        progress.update(len(chunk))
+        progress.set_postfix(exact=f"{totals['all']['exact'] / progress.n:.1%}")
 
     print(f"\n{name} on {args.split} ({len(rows)} examples, {time.time() - started:.0f}s)")
     print(f"{'':22} {'n':>5} {'parsed':>7} {'tool':>7} {'exact':>7} {'F1':>7}")

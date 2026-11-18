@@ -1,20 +1,18 @@
-"""Put the trained router on the Ollama server of the cluster.
+"""Upload and activate the fine-tuned router on its configured GPU backend.
 
     python -m finetune.sync                                  # finetune/output/merged -> functiongemma-p5:latest
     python -m finetune.sync --model-dir path/to/merged --name functiongemma-p5:v2
-    python -m finetune.sync --gguf model.gguf                # a GGUF file instead of safetensors
+    python -m finetune.sync --gguf model.gguf                # legacy experimental Ollama path
     python -m finetune.sync --check                          # only test the model that is there
 
-Run it from a machine that reaches the cluster (school network or VPN). The
-files of the merged model are uploaded to Ollama's blob store over its API
-(only files the server does not have yet), and the model is created with
-FunctionGemma's renderer and parser, so tool calls work as with the base model.
-The model lands in the ebu-ollama-models volume on GPU Worker 3, so it stays
-when Jenkins recreates the Ollama container; the "Load models" stage of the
-Jenkinsfile lists it. The chat uses it from its next start (config/decision.yaml).
+Run it from a machine that reaches the cluster (school network or VPN). By
+default the checkpoint blobs are uploaded to Ollama's model volume, then the
+CUDA Transformers service loads the original HF checkpoint and tokenizer from
+that shared volume. This avoids Ollama's unsupported MLX safetensors importer
+and the current GGUF tokenizer mismatch.
 
-After the upload the model is asked a few questions, and the sync fails if it
-does not answer with the calls the chat needs.
+After upload the model is asked a few questions. A model is ready only if it
+answers with the calls the chat needs; GGUF import success alone is not enough.
 """
 
 import argparse
@@ -27,9 +25,11 @@ import httpx
 from config import load_yaml
 from finetune.common import FINETUNED_PROMPT, TOOLS, load_config, path
 
-# the files Ollama needs to import a Hugging Face model
+# The merged checkpoint includes the unchanged HF tokenizer because inference
+# must use the same token IDs as training. tokenizer.model is a legacy file and
+# is deliberately excluded; AutoTokenizer uses tokenizer.json for this model.
 MODEL_FILES = ("*.safetensors", "config.json", "generation_config.json", "tokenizer.json",
-               "tokenizer_config.json", "tokenizer.model", "special_tokens_map.json", "added_tokens.json")
+               "tokenizer_config.json", "special_tokens_map.json", "added_tokens.json")
 
 CHECKS = [
     ("what is on ARD at 20:00?", "search_db", {"live": "20:00"}),
@@ -88,23 +88,34 @@ def check(client, name):
             str(got_args.get(k, "")).strip().casefold() == str(v).casefold() for k, v in expected.items()
         )
         ok = ok and right
-        print(f"  {'ok ' if right else 'BAD'} {question!r} -> {got_tool} {got_args}")
+        detail = "" if right else f"; content={ascii(response.get('message', {}).get('content', '')[:240])}"
+        print(f"  {'ok ' if right else 'BAD'} {ascii(question)} -> {got_tool} {ascii(got_args)}{detail}")
     return ok
 
 
 def main():
     config = load_config()
-    parser = argparse.ArgumentParser(description="Upload the trained router to the Ollama server.")
+    parser = argparse.ArgumentParser(description="Upload and activate the trained FunctionGemma router.")
     parser.add_argument("--model-dir", default=str(path(config["output_dir"]) / "merged"))
     parser.add_argument("--gguf", help="upload this GGUF file instead of the safetensors in --model-dir")
-    parser.add_argument("--name", default=config["ollama_model"])
+    parser.add_argument("--name", default=config["router_model"])
     parser.add_argument("--host", default=default_host())
     parser.add_argument("--quantize", help="let Ollama quantize, e.g. q8_0 (default: keep bfloat16)")
     parser.add_argument("--check", action="store_true", help="only check the model on the server")
     args = parser.parse_args()
 
+    decision_config = load_yaml("decision.yaml")
+    backend = decision_config.get("backend", "ollama")
+    transformer_host = decision_config.get("transformer_host", "http://127.0.0.1:11435").rstrip("/")
     client = httpx.Client(base_url=args.host.rstrip("/"), timeout=httpx.Timeout(30, read=1800, write=1800))
     print(f"Ollama server: {args.host} (version {client.get('/api/version').json().get('version')})")
+    transformer = httpx.Client(
+        base_url=transformer_host,
+        timeout=httpx.Timeout(30, read=1800, write=1800),
+    )
+    use_transformers = backend == "transformers" and not args.gguf
+    active_client = transformer if use_transformers else client
+    created = False
 
     if not args.check:
         if args.gguf:
@@ -117,24 +128,67 @@ def main():
         print(f"Uploading {len(files)} files...")
         blobs = {f.name: upload(client, f) for f in files}
 
-        request = {
-            "model": args.name, "files": blobs, "stream": False,
-            "renderer": "functiongemma", "parser": "functiongemma",
-            "parameters": {"top_k": 64, "top_p": 0.95},
-        }
-        if args.quantize:
-            request["quantize"] = args.quantize
-        print(f"Creating {args.name} on the server...", flush=True)
-        response = client.post("/api/create", json=request)
-        if response.status_code != 200:
-            raise SystemExit(f"Ollama could not create the model: {response.status_code} {response.text[:500]}\n"
-                             "If it cannot import the safetensors, convert them to GGUF with llama.cpp "
-                             "(convert_hf_to_gguf.py) and run again with --gguf.")
-        print(f"Created: {response.json()}")
+        if use_transformers:
+            print(f"Loading {args.name} on the CUDA service at {transformer_host}...", flush=True)
+            try:
+                response = transformer.post("/load", json={"model": args.name, "files": blobs})
+                response.raise_for_status()
+            except httpx.HTTPError as error:
+                raise SystemExit(
+                    f"Could not load the checkpoint on the CUDA service at {transformer_host}: {error}.\n"
+                    "Start the FunctionGemma CUDA service from the Jenkins 'Load models' stage, "
+                    "then run python -m finetune.sync again."
+                ) from error
+            print(f"Loaded: {response.json()}")
+        else:
+            request = {
+                "model": args.name, "files": blobs, "stream": False,
+                "renderer": "functiongemma", "parser": "functiongemma",
+                "parameters": {"top_k": 64, "top_p": 0.95},
+            }
+            if args.quantize:
+                request["quantize"] = args.quantize
+            print(f"Creating {args.name} on Ollama...", flush=True)
+            response = client.post("/api/create", json=request)
+            if response.status_code != 200:
+                raise SystemExit(
+                    f"Ollama could not create the model: {response.status_code} {response.text[:500]}\n"
+                    "The GGUF/Ollama path is experimental for FunctionGemma. Use backend: transformers "
+                    "to run the merged HF model with its original tokenizer on CUDA."
+                )
+            print(f"Created: {response.json()}")
+        created = True
 
-    if not check(client, args.name):
-        raise SystemExit("The model on the server does not give the expected calls (see above).")
-    print(f"\n{args.name} is ready. The chat uses it from its next start (config/decision.yaml).")
+    try:
+        valid = check(active_client, args.name)
+    except Exception as error:
+        if not created:
+            raise
+        response = (
+            transformer.post("/unload") if use_transformers
+            else client.request("DELETE", "/api/delete", json={"model": args.name})
+        )
+        cleanup = "removed the failed model" if response.is_success else "could not remove the failed model"
+        raise SystemExit(f"Smoke checks errored ({error}); {cleanup}.") from error
+
+    if not valid:
+        # Do not leave a newly imported but nonworking model active in the chat.
+        if not created:
+            raise SystemExit("The model on the server does not give the expected calls (see above).")
+        response = (
+            transformer.post("/unload") if use_transformers
+            else client.request("DELETE", "/api/delete", json={"model": args.name})
+        )
+        if response.is_success:
+            cleanup = "Removed the failed model; the chat will use fallback_model."
+        else:
+            cleanup = f"Could not remove the failed model ({response.status_code}); remove it manually."
+        raise SystemExit(
+            "The model on the server does not give the expected calls (see above). "
+            f"{cleanup} This backend/model combination did not pass tool-call validation."
+        )
+    backend_name = "CUDA Transformers" if use_transformers else "Ollama"
+    print(f"\n{args.name} is ready on {backend_name}. The chat uses it from its next start (config/decision.yaml).")
 
 
 if __name__ == "__main__":
