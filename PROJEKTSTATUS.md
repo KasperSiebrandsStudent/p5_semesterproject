@@ -161,3 +161,23 @@ live-rapporten gemmer modeldigest, prompt-/toolhash og generation settings.
 Den brede kørsel på 79 beståede / 6 kendte fejl ligger før denne sidste ekstra
 metadata-test. Live- og replay-kommandoerne er verificeret; rapporternes
 filhashes fastholder også koden i en endnu ikke committed arbejdskopi.
+
+## 18. november – planlagt udvidelse af fakta og citationer
+
+21 kontrollerede metadata-påstande er gemt i `eval/cases/metadata_facts_v1.json`.
+`python -m eval.fact_checks --output <ny mappe>` kører dem offline med trace og
+kendte fixtures. Alle 21 består (6 understøttede, 10 modsagte, 5 ukendte).
+Sproglisternes rækkefølge giver ikke længere falsk modsigelse, og tvetydige
+post-ID'er markeres som ukendte i det strukturerede lookup.
+
+Citationstests fandt og rettede tab af anden citation efter punktum samt
+fejlagtig binding over linjeskift. Tvetydige/delte tekstsegmenter eksponeres i
+trace/API som `citation_binding`; det er ikke en automatisk faktuel dom.
+En lokal integrationstest af rigtig graf og UI-job med styrede model- og
+retrievaloutput gemmer hele kæden i samme trace og bevarer dashboard-rankings.
+31 målrettede fakta/citations/trace-tests består. Automatisk faktaudtræk fra
+LLM-prosa, Gemma-træning, varighedsskema og fælles udrulning er ikke ændret.
+
+Endelig bred kørsel for denne udvidelse: 95 beståede og de samme 6 kendte
+fejl fra main. Der er ingen nye testfejl i de tilføjede fakta-, citations-
+eller integrationstests.

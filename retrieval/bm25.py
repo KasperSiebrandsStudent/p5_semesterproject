@@ -20,7 +20,7 @@ from eval.sources import SOURCES, load_metadata_mapping, load_source
 from models.query_builder import matches, run_query, parse_filled_query
 from models.generation import ask_llm
 from eval.semantics import score_answer
-from eval.citations import citations
+from eval.citations import citations, binding_report
 from config import load_yaml, project_path
 
 
@@ -230,6 +230,7 @@ def verify(answer, entries, trace):
         "uncited": uncited,
         "citation_status": "missing" if not cited else ("invalid" if invalid or uncited else "valid"),
         "fact_status": "not_checked",
+        "citation_binding": binding_report(answer),
     }
 
     trace.add(**report)

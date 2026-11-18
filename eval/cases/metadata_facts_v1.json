@@ -1,0 +1,268 @@
+{
+  "id": "metadata-facts-v1",
+  "version": 1,
+  "scope": "Explicit structured claims against pinned metadata; no extraction from LLM prose.",
+  "reference_snapshot_sha256": "c5a0d14f616d5f71d1473c4c04043c01ba5a8b8249e0caf0b91e6f93ff92a50c",
+  "reference_image": "ebu-chat-ui:38",
+  "fixture_policy": "Only selected metadata copied from the frozen 50-record snapshot. Empty fields mean unknown.",
+  "fixtures": [
+    {
+      "source": "3cat",
+      "title": "Ronda 1 - Albert Roig, Alexia Luna, Yael Brusca i Termi fa coses",
+      "duration": 1705,
+      "audio_languages": [
+        "ca"
+      ],
+      "subtitle_languages": [
+        "ca"
+      ],
+      "uid": "3CAT:9",
+      "source_id": "crid://crid.3cat.cat/id/asset/6014639-1-64156"
+    },
+    {
+      "source": "ard",
+      "title": "Narrentanz (2026)",
+      "duration": 5357,
+      "audio_languages": [
+        "de"
+      ],
+      "subtitle_languages": [
+        "de"
+      ],
+      "uid": "ARD:26",
+      "source_id": "Y3JpZDovL3dkci5kZS9CZWl0cmFnLXNvcGhvcmEtOTA3NDhhYTctY2ViMi00YjM4LWJkYzQtNTM3YmQ5OTljMjlk"
+    },
+    {
+      "source": "3cat",
+      "title": "T1xC1",
+      "duration": 5439,
+      "audio_languages": [
+        "ca"
+      ],
+      "subtitle_languages": [],
+      "uid": "3CAT:1",
+      "source_id": "crid://crid.3cat.cat/id/asset/1001590-1-137150958"
+    },
+    {
+      "source": "ard",
+      "title": "Rodeo",
+      "duration": null,
+      "audio_languages": [],
+      "subtitle_languages": [],
+      "uid": "ARD:43",
+      "source_id": "Y3JpZDovL2JyLmRlL2Jyb2FkY2FzdC9GMjAyNldPMDAxOTU0QTA"
+    }
+  ],
+  "cases": [
+    {
+      "id": "cat_duration_correct",
+      "description": "Korrekt varighed i sekunder",
+      "claim": {
+        "uid": "3CAT:9",
+        "field": "duration",
+        "value": 1705
+      },
+      "expected_verdict": "supported"
+    },
+    {
+      "id": "cat_duration_wrong",
+      "description": "Forkert varighed: 30 minutter lagt til",
+      "claim": {
+        "uid": "3CAT:9",
+        "field": "duration",
+        "value": 3505
+      },
+      "expected_verdict": "contradicted"
+    },
+    {
+      "id": "cat_audio_correct",
+      "description": "Sprog nævnt i metadata",
+      "claim": {
+        "uid": "3CAT:9",
+        "field": "audio_languages",
+        "value": "ca"
+      },
+      "expected_verdict": "supported"
+    },
+    {
+      "id": "cat_audio_wrong",
+      "description": "Påstået sprog stemmer ikke med den angivne metadataliste",
+      "claim": {
+        "uid": "3CAT:9",
+        "field": "audio_languages",
+        "value": "da"
+      },
+      "expected_verdict": "contradicted"
+    },
+    {
+      "id": "cat_subtitles_correct",
+      "description": "Sprog nævnt i metadata",
+      "claim": {
+        "uid": "3CAT:9",
+        "field": "subtitle_languages",
+        "value": "ca"
+      },
+      "expected_verdict": "supported"
+    },
+    {
+      "id": "cat_subtitles_wrong",
+      "description": "Påstået sprog stemmer ikke med den angivne metadataliste",
+      "claim": {
+        "uid": "3CAT:9",
+        "field": "subtitle_languages",
+        "value": "da"
+      },
+      "expected_verdict": "contradicted"
+    },
+    {
+      "id": "ard_duration_correct",
+      "description": "Korrekt varighed i sekunder",
+      "claim": {
+        "uid": "ARD:26",
+        "field": "duration",
+        "value": 5357
+      },
+      "expected_verdict": "supported"
+    },
+    {
+      "id": "ard_duration_wrong",
+      "description": "Forkert varighed: 30 minutter lagt til",
+      "claim": {
+        "uid": "ARD:26",
+        "field": "duration",
+        "value": 7157
+      },
+      "expected_verdict": "contradicted"
+    },
+    {
+      "id": "ard_audio_correct",
+      "description": "Sprog nævnt i metadata",
+      "claim": {
+        "uid": "ARD:26",
+        "field": "audio_languages",
+        "value": "de"
+      },
+      "expected_verdict": "supported"
+    },
+    {
+      "id": "ard_audio_wrong",
+      "description": "Påstået sprog stemmer ikke med den angivne metadataliste",
+      "claim": {
+        "uid": "ARD:26",
+        "field": "audio_languages",
+        "value": "da"
+      },
+      "expected_verdict": "contradicted"
+    },
+    {
+      "id": "ard_subtitles_correct",
+      "description": "Sprog nævnt i metadata",
+      "claim": {
+        "uid": "ARD:26",
+        "field": "subtitle_languages",
+        "value": "de"
+      },
+      "expected_verdict": "supported"
+    },
+    {
+      "id": "ard_subtitles_wrong",
+      "description": "Påstået sprog stemmer ikke med den angivne metadataliste",
+      "claim": {
+        "uid": "ARD:26",
+        "field": "subtitle_languages",
+        "value": "da"
+      },
+      "expected_verdict": "contradicted"
+    },
+    {
+      "id": "missing_subtitles",
+      "description": "Eksisterende program uden feltbelæg; må ikke regnes som modsigelse",
+      "claim": {
+        "uid": "3CAT:1",
+        "field": "subtitle_languages",
+        "value": "en"
+      },
+      "expected_verdict": "unknown"
+    },
+    {
+      "id": "missing_audio",
+      "description": "Eksisterende program uden feltbelæg; må ikke regnes som modsigelse",
+      "claim": {
+        "uid": "ARD:43",
+        "field": "audio_languages",
+        "value": "en"
+      },
+      "expected_verdict": "unknown"
+    },
+    {
+      "id": "missing_duration",
+      "description": "Eksisterende program uden feltbelæg; må ikke regnes som modsigelse",
+      "claim": {
+        "uid": "ARD:43",
+        "field": "duration",
+        "value": 5400
+      },
+      "expected_verdict": "unknown"
+    },
+    {
+      "id": "unknown_id_duration",
+      "description": "Ukendt citations-ID giver intet belæg",
+      "claim": {
+        "uid": "ARD:not-in-fixtures",
+        "field": "duration",
+        "value": 3600
+      },
+      "expected_verdict": "unknown"
+    },
+    {
+      "id": "unknown_id_audio_languages",
+      "description": "Ukendt citations-ID giver intet belæg",
+      "claim": {
+        "uid": "ARD:not-in-fixtures",
+        "field": "audio_languages",
+        "value": "de"
+      },
+      "expected_verdict": "unknown"
+    },
+    {
+      "id": "cat_claim_on_ard_duration",
+      "description": "Varighed fra et andet program kontrolleres mod den citerede post",
+      "claim": {
+        "uid": "ARD:26",
+        "field": "duration",
+        "value": 1705
+      },
+      "expected_verdict": "contradicted"
+    },
+    {
+      "id": "cat_claim_on_ard_audio",
+      "description": "Lydsprog fra den anden udbyders program er ikke belæg for dette program",
+      "claim": {
+        "uid": "ARD:26",
+        "field": "audio_languages",
+        "value": "ca"
+      },
+      "expected_verdict": "contradicted"
+    },
+    {
+      "id": "ard_claim_on_cat_duration",
+      "description": "Varighed fra et andet program kontrolleres mod den citerede post",
+      "claim": {
+        "uid": "3CAT:9",
+        "field": "duration",
+        "value": 5357
+      },
+      "expected_verdict": "contradicted"
+    },
+    {
+      "id": "ard_claim_on_cat_audio",
+      "description": "Lydsprog fra den anden udbyders program er ikke belæg for dette program",
+      "claim": {
+        "uid": "3CAT:9",
+        "field": "audio_languages",
+        "value": "de"
+      },
+      "expected_verdict": "contradicted"
+    }
+  ]
+}

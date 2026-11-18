@@ -18,7 +18,7 @@ from retrieval.bm25 import BM25Search
 
 # what the flowchart shows from each step of the trace (ui/static/app.js)
 SHOWN = ('route', 'results_per_source', 'merged', 'context_length', 'answer', 'cited', 'invalid',
-         'uncited', 'citation_status', 'fact_status', 'semantic_faithfulness',
+         'uncited', 'citation_binding', 'citation_status', 'fact_status', 'semantic_faithfulness',
          'semantic_metric', 'evidence', 'evidence_sha256', 'keywords', 'filters')
 
 

@@ -44,3 +44,39 @@ På denne main anvender filterkoden nu lyd- og undertekstfiltre korrekt, når de
 Otte routerkald (fire dansk/engelske par) blev kørt via VPN mod den allerede installerede `functiongemma:latest`. Den finjusterede `functiongemma-p5:latest` var ikke installeret ved kontrollen. To kilde-only spørgsmål havde de forventede filtre; seks spørgsmål om lyd, undertekster eller varighed manglede mindst ét forventet filter. Den engelske undertekstforespørgsel blev også delvist fortolket som cast. Dette er en kontrol af den nuværende model og routerens efterbehandling, ikke en vurdering af Katrines kommende model.
 
 Lokal regression: 70 beståede tests og 6 fejl. De seks fejl blev også reproduceret på uændret main `87c9729` og er ikke nye integrationsfejl. Ingen udrulning eller push er foretaget.
+
+## Udvidede fakta- og citationstests
+
+`eval/cases/metadata_facts_v1.json` indeholder 21 eksplicitte faktapåstande
+med kendt facit mod fire programfixtures fra dagens fastlåste snapshot. Der
+testes korrekt/forkert varighed, lyd og undertekster, tomme felter, ukendte
+ID'er og fakta taget fra et andet program. Ukendt belæg holdes adskilt fra
+modsigelse. Sproglister sammenlignes uden betydning af rækkefølge; en skalær
+sprogkode tester medlemskab af den angivne liste. To modstridende poster med
+samme citations-ID giver `unknown/ambiguous_id` i det strukturerede lookup.
+
+```sh
+python -m eval.fact_checks --output results/facts-1
+python -m pytest tests/test_fact_and_citation_cases.py -q
+```
+
+Den første kommando er helt offline og gemmer resultat, kildebelæg og trace.
+Facit og metadata er kendt på forhånd; kommandoen udtrækker ikke faktapåstande
+fra et frit LLM-svar og siger ikke, at genererede svar generelt er faktatjekket.
+Alle 21 kontrolcases bestod: 6 understøttede, 10 modsagte og 5 ukendte.
+
+Citationsbindingen holder nu linjer adskilt. En ledende citation på en ny
+linje tilskrives ikke foregående program. Flere citationer efter punktum
+knyttes til den samme sætning og markeres som delt tekst. `citation_binding`
+i trace/API indeholder tekstsegmenter uden citation og segmenter med flere
+kilder. `needs_review` er en markering af rækkevidde, ikke en faktuel dom:
+uciteret tekst kan fx være en indledning. Sætningsdelingen er heuristisk;
+forkortelser og flere selvstændige påstande i én sætning kan stadig kræve
+manuel vurdering.
+
+Den lokale integrationstest bruger den rigtige orchestrator-graf og UI-jobklasse
+med styrede søgefund, routing, modelsvar og embedding-vektorer. Den efterprøver,
+at route, svar, citationsbinding, native kilde-ID, evidenshash og slutkilder
+ender i samme gemte trace, og at dashboardets rankings stadig leveres.
+Dette er en integrationstest af kode og sporbarhed, ikke en ny test af LLM- eller
+embeddingkvalitet. Den almindelige pipeline beholder `fact_status=not_checked`.
