@@ -125,3 +125,18 @@ Verifikation: 29 målrettede tests består, inklusive nye lookup/trace-tests og
 alle database-loader-tests. Bred kørsel før den sidste provenienstest: 46 beståede,
 6 fejl. Samme seks fejl findes på uændret main og vedrører rating/cast samt to
 forældede testfixtures; de er ikke rettet i denne afgrænsede branche.
+
+
+## 18. november 2026 – integration med aktuel main
+
+Aktuel arbejdsbranche er nu `evaluation-main-integration` fra `87c9729`.
+En tidligere snæver fetch-konfiguration betød, at den første gennemgang brugte
+en forældet main-reference. Main blev derefter hentet eksplicit. Dashboard,
+retrievalmetrikker og nye filtre fra gruppen er bevaret ved integrationen.
+
+70 tests består; 6 fejl er reproduceret på uændret aktuel main. På den nye
+main virker lyd-/undertekstfiltrering med strukturerede argumenter, men
+varighed mangler stadig i skemaet. 8 routerkald mod den installerede,
+ikke-finjusterede FunctionGemma viser tabte filtre i 6 cases. Træning, datasæt
+og modelkonfiguration er ikke ændret. Den finjusterede model var ikke
+installeret ved kontrollen. Se dokumentationen og dagens lokale statusfil.

@@ -1,6 +1,6 @@
 # Lookup, tracing og evalueringskontroller
 
-Arbejdsgrundlag: main `70dc75b`, 18. november 2026. Ændringerne retter citationskontrol og tilføjer kontrolværktøjer; de ændrer ikke routing, søgning eller filtrering.
+Arbejdsgrundlag: main `87c9729`, 18. november 2026. Ændringerne retter citationskontrol og tilføjer kontrolværktøjer; de ændrer ikke routing, søgning eller filtrering.
 
 - Citationer bruger fælles ID-udtræk. En citation efter punktum kobles til den foregående sætning. En citation uden påstand giver ingen semantikscore.
 - `source_id` og `source_uid` bevarer oprindelig identitet ved indlæsning fra databasen. Citations-ID'et er fortsat fx `ARD:18`.
@@ -33,3 +33,14 @@ De to udvalgte programmer og deres sprogvarianter er en lille fejlsøgningskontr
 ## Før udrulning
 
 Tracefiler skal ligge på et vedvarende volume, hvis de skal bevares ved containerudskiftning. Den nuværende Docker-udrulning monterer kun database og indekser. Afstem tracevolumet med den ansvarlige for den fælles pipeline, og afklar opbevaring af brugerforespørgsler. Denne branche ændrer ikke Jenkins eller Docker-konfigurationen.
+
+
+## Integration med main og routerkontrol
+
+Branche `evaluation-main-integration` bygger på main `87c9729`. Det nye dashboard, rankingmetrikker, guidekode og finetune-mappe er bevaret. Gemma-træningskode, datasæt og modelkonfiguration er ikke ændret.
+
+På denne main anvender filterkoden nu lyd- og undertekstfiltre korrekt, når de leveres som strukturerede argumenter. Varighed er endnu ikke i skemaet. De første fund om seks tabte filtre gjaldt den gamle base og må ikke bruges som status for denne version.
+
+Otte routerkald (fire dansk/engelske par) blev kørt via VPN mod den allerede installerede `functiongemma:latest`. Den finjusterede `functiongemma-p5:latest` var ikke installeret ved kontrollen. To kilde-only spørgsmål havde de forventede filtre; seks spørgsmål om lyd, undertekster eller varighed manglede mindst ét forventet filter. Den engelske undertekstforespørgsel blev også delvist fortolket som cast. Dette er en kontrol af den nuværende model og routerens efterbehandling, ikke en vurdering af Katrines kommende model.
+
+Lokal regression: 70 beståede tests og 6 fejl. De seks fejl blev også reproduceret på uændret main `87c9729` og er ikke nye integrationsfejl. Ingen udrulning eller push er foretaget.

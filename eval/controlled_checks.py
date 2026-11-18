@@ -20,7 +20,7 @@ args=parser.parse_args()
 root=Path(args.output);root.mkdir(parents=True,exist_ok=True)
 raw=['unknown',Path(args.snapshot).read_text()]
 records=json.loads(raw[1]); snapshot=root/'runtime-snapshot.json';snapshot.write_text(json.dumps(records,ensure_ascii=False,indent=2)+'\n')
-manifest={'evaluated_at':time.strftime('%Y-%m-%d %H:%M:%S%z'),'host':'daki-worker-2','image':args.image,'records':len(records),'sources':dict(collections.Counter(r['source'] for r in records)),'snapshot_sha256':hashlib.sha256(snapshot.read_bytes()).hexdigest(),'code_base':'70dc75b','working_copy':'evaluation-lookup-tracing (uncommitted changes)','runtime_is_not_working_copy':True}
+manifest={'evaluated_at':time.strftime('%Y-%m-%d %H:%M:%S%z'),'host':'daki-worker-2','image':args.image,'records':len(records),'sources':dict(collections.Counter(r['source'] for r in records)),'snapshot_sha256':hashlib.sha256(snapshot.read_bytes()).hexdigest(),'code_base':'87c9729','working_copy':'evaluation-main-integration','runtime_is_not_working_copy':True}
 (root/'snapshot-manifest.json').write_text(json.dumps(manifest,indent=2)+'\n')
 model=DecisionModel.__new__(DecisionModel);model.template=load_template()
 reports=[]
