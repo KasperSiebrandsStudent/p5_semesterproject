@@ -140,3 +140,24 @@ varighed mangler stadig i skemaet. 8 routerkald mod den installerede,
 ikke-finjusterede FunctionGemma viser tabte filtre i 6 cases. Træning, datasæt
 og modelkonfiguration er ikke ændret. Den finjusterede model var ikke
 installeret ved kontrollen. Se dokumentationen og dagens lokale statusfil.
+
+## 18. november – genkørbar router-/filterpakke
+
+`eval/cases/router_filters_v1.json` gemmer fire dansk/engelske par (otte
+spørgsmål) som separat evaluering. `python -m eval.router_filters` kan afspille
+captures offline eller teste en allerede installeret model med et fast
+metadata-snapshot. Rapporten adskiller model/routing, anvendte argumenter og
+filterkode, med schema-mangler og ukendte metadata særskilt.
+
+31 målrettede tests består. Fuld lokal kørsel: 79 beståede og de samme seks
+kendte fejl. Den nye live-kommando er kontrolleret mod basemodellen og giver
+2/6 understøttede forespørgsler med forventede filtre, plus to særskilte
+varighedscases uden schema-understøttelse. Se
+`docs/EVALUATION_ROUTER_FILTERS.md` og baseline-rapporten under docs/evaluations.
+Gemma-træning, prompts og datasæt er uændret.
+
+Den sidste målrettede kørsel gav 32 beståede tests, inklusive kontrol af at
+live-rapporten gemmer modeldigest, prompt-/toolhash og generation settings.
+Den brede kørsel på 79 beståede / 6 kendte fejl ligger før denne sidste ekstra
+metadata-test. Live- og replay-kommandoerne er verificeret; rapporternes
+filhashes fastholder også koden i en endnu ikke committed arbejdskopi.

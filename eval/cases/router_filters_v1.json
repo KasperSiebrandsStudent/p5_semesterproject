@@ -1,0 +1,110 @@
+{
+  "id": "router-filters-da-en-v1",
+  "version": 1,
+  "purpose": "Independent evaluation, not fine-tuning data.",
+  "scope": "Routing, typed filters and isolated filter execution; not retrieval ranking or answer correctness.",
+  "cases": [
+    {
+      "id": "ard_audio_da",
+      "pair_id": "ard_audio",
+      "language": "da",
+      "question": "Find programmer fra ARD med tysk lyd.",
+      "expected_tool": "search_db",
+      "expected_filters": {
+        "source": "ard",
+        "audio_language": "de"
+      },
+      "schema_requirement": "current",
+      "query_text_scored": false
+    },
+    {
+      "id": "ard_audio_en",
+      "pair_id": "ard_audio",
+      "language": "en",
+      "question": "Find programmes from ARD with German audio.",
+      "expected_tool": "search_db",
+      "expected_filters": {
+        "source": "ard",
+        "audio_language": "de"
+      },
+      "schema_requirement": "current",
+      "query_text_scored": false
+    },
+    {
+      "id": "3cat_subtitles_da",
+      "pair_id": "3cat_subtitles",
+      "language": "da",
+      "question": "Find programmer fra 3Cat med engelske undertekster.",
+      "expected_tool": "search_db",
+      "expected_filters": {
+        "source": "3cat",
+        "subtitle_language": "en"
+      },
+      "schema_requirement": "current",
+      "query_text_scored": false
+    },
+    {
+      "id": "3cat_subtitles_en",
+      "pair_id": "3cat_subtitles",
+      "language": "en",
+      "question": "Find programmes from 3Cat with English subtitles.",
+      "expected_tool": "search_db",
+      "expected_filters": {
+        "source": "3cat",
+        "subtitle_language": "en"
+      },
+      "schema_requirement": "current",
+      "query_text_scored": false
+    },
+    {
+      "id": "ard_duration_da",
+      "pair_id": "ard_duration",
+      "language": "da",
+      "question": "Find programmer fra ARD på højst 90 minutter.",
+      "expected_tool": "search_db",
+      "expected_filters": {
+        "source": "ard",
+        "max_duration_minutes": 90
+      },
+      "schema_requirement": "planned",
+      "query_text_scored": false
+    },
+    {
+      "id": "ard_duration_en",
+      "pair_id": "ard_duration",
+      "language": "en",
+      "question": "Find programmes from ARD lasting at most 90 minutes.",
+      "expected_tool": "search_db",
+      "expected_filters": {
+        "source": "ard",
+        "max_duration_minutes": 90
+      },
+      "schema_requirement": "planned",
+      "query_text_scored": false
+    },
+    {
+      "id": "3cat_source_da",
+      "pair_id": "3cat_source",
+      "language": "da",
+      "question": "Vis nogle programmer fra 3Cat.",
+      "expected_tool": "search_db",
+      "expected_filters": {
+        "source": "3cat"
+      },
+      "schema_requirement": "current",
+      "query_text_scored": false
+    },
+    {
+      "id": "3cat_source_en",
+      "pair_id": "3cat_source",
+      "language": "en",
+      "question": "Show some programmes from 3Cat.",
+      "expected_tool": "search_db",
+      "expected_filters": {
+        "source": "3cat"
+      },
+      "schema_requirement": "current",
+      "query_text_scored": false
+    }
+  ]
+}
