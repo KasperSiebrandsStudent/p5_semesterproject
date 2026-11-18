@@ -70,17 +70,22 @@ def upload(client, file):
 
 def check(client, name):
     """Ask the model as the chat does; True when every check gives the expected call."""
-    show = client.post("/api/show", json={"model": name}).json()
+    response = client.post("/api/show", json={"model": name})
+    response.raise_for_status()
+    show = response.json()
     modelfile = show.get("modelfile", "")
     ok = "RENDERER functiongemma" in modelfile and "PARSER functiongemma" in modelfile
     print(f"renderer and parser functiongemma: {'yes' if ok else 'NO'}; capabilities: {show.get('capabilities')}")
     for question, tool, expected in CHECKS:
+        print(f"  checking {ascii(question)}", flush=True)
         response = client.post("/api/chat", json={
             "model": name, "stream": False, "tools": TOOLS,
             "messages": [{"role": "developer", "content": FINETUNED_PROMPT},
                          {"role": "user", "content": question}],
             "options": {"temperature": 0, "num_predict": 96},
-        }).json()
+        })
+        response.raise_for_status()
+        response = response.json()
         calls = response.get("message", {}).get("tool_calls") or []
         got_tool = calls[0]["function"]["name"] if calls else None
         got_args = calls[0]["function"].get("arguments") or {} if calls else {}
@@ -164,12 +169,22 @@ def main():
     except Exception as error:
         if not created:
             raise
-        response = (
-            transformer.post("/unload") if use_transformers
-            else client.request("DELETE", "/api/delete", json={"model": args.name})
-        )
-        cleanup = "removed the failed model" if response.is_success else "could not remove the failed model"
-        raise SystemExit(f"Smoke checks errored ({error}); {cleanup}.") from error
+        # Keep a loaded CUDA checkpoint available for diagnosis/retry. In
+        # particular, a failed /unload request must never hide the inference
+        # error that caused the smoke check to fail.
+        if use_transformers:
+            raise SystemExit(
+                f"The checkpoint loaded on CUDA, but its smoke check failed: "
+                f"{type(error).__name__}: {error}. The model remains loaded. "
+                "Inspect `docker logs ebu-functiongemma-router` on GPU Worker 3, "
+                "then retry with `python -m finetune.sync --check`."
+            ) from error
+        try:
+            response = client.request("DELETE", "/api/delete", json={"model": args.name})
+            cleanup = "removed the failed model" if response.is_success else "could not remove the failed model"
+        except httpx.HTTPError as cleanup_error:
+            cleanup = f"cleanup also failed ({type(cleanup_error).__name__}: {cleanup_error})"
+        raise SystemExit(f"Smoke checks errored ({type(error).__name__}: {error}); {cleanup}.") from error
 
     if not valid:
         # Do not leave a newly imported but nonworking model active in the chat.
