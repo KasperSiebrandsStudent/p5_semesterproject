@@ -273,4 +273,4 @@ def test_ard_live_schedule_uses_now_next_feed(monkeypatch):
     assert len(items) == 1
     assert items[0]["title"] == "Current show"
     assert items[0]["duration"] == 45 * 60
-    assert items[0]["id"] == "live:daserste:now"
+    assert items[0]["id"] == "live:daserste:event-1"  # one id per broadcast

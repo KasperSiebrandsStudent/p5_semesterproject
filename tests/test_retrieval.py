@@ -40,3 +40,43 @@ def test_rrf_deduplicates_a_movie_found_by_both_branches():
         [(1.0, MOVIES[0]), (0.5, MOVIES[1])],
     )
     assert [movie["uid"] for _, movie in hits] == ["PSM1:1", "PSM1:2"]
+
+
+def _abcd():
+    return [{"uid": letter} for letter in "abcd"]
+
+
+def test_weighted_rrf_breaks_a_mirrored_tie():
+    a, b, c, d = _abcd()
+    bm25 = [(1.0, m) for m in (a, b, c, d)]
+    dense = [(1.0, m) for m in (d, c, b, a)]
+
+    plain = reciprocal_rank_fusion(bm25, dense)
+    assert plain[0][0] == plain[1][0]  # a and d tie without weights
+
+    title_like = reciprocal_rank_fusion(bm25, dense, weights=[1.0, 0.5])
+    assert title_like[0][1]["uid"] == "a"  # BM25's first wins
+
+    plot_like = reciprocal_rank_fusion(bm25, dense, weights=[0.5, 1.0])
+    assert plot_like[0][1]["uid"] == "d"  # the embedding's first wins
+
+
+def test_search_mode_takes_the_first_filled_field_in_the_config():
+    from retrieval.fusion import search_mode
+
+    assert search_mode("", {"title": "Tatort"}) == "title"
+    assert search_mode("crime", {"title": "Tatort"}) == "title"
+    assert search_mode("", {"description": "a murder by the sea"}) == "description"
+    assert search_mode("nature", {"keywords": "nature"}) == "keywords"
+    assert search_mode("boats", {}) == "query"
+    assert search_mode("", {"cast": "Tom Hanks"}) == "default"
+
+
+def test_mode_weights_come_from_fusion_yaml():
+    from retrieval.fusion import MODE_WEIGHTS, mode_weights
+
+    assert mode_weights("title") == {
+        "bm25": float(MODE_WEIGHTS["title"]["bm25"]),
+        "dense": float(MODE_WEIGHTS["title"]["dense"]),
+    }
+    assert mode_weights("unknown") == mode_weights("default")

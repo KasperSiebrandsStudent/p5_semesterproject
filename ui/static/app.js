@@ -38,7 +38,7 @@ const STEP_NODE = {
 };
 
 const FILTER_NAMES = { source: 'Broadcaster', audio_language: 'Audio', subtitle_language: 'Subtitles',
-  max_duration_minutes: 'At most', max_age_rating: 'Age up to', category: 'Category', content_scope: 'Scope', live_kind: 'Live',
+  max_duration_minutes: 'At most', max_age_rating: 'Age up to', category: 'Category', content_scope: 'Scope', live_kind: 'Live', live: 'Live', channel: 'Channel',
   keywords: 'Keywords', cast: 'Cast', director: 'Director', genres: 'Genre', rating: 'Rating', releaseDate: 'Year' };
 const LANGUAGES = { de: 'German', ca: 'Catalan', en: 'English', da: 'Danish', es: 'Spanish' };
 const BROADCASTERS = { ard: 'ARD', '3cat': '3Cat', psm1: 'Movies 1', psm2: 'Movies 2' };

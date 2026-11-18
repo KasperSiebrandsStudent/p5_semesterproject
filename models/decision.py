@@ -20,6 +20,7 @@ from dotenv import load_dotenv
 from models.llm import KEEP_ALIVE, client
 from models.query_builder import NUMBER, load_template, parse_limit
 from models.tool import LLM_ANSWER, LLM_TOOL, SEARCH_DB, SEARCH_TOOL, TOOL_NAMES, TOOLS
+from retrieval.fusion import search_mode
 from config import load_yaml
 
 load_dotenv()
@@ -32,9 +33,10 @@ FUNCTIONGEMMA_MODEL = DECISION_CONFIG["model"]
 ROUTER_SYSTEM_PROMPT = (
     "You are a router for a movie assistant. Pick exactly one tool for the user's message.\n"
     f"- Use {SEARCH_DB} when the user wants movie recommendations, wants to find a movie, "
-    "or asks about movies by genre, plot, actor, director, or year.\n"
+    "asks about movies by genre, plot, actor, director, or year, or asks what is on "
+    "TV now or next (the live schedule is in the database too).\n"
     f"- Use {LLM_ANSWER} for everything else: greetings, questions about you, small talk, "
-    "live TV status/schedules, and general questions that do not need the movie database.\n"
+    "and general questions that do not need the database.\n"
     "For search_db, keep the user's broad request in query, then add structured fields "
     "as constraints: use title for a named movie, cast for a named "
     "actor, genres for a genre, keywords for an additional topic, and query for the "
@@ -42,7 +44,9 @@ ROUTER_SYSTEM_PROMPT = (
     "When the user names a broadcaster or catalogue organization, set source to that "
     "organization so retrieval can search only that source. Add fields only when the "
     "user states them: source, genres, director, cast, releaseDate (earliest year), "
-    "rating (minimum score), and keywords.\n"
+    "rating (minimum score), and keywords. For live TV, set live to 'now' (or 'next' "
+    "for what comes on next), channel when the user names a channel, and source "
+    "when the user names a broadcaster.\n"
     "Examples:\n"
     "- 'I want to watch a movie about boats' -> search_db with query 'boats'\n"
     "- 'I want to watch Titanic' -> search_db with title 'Titanic'\n"
@@ -57,8 +61,9 @@ ROUTER_SYSTEM_PROMPT = (
     "- '3Cat stand-up comedy' -> search_db with source '3cat' and query 'stand-up comedy'\n"
     "- 'who are you?' -> llm_answer\n"
     "- 'hi' -> llm_answer\n"
-    "- 'what is on 3cat channel 1 now?' -> llm_answer\n"
-    "- 'what is on ARD right now?' -> llm_answer\n"
+    "- 'what is on ARD right now?' -> search_db with source 'ARD', live 'now'\n"
+    "- 'what is on tagesschau24 now?' -> search_db with channel 'tagesschau24', live 'now'\n"
+    "- 'what comes on Das Erste next?' -> search_db with channel 'Das Erste', live 'next'\n"
 )
 
 # Matches: call:search_db{query:<escape>...<escape>, genres:<escape>...<escape>}
@@ -368,13 +373,6 @@ class DecisionModel:
         if trace is not None:
             trace.step("Route query")
 
-        from data.psm.live import is_live_query
-        if is_live_query(query):
-            decision = {"tool": LLM_ANSWER}
-            if trace is not None:
-                trace.add(route={"tool": LLM_ANSWER}, live=True)
-            return decision
-
         raw = self._generate(query)
         decision = self._parse(raw)
         parsed_ok = decision is not None
@@ -415,6 +413,11 @@ class DecisionModel:
         decision = _apply_title(decision, query)
         decision = _apply_source(decision, query)
 
+        # The mode decides which retriever counts most in the fusion
+        # (mode_weights in config/fusion.yaml).
+        if decision["tool"] == SEARCH_DB:
+            decision["mode"] = search_mode(decision.get("query"), decision.get("filters"))
+
         if trace is not None:
             trace.add(
                 router_raw=raw,
@@ -423,6 +426,7 @@ class DecisionModel:
                 route=decision["tool"],
                 route_query=decision.get("query"),
                 route_filters=decision.get("filters"),
+                mode=decision.get("mode"),
             )
 
         return decision

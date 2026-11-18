@@ -1,4 +1,5 @@
 import re
+from datetime import datetime, timezone
 from pathlib import Path
 from xml.etree import ElementTree as ET
 
@@ -101,9 +102,38 @@ def compare(number, operator, limit):
     return number <= limit
 
 
+def to_time(text):
+    """Parse an ISO 8601 time such as 2026-11-17T14:00:00Z, or None."""
+    try:
+        moment = datetime.fromisoformat(str(text).replace("Z", "+00:00"))
+    except (TypeError, ValueError):
+        return None
+    return moment if moment.tzinfo else moment.replace(tzinfo=timezone.utc)
+
+
+def on_air(movie, when="now", now=None):
+    """Is this live record on air now, or the next one to start?
+
+    Uses start_time and available_until rather than the stored running_state,
+    which is only true for the moment the database was built.
+    """
+    if not movie.get("live"):
+        return False
+    start, end = to_time(movie.get("start_time")), to_time(movie.get("available_until"))
+    if start is None:
+        return False
+    now = now or datetime.now(timezone.utc)
+    if str(when).strip().casefold() == "next":
+        return start > now
+    return start <= now and (end is None or now < end)
+
+
 def matches(movie, spec, value):
     mode = spec.get("mode")
     data = movie.get(spec.get("field"), "") or ""
+
+    if mode == "live":
+        return on_air(movie, value)
 
     if mode == "source":
         return str(data).casefold() == str(value).casefold()

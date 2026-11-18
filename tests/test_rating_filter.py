@@ -138,14 +138,19 @@ def test_query_cleanup_is_language_agnostic():
     assert _clean("Jeg vil gerne se en film om natur") == "jeg vil gerne se en film om natur"
 
 
-def test_build_filled_keeps_keywords_as_a_field_filter():
+def test_build_filled_searches_keywords_and_description():
+    # keywords and description are searched (mode "search"), not used as
+    # exact-text filters, so a plot in another language than the catalogue
+    # does not remove every programme.
     router = make_router("")
-    filled = router.build_filled("nature documentary", {"keywords": "nature"})
+    filled = router.build_filled(
+        "nature documentary",
+        {"keywords": "wildlife", "description": "animals in the arctic"},
+    )
 
-    assert len(filled) == 2
-    assert filled[0][1] == "nature documentary"
-    assert filled[1][0].tag == "keywords"
-    assert filled[1][1] == "nature"
+    assert len(filled) == 1
+    assert filled[0][0].get("mode") == "search"
+    assert filled[0][1] == "nature documentary wildlife animals in the arctic"
 
 
 def test_search_plan_fields_are_structured_separately():
@@ -162,14 +167,14 @@ def test_search_plan_fields_are_structured_separately():
     )
     text, filters = split_search(filled)
 
-    assert text == "nature documentary"
+    # keywords is searched, so it joins the text instead of the filters
+    assert text == "nature documentary nature"
     assert {
         spec.tag: value
         for spec, value in filters
     } == {
         "cast": "David Attenborough",
         "genres": "documentary",
-        "keywords": "nature",
     }
 
 
@@ -214,3 +219,35 @@ if __name__ == "__main__":
         test()
         print(f"ok  {test.__name__}")
     print(f"{len(tests)} tests passed")
+
+
+def test_live_question_is_routed_by_functiongemma_to_search():
+    # No regex shortcut: the model's call decides, and live is a constraint.
+    router = make_router(
+        "call:search_db{source:<escape>ARD<escape>, live:<escape>now<escape>}"
+    )
+    route = router.route("what is on ARD right now?")
+
+    assert route["tool"] == SEARCH_DB, route
+    assert route["filters"]["live"] == "now"
+    assert route["mode"] == "live"
+
+    filled = router.build_filled(route["query"], route["filters"])
+    assert any(spec.get("mode") == "live" for spec, _ in filled)
+
+
+def test_live_filter_keeps_only_what_is_on_air():
+    from datetime import datetime, timezone
+    from models.query_builder import on_air
+
+    now = datetime(2026, 11, 18, 12, 0, tzinfo=timezone.utc)
+    on = {"live": True, "start_time": "2026-11-18T11:30:00Z", "available_until": "2026-11-18T12:15:00Z"}
+    past = {"live": True, "start_time": "2026-11-17T11:30:00Z", "available_until": "2026-11-17T12:15:00Z"}
+    later = {"live": True, "start_time": "2026-11-18T12:15:00Z", "available_until": "2026-11-18T13:00:00Z"}
+    catalogue = {"start_time": "2026-11-18T11:30:00Z", "available_until": "2026-11-18T12:15:00Z"}
+
+    assert on_air(on, "now", now)
+    assert not on_air(past, "now", now)  # a stale record from an old build
+    assert not on_air(later, "now", now)
+    assert on_air(later, "next", now)
+    assert not on_air(catalogue, "now", now)  # catalogue programmes are never live

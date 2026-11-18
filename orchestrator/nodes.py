@@ -10,6 +10,7 @@ instance, not by the state, so the state stays small and easy to inspect.
 from config import load_yaml
 from models.generation import generate_llm_answer
 from models.tool import LLM_ANSWER
+from retrieval.fusion import DEFAULT_MODE, mode_weights
 from retrieval.bm25 import (
     fuse,
     format_for_llm,
@@ -54,26 +55,12 @@ class Nodes:
         trace = state["trace"]
         trace.step("Direct answer")
 
-        from data.psm.live import is_live_query, get_live_answer
-
-        user_input = state["query"]
-        prompt = DIRECT_PROMPT
-        if is_live_query(user_input):
-            live_info = get_live_answer(user_input)
-            if not live_info:
-                answer = "I couldn't retrieve current live TV information for that channel. Please try again shortly."
-                trace.mark("llm_answer_done")
-                trace.add(answer=answer, route=LLM_ANSWER)
-                return {"answer": answer}
-            prompt = (
-                f"{DIRECT_PROMPT}\n\n"
-                f"Current live broadcast information:\n{live_info}\n"
-                "State what is currently broadcasting using the live broadcast details above."
-            )
-
+        # Live TV questions are not answered here: FunctionGemma sends them to
+        # search_db with a live constraint, and the live schedule is searched
+        # in the database like any other programme.
         answer = generate_llm_answer(
-            system_prompt=prompt,
-            user_input=user_input,
+            system_prompt=DIRECT_PROMPT,
+            user_input=state["query"],
             trace=trace,
         )
 
@@ -108,15 +95,19 @@ class Nodes:
         trace = state["trace"]
         trace.step("BM25 database search")
 
+        mode = (state.get("route") or {}).get("mode") or DEFAULT_MODE
         per_source = self.bm25_search.search(
             state["filled"],
             limit_per_source=INDEX_METHOD_CONFIG["limit_per_source"],
             source_constraints=state["filters"].get("source"),
+            mode=mode,
         )
 
         trace.mark("database_search_done")
         trace.add(
-            results_per_source={s: len(h) for s, h in per_source.items()}
+            mode=mode,
+            fusion_weights=mode_weights(mode),
+            results_per_source={s: len(h) for s, h in per_source.items()},
         )
 
         if PRINT_SEARCH:

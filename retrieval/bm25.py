@@ -14,7 +14,7 @@ import json
 
 from .bm25_core import BM25, has_method
 from .dense import BGERetriever, DEFAULT_MODEL
-from .fusion import reciprocal_rank_fusion
+from .fusion import DEFAULT_MODE, mode_weights, reciprocal_rank_fusion
 from eval.sources import SOURCES, load_metadata_mapping, load_source
 from models.query_builder import matches, run_query, parse_filled_query
 from models.generation import ask_llm
@@ -144,9 +144,18 @@ def format_for_llm(entries, search_query=None, filters=None):
     for entry in entries:
         movie = entry["movie"]
 
+        broadcast = ""
+        if movie.get("live"):
+            broadcast = (
+                f"  Live broadcast on {movie.get('channel') or 'unknown channel'}: "
+                f"from {movie.get('start_time') or 'unknown'} "
+                f"to {movie.get('available_until') or 'unknown'} (UTC)\n"
+            )
+
         lines.append(
             f"- [{movie['uid']}] {movie['title']} ({year_of(movie)})\n"
             f"  Source: {movie.get('source') or movie.get('source_psm') or 'unknown'}\n"
+            f"{broadcast}"
             f"  Director: {movie.get('director') or 'unknown'}; "
             f"Cast: {', '.join(movie.get('castList', [])[:8]) or 'unknown'}\n"
             f"  Genres: {movie.get('genres') or 'unknown'}; "
@@ -353,7 +362,13 @@ class BM25Search:
         print(f"BM25 index '{name}' ready.", flush=True)
         return index
 
-    def search(self, filled, limit_per_source=5, source_constraints=None):
+    def search(self, filled, limit_per_source=5, source_constraints=None, mode=None):
+        """Search every source and fuse BM25 with the embedding search.
+
+        mode is the router's search mode; it picks the BM25 and dense weights
+        from mode_weights in config/fusion.yaml (default when None).
+        """
+        weights = mode_weights(mode or DEFAULT_MODE)
         """Search only eligible source indexes, then fuse BM25 and BGE-M3 rankings."""
 
         embedded_sources = [
@@ -402,7 +417,9 @@ class BM25Search:
             results[name] = reciprocal_rank_fusion(
                 lexical,
                 dense_hits,
+                k=RRF_K,
                 limit=limit_per_source,
+                weights=[weights["bm25"], weights["dense"]],
             )
         return results
 

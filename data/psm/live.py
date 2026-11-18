@@ -116,7 +116,11 @@ def extract_ard_channel_schedule(channel_key, limit=10):
                 duration = int((datetime.fromisoformat(end.replace("Z", "+00:00")) - datetime.fromisoformat(start.replace("Z", "+00:00"))).total_seconds())
             except (AttributeError, TypeError, ValueError):
                 duration = None
-            stable_id = f"live:{ch['mediathek_name']}:{state}"
+            # One id per broadcast, not per now/next slot: build_database only
+            # adds ids it has not stored, so a slot id would keep the first
+            # programme it ever saw. The search filters on start_time and
+            # available_until, so past broadcasts are never shown as on air.
+            stable_id = f"live:{ch['mediathek_name']}:{event.get('id') or start or state}"
             item = {
                 "id": stable_id,
                 "title": title,

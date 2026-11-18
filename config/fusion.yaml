@@ -1,2 +1,19 @@
 rrf_k: 60
 final_results: 5
+
+# How much BM25 and the embedding search (dense) count when their rankings
+# are fused for one broadcaster. Each retriever adds weight / (rrf_k + rank)
+# for a programme, so 1.0 is plain RRF and 0 switches a retriever off.
+#
+# The mode of a search is the first field in this list that FunctionGemma
+# filled in; "query" is its free-text search. A search with only filters
+# (cast, genres, rating, ...) uses default. "live" is FunctionGemma's live
+# constraint ("what is on ARD now?"): only live schedule records that are on
+# air are kept, so ranking matters little and both retrievers count the same.
+mode_weights:
+  live:        {bm25: 1.0, dense: 1.0}   # what is on air now or next
+  title:       {bm25: 1.0, dense: 0.5}   # a named programme: exact words matter
+  description: {bm25: 0.5, dense: 1.0}   # a plot: meaning matters, across languages
+  keywords:    {bm25: 0.5, dense: 1.0}   # a theme
+  query:       {bm25: 0.5, dense: 1.0}   # the broad free-text request
+  default:     {bm25: 1.0, dense: 1.0}
