@@ -1,9 +1,9 @@
 """CUDA inference service for the fine-tuned FunctionGemma HF checkpoint.
 
-The tokenizer is the original tokenizer.json from google/functiongemma-270m-it.
-Only the model weights are fine-tuned. This service avoids converting the model
-to GGUF, which changes how FunctionGemma's BPE tokenizer is interpreted by the
-current Ollama runner.
+The tokenizer and chat_template.jinja come unchanged from
+google/functiongemma-270m-it. Only the model weights are fine-tuned. This
+service avoids converting the model to GGUF, which changes how FunctionGemma's
+BPE tokenizer is interpreted by the current Ollama runner.
 """
 
 import json
@@ -27,7 +27,7 @@ BLOB_DIR = Path(os.getenv("OLLAMA_BLOB_DIR", "/ollama-models/models/blobs"))
 ACTIVE_FILE = MODEL_STORE / "active.json"
 SAFE_FILES = {
     "config.json", "generation_config.json", "model.safetensors", "tokenizer.json",
-    "tokenizer_config.json", "special_tokens_map.json", "added_tokens.json",
+    "tokenizer_config.json", "chat_template.jinja", "special_tokens_map.json", "added_tokens.json",
 }
 _lock = threading.RLock()
 _model = None
@@ -43,6 +43,11 @@ def _load_checkpoint(model_dir):
         raise RuntimeError("CUDA is unavailable; refusing to load FunctionGemma on CPU.")
     dtype = torch.bfloat16 if torch.cuda.is_bf16_supported() else torch.float16
     tokenizer = AutoTokenizer.from_pretrained(model_dir, local_files_only=True)
+    if not tokenizer.chat_template:
+        raise ValueError(
+            "The FunctionGemma checkpoint has no chat template. "
+            "Include its original chat_template.jinja when syncing the model."
+        )
     model = AutoModelForCausalLM.from_pretrained(
         model_dir,
         torch_dtype=dtype,

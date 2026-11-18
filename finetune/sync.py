@@ -29,7 +29,7 @@ from finetune.common import FINETUNED_PROMPT, TOOLS, load_config, path
 # must use the same token IDs as training. tokenizer.model is a legacy file and
 # is deliberately excluded; AutoTokenizer uses tokenizer.json for this model.
 MODEL_FILES = ("*.safetensors", "config.json", "generation_config.json", "tokenizer.json",
-               "tokenizer_config.json", "special_tokens_map.json", "added_tokens.json")
+               "tokenizer_config.json", "chat_template.jinja", "special_tokens_map.json", "added_tokens.json")
 
 CHECKS = [
     ("what is on ARD at 20:00?", "search_db", {"live": "20:00"}),
@@ -133,6 +133,11 @@ def main():
             files = sorted({f for pattern in MODEL_FILES for f in model_dir.glob(pattern)})
             if not any(f.suffix == ".safetensors" for f in files):
                 raise SystemExit(f"No .safetensors in {model_dir}; train first (python -m finetune.train).")
+            if use_transformers and not any(f.name == "chat_template.jinja" for f in files):
+                raise SystemExit(
+                    f"FunctionGemma chat template is missing from {model_dir}; "
+                    "ensure the merged checkpoint includes the original template before syncing."
+                )
         print(f"Uploading {len(files)} files...")
         blobs = {f.name: upload(client, f) for f in files}
 

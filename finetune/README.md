@@ -30,8 +30,10 @@ python -m finetune.sync                    # needs the school network or VPN; up
 The Jenkins `FunctionGemma CUDA service` stage starts the Transformers service on
 GPU Worker 3. Run `python -m finetune.sync` after that deployment; it uploads the
 checkpoint blobs, loads the merged HF model on CUDA, and runs four routing checks.
-The tokenizer JSON from `google/functiongemma-270m-it` is saved with the merged
-checkpoint and loaded unchanged. Only the FunctionGemma model weights are
+The tokenizer JSON and `chat_template.jinja` from
+`google/functiongemma-270m-it` are saved with the merged checkpoint and loaded
+unchanged. The chat template is required to format FunctionGemma tool calls;
+it is not trained or modified. Only the FunctionGemma model weights are
 fine-tuned.
 
 ### Why sync does not use GGUF
