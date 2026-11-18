@@ -84,7 +84,10 @@ def check(client, name):
                          {"role": "user", "content": question}],
             "options": {"temperature": 0, "num_predict": 96},
         })
-        response.raise_for_status()
+        if response.is_error:
+            raise RuntimeError(
+                f"/api/chat returned HTTP {response.status_code}: {response.text[:2000]}"
+            )
         response = response.json()
         calls = response.get("message", {}).get("tool_calls") or []
         got_tool = calls[0]["function"]["name"] if calls else None
