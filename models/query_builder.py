@@ -14,6 +14,32 @@ def load_template(path=TEMPLATE_FILE):
     return {spec.tag: spec for spec in root}
 
 
+def build_system_prompt(template):
+    skeleton = "\n".join(f"  <{tag}></{tag}>" for tag in template)
+    descriptions = "\n".join(
+        f"- <{tag}>: {spec.get('hint', '')}" for tag, spec in template.items()
+    )
+    return (
+        "You are a friendly movie assistant. First decide what the user wants.\n\n"
+        "A) They want movie recommendations or a movie search: fill in the XML template below. "
+        "Only include the tags the request actually needs; leave out all others. "
+        "If they name a broadcaster or catalogue organization, include its source tag "
+        "so retrieval searches only that organization's index. "
+        "Repeat a tag if there are several values. Output only the filled <movieQuery> XML, nothing else.\n"
+        "B) Anything else (greetings, questions about you, small talk, general questions): "
+        "answer directly in one or two plain sentences. Never output XML and never name movies from memory.\n\n"
+        f"<movieQuery>\n{skeleton}\n</movieQuery>\n\n"
+        f"Fields:\n{descriptions}\n\n"
+        "Example request: a movie about a sinking ship with Tom Cruise\n"
+        "<movieQuery>\n"
+        "  <keywords>sinking ship ocean disaster rescue</keywords>\n"
+        "  <cast>Tom Cruise</cast>\n"
+        "</movieQuery>\n\n"
+        "Example request: who are you\n"
+        "I'm a movie assistant. Ask me for recommendations and I'll search the catalogue for you."
+    )
+
+
 def parse_filled_query(llm_output, template):
     match = re.search(r"<movieQuery>.*?</movieQuery>", llm_output, re.DOTALL)
     if not match:
@@ -209,6 +235,15 @@ def matches(movie, spec, value):
         if number is None:
             return False
         return compare(number, operator, limit)
+
+    if mode == "max_minutes":
+        minutes = to_number(value)
+        seconds = to_number(data)
+        return (
+            minutes is not None and minutes.is_integer()
+            and 1 <= minutes <= int(spec.get("maximum", 600))
+            and seconds is not None and 0 < seconds <= minutes * 60
+        )
 
     return True
 

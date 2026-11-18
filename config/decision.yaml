@@ -1,11 +1,11 @@
 # The router of the chat (models/decision.py).
-# The fine-tuned HF checkpoint runs on the CUDA Transformers service configured
-# below. Until it is loaded by python -m finetune.sync, use fallback_model.
+# model: FunctionGemma trained in finetune/ and put on the Ollama server by
+# python -m finetune.sync. Until it is there, the chat uses fallback_model,
+# the untrained FunctionGemma, with the long router prompt.
 model: functiongemma-p5:latest
 fallback_model: functiongemma:latest
+# models trained in finetune/: they get the short prompt they were trained with
 finetuned_models: [functiongemma-p5:latest]
 num_predict: 96
 think: null
 provider: functiongemma
-backend: transformers
-transformer_host: http://172.24.198.45:11435

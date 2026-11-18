@@ -6,20 +6,20 @@ search_db output is a dict:
 query   -> free text, ranked by BM25
 filters -> typed metadata filters, using the field modes in movie_query_template.xml
 
-Tool schemas and names live in models/tool.py. The fine-tuned FunctionGemma uses
-the CUDA Transformers service; the base and general LLM remain on Ollama.
+Tool schemas and names live in models/tool.py. FunctionGemma runs on the
+Ollama server on the MLOps cluster, the same server as the LLM (models/llm.py).
 
 The router model is selected with DECISION_MODEL in .env.
 """
 
 import os
 import re
-import requests
 from xml.etree import ElementTree as ET
 
 from dotenv import load_dotenv
 from models.llm import KEEP_ALIVE, client
 from models.query_builder import load_template
+from models.router_rules import ROUTER_SYSTEM_PROMPT, _clean, apply_rules
 from models.tool import FINETUNED_PROMPT, LLM_ANSWER, SEARCH_DB, TOOL_NAMES, TOOLS
 from retrieval.fusion import search_mode
 from config import load_yaml
@@ -27,10 +27,13 @@ from config import load_yaml
 load_dotenv()
 DECISION_CONFIG = load_yaml("decision.yaml")
 
-# The fine-tuned FunctionGemma checkpoint is loaded by finetune/serve.py;
-# until finetune/sync.py loads it, the chat uses fallback_model on Ollama.
+# FunctionGemma on the Ollama server. model is the one trained in finetune/;
+# until finetune/sync.py has put it on the server, the chat uses fallback_model,
+# the untrained base (downloaded there if missing).
 FUNCTIONGEMMA_MODEL = DECISION_CONFIG["model"]
 FALLBACK_MODEL = DECISION_CONFIG.get("fallback_model", "functiongemma:latest")
+# models trained in finetune/ get the short prompt they were trained with;
+# any other model gets ROUTER_SYSTEM_PROMPT with its rules and examples
 FINETUNED_MODELS = set(DECISION_CONFIG.get("finetuned_models", [FUNCTIONGEMMA_MODEL]))
 
 # Matches: call:search_db{query:<escape>...<escape>, genres:<escape>...<escape>}
@@ -41,64 +44,44 @@ ARG_RE = re.compile(
     re.DOTALL,
 )
 
-
 class DecisionModel:
     """Routes user queries with FunctionGemma and builds structured searches.
 
     model can be any Ollama model with tool calling. The benchmark passes the
-    general LLM here, so both pipelines use the same structure and only the
-    model that picks the tool is different.
+    LLM (gpt-oss) here, so both pipelines use exactly the same structure and
+    only the model that picks the tool is different.
 
     num_predict caps the output, like max_new_tokens=96 in the first version.
     Without it FunctionGemma can keep generating after the call and the server
     stays busy. think is only for thinking models (gpt-oss: "low").
     """
 
+    finetuned = False
+
     def __init__(self, template=None, model=FUNCTIONGEMMA_MODEL, num_predict=96, think=None, fallback=True):
         self.template = template if template is not None else load_template()
         self.model = model
         self.num_predict = num_predict
         self.think = think
-        self.use_transformer = (
-            self.model in FINETUNED_MODELS and DECISION_CONFIG.get("backend") == "transformers"
-        )
-        self.transformer_host = DECISION_CONFIG.get("transformer_host", "http://127.0.0.1:11435").rstrip("/")
 
-        if self.use_transformer:
-            try:
-                status = requests.get(f"{self.transformer_host}/health", timeout=3).json()
-            except requests.RequestException:
-                status = {"loaded": False}
-            if not status.get("loaded") or status.get("model") != self.model:
-                if not fallback:
-                    raise RuntimeError(
-                        f"Fine-tuned FunctionGemma is not loaded at {self.transformer_host}; "
-                        "run python -m finetune.sync after the CUDA router service starts."
-                    )
-                print(f"Fine-tuned router '{self.model}' is not loaded; using '{FALLBACK_MODEL}'.")
-                self.model = FALLBACK_MODEL
-                self.use_transformer = False
-            else:
-                print(f"Fine-tuned FunctionGemma is loaded on {status.get('device')}.")
+        installed_models = [model["model"] for model in client.list()["models"]]
+        if self.model in FINETUNED_MODELS and self.model not in installed_models:
+            # a trained model cannot be downloaded; it comes from finetune/sync.py
+            if not fallback:
+                raise RuntimeError(f"'{self.model}' is not on the Ollama server; run python -m finetune.sync")
+            print(f"Trained router '{self.model}' is not on the server yet (python -m finetune.sync); "
+                  f"using the untrained '{FALLBACK_MODEL}'.")
+            self.model = FALLBACK_MODEL
+        if self.model not in installed_models:
+            print(f"Model '{self.model}' not found. Downloading...")
+            client.pull(self.model)
+            print(f"Decision model '{self.model}' downloaded.")
+        else:
+            print(f"Decision model '{self.model}' is available.")
 
-        if not self.use_transformer:
-            installed_models = [model["model"] for model in client.list()["models"]]
-            if self.model in FINETUNED_MODELS and self.model not in installed_models:
-                # a trained router is synced to the CUDA Transformers service
-                if not fallback:
-                    raise RuntimeError(f"'{self.model}' is not available; run python -m finetune.sync")
-                print(f"Trained router '{self.model}' is not available; using '{FALLBACK_MODEL}'.")
-                self.model = FALLBACK_MODEL
-            if self.model not in installed_models:
-                print(f"Model '{self.model}' not found. Downloading...")
-                client.pull(self.model)
-                print(f"Decision model '{self.model}' downloaded.")
-            else:
-                print(f"Decision model '{self.model}' is available.")
-
-        # All FunctionGemma variants receive the same minimal prompt used in
-        # fine-tuning. The model's tool call is the routing decision.
-        self.system_prompt = FINETUNED_PROMPT
+        self.finetuned = self.model in FINETUNED_MODELS
+        self.system_prompt = FINETUNED_PROMPT if self.finetuned else ROUTER_SYSTEM_PROMPT
+        print(f"Router prompt: {'the fine-tuned prompt' if self.finetuned else 'ROUTER_SYSTEM_PROMPT'}")
 
     # ------------------------------------------------------------------
     # FunctionGemma inference
@@ -106,31 +89,10 @@ class DecisionModel:
 
     def _generate(self, query):
         messages = [
-            {"role": "developer", "content": self.system_prompt},
+            # "developer" is FunctionGemma's own role, as in finetune/ (Ollama renders "system" the same)
+            {"role": "developer" if self.finetuned else "system", "content": self.system_prompt},
             {"role": "user", "content": query},
         ]
-        if self.use_transformer:
-            response = requests.post(
-                f"{self.transformer_host}/api/chat",
-                json={
-                    "model": self.model,
-                    "messages": messages,
-                    "tools": TOOLS,
-                    "options": {"temperature": 0, "num_predict": self.num_predict},
-                },
-                timeout=180,
-            )
-            response.raise_for_status()
-            message = response.json().get("message", {})
-            calls = message.get("tool_calls") or []
-            if not calls:
-                return message.get("content") or ""
-            call = calls[0]["function"]
-            args = ", ".join(
-                f"{key}:<escape>{value}<escape>" for key, value in (call.get("arguments") or {}).items()
-            )
-            return f"call:{call['name']}{{{args}}}"
-
         response = client.chat(
             model=self.model,
             messages=messages,
@@ -166,7 +128,7 @@ class DecisionModel:
         return args
 
     @classmethod
-    def _parse(cls, text):
+    def _parse(cls, text, *, finetuned=False):
         """Turn raw FunctionGemma output into a route dict, or None."""
         match = CALL_RE.search(text)
         if not match:
@@ -178,17 +140,23 @@ class DecisionModel:
 
         args = cls._parse_args(args_text)
 
+        # The model sometimes picks llm_answer but still passes search
+        # arguments (query, cast, director...). Treat that as a search.
+        if name == LLM_ANSWER and args and not finetuned:
+            name = SEARCH_DB
+
         if name == LLM_ANSWER:
             return {"tool": LLM_ANSWER}
 
         query = args.pop("query", "")
+        if not finetuned:
+            query = _clean(query)
         filters = args
 
         if not query and not filters:
             return None
 
         return {"tool": SEARCH_DB, "query": query, "filters": filters}
-
     # ------------------------------------------------------------------
     # Public API
     # ------------------------------------------------------------------
@@ -200,19 +168,21 @@ class DecisionModel:
           {"tool": "llm_answer"}
           {"tool": "search_db", "query": "<keywords>", "filters": {...}}
 
-        Order of decisions:
-          1. The model's parsed call, if the output could be parsed.
-          2. If the output could not be parsed, llm_answer.
+        The trained router uses its tool call directly. The baseline applies
+        the catalogue rules for titles, ratings, actors and broadcasters.
         """
         # Open the step before the model runs, so its time is measured.
         if trace is not None:
             trace.step("Route query")
 
         raw = self._generate(query)
-        decision = self._parse(raw)
+        decision = self._parse(raw, finetuned=self.finetuned)
         parsed_ok = decision is not None
 
-        if decision is None:
+        overridden = False
+        if not self.finetuned:
+            decision, parsed_ok, overridden = apply_rules(decision, query)
+        elif decision is None:
             decision = {"tool": LLM_ANSWER}
 
         # The mode decides which retriever counts most in the fusion
@@ -224,6 +194,7 @@ class DecisionModel:
             trace.add(
                 router_raw=raw,
                 parsed=parsed_ok,
+                overridden=overridden,
                 route=decision["tool"],
                 route_query=decision.get("query"),
                 route_filters=decision.get("filters"),

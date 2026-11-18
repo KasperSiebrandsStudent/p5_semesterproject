@@ -1,217 +1,158 @@
-"""Upload and activate the fine-tuned router on its configured GPU backend.
-
-    python -m finetune.sync                                  # finetune/output/merged -> functiongemma-p5:latest
-    python -m finetune.sync --model-dir path/to/merged --name functiongemma-p5:v2
-    python -m finetune.sync --gguf model.gguf                # legacy experimental Ollama path
-    python -m finetune.sync --check                          # only test the model that is there
-
-Run it from a machine that reaches the cluster (school network or VPN). By
-default the checkpoint blobs are uploaded to Ollama's model volume, then the
-CUDA Transformers service loads the original HF checkpoint and tokenizer from
-that shared volume. This avoids Ollama's unsupported MLX safetensors importer
-and the current GGUF tokenizer mismatch.
-
-After upload the model is asked a few questions. A model is ready only if it
-answers with the calls the chat needs; GGUF import success alone is not enough.
-"""
+"""Export the trained adapter and publish it to Jenkins' Ollama instance."""
 
 import argparse
 import hashlib
+import json
 import os
+import shutil
+import subprocess
+import sys
 from pathlib import Path
+from tempfile import TemporaryDirectory
+from uuid import uuid4
 
 import httpx
 
 from config import load_yaml
-from finetune.common import FINETUNED_PROMPT, TOOLS, load_config, path
+from finetune.common import TOOLS, load_config, messages, path
+from finetune.evaluate import score
+from models.tool import LLM_ANSWER, SEARCH_DB
 
-# The merged checkpoint includes the unchanged HF tokenizer because inference
-# must use the same token IDs as training. tokenizer.model is a legacy file and
-# is deliberately excluded; AutoTokenizer uses tokenizer.json for this model.
-MODEL_FILES = ("*.safetensors", "config.json", "generation_config.json", "tokenizer.json",
-               "tokenizer_config.json", "chat_template.jinja", "special_tokens_map.json", "added_tokens.json")
+REGISTRY = "https://registry.ollama.ai/v2/library/functiongemma"
+BASE_TAG = "270m-it-fp16"
+BASE_DIGEST_PREFIX = "a34dfb3d50e6"
 
 CHECKS = [
-    ("what is on ARD at 20:00?", "search_db", {"live": "20:00"}),
-    ("jeg vil se noget fra ARD kl. 20.00", "search_db", {"live": "20:00"}),
-    ("I want to watch Titanic", "search_db", {"title": "Titanic"}),
-    ("hi", "llm_answer", {}),
+    ("What's airing on ARD at 20:15?", SEARCH_DB, {"source": "ard", "live": "20:15"}),
+    ("Hvad sender Das Erste i aften?", SEARCH_DB, {"channel": "Das Erste", "live": "tonight"}),
+    ("Find something from ARD with German audio, 30 minutes max.", SEARCH_DB,
+     {"source": "ard", "audio_language": "de", "max_duration_minutes": 30}),
+    ("Busco el programa anomenat La Riera", SEARCH_DB, {"title": "La Riera"}),
+    ("Wie geht es dir?", LLM_ANSWER, {}),
 ]
 
 
-def default_host():
-    return os.getenv("OLLAMA_HOST") or load_yaml("llm.yaml")["host"]
-
-
 def sha256(file):
-    digest = hashlib.sha256()
-    with open(file, "rb") as stream:
-        for block in iter(lambda: stream.read(1 << 20), b""):
-            digest.update(block)
-    return "sha256:" + digest.hexdigest()
+    with file.open("rb") as stream:
+        return "sha256:" + hashlib.file_digest(stream, "sha256").hexdigest()
 
 
-def upload(client, file):
-    """Upload one file to the blob store unless the server has it; returns its digest."""
-    digest = sha256(file)
-    if client.head(f"/api/blobs/{digest}").status_code == 200:
-        print(f"  {file.name}: already on the server", flush=True)
-        return digest
+def stock_model(output_dir):
+    """Use the full-precision Ollama base and preserve its tokenizer metadata."""
+    cached = output_dir / f"functiongemma-{BASE_TAG}-{BASE_DIGEST_PREFIX}.gguf"
+    prefix = "sha256:" + BASE_DIGEST_PREFIX
+    if cached.is_file() and sha256(cached).startswith(prefix):
+        return cached
 
-    def chunks():
-        with open(file, "rb") as stream:
-            yield from iter(lambda: stream.read(1 << 20), b"")
+    with httpx.Client(timeout=120, follow_redirects=True) as registry:
+        response = registry.get(f"{REGISTRY}/manifests/{BASE_TAG}")
+        response.raise_for_status()
+        digest, = (layer["digest"] for layer in response.json()["layers"]
+                   if layer["mediaType"] == "application/vnd.ollama.image.model")
+        if not digest.startswith(prefix):
+            raise RuntimeError(f"Ollama's base model changed ({digest}).")
+        with TemporaryDirectory(dir=output_dir) as work:
+            download = Path(work) / "base.gguf"
+            print(f"Downloading Ollama's {BASE_TAG} checkpoint...", flush=True)
+            with registry.stream("GET", f"{REGISTRY}/blobs/{digest}") as response:
+                response.raise_for_status()
+                with download.open("wb") as stream:
+                    for chunk in response.iter_bytes():
+                        stream.write(chunk)
+            if sha256(download) != digest:
+                raise RuntimeError("Downloaded base model does not match its manifest.")
+            download.replace(cached)
+    return cached
 
-    response = client.post(f"/api/blobs/{digest}", content=chunks())
-    response.raise_for_status()
-    print(f"  {file.name}: uploaded ({file.stat().st_size / 1e6:.0f} MB)", flush=True)
-    return digest
+
+def package(config, converter, exporter, work):
+    output_dir = path(config["output_dir"])
+    adapter = output_dir / "adapter"
+    base_config = output_dir / "base_config"
+    if not all(file.is_file() for file in (
+        adapter / "adapter_config.json", adapter / "adapter_model.safetensors", base_config / "config.json",
+    )):
+        raise SystemExit("Run python -m finetune.train first.")
+    adapter_config = json.loads((adapter / "adapter_config.json").read_text(encoding="utf-8"))
+    if (adapter_config.get("base_model_name_or_path"), adapter_config.get("revision")) != (
+        config["base_model"], config["base_revision"],
+    ):
+        raise SystemExit("The adapter was trained on a different base revision. Train again.")
+
+    base = stock_model(output_dir)
+    gguf_adapter, model = work / "adapter.gguf", work / "functiongemma.gguf"
+    subprocess.run([
+        sys.executable, str(converter), "--base", str(base_config), "--outtype", "f32",
+        "--outfile", str(gguf_adapter), str(adapter),
+    ], check=True)
+    subprocess.run([
+        exporter, "--model", str(base), "--lora", str(gguf_adapter), "--output", str(model),
+    ], check=True)
+    return model
 
 
-def check(client, name):
-    """Ask the model as the chat does; True when every check gives the expected call."""
-    response = client.post("/api/show", json={"model": name})
-    response.raise_for_status()
-    show = response.json()
-    modelfile = show.get("modelfile", "")
-    ok = "RENDERER functiongemma" in modelfile and "PARSER functiongemma" in modelfile
-    print(f"renderer and parser functiongemma: {'yes' if ok else 'NO'}; capabilities: {show.get('capabilities')}")
-    for question, tool, expected in CHECKS:
-        print(f"  checking {ascii(question)}", flush=True)
-        response = client.post("/api/chat", json={
-            "model": name, "stream": False, "tools": TOOLS,
-            "messages": [{"role": "developer", "content": FINETUNED_PROMPT},
-                         {"role": "user", "content": question}],
-            "options": {"temperature": 0, "num_predict": 96},
+def publish(client, model, name, num_predict):
+    digest = sha256(model)
+    blob = f"/api/blobs/{digest}"
+    response = client.head(blob)
+    if response.status_code == 404:
+        with model.open("rb") as stream:
+            client.post(blob, content=stream, headers={"Content-Length": str(model.stat().st_size)}).raise_for_status()
+    else:
+        response.raise_for_status()
+
+    candidate = f"{name.split(':', 1)[0]}:check-{uuid4().hex[:12]}"
+    try:
+        response = client.post("/api/create", json={
+            "model": candidate, "files": {model.name: digest}, "stream": False,
+            "renderer": "functiongemma", "parser": "functiongemma",
         })
-        if response.is_error:
-            raise RuntimeError(
-                f"/api/chat returned HTTP {response.status_code}: {response.text[:2000]}"
-            )
-        response = response.json()
-        calls = response.get("message", {}).get("tool_calls") or []
-        got_tool = calls[0]["function"]["name"] if calls else None
-        got_args = calls[0]["function"].get("arguments") or {} if calls else {}
-        right = got_tool == tool and all(
-            str(got_args.get(k, "")).strip().casefold() == str(v).casefold() for k, v in expected.items()
-        )
-        ok = ok and right
-        detail = "" if right else f"; content={ascii(response.get('message', {}).get('content', '')[:240])}"
-        print(f"  {'ok ' if right else 'BAD'} {ascii(question)} -> {got_tool} {ascii(got_args)}{detail}")
-    return ok
+        response.raise_for_status()
+        if response.json().get("status") != "success":
+            raise RuntimeError(f"Ollama did not create the candidate: {response.text}")
+
+        passed = True
+        for question, tool, arguments in CHECKS:
+            response = client.post("/api/chat", json={
+                "model": candidate, "messages": messages(question), "tools": TOOLS, "stream": False,
+                "options": {"temperature": 0, "num_predict": num_predict},
+            })
+            response.raise_for_status()
+            calls = response.json()["message"].get("tool_calls") or []
+            got = calls[0]["function"] if len(calls) == 1 else None
+            exact = score({"name": tool, "arguments": arguments}, got)["exact"]
+            passed &= exact
+            print(f"{'OK' if exact else 'FAIL'} {ascii(question)} -> {ascii(got)}")
+        if not passed:
+            raise SystemExit("Router failed the Ollama smoke checks. Review its calls above.")
+
+        client.post("/api/copy", json={"source": candidate, "destination": name}).raise_for_status()
+    finally:
+        try:
+            response = client.request("DELETE", "/api/delete", json={"model": candidate})
+            if response.status_code != 404:
+                response.raise_for_status()
+        except httpx.HTTPError as error:
+            print(f"Could not clean up candidate {candidate}: {error}", file=sys.stderr)
 
 
 def main():
-    config = load_config()
-    parser = argparse.ArgumentParser(description="Upload and activate the trained FunctionGemma router.")
-    parser.add_argument("--model-dir", default=str(path(config["output_dir"]) / "merged"))
-    parser.add_argument("--gguf", help="upload this GGUF file instead of the safetensors in --model-dir")
-    parser.add_argument("--name", default=config["router_model"])
-    parser.add_argument("--host", default=default_host())
-    parser.add_argument("--quantize", help="let Ollama quantize, e.g. q8_0 (default: keep bfloat16)")
-    parser.add_argument("--check", action="store_true", help="only check the model on the server")
+    parser = argparse.ArgumentParser(description=__doc__)
+    parser.add_argument("--llama-cpp", type=Path, required=True, help="llama.cpp source checkout")
     args = parser.parse_args()
+    converter = (args.llama_cpp / "convert_lora_to_gguf.py").resolve()
+    exporter = shutil.which("llama-export-lora")
+    if not converter.is_file() or not exporter:
+        parser.error("Use the documented llama.cpp checkout and add llama-export-lora to PATH.")
 
-    decision_config = load_yaml("decision.yaml")
-    backend = decision_config.get("backend", "ollama")
-    transformer_host = decision_config.get("transformer_host", "http://127.0.0.1:11435").rstrip("/")
-    client = httpx.Client(base_url=args.host.rstrip("/"), timeout=httpx.Timeout(30, read=1800, write=1800))
-    print(f"Ollama server: {args.host} (version {client.get('/api/version').json().get('version')})")
-    transformer = httpx.Client(
-        base_url=transformer_host,
-        timeout=httpx.Timeout(30, read=1800, write=1800),
-    )
-    use_transformers = backend == "transformers" and not args.gguf
-    active_client = transformer if use_transformers else client
-    created = False
-
-    if not args.check:
-        if args.gguf:
-            files = [Path(args.gguf)]
-        else:
-            model_dir = Path(args.model_dir)
-            files = sorted({f for pattern in MODEL_FILES for f in model_dir.glob(pattern)})
-            if not any(f.suffix == ".safetensors" for f in files):
-                raise SystemExit(f"No .safetensors in {model_dir}; train first (python -m finetune.train).")
-            if use_transformers and not any(f.name == "chat_template.jinja" for f in files):
-                raise SystemExit(
-                    f"FunctionGemma chat template is missing from {model_dir}; "
-                    "ensure the merged checkpoint includes the original template before syncing."
-                )
-        print(f"Uploading {len(files)} files...")
-        blobs = {f.name: upload(client, f) for f in files}
-
-        if use_transformers:
-            print(f"Loading {args.name} on the CUDA service at {transformer_host}...", flush=True)
-            try:
-                response = transformer.post("/load", json={"model": args.name, "files": blobs})
-                response.raise_for_status()
-            except httpx.HTTPError as error:
-                raise SystemExit(
-                    f"Could not load the checkpoint on the CUDA service at {transformer_host}: {error}.\n"
-                    "Start the FunctionGemma CUDA service from the Jenkins 'Load models' stage, "
-                    "then run python -m finetune.sync again."
-                ) from error
-            print(f"Loaded: {response.json()}")
-        else:
-            request = {
-                "model": args.name, "files": blobs, "stream": False,
-                "renderer": "functiongemma", "parser": "functiongemma",
-                "parameters": {"top_k": 64, "top_p": 0.95},
-            }
-            if args.quantize:
-                request["quantize"] = args.quantize
-            print(f"Creating {args.name} on Ollama...", flush=True)
-            response = client.post("/api/create", json=request)
-            if response.status_code != 200:
-                raise SystemExit(
-                    f"Ollama could not create the model: {response.status_code} {response.text[:500]}\n"
-                    "The GGUF/Ollama path is experimental for FunctionGemma. Use backend: transformers "
-                    "to run the merged HF model with its original tokenizer on CUDA."
-                )
-            print(f"Created: {response.json()}")
-        created = True
-
-    try:
-        valid = check(active_client, args.name)
-    except Exception as error:
-        if not created:
-            raise
-        # Keep a loaded CUDA checkpoint available for diagnosis/retry. In
-        # particular, a failed /unload request must never hide the inference
-        # error that caused the smoke check to fail.
-        if use_transformers:
-            raise SystemExit(
-                f"The checkpoint loaded on CUDA, but its smoke check failed: "
-                f"{type(error).__name__}: {error}. The model remains loaded. "
-                "Inspect `docker logs ebu-functiongemma-router` on GPU Worker 3, "
-                "then retry with `python -m finetune.sync --check`."
-            ) from error
-        try:
-            response = client.request("DELETE", "/api/delete", json={"model": args.name})
-            cleanup = "removed the failed model" if response.is_success else "could not remove the failed model"
-        except httpx.HTTPError as cleanup_error:
-            cleanup = f"cleanup also failed ({type(cleanup_error).__name__}: {cleanup_error})"
-        raise SystemExit(f"Smoke checks errored ({type(error).__name__}: {error}); {cleanup}.") from error
-
-    if not valid:
-        # Do not leave a newly imported but nonworking model active in the chat.
-        if not created:
-            raise SystemExit("The model on the server does not give the expected calls (see above).")
-        response = (
-            transformer.post("/unload") if use_transformers
-            else client.request("DELETE", "/api/delete", json={"model": args.name})
-        )
-        if response.is_success:
-            cleanup = "Removed the failed model; the chat will use fallback_model."
-        else:
-            cleanup = f"Could not remove the failed model ({response.status_code}); remove it manually."
-        raise SystemExit(
-            "The model on the server does not give the expected calls (see above). "
-            f"{cleanup} This backend/model combination did not pass tool-call validation."
-        )
-    backend_name = "CUDA Transformers" if use_transformers else "Ollama"
-    print(f"\n{args.name} is ready on {backend_name}. The chat uses it from its next start (config/decision.yaml).")
+    config = load_config()
+    decision = load_yaml("decision.yaml")
+    host = os.getenv("OLLAMA_HOST") or load_yaml("llm.yaml")["host"]
+    with TemporaryDirectory() as work:
+        model = package(config, converter, exporter, Path(work))
+        with httpx.Client(base_url=host, timeout=1800) as client:
+            publish(client, model, decision["model"], decision["num_predict"])
+    print(f"Published {decision['model']} to {host}. Restart the chat if it started with the fallback model.")
 
 
 if __name__ == "__main__":

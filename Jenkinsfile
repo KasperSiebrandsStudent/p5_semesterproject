@@ -44,7 +44,7 @@ pipeline {
             when { expression { params.CODE_TEST } }
             agent { label 'GPU Worker 2' }
             steps {
-                sh 'docker run --rm $IMAGE python -m pytest -q tests/test_chat_demo.py tests/test_chat_pipeline.py tests/test_psm_data.py'
+                sh 'docker run --rm $IMAGE python -m pytest -q tests/test_chat_demo.py tests/test_chat_pipeline.py tests/test_psm_data.py tests/test_finetune.py'
             }
         }
         stage('Load models') {
@@ -70,31 +70,13 @@ pipeline {
                         for model in gpt-oss:20b functiongemma:latest bge-m3; do docker exec ebu-ollama ollama pull $model; done
                         docker exec ebu-ollama ollama list
                     fi
-                    # The fine-tuned router runs in the separate CUDA Transformers
-                    # service and is loaded by python -m finetune.sync.
-                    echo 'Fine-tuned FunctionGemma is served by the CUDA Transformers service.'
-                '''
-            }
-        }
-        stage('FunctionGemma CUDA service') {
-            when { anyOf { expression { params.LOAD_MODELS }; expression { params.HOST_UI } } }
-            agent { label 'GPU Worker 3' }
-            steps {
-                // Run the merged HF checkpoint with its original tokenizer. The
-                // Ollama volume supplies uploaded blobs; a separate volume keeps
-                // the reconstructed checkpoint across container restarts.
-                sh '''
-                    docker build -f deploy/functiongemma/Dockerfile -t ebu-functiongemma-router:latest .
-                    docker rm -f ebu-functiongemma-router 2>/dev/null || true
-                    docker run -d --name ebu-functiongemma-router --restart unless-stopped --gpus all \
-                        -p 11435:11435 \
-                        -v ebu-ollama-models:/ollama-models:ro \
-                        -v ebu-functiongemma-models:/models \
-                        -e OLLAMA_BLOB_DIR=/ollama-models/models/blobs \
-                        -e FUNCTIONGEMMA_MODEL_STORE=/models \
-                        ebu-functiongemma-router:latest
-                    timeout 120 sh -c 'until curl -sf http://127.0.0.1:11435/health >/dev/null; do sleep 1; done'
-                    docker exec ebu-functiongemma-router python -c 'import torch; assert torch.cuda.is_available(), "CUDA unavailable in FunctionGemma service"; print(torch.cuda.get_device_name(0))'
+                    # the trained router is not pulled: python -m finetune.sync uploads it to
+                    # this server, and it stays in the ebu-ollama-models volume
+                    if docker exec ebu-ollama ollama list | grep -q '^functiongemma-p5'; then
+                        echo 'Trained router functiongemma-p5 is on the server.'
+                    else
+                        echo 'WARNING: functiongemma-p5 is not on the server; the chat routes with the untrained functiongemma. Run python -m finetune.sync.'
+                    fi
                 '''
             }
         }

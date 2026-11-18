@@ -1,81 +1,30 @@
-# Fine-tuning FunctionGemma as the router
+# Fine-tuning FunctionGemma
 
-The untrained FunctionGemma (270M) does not route our questions: on the test set
-it makes the right call 0% of the time (`python -m finetune.evaluate --ollama
-functiongemma:latest`). Google publishes it as a base to fine-tune for one's own
-functions, and this folder does that: the base model is frozen and LoRA adapters
-are trained on our tools. The merged Hugging Face checkpoint runs through
-Transformers on the cluster's CUDA GPU, using the same tokenizer as training.
-
-```
-build_dataset.py  ->  data/{train,val,test}.jsonl
-train.py          ->  output/adapter (LoRA), output/merged (safetensors), output/training_log.json
-evaluate.py       ->  output/eval_<model>_<split>.json
-benchmark.py      ->  output/benchmark_<split>.json (base vs fine-tuned comparison)
-sync.py           ->  functiongemma-p5:latest on the cluster CUDA Transformers service
-```
-
-## Steps
+From the repository root, after setup, run:
 
 ```sh
-pip install -r finetune/requirements.txt   # torch, transformers, peft; not needed by the chat
-hf auth login                              # once; accept the Gemma licence on the model page first
-python -m finetune.build_dataset           # only after a change in vocab.yaml, seed.jsonl or the tools
-python -m finetune.train                   # CUDA, Apple Silicon (MPS) or CPU
-python -m finetune.evaluate --local finetune/output/merged
-python -m finetune.benchmark                 # base Ollama model vs local fine-tuned model
-python -m finetune.sync                    # needs the school network or VPN; uploads then validates
+python -m finetune.build_dataset
+python -m finetune.train
+python -m finetune.sync --llama-cpp /path/to/llama.cpp
 ```
 
-The Jenkins `FunctionGemma CUDA service` stage starts the Transformers service on
-GPU Worker 3. Run `python -m finetune.sync` after that deployment; it uploads the
-checkpoint blobs, loads the merged HF model on CUDA, and runs four routing checks.
-The tokenizer JSON and `chat_template.jinja` from
-`google/functiongemma-270m-it` are saved with the merged checkpoint and loaded
-unchanged. The chat template is required to format FunctionGemma tool calls;
-it is not trained or modified. Only the FunctionGemma model weights are
-fine-tuned.
+- Use Python 3.12 and install `finetune/requirements.txt` in the project environment. Install the PyTorch 2.13.0 build for your hardware if you need CUDA.
+- Accept the [FunctionGemma license](https://huggingface.co/google/functiongemma-270m-it) and run `hf auth login`.
+- Check out [llama.cpp b10566](https://github.com/ggml-org/llama.cpp/releases/tag/b10566) and add its `llama-export-lora` executable to PATH. Use the same release for the checkout and executable. The CMake target is `llama-export-lora`.
+- Connect to the school network or VPN for publishing. The script uses `config/llm.yaml` or the `OLLAMA_HOST` environment variable.
 
-### Why sync does not use GGUF
+The first command rebuilds the fixed-seed splits in `finetune/data/`. Do this before training. The dataset uses the application's tool schema and includes English, Danish, German and Catalan queries. Catalogue examples combine source, audio language and duration without a live argument. Live guide examples include audio where the guide supplies it. Duration limits are inclusive, in whole minutes, and checked against metadata stored in seconds.
 
-Ollama 0.40.16 rejects the safetensors import through its MLX importer. The
-llama.cpp GGUF route imports the file but interprets the BPE tokenizer
-inconsistently with the Hugging Face tokenizer used for training, so its calls
-are wrong. Retraining would not fix that serving mismatch. The CUDA service
-loads the safetensors model and `tokenizer.json` directly, without changing
-token IDs or converting the weights.
+Training uses the pinned base revision and the LoRA settings in `finetune/config.yaml`. It saves the adapter with the best validation loss to `finetune/output/adapter/`.
 
-Until the model is synced and the four checks pass, the chat uses the base
-`functiongemma:latest` model.
+Sync merges that adapter with [Ollama's full-precision FunctionGemma GGUF](https://ollama.com/library/functiongemma:270m-it-fp16), retaining its tokenizer metadata. It checks exact tool calls on a temporary model before publishing to the tag in `config/decision.yaml`. Jenkins serves the model on its existing Ollama instance. The chat selects it at startup. If an earlier Jenkins build started `ebu-functiongemma-router`, stop that container after the updated chat is serving the Ollama model.
 
-## What the model is trained on
+## Evaluation and benchmark
 
-- **Input:** exactly what the chat sends: the prompt `FINETUNED_PROMPT` and the tools
-  `TOOLS` of `models/tool.py`, rendered with the model's own chat template. A change
-  to the tools (`models/movie_query_template.xml`) means building the dataset and
-  training again.
-- **Output:** one call, `search_db{...}` or `llm_answer{}`. The loss is only on the call.
-- **Questions:** templates in English, Danish, German and Catalan (`build_dataset.py`),
-  filled with `vocab.yaml` and the channels and broadcasters of `config/psm.yaml`,
-  plus hand-written examples in `seed.jsonl`.
-- **Test set:** every 5th title, name, topic and channel is held out, so the test
-  measures questions about things the model has never seen.
+```sh
+python -m finetune.evaluate --local finetune/output/adapter
+python -m finetune.evaluate
+python -m finetune.benchmark
+```
 
-### Argument conventions
-
-| Field | Value |
-| --- | --- |
-| `title`, `cast`, `director`, `channel`, `genres`, `query`, `description` | copied from the question as written |
-| `source` | `3cat` or `ard` |
-| `live` | `now`, `next`, `today`, `tonight`, `tomorrow` or a time `HH:MM` |
-| `releaseDate` | a year (earliest) |
-| `rating` | a number (minimum) |
-| `audio_language`, `subtitle_language` | a code: `de`, `en`, `ca`, `es`, `da` |
-
-A topic on live TV ("news on TV3 tonight") is `query`, not `genres`: the programme
-guide has no genres.
-
-## Settings
-
-`config.yaml`: base model, LoRA (`r`, `alpha`, target layers), epochs, learning
-rate, batch size, the dataset sizes, and the name on the server.
+Evaluation reports tool choice, exact calls and argument F1 by intent and language. The benchmark compares the configured baseline and fine-tuned models on the same questions, with the same prompt and tools. Both default to the test split and save results under `finetune/output/`.

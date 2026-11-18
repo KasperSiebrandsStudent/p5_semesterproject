@@ -1,0 +1,275 @@
+"""Prompt and routing corrections used by the baseline router."""
+
+import re
+
+from config import load_yaml
+from models.query_builder import NUMBER, parse_limit
+from models.tool import LLM_ANSWER, SEARCH_DB
+
+PSM_SOURCES = load_yaml("psm.yaml")["sources"]
+
+ROUTER_SYSTEM_PROMPT = (
+    "You are a router for a movie assistant. Pick exactly one tool for the user's message.\n"
+    f"- Use {SEARCH_DB} when the user wants movie recommendations, wants to find a movie, "
+    "asks about movies by genre, plot, actor, director, or year, or asks what is on "
+    "TV now, next, tonight or at a time (the TV programme guide is searched too).\n"
+    f"- Use {LLM_ANSWER} for everything else: greetings, questions about you, small talk, "
+    "and general questions that do not need the database.\n"
+    "For search_db, keep the user's broad request in query, then add structured fields "
+    "as constraints: use title for a named movie, cast for a named "
+    "actor, genres for a genre, keywords for an additional topic, and query for the "
+    "remaining broad topic. The query is optional when fields fully describe the request. "
+    "When the user names a broadcaster or catalogue organization, set source to that "
+    "organization so retrieval can search only that source. Add fields only when the "
+    "user states them: source, genres, director, cast, releaseDate (earliest year), "
+    "rating (minimum numeric score), age_rating (the broadcaster's original age label), "
+    "audio_language, subtitle_language, and keywords. Never convert an age rating into "
+    "a numeric movie rating or infer an age label. For live TV, set live to when the user "
+    "asks about: 'now', 'next', 'today', 'tonight', 'tomorrow' or a time such as '20:00'; "
+    "channel when the user names a channel, and source when the user names a broadcaster.\n"
+    "Examples:\n"
+    "- 'I want to watch a movie about boats' -> search_db with query 'boats'\n"
+    "- 'I want to watch Titanic' -> search_db with title 'Titanic'\n"
+    "- 'a nature documentary with David Attenborough' -> search_db with "
+    "query 'nature documentary', cast 'David Attenborough', genres 'documentary', "
+    "keywords 'nature' (the broad query may overlap with a structured constraint)\n"
+    "- 'Mission Impossible with Tom Cruise, rating 3+, with a train' -> search_db with "
+    "title 'Mission Impossible', cast 'Tom Cruise', rating '>3', keywords 'train'\n"
+    "- 'a thriller with Tom Cruise from after 2010' -> search_db with query 'thriller', "
+    "cast 'Tom Cruise', releaseDate '2010'\n"
+    "- 'movies with Tom Hanks' -> search_db with cast 'Tom Hanks'\n"
+    "- '3Cat stand-up comedy' -> search_db with source '3cat' and query 'stand-up comedy'\n"
+    "- 'who are you?' -> llm_answer\n"
+    "- 'hi' -> llm_answer\n"
+    "- 'what is on ARD right now?' -> search_db with source 'ARD', live 'now'\n"
+    "- 'what is on tagesschau24 now?' -> search_db with channel 'tagesschau24', live 'now'\n"
+    "- 'what comes on Das Erste next?' -> search_db with channel 'Das Erste', live 'next'\n"
+    "- 'is there news on TV3 tonight?' -> search_db with channel 'TV3', live 'tonight', "
+    "query 'news'\n"
+    "- 'what is on 3sat at 20:15?' -> search_db with channel '3sat', live '20:15'\n"
+)
+
+# Clear movie-request words. If one appears and the model did not pick
+# search_db, the router searches anyway.
+MOVIE_HINTS = re.compile(
+    r"\b(movies?|films?|watch|recommend\w*|actors?|actress|directors?|"
+    r"thrillers?|comed(?:y|ies)|horror|documentar(?:y|ies)|series|"
+    r"called|titled|named)\b",
+    re.IGNORECASE,
+)
+
+NON_SEARCH_QUESTION = re.compile(
+    r"^(?:who|what|where|when|why|how)\b.*\?$|"
+    r"^(?:who are you|what can you do)\??$",
+    re.IGNORECASE,
+)
+GREETING_RE = re.compile(
+    r"^(?:hi|hello|hey|hej|hallo|good morning|good evening|"
+    r"thanks|thank you)\b[!.?]*$",
+    re.IGNORECASE,
+)
+TITLE_RE = re.compile(
+    r"\b(?:called|titled|named)\s+(.+?)(?:[.!?]|$)",
+    re.IGNORECASE,
+)
+
+# A rating limit in the user's text, e.g. "rating above 3", "rated at least 3.5",
+# "a score over 2.5", "rating 4 or more". parse_limit() reads the operator.
+RATING_RE = re.compile(
+    rf"\b(?:rating|rated|score|scored)\b[^\d]{{0,25}}?{NUMBER}"
+    r"(?:\s*(?:or more|or higher|or less|or lower|\+))?",
+    re.IGNORECASE,
+)
+
+
+def _clean(text):
+    """Normalize query text without assuming a particular language."""
+    words = re.findall(r"\w+", (text or "").lower())
+    return " ".join(words)
+
+
+def _has_grounded_search_values(decision, user_query):
+    """Reject tool arguments that are unrelated to the user's message."""
+    values = [decision.get("query", "")]
+    values.extend((decision.get("filters") or {}).values())
+    user_words = set(re.findall(r"\w+", user_query.casefold()))
+    value_words = set(
+        word
+        for value in values
+        for word in re.findall(r"\w+", str(value).casefold())
+    )
+    return bool(user_words & value_words)
+
+
+def _looks_like_catalog_lookup(query):
+    """Treat a short non-conversational phrase as a title/name lookup."""
+    text = (query or "").strip()
+    words = re.findall(r"\w+", text)
+    return (
+        1 <= len(words) <= 5
+        and not NON_SEARCH_QUESTION.match(text)
+        and not GREETING_RE.match(text)
+        and not text.endswith("?")
+    )
+
+
+CAST_RE = re.compile(
+    r"\b(?:with|starring|featuring|played by)\s+"
+    r"(.+?)(?=\s+\b(?:from|before|after|in|released|made|rated|rating|"
+    r"about)\b|[.!?;]|$)",
+    re.IGNORECASE,
+)
+
+
+def _extract_casts(text):
+    """Extract multi-word actor names introduced by a cast-related phrase."""
+    match = CAST_RE.search(text or "")
+    if not match:
+        return []
+    candidates = re.split(r"\s+(?:and|&)\s+|,\s*", match.group(1), flags=re.I)
+    values = []
+    for candidate in candidates:
+        value = re.sub(r"\s+", " ", candidate).strip()
+        if len(re.findall(r"[^\W\d_]+", value)) >= 2:
+            values.append(value)
+    return values
+
+
+def _apply_title(decision, query):
+    """Move an explicitly introduced movie title into the title field."""
+    if decision["tool"] != SEARCH_DB or "title" in decision["filters"]:
+        return decision
+    match = TITLE_RE.search(query or "")
+    if not match:
+        return decision
+    title = re.sub(r"\s+", " ", match.group(1)).strip(" ,")
+    if not title:
+        return decision
+    decision["query"] = ""
+    decision["filters"]["title"] = title
+    return decision
+
+
+def _extract_rating(text):
+    """Find a rating limit in the text.
+
+    Returns the limit as a filter value (e.g. ">3") and the text without it,
+    or (None, text) if there is no rating limit.
+    """
+    match = next(
+        (
+            candidate for candidate in RATING_RE.finditer(text or "")
+            if not re.search(r"\bage[ -]+$", (text or "")[:candidate.start()], re.IGNORECASE)
+        ),
+        None,
+    )
+    if not match:
+        return None, text
+    operator, limit = parse_limit(match.group(0))
+    rest = text[:match.start()] + " " + text[match.end():]
+    return f"{operator}{limit:g}", rest
+
+
+def _apply_rating(decision, query):
+    """Move a rating limit in the user's query from the search text to the rating filter.
+
+    The router model does not always fill the rating argument, and then
+    "rating above 3" ends up as BM25 words. The limit is read from the user's
+    own text so the database filter enforces it, whatever the model returned.
+    """
+    if decision["tool"] != SEARCH_DB:
+        return decision
+
+    rating, _ = _extract_rating(query)
+    if rating is None:
+        return decision
+
+    _, rest = _extract_rating(decision["query"])
+    decision["query"] = _clean(rest)
+    decision["filters"]["rating"] = rating
+    return decision
+
+
+def _apply_cast(decision, query):
+    """Move explicitly named actors from free text into the cast filter."""
+    if decision["tool"] != SEARCH_DB:
+        return decision
+
+    casts = _extract_casts(query)
+    existing = decision["filters"].get("cast")
+    if existing:
+        casts = [existing] + [cast for cast in casts if cast.casefold() != str(existing).casefold()]
+    if not casts:
+        return decision
+
+    for cast in casts:
+        decision["query"] = re.sub(re.escape(cast), " ", decision.get("query", ""), flags=re.I)
+    decision["filters"]["cast"] = casts[0] if len(casts) == 1 else casts
+    for key in ("keywords",):
+        value = decision["filters"].get(key)
+        if value:
+            for cast in casts:
+                value = re.sub(re.escape(cast), " ", str(value), flags=re.I)
+            value = _clean(value)
+            if value:
+                decision["filters"][key] = value
+            else:
+                decision["filters"].pop(key)
+    decision["query"] = _clean(decision["query"])
+    return decision
+
+
+def _apply_source(decision, query):
+    """Convert an explicit configured broadcaster mention into an index constraint."""
+    if decision["tool"] != SEARCH_DB:
+        return decision
+
+    mentioned = set()
+    for source_name, config in PSM_SOURCES.items():
+        aliases = [source_name, *config.get("query_aliases", [])]
+        if any(re.search(rf"(?<!\w){re.escape(alias)}(?!\w)", query or "", re.I) for alias in aliases):
+            mentioned.add(source_name)
+    if len(mentioned) == 1:
+        decision["filters"]["source"] = mentioned.pop()
+    return decision
+
+
+def apply_rules(decision, query):
+    parsed_ok = decision is not None
+    if (
+        decision is not None
+        and decision["tool"] == SEARCH_DB
+        and not _has_grounded_search_values(decision, query)
+    ):
+        decision = None
+        parsed_ok = False
+
+    if decision is None:
+        decision = {"tool": LLM_ANSWER}
+
+    overridden = False
+    title_like = (
+        bool(re.search(r"\d", query))
+        or bool(re.search(r"\b(?:called|titled|named)\b", query, re.I))
+    )
+    if (
+        (MOVIE_HINTS.search(query) or title_like or _looks_like_catalog_lookup(query))
+        and not NON_SEARCH_QUESTION.match(query.strip())
+        and decision["tool"] != SEARCH_DB
+    ):
+        decision = {
+            "tool": SEARCH_DB,
+            "query": _clean(query) or query.strip(),
+            "filters": {},
+        }
+        overridden = True
+
+    if decision["tool"] == SEARCH_DB and not decision["query"] and not decision["filters"]:
+        decision["query"] = _clean(query) or query.strip()
+
+    decision = _apply_rating(decision, query)
+    decision = _apply_cast(decision, query)
+    decision = _apply_title(decision, query)
+    decision = _apply_source(decision, query)
+
+    return decision, parsed_ok, overridden

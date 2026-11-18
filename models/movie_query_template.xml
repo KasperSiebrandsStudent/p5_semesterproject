@@ -4,6 +4,7 @@
     <description mode="search" field="description" type="string" format="plot or story description" hint="Brief plot or story description"/>
     <releaseDate mode="year_min" field="releaseDate" type="integer" format="4-digit year, e.g. 2010" hint="Earliest release year" minimum="1000" maximum="9999"/>
     <rating mode="min" field="rating" type="number" format="numeric value from 0.5 to 5.0, e.g. 3.5" hint="Minimum rating" minimum="0.5" maximum="5.0"/>
+    <max_duration_minutes mode="max_minutes" field="duration" type="integer" format="maximum running time in minutes, e.g. 30" hint="Maximum programme duration. Use only when the user gives an explicit duration limit" minimum="1" maximum="600"/>
     <director mode="contains" field="director" type="string" format="director name" hint="Director name"/>
     <genres mode="contains" field="genres" type="string" format="genre such as documentary or thriller" hint="Genre"/>
     <audio_language mode="contains" field="audio_languages" type="string" format="language code such as ca, de or en" hint="Audio language the broadcaster lists"/>

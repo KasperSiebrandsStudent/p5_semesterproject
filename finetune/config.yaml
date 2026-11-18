@@ -3,16 +3,14 @@
 # The base model on Hugging Face. It is gated: accept the Gemma licence on its
 # page and log in with `hf auth login` before the first training.
 base_model: google/functiongemma-270m-it
-
-# The name used by the trained router on the cluster CUDA service.
-router_model: functiongemma-p5:latest
+base_revision: 39eccb091651513a5dfb56892d3714c1b5b8276c
 
 data_dir: finetune/data          # train.jsonl, val.jsonl, test.jsonl (build_dataset.py)
-output_dir: finetune/output      # adapter/ and merged/ (train.py), not in git
+output_dir: finetune/output      # adapter and base config for sync
 
 dataset:
   seed: 7
-  train_size: 4000               # generated examples, before duplicates are removed
+  train_size: 4000               # generated examples before splitting train and validation
   val_fraction: 0.1              # of the train examples, for choosing the best epoch
   test_size: 600                 # examples with held-out values (titles, names, channels)
   heldout_every: 5               # every 5th value of each list is only used in the test set

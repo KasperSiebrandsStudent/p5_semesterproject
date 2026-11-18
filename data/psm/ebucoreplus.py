@@ -1,0 +1,73 @@
+"""Map the catalogue's normalized metadata to a JSON-LD editorial object."""
+
+from datetime import datetime
+
+from config import load_yaml
+
+PROFILE = load_yaml("fields.yaml")["ebucoreplus"]
+
+
+def language_track(kind, code):
+    return {
+        "@type": kind,
+        "ec:hasLanguage": {"@type": "ec:Language", "skos:notation": code},
+    }
+
+
+def editorial_object(programme):
+    """Represent the metadata supplied by the broadcaster using EBUCorePlus."""
+    metadata = {"@context": PROFILE["context"], "@type": "ec:EditorialObject"}
+    if programme.get("id"):
+        metadata["ec:hasIdentifier"] = {
+            "@type": "ec:Identifier",
+            "ec:identifierValue": str(programme["id"]),
+        }
+    if programme.get("title"):
+        metadata["ec:title"] = programme["title"]
+    if programme.get("description"):
+        metadata["ec:contentDescription"] = programme["description"]
+    if programme.get("duration") is not None:
+        metadata["ec:hasDuration"] = {
+            "@type": "ec:TimelinePoint",
+            "ec:equivalentTime": programme["duration"],
+        }
+    if programme.get("genres"):
+        metadata["ec:hasGenre"] = [
+            {"@type": "skos:Concept", "skos:prefLabel": genre}
+            for genre in programme["genres"]
+        ]
+    if programme.get("audio_languages"):
+        metadata["ec:isInstantiatedBy"] = {
+            "@type": "ec:MediaResource",
+            "ec:hasAudioTrack": [
+                language_track("ec:AudioTrack", code) for code in programme["audio_languages"]
+            ],
+        }
+    if programme.get("subtitle_languages"):
+        metadata["ec:hasSubtitling"] = [
+            language_track("ec:Subtitling", code) for code in programme["subtitle_languages"]
+        ]
+    if programme.get("age_rating"):
+        metadata["ec:hasRating"] = {
+            "@type": "ec:Rating",
+            "ec:ratingValue": programme["age_rating"],
+        }
+    if programme.get("programme_url"):
+        metadata["rdfs:seeAlso"] = {"@id": programme["programme_url"]}
+    if programme.get("available_until"):
+        try:
+            end = datetime.fromisoformat(programme["available_until"])
+        except (TypeError, ValueError):
+            end = None
+        if end is not None and end.tzinfo is not None:
+            metadata["ec:hasPublicationHistory"] = {
+                "@type": "ec:PublicationHistory",
+                "ec:hasPublicationEvent": {
+                    "@type": "ec:PublicationEvent",
+                    "time:hasEnd": {
+                        "@type": "time:Instant",
+                        "time:inXSDDateTimeStamp": end.isoformat(),
+                    },
+                },
+            }
+    return metadata

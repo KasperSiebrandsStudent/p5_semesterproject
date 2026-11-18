@@ -82,6 +82,40 @@ def test_map_ard():
     assert "programme_url" not in record
 
 
+def test_ebucoreplus_represents_catalogue_metadata():
+    from data.psm.ebucoreplus import editorial_object
+
+    record = clean(map_record(RAW_3CAT, PSM["3cat"]["fields"]))
+    metadata = editorial_object(record)
+    assert metadata["@type"] == "ec:EditorialObject"
+    assert metadata["ec:hasIdentifier"]["ec:identifierValue"] == record["id"]
+    assert metadata["ec:title"] == record["title"]
+    assert metadata["ec:contentDescription"] == record["description"]
+    assert metadata["ec:hasDuration"] == {"@type": "ec:TimelinePoint", "ec:equivalentTime": 1692}
+    assert metadata["ec:hasGenre"] == [{"@type": "skos:Concept", "skos:prefLabel": "series"}]
+    audio = metadata["ec:isInstantiatedBy"]["ec:hasAudioTrack"][0]
+    subtitles = metadata["ec:hasSubtitling"][0]
+    assert audio["@type"] == "ec:AudioTrack" and subtitles["@type"] == "ec:Subtitling"
+    assert audio["ec:hasLanguage"] == subtitles["ec:hasLanguage"] == {
+        "@type": "ec:Language", "skos:notation": "ca",
+    }
+    assert metadata["ec:hasRating"]["ec:ratingValue"] == "CE_TP"
+    assert metadata["rdfs:seeAlso"] == {"@id": record["programme_url"]}
+    event = metadata["ec:hasPublicationHistory"]["ec:hasPublicationEvent"]
+    assert event["time:hasEnd"]["time:inXSDDateTimeStamp"] == "2099-01-01T00:00:00+00:00"
+
+
+def test_ebucoreplus_omits_missing_values_and_keeps_zero_duration():
+    from data.psm.ebucoreplus import editorial_object
+    from data.psm.mapping import mark_missing
+
+    metadata = editorial_object(mark_missing({
+        "id": "a", "title": "A", "duration": 0, "available_until": "unknown",
+    }))
+    assert set(metadata) == {"@context", "@type", "ec:hasIdentifier", "ec:title", "ec:hasDuration"}
+    assert metadata["ec:hasDuration"]["ec:equivalentTime"] == 0
+
+
 def test_missing_path_gives_none():
     record = map_record({"title": "x"}, {"title": "title", "duration": "a.b.c"})
     assert record == {"title": "x", "duration": None}
@@ -174,11 +208,15 @@ def test_an_update_only_fetches_new_programmes_and_keeps_the_numbers(monkeypatch
 
     catalogue("A", "B")
     build_database.main()
+    client.delete_payload(database.CONFIG["collection"], ["ebucoreplus", "ebucoreplus_version"], points=[2])
     catalogue("B", "C")
     embedded.clear()
     build_database.main()
 
     assert embedded == ["C"]
+    assert [(point.id, point.payload["ebucoreplus"]["ec:title"]) for point in database.read(client)] == [
+        (2, "B"), (3, "C"),
+    ]
     ard = sources.load_source("ARD")
     assert [(p["uid"], p["title"]) for p in ard] == [("ARD:2", "B"), ("ARD:3", "C")]
     # the dense index of the chat is the vectors in the database, in the same order

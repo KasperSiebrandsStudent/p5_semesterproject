@@ -1,14 +1,28 @@
 """The fine-tuning data and the router setup; no torch or model server needed."""
 
-from finetune.common import messages, normalise, parse_call, path, read_jsonl
+import json
+from functools import lru_cache
+
+import httpx
+import pytest
+
+from finetune.build_dataset import build_splits, question_key
+from finetune.common import load_config, messages, normalise, parse_call
 from finetune.evaluate import score
+from finetune.sync import CHECKS, publish
+from models.query_builder import load_template, matches
 from models.tool import FINETUNED_PROMPT, LLM_ANSWER, SEARCH_DB, TOOLS
 
 FIELDS = set(TOOLS[0]["function"]["parameters"]["properties"])
 
 
+@lru_cache(maxsize=1)
+def dataset():
+    return build_splits(load_config()["dataset"])
+
+
 def rows(split):
-    return read_jsonl(path("finetune/data") / f"{split}.jsonl")
+    return dataset()[split]
 
 
 def test_dataset_calls_use_only_the_tool_schema():
@@ -29,17 +43,18 @@ def test_dataset_trains_with_the_prompt_the_chat_routes_with():
 
 
 def test_test_set_is_held_out_from_training():
-    train = {r["question"].rstrip("?!.").casefold() for r in rows("train") + rows("val")}
     test = rows("test")
-    assert test and not any(r["question"].rstrip("?!.").casefold() in train for r in test)
-    titles_in_train = {r["call"]["arguments"].get("title") for r in rows("train")}
+    questions = [question_key(row["question"]) for part in dataset().values() for row in part]
+    assert test and len(questions) == len(set(questions))
+    titles_in_train = {r["call"]["arguments"].get("title") for r in rows("train") + rows("val")}
     test_titles = {r["call"]["arguments"]["title"] for r in test if "title" in r["call"]["arguments"]}
     assert test_titles and not {t.casefold() for t in test_titles} & {
         str(t).casefold() for t in titles_in_train if t}
 
 
 def test_copied_values_appear_in_the_question():
-    coded = {"live", "source", "audio_language", "subtitle_language", "releaseDate", "rating"}
+    coded = {"live", "source", "audio_language", "subtitle_language", "releaseDate", "rating",
+             "max_duration_minutes"}
     for row in rows("train"):
         for field, value in row["call"]["arguments"].items():
             if field not in coded:
@@ -52,6 +67,68 @@ def test_dataset_has_live_and_chat_examples():
     lives = {r["call"]["arguments"]["live"] for r in rows("train") if "live" in r["call"]["arguments"]}
     assert {"now", "next", "tonight", "today", "tomorrow"} <= lives
     assert any(":" in value for value in lives)  # clock times
+
+
+def test_dataset_covers_all_fields_and_combined_duration_requests():
+    compound = {"source", "audio_language", "max_duration_minutes"}
+    for split in ("train", "test"):
+        calls = [r["call"]["arguments"] for r in rows(split)]
+        assert {field for args in calls for field in args} == FIELDS
+        assert any(compound <= args.keys() and "live" not in args for args in calls)
+        assert any(compound <= args.keys() and "live" in args for args in calls)
+        assert not any("live" in args and "subtitle_language" in args for args in calls)
+        assert not any("live" in args and "audio_language" in args and args.get("source") == "ard"
+                       for args in calls)
+
+
+def test_trained_router_passes_normalized_filters_to_retrieval():
+    from models.decision import DecisionModel
+
+    router = DecisionModel.__new__(DecisionModel)
+    router.finetuned = True
+    router.template = load_template()
+    router._generate = lambda _: "call:search_db{source:ard,audio_language:de,max_duration_minutes:30}"
+    route = router.route("Anything on ARD with German audio, half an hour max?")
+    assert route["tool"] == SEARCH_DB
+    assert route["filters"] == {"source": "ard", "audio_language": "de", "max_duration_minutes": "30"}
+
+    filled = router.build_filled(route["query"], route["filters"])
+    programme = {"source": "ard", "audio_languages": ["de"], "duration": 1800}
+    assert all(matches(programme, spec, value) for spec, value in filled)
+    assert not all(matches(dict(programme, duration=1801), spec, value) for spec, value in filled)
+
+
+@pytest.mark.parametrize("extra_live", [False, True])
+def test_sync_promotes_only_after_exact_calls(tmp_path, extra_live):
+    model = tmp_path / "model.gguf"
+    model.write_bytes(b"mock GGUF")
+    requests = []
+    checks = iter(CHECKS)
+
+    def handle(request):
+        requests.append((request.method, request.url.path))
+        if request.method == "HEAD":
+            return httpx.Response(404)
+        if request.url.path == "/api/create":
+            return httpx.Response(200, json={"status": "success"})
+        if request.url.path == "/api/chat":
+            question, name, args = next(checks)
+            assert json.loads(request.content)["messages"] == messages(question)
+            if extra_live and "max_duration_minutes" in args:
+                args = dict(args, live="00:00")
+            return httpx.Response(200, json={"message": {
+                "tool_calls": [{"function": {"name": name, "arguments": args}}]
+            }})
+        return httpx.Response(200)
+
+    with httpx.Client(base_url="http://ollama.test", transport=httpx.MockTransport(handle)) as client:
+        if extra_live:
+            with pytest.raises(SystemExit, match="failed the Ollama smoke checks"):
+                publish(client, model, "functiongemma-p5:latest", 96)
+        else:
+            publish(client, model, "functiongemma-p5:latest", 96)
+    assert (("POST", "/api/copy") in requests) is not extra_live
+    assert requests[-1] == ("DELETE", "/api/delete")
 
 
 def test_parse_call_reads_functiongemma_output():
@@ -90,10 +167,10 @@ def test_router_uses_the_trained_model_and_its_prompt(monkeypatch):
     router = decision.DecisionModel(model=trained)
     assert router.model == trained and router.system_prompt == FINETUNED_PROMPT
 
-    # not synced yet: the chat starts with the untrained base model but the same prompt
+    # not synced yet: the chat still starts, with the untrained model and the long prompt
     fake = Client([decision.FALLBACK_MODEL])
     monkeypatch.setattr(decision, "client", fake)
     router = decision.DecisionModel(model=trained)
     assert router.model == decision.FALLBACK_MODEL
-    assert router.system_prompt == FINETUNED_PROMPT
+    assert router.system_prompt == decision.ROUTER_SYSTEM_PROMPT
     assert fake.pulled == []  # a trained model is never pulled from the registry
