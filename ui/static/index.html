@@ -33,22 +33,14 @@
       <p class="note">DCG@10 uses relevance grades from 0 (not relevant) to 3 (highly relevant). Scores are separate for BM25, BGE-M3, and RRF. An exact title named in the query is prioritized in the combined ranking.</p>
     </section>
     <section class="evaluation-panel" aria-labelledby="judge-title">
-      <h2 id="judge-title">Evaluate a query</h2>
-      <p>Search with all three methods, then grade each unique result once.</p>
-      <form id="eval-form" class="eval-form">
-        <label for="eval-query">Search query</label>
-        <input id="eval-query" maxlength="500" placeholder="e.g. a family comedy about friendship" required>
-        <label for="eval-source">Catalogue</label>
-        <select id="eval-source"><option value="">All catalogues</option></select>
-        <button id="eval-search" type="submit">Search</button>
-      </form>
+      <h2 id="judge-title">Rate this search</h2>
       <p class="eval-message" id="eval-message" role="status"></p>
       <div id="judgment-area"></div>
     </section>
-    <section class="history-panel" aria-labelledby="history-title">
-      <h2 id="history-title">Evaluated queries</h2>
+    <details class="history-panel">
+      <summary id="history-title">Evaluated queries</summary>
       <div id="history" class="history-wrap"></div>
-    </section>
+    </details>
   </aside>
   <main class="chat">
     <header class="top">

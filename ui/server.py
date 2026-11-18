@@ -40,8 +40,6 @@ class Handler(BaseHTTPRequestHandler):
         if path == '/api/evaluation':
             from eval.dashboard import dashboard_data
             data = dashboard_data()
-            retriever = getattr(self.server.jobs, 'retriever', None)
-            data['sources'] = list(retriever.indexes) if retriever else []
             return self.send(200, data)
         if path in FILES:
             name, kind = FILES[path]
@@ -55,7 +53,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send(404, {'error': 'Page not found'})
 
     def do_POST(self):
-        if self.path not in ('/api/questions', '/api/evaluation/search', '/api/evaluation/save'):
+        if self.path not in ('/api/questions', '/api/evaluation/save'):
             return self.send(404, {'error': 'Unknown action'})
         # only this page may send questions
         origin = self.headers.get('Origin')
@@ -78,19 +76,6 @@ class Handler(BaseHTTPRequestHandler):
             if identifier is None:
                 return self.send(409, {'error': 'Another question is running. Please wait.'})
             return self.send(202, {'id': identifier})
-        if self.path == '/api/evaluation/search':
-            query = payload.get('query')
-            if not isinstance(query, str):
-                return self.send(400, {'error': 'Enter an evaluation query.'})
-            if not hasattr(self.server.jobs, 'evaluation_search'):
-                return self.send(503, {'error': 'Retrieval evaluation is unavailable in demo mode.'})
-            try:
-                return self.send(200, self.server.jobs.evaluation_search(query, payload.get('source')))
-            except ValueError as error:
-                return self.send(400, {'error': str(error)})
-            except Exception as error:
-                print(f'Retrieval evaluation failed: {error!r}', flush=True)
-                return self.send(500, {'error': 'Retrieval evaluation failed. See the server log.'})
         if self.path == '/api/evaluation/save':
             if not hasattr(self.server.jobs, 'evaluation_save'):
                 return self.send(503, {'error': 'Retrieval evaluation is unavailable in demo mode.'})

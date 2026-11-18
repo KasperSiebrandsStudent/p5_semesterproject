@@ -283,6 +283,7 @@ function answerHtml(result) {
 }
 
 async function ask(question) {
+  window.clearEvaluationForQuery?.(question);
   send.disabled = true;
   message('user', esc(question));
   const bot = message('bot', '<div class="thinking">Reading your question</div>');
@@ -300,10 +301,12 @@ async function ask(question) {
     while (state.status === 'running') {
       await new Promise((resolve) => setTimeout(resolve, 400));
       state = await (await fetch('/api/jobs/' + job.id)).json();
+      if (state.evaluation) window.showEvaluationRun?.(state.evaluation);
       const doing = drawState(question, state);
       bot.innerHTML = state.result?.answer ? answerHtml(state.result) : `<div class="thinking">${esc(doing)}</div>`;
     }
     if (state.status !== 'complete') throw new Error(state.error || 'The request failed.');
+    if (!state.evaluation) window.showEvaluationUnavailable?.();
     bot.innerHTML = answerHtml(state.result);
     invite.classList.add('done');
     inviteText.textContent = 'See how it was answered';

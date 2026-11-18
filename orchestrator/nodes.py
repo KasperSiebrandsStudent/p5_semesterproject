@@ -10,8 +10,9 @@ instance, not by the state, so the state stays small and easy to inspect.
 from config import load_yaml
 from models.generation import generate_llm_answer
 from models.tool import LLM_ANSWER
-from retrieval.fusion import DEFAULT_MODE, mode_weights
+from retrieval.fusion import DEFAULT_MODE, mode_weights, reciprocal_rank_fusion
 from retrieval.bm25 import (
+    RRF_K,
     fuse,
     format_for_llm,
     write_answer,
@@ -96,18 +97,44 @@ class Nodes:
         trace.step("BM25 database search")
 
         mode = (state.get("route") or {}).get("mode") or DEFAULT_MODE
-        per_source = self.bm25_search.search(
+        per_source_rankings = self.bm25_search.search_rankings(
             state["filled"],
             limit_per_source=INDEX_METHOD_CONFIG["limit_per_source"],
             source_constraints=state["filters"].get("source"),
             mode=mode,
         )
+        per_source = {
+            source: branches["rrf"]
+            for source, branches in per_source_rankings.items()
+        }
+
+        # Keep the individual retrieval branches from this same chat query so
+        # evaluation never runs a second, differently interpreted query.
+        evaluation_k = int(load_yaml("eval.yaml").get("dcg_k", 10))
+        evaluation_query = state.get("keywords") or state["query"]
+        retrieval_rankings = {}
+        for method in ("bm25", "dense", "rrf"):
+            source_lists = [
+                branches[method]
+                for branches in per_source_rankings.values()
+                if branches[method]
+            ]
+            merged = reciprocal_rank_fusion(
+                *source_lists, k=RRF_K, limit=evaluation_k,
+                query=evaluation_query,
+            ) if source_lists else []
+            retrieval_rankings[method] = [
+                {"uid": movie["uid"], "title": movie.get("title") or "Untitled programme",
+                 "source": movie.get("source") or movie.get("source_psm") or ""}
+                for _score, movie in merged
+            ]
 
         trace.mark("database_search_done")
         trace.add(
             mode=mode,
             fusion_weights=mode_weights(mode),
             results_per_source={s: len(h) for s, h in per_source.items()},
+            retrieval_rankings=retrieval_rankings,
         )
 
         if PRINT_SEARCH:

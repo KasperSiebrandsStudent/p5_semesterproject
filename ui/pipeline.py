@@ -13,10 +13,8 @@ from eval.metrics import evaluate_rankings
 from eval.tracing import Trace
 from models.decision import load_decision_model
 from models.generation import start_llm
-from models.query_builder import load_template
 from orchestrator.graph import build_graph
-from retrieval.bm25 import BM25Search, RRF_K
-from retrieval.fusion import reciprocal_rank_fusion, search_mode
+from retrieval.bm25 import BM25Search
 
 # what the flowchart shows from each step of the trace (ui/static/app.js)
 SHOWN = ('route', 'results_per_source', 'merged', 'context_length', 'answer', 'cited', 'invalid')
@@ -35,50 +33,22 @@ class Jobs:
         self.evaluation_runs = {}
         self.evaluation_lock = threading.Lock()
 
-    def evaluation_search(self, query, source=None):
-        """Run each retrieval branch for a query so a person can judge relevance."""
-        query = str(query or "").strip()
-        if not query or len(query) > 500:
-            raise ValueError("Enter a query between 1 and 500 characters.")
-        if source is not None and not isinstance(source, str):
-            raise ValueError("Choose a source from the configured catalogues.")
-        available_sources = {name.casefold(): name for name in self.retriever.indexes}
-        if source and source.casefold() not in available_sources:
-            raise ValueError("Choose a source from the configured catalogues.")
-        source = available_sources.get(source.casefold()) if source else None
-
-        top_k = int(load_yaml("eval.yaml").get("dcg_k", 10))
-        template = load_template()
-        per_source = self.retriever.search_rankings(
-            [(template["keywords"], query)],
-            limit_per_source=top_k,
-            source_constraints=source,
-            mode=search_mode(query, {}),
-        )
-        rankings, documents = {}, {}
-        for method in ("bm25", "dense", "rrf"):
-            source_rankings = [
-                branches[method]
-                for branches in per_source.values()
-                if branches[method]
-            ]
-            merged = reciprocal_rank_fusion(
-                *source_rankings, k=RRF_K, limit=top_k, query=query,
-            ) if source_rankings else []
-            rankings[method] = [movie["uid"] for _score, movie in merged]
-            for _score, movie in merged:
-                documents[movie["uid"]] = {
-                    "uid": movie["uid"],
-                    "title": movie.get("title") or "Untitled programme",
-                    "source": movie.get("source") or "",
-                }
-
+    def _store_evaluation(self, query, source, rankings, top_k):
+        documents = {
+            item["uid"]: item
+            for rows in rankings.values()
+            for item in rows
+        }
+        ranked_ids = {
+            method: [item["uid"] for item in rows]
+            for method, rows in rankings.items()
+        }
         evaluation_id = uuid4().hex
         with self.evaluation_lock:
             self.evaluation_runs[evaluation_id] = {
                 "query": query,
                 "source": source,
-                "rankings": rankings,
+                "rankings": ranked_ids,
                 "documents": documents,
             }
             while len(self.evaluation_runs) > 50:
@@ -88,10 +58,7 @@ class Jobs:
             "query": query,
             "source": source,
             "k": top_k,
-            "rankings": {
-                method: [documents[uid] for uid in ranked_ids]
-                for method, ranked_ids in rankings.items()
-            },
+            "rankings": rankings,
         }
 
     def evaluation_save(self, evaluation_id, judgments):
@@ -145,6 +112,20 @@ class Jobs:
             return None
         record = job['trace'].record
         state = {'status': 'running', 'elapsed': round(time.time() - job['started'], 2), 'steps': steps(record)}
+        ranking_data = next((step['data'].get('retrieval_rankings') for step in record['steps']
+                             if step['data'].get('retrieval_rankings')), None)
+        if ranking_data:
+            if 'evaluation' not in job:
+                route_data = next((step['data'].get('route') for step in record['steps']
+                                   if step['data'].get('route')), {}) or {}
+                source = (route_data.get('filters') or {}).get('source')
+                top_k = int(load_yaml('eval.yaml').get('dcg_k', 10))
+                job['evaluation'] = self._store_evaluation(
+                    record['query'], source, ranking_data, top_k,
+                )
+            if not job.get('evaluation_delivered'):
+                state['evaluation'] = job['evaluation']
+                job['evaluation_delivered'] = True
         if job['error']:
             state.update(status='error', error=job['error'])
         elif record['timing']:
