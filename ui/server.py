@@ -10,8 +10,10 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 STATIC = Path(__file__).parent / 'static'
-FILES = {'/': ('index.html', 'text/html'), '/app.js': ('app.js', 'text/javascript'),
+FILES = {'/': ('index.html', 'text/html'), '/dashboard': ('dashboard.html', 'text/html'),
+         '/app.js': ('app.js', 'text/javascript'), '/dashboard.js': ('dashboard.js', 'text/javascript'),
          '/style.css': ('style.css', 'text/css'),
+         '/dashboard.css': ('dashboard.css', 'text/css'),
          '/brand/Poppins-Regular.woff2': ('brand/Poppins-Regular.woff2', 'font/woff2'),
          '/brand/Poppins-SemiBold.woff2': ('brand/Poppins-SemiBold.woff2', 'font/woff2')}
 POLICY = ("default-src 'self'; img-src 'self' data:; frame-ancestors 'none'; "
@@ -35,6 +37,12 @@ class Handler(BaseHTTPRequestHandler):
 
     def do_GET(self):
         path = urlsplit(self.path).path
+        if path == '/api/evaluation':
+            from eval.dashboard import dashboard_data
+            data = dashboard_data()
+            retriever = getattr(self.server.jobs, 'retriever', None)
+            data['sources'] = list(retriever.indexes) if retriever else []
+            return self.send(200, data)
         if path in FILES:
             name, kind = FILES[path]
             charset = '' if kind.startswith('font') else '; charset=utf-8'
@@ -47,7 +55,7 @@ class Handler(BaseHTTPRequestHandler):
         self.send(404, {'error': 'Page not found'})
 
     def do_POST(self):
-        if self.path != '/api/questions':
+        if self.path not in ('/api/questions', '/api/evaluation/search', '/api/evaluation/save'):
             return self.send(404, {'error': 'Unknown action'})
         # only this page may send questions
         origin = self.headers.get('Origin')
@@ -55,15 +63,45 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(403, {'error': 'Questions must come from this page'})
         try:
             length = int(self.headers.get('Content-Length', '0'))
-            question = json.loads(self.rfile.read(min(length, 8192)))['question']
-            if not isinstance(question, str) or not 0 < len(question.strip()) <= 1500:
+            if not 0 < length <= 65536:
                 raise ValueError
-        except (ValueError, KeyError, TypeError):
-            return self.send(400, {'error': 'Write a question of 1 to 1500 characters.'})
-        identifier = self.server.jobs.start(question.strip())
-        if identifier is None:
-            return self.send(409, {'error': 'Another question is running. Please wait.'})
-        self.send(202, {'id': identifier})
+            payload = json.loads(self.rfile.read(length))
+            if not isinstance(payload, dict):
+                raise ValueError
+        except (ValueError, KeyError, TypeError, json.JSONDecodeError):
+            return self.send(400, {'error': 'Request body must be a JSON object.'})
+        if self.path == '/api/questions':
+            question = payload.get('question')
+            if not isinstance(question, str) or not 0 < len(question.strip()) <= 1500:
+                return self.send(400, {'error': 'Write a question of 1 to 1500 characters.'})
+            identifier = self.server.jobs.start(question.strip())
+            if identifier is None:
+                return self.send(409, {'error': 'Another question is running. Please wait.'})
+            return self.send(202, {'id': identifier})
+        if self.path == '/api/evaluation/search':
+            query = payload.get('query')
+            if not isinstance(query, str):
+                return self.send(400, {'error': 'Enter an evaluation query.'})
+            if not hasattr(self.server.jobs, 'evaluation_search'):
+                return self.send(503, {'error': 'Retrieval evaluation is unavailable in demo mode.'})
+            try:
+                return self.send(200, self.server.jobs.evaluation_search(query, payload.get('source')))
+            except ValueError as error:
+                return self.send(400, {'error': str(error)})
+            except Exception as error:
+                print(f'Retrieval evaluation failed: {error!r}', flush=True)
+                return self.send(500, {'error': 'Retrieval evaluation failed. See the server log.'})
+        if self.path == '/api/evaluation/save':
+            if not hasattr(self.server.jobs, 'evaluation_save'):
+                return self.send(503, {'error': 'Retrieval evaluation is unavailable in demo mode.'})
+            try:
+                saved = self.server.jobs.evaluation_save(payload.get('id'), payload.get('judgments'))
+                return self.send(200, saved)
+            except ValueError as error:
+                return self.send(400, {'error': str(error)})
+            except Exception as error:
+                print(f'Saving retrieval evaluation failed: {error!r}', flush=True)
+                return self.send(500, {'error': 'Could not save the evaluation. See the server log.'})
 
 
 def main():

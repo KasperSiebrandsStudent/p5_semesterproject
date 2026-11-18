@@ -1,5 +1,7 @@
 trace_dir: traces
 results_dir: eval/results
+dashboard_results: eval/results/retrieval_evaluations.json
+dcg_k: 10
 benchmark_router:
   num_predict: 512
   think: low

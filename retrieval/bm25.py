@@ -366,11 +366,19 @@ class BM25Search:
         return index
 
     def search(self, filled, limit_per_source=5, source_constraints=None, mode=None):
-        """Search every source and fuse BM25 with the embedding search.
+        """Return the production hybrid RRF ranking for each source."""
+        return {
+            source: branches["rrf"]
+            for source, branches in self.search_rankings(
+                filled,
+                limit_per_source=limit_per_source,
+                source_constraints=source_constraints,
+                mode=mode,
+            ).items()
+        }
 
-        mode is the router's search mode; it picks the BM25 and dense weights
-        from mode_weights in config/fusion.yaml (default when None).
-        """
+    def search_rankings(self, filled, limit_per_source=10, source_constraints=None, mode=None):
+        """Return independent BM25, dense, and hybrid RRF rankings for evaluation."""
         weights = mode_weights(mode or DEFAULT_MODE)
 
         embedded_sources = [
@@ -389,16 +397,27 @@ class BM25Search:
         searchable = [(spec, value) for spec, value in filled if spec.get("mode") != "source"]
 
         if any(spec.get("mode") == "live" for spec, _ in searchable):
-            return self._search_live(searchable, limit_per_source, requested_sources)
+            live = self._search_live(searchable, limit_per_source, requested_sources)
+            return {
+                source: {"bm25": hits, "dense": [], "rrf": hits}
+                for source, hits in live.items()
+            }
 
-        results = {name: [] for name in self.indexes}
+        results = {
+            name: {"bm25": [], "dense": [], "rrf": []}
+            for name in self.indexes
+        }
         for name, index in self.indexes.items():
             if source_scoped and name.casefold() not in requested_sources:
                 continue
 
             lexical = run_query(index, searchable, limit=len(index.movies))
             if not self.dense:
-                results[name] = lexical[:limit_per_source]
+                results[name] = {
+                    "bm25": lexical[:limit_per_source],
+                    "dense": [],
+                    "rrf": lexical[:limit_per_source],
+                }
                 continue
 
             search_text = " ".join(
@@ -419,13 +438,18 @@ class BM25Search:
                 )
                 if all(matches(movie, spec, value) for spec, value in filters)
             ]
-            results[name] = reciprocal_rank_fusion(
+            hybrid = reciprocal_rank_fusion(
                 lexical,
                 dense_hits,
                 k=RRF_K,
                 limit=limit_per_source,
                 weights=[weights["bm25"], weights["dense"]],
             )
+            results[name] = {
+                "bm25": lexical[:limit_per_source],
+                "dense": dense_hits[:limit_per_source],
+                "rrf": hybrid,
+            }
         return results
 
     def _search_live(self, searchable, limit_per_source, requested_sources, now=None):

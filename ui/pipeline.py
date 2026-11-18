@@ -7,11 +7,16 @@ import threading
 import time
 from uuid import uuid4
 
+from config import load_yaml
+from eval.dashboard import dashboard_data, save_evaluation
+from eval.metrics import evaluate_rankings
 from eval.tracing import Trace
 from models.decision import load_decision_model
 from models.generation import start_llm
+from models.query_builder import load_template
 from orchestrator.graph import build_graph
-from retrieval.bm25 import BM25Search
+from retrieval.bm25 import BM25Search, RRF_K
+from retrieval.fusion import reciprocal_rank_fusion, search_mode
 
 # what the flowchart shows from each step of the trace (ui/static/app.js)
 SHOWN = ('route', 'results_per_source', 'merged', 'context_length', 'answer', 'cited', 'invalid')
@@ -20,12 +25,99 @@ SHOWN = ('route', 'results_per_source', 'merged', 'context_length', 'answer', 'c
 class Jobs:
     def __init__(self):
         start_llm()
-        self.graph = build_graph(BM25Search(), load_decision_model())
+        self.retriever = BM25Search()
+        self.graph = build_graph(self.retriever, load_decision_model())
         # Live TV: keep the programme guides fresh in the background
         from data.psm.live import GUIDE
         GUIDE.start()
         self.jobs = {}
         self.busy = threading.Lock()
+        self.evaluation_runs = {}
+        self.evaluation_lock = threading.Lock()
+
+    def evaluation_search(self, query, source=None):
+        """Run each retrieval branch for a query so a person can judge relevance."""
+        query = str(query or "").strip()
+        if not query or len(query) > 500:
+            raise ValueError("Enter a query between 1 and 500 characters.")
+        if source is not None and not isinstance(source, str):
+            raise ValueError("Choose a source from the configured catalogues.")
+        available_sources = {name.casefold(): name for name in self.retriever.indexes}
+        if source and source.casefold() not in available_sources:
+            raise ValueError("Choose a source from the configured catalogues.")
+        source = available_sources.get(source.casefold()) if source else None
+
+        top_k = int(load_yaml("eval.yaml").get("dcg_k", 10))
+        template = load_template()
+        per_source = self.retriever.search_rankings(
+            [(template["keywords"], query)],
+            limit_per_source=top_k,
+            source_constraints=source,
+            mode=search_mode(query, {}),
+        )
+        rankings, documents = {}, {}
+        for method in ("bm25", "dense", "rrf"):
+            source_rankings = [
+                branches[method]
+                for branches in per_source.values()
+                if branches[method]
+            ]
+            merged = reciprocal_rank_fusion(
+                *source_rankings, k=RRF_K, limit=top_k,
+            ) if source_rankings else []
+            rankings[method] = [movie["uid"] for _score, movie in merged]
+            for _score, movie in merged:
+                documents[movie["uid"]] = {
+                    "uid": movie["uid"],
+                    "title": movie.get("title") or "Untitled programme",
+                    "source": movie.get("source") or "",
+                }
+
+        evaluation_id = uuid4().hex
+        with self.evaluation_lock:
+            self.evaluation_runs[evaluation_id] = {
+                "query": query,
+                "source": source,
+                "rankings": rankings,
+                "documents": documents,
+            }
+            while len(self.evaluation_runs) > 50:
+                self.evaluation_runs.pop(next(iter(self.evaluation_runs)))
+        return {
+            "id": evaluation_id,
+            "query": query,
+            "source": source,
+            "k": top_k,
+            "rankings": {
+                method: [documents[uid] for uid in ranked_ids]
+                for method, ranked_ids in rankings.items()
+            },
+        }
+
+    def evaluation_save(self, evaluation_id, judgments):
+        with self.evaluation_lock:
+            run = self.evaluation_runs.get(str(evaluation_id))
+        if run is None:
+            raise ValueError("That evaluation search expired. Search again before saving.")
+        if not run["documents"]:
+            raise ValueError("That query found no results to judge.")
+        if not isinstance(judgments, dict):
+            raise ValueError("Relevance judgments must be an object of programme IDs and grades.")
+        expected = set(run["documents"])
+        if set(judgments) != expected:
+            raise ValueError("Give a relevance grade for every retrieved programme.")
+        grades = {}
+        for uid, grade in judgments.items():
+            if isinstance(grade, bool) or not isinstance(grade, int) or grade not in range(4):
+                raise ValueError("Relevance grades must be integers from 0 to 3.")
+            grades[uid] = grade
+
+        top_k = int(load_yaml("eval.yaml").get("dcg_k", 10))
+        metrics = evaluate_rankings(run["rankings"], grades, k=top_k)
+        row = save_evaluation(run["query"], run["source"], run["rankings"], grades, metrics)
+        with self.evaluation_lock:
+            self.evaluation_runs.pop(str(evaluation_id), None)
+        return {"metrics": row["metrics"], "dashboard": dashboard_data()}
 
     def start(self, question):
         """Start a question in the background, or return None if one is running."""
