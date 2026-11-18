@@ -134,6 +134,21 @@ def _parse_time(text):
     return moment if moment.tzinfo else moment.replace(tzinfo=timezone.utc)
 
 
+def live_watch_url(record, now=None):
+    """Return a broadcaster's live link for a scheduled or ongoing airing."""
+    start = _parse_time(record.get("start_time"))
+    if not record.get("live") or not start:
+        return None
+    end = _parse_time(record.get("end_time")) or start + timedelta(hours=1)
+    if end <= (now or datetime.now(timezone.utc)):
+        return None
+    source = record.get("source")
+    if source not in PSM:
+        return None
+    channel = channels(source).get(record.get("channel"), {})
+    return channel.get("watch_url") or PSM[source].get("live_page_url")
+
+
 def dvbi_channel(source, name, sid, start, end):
     """One channel's guide from a DVB-I schedule endpoint, for [start, end)."""
     response = get(PSM[source]["epg_url"], {

@@ -38,6 +38,9 @@ FINETUNED_MODELS = set(DECISION_CONFIG.get("finetuned_models", [FUNCTIONGEMMA_MO
 
 # Matches: call:search_db{query:<escape>...<escape>, genres:<escape>...<escape>}
 CALL_RE = re.compile(r"call:(\w+)\s*\{(.*?)\}", re.DOTALL)
+WATCH_TITLE = re.compile(r"\bwatch\s+(.+?\s/\s.+?)\s*[?!.]*$", re.I)
+MIXED_AVAILABILITY = re.compile(r"\b(?:live\s+or\s+on[ -]demand|on[ -]demand\s+or\s+live)\b", re.I)
+LIVE_MATCHDAY = re.compile(r"\blive\s+on\s+j(\d+)\s*\??$", re.I)
 # Matches one key:value pair, with the value as <escape>, quoted, or bare.
 ARG_RE = re.compile(
     r'(\w+)\s*:\s*(?:<escape>(.*?)<escape>|"([^"]*)"|([^,}]+))',
@@ -184,6 +187,25 @@ class DecisionModel:
             decision, parsed_ok, overridden = apply_rules(decision, query)
         elif decision is None:
             decision = {"tool": LLM_ANSWER}
+
+        watch = WATCH_TITLE.search(query)
+        matchday = LIVE_MATCHDAY.search(query)
+        if watch:
+            title = watch.group(1).strip()
+            decision = {"tool": SEARCH_DB, "query": "", "filters": {"title": title}, "programme_title": title}
+        elif matchday:
+            from data.psm.live import resolve_channels
+
+            round_number = matchday.group(1)
+            if not resolve_channels(f"J{round_number}"):
+                decision = {
+                    "tool": LLM_ANSWER,
+                    "answer": f"J{round_number} means matchday {int(round_number)} in that sports title. "
+                              "Which channel or match would you like to look up?",
+                }
+        elif decision["tool"] == SEARCH_DB and MIXED_AVAILABILITY.search(query):
+            decision["filters"].pop("live", None)
+            decision["include_live"] = True
 
         # The mode decides which retriever counts most in the fusion
         # (mode_weights in config/fusion.yaml).

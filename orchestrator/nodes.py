@@ -52,14 +52,14 @@ class Nodes:
 
     # Direct answer branch
     def direct_answer(self, state: OrchestratorState):
-        """Answer with the LLM only. The answer is streamed by ask_llm."""
+        """Return a routing clarification or stream a direct answer."""
         trace = state["trace"]
         trace.step("Direct answer")
 
         # Live TV questions are not answered here: FunctionGemma sends them to
         # search_db with a live constraint, and the live schedule is searched
         # in the database like any other programme.
-        answer = generate_llm_answer(
+        answer = state["route"].get("answer") or generate_llm_answer(
             system_prompt=DIRECT_PROMPT,
             user_input=state["query"],
             trace=trace,
@@ -96,12 +96,15 @@ class Nodes:
         trace = state["trace"]
         trace.step("BM25 database search")
 
-        mode = (state.get("route") or {}).get("mode") or DEFAULT_MODE
+        route = state.get("route") or {}
+        mode = route.get("mode") or DEFAULT_MODE
+        extra = {key: route[key] for key in ("programme_title", "include_live") if key in route}
         per_source_rankings = self.bm25_search.search_rankings(
             state["filled"],
             limit_per_source=INDEX_METHOD_CONFIG["limit_per_source"],
             source_constraints=state["filters"].get("source"),
             mode=mode,
+            **extra,
         )
         per_source = {
             source: branches["rrf"]

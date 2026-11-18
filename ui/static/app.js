@@ -267,14 +267,15 @@ function answerHtml(result) {
   const cards = programmes.map((p, i) => {
     const audio = (p.audio_languages || []).map((l) => LANGUAGES[l] || l).join(', ');
     const subtitles = (p.subtitle_languages || []).map((l) => LANGUAGES[l] || l).join(', ');
-    const facts = [p.year, p.duration && Math.round(p.duration / 60) + ' min',
+    const facts = [p.channel, p.year, p.duration && Math.round(p.duration / 60) + ' min',
       audio && audio + ' audio', subtitles && subtitles + ' subtitles',
       p.age_rating && 'Age rating: ' + p.age_rating,
       p.running_state && p.running_state + (p.start_time ? ' · ' + p.start_time : ''),
       p.end_time && 'Until ' + p.end_time,
       p.available_until && 'Available until ' + p.available_until,
       p.metadata_missing?.length && 'Unavailable metadata: ' + p.metadata_missing.join(', ')].filter(Boolean);
-    const link = /^https?:\/\//.test(p.url || '') ? `<a href="${esc(p.url)}" target="_blank" rel="noopener">Watch</a>` : '';
+    const url = p.url || p.live_url || '';
+    const link = /^https?:\/\//.test(url) ? `<a href="${esc(url)}" target="_blank" rel="noopener">${p.url ? 'Watch' : 'Live channel'}</a>` : '';
     const about = p.description ? `<span class="about">${esc(p.description)}</span>` : '';
     return `<div class="card"><span class="n">${i + 1}</span><span class="t">${esc(p.title)}</span>` +
       `<span class="meta"><span class="badge">${esc(broadcaster(p.source))}</span>${esc(facts.join(' \u00b7 '))}${link}</span>${about}</div>`;

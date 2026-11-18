@@ -152,6 +152,8 @@ def steps(record):
 
 def result(state, record):
     """The answer and the programmes it cites, for the chat message."""
+    from data.psm.live import live_watch_url
+
     cited = (state.get('report') or {}).get('cited', [])
     programmes = []
     for entry in state.get('entries') or []:
@@ -161,6 +163,7 @@ def result(state, record):
                                'description': movie.get('description'), 'duration': movie.get('duration'),
                                'audio_languages': movie.get('audio_languages'),
                                'year': (movie.get('releaseDate') or '')[:4], 'url': movie.get('programme_url'),
+                               'channel': movie.get('channel'), 'live_url': live_watch_url(movie),
                                'age_rating': movie.get('age_rating'),
                                'subtitle_languages': movie.get('subtitle_languages'),
                                'available_until': movie.get('available_until'),

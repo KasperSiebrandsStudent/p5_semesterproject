@@ -1,5 +1,5 @@
 """Exercise the search and trace data used by the chat page."""
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from functools import partial
 
 from data.psm.live import GUIDE
@@ -126,3 +126,49 @@ def test_live_answer_survives_summary_and_uses_the_requested_channel_and_time(mo
     assert state['route']['filters'] == {'channel': 'Das Erste', 'live': '21:00'}
     assert result(state, trace.record)['answer'] == answer
     assert trace.record['steps'][-1]['data']['sources'][0]['file'] == 'programme guide'
+
+
+def test_watch_followups_find_the_same_match_in_catalogue_and_guide(monkeypatch):
+    router = DecisionModel.__new__(DecisionModel)
+    router.template = load_template()
+    router.finetuned = True
+    router._generate = lambda _: 'call:search_db{channel:Futbol,live:now,query:Barça}'
+    title = 'Futbol sala – Barça‑Còrdova / Primera Divisió'
+    replay = {'uid': '3CAT:1', 'title': 'Barça-Còrdova / Primera Divisió / J9'}
+    other_round = dict(replay, uid='3CAT:2', title=replay['title'].replace('J9', 'J20'))
+    guide = {'title': title + ' / J9', 'source': '3cat', 'channel': 'Esport3', 'live': True,
+             'start_time': '2099-11-18T19:40:00Z', 'end_time': '2099-11-18T21:52:31Z'}
+    monkeypatch.setattr(GUIDE, 'records', lambda source: [guide] if source == '3cat' else [])
+    search = BM25Search.__new__(BM25Search)
+    search.indexes = {'3CAT': BM25([replay, other_round]), 'ARD': BM25([])}
+    queries = [
+        ('when or where can i watch ' + title + ' / J9', ['3CAT:1', '3CAT:live-1']),
+        ('where can i watch ' + title + ' / J9', ['3CAT:1', '3CAT:live-1']),
+        ('i would like ot watch ' + title, ['3CAT:1', '3CAT:2', '3CAT:live-1']),
+    ]
+    for question, expected in queries:
+        route = router.route(question)
+        assert route['filters'] == {'title': route['programme_title']}
+        ranked = search.search_rankings([], programme_title=route['programme_title'])
+        assert [movie['uid'] for _, movie in ranked['3CAT']['rrf']] == expected
+    assert 'matchday 9' in router.route('what is live on j9?')['answer']
+
+
+def test_mixed_sports_search_returns_live_sports_and_catalogue_matches(monkeypatch):
+    router = DecisionModel.__new__(DecisionModel)
+    router.template = load_template()
+    router.finetuned = True
+    router._generate = lambda _: 'call:search_db{live:live,query:sports}'
+    route = router.route('sports, could be live or on demand')
+    now = datetime.now(timezone.utc)
+    airing = dict(channel='Esport3', live=True, start_time=(now - timedelta(minutes=5)).isoformat(),
+                  end_time=(now + timedelta(minutes=30)).isoformat())
+    monkeypatch.setattr(GUIDE, 'records', lambda _: [
+        dict(airing, title='Futbol sala'), dict(airing, title='A cooking show'),
+    ])
+    search = BM25Search.__new__(BM25Search)
+    search.dense = False
+    search.indexes = {'3CAT': BM25([{'uid': '3CAT:1', 'title': 'Sports highlights'}])}
+    filled = router.build_filled(route['query'], route['filters'])
+    ranked = search.search_rankings(filled, include_live=route['include_live'])
+    assert {movie['title'] for _, movie in ranked['3CAT']['rrf']} == {'Sports highlights', 'Futbol sala'}

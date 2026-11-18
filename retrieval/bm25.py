@@ -7,10 +7,12 @@ imported from other parts of the project without pulling in the full
 ``bm25`` package.
 """
 
+from datetime import datetime, timezone
 from pathlib import Path
 import pickle
 import re
 import json
+import unicodedata
 
 from .bm25_core import BM25, has_method
 from .dense import BGERetriever, DEFAULT_MODEL
@@ -40,6 +42,8 @@ ANSWER_PROMPT = (
     "duration, broadcaster, languages, age rating, availability, or programme URL "
     "when those fields are supplied. Never invent missing fields, live status, "
     "broadcast schedules, or facts from memory. "
+    "For viewing questions, distinguish a guide airing from an on-demand listing. "
+    "Report the channel and local times from the guide. Confirm replay availability only from catalogue evidence. "
     "Cite every programme with its supplied uid in square brackets, for example "
     "**Title** [ARD:123] - details. "
     "If the records do not answer the question, say that clearly."
@@ -47,6 +51,20 @@ ANSWER_PROMPT = (
 
 def year_of(movie):
     return (movie.get("releaseDate") or "")[:4] or "?"
+
+
+def programme_title_variants(title):
+    """Match punctuation and accent variants, with or without a series prefix."""
+    variants = [title]
+    if "/" in title:
+        variants.extend(re.split(r"\s+[-–—]\s+", title, maxsplit=1)[1:])
+    return {
+        " ".join(re.findall(r"\w+", "".join(
+            char for char in unicodedata.normalize("NFKD", value.casefold())
+            if not unicodedata.combining(char)
+        )))
+        for value in variants
+    }
 
 
 # ---------------------------------------------------------------------------
@@ -132,6 +150,8 @@ def fuse(per_source, trace, query=None):
 
 
 def format_for_llm(entries, search_query=None, filters=None):
+    from data.psm.live import live_watch_url
+
     lines = []
 
     if search_query or filters:
@@ -167,6 +187,18 @@ def format_for_llm(entries, search_query=None, filters=None):
                     local = moment.astimezone(LOCAL).isoformat(timespec="minutes")
                     schedule += f", {label} {local}"
             lines.append(schedule + f" ({LOCAL}, from the programme guide)")
+            end = to_time(movie.get("end_time"))
+            start = to_time(movie.get("start_time"))
+            now = datetime.now(timezone.utc)
+            status = ("ended" if end and end <= now else
+                      "scheduled" if start and start > now else
+                      "on air" if on_air(movie, now=now) else "time unconfirmed")
+            lines.append(f"  Guide status: {status}")
+            url = live_watch_url(movie, now)
+            if url:
+                lines.append(f"  Live channel page: {url}")
+        else:
+            lines.append("  Listing type: on-demand catalogue")
         if movie.get("metadata_missing"):
             lines.append(
                 "  Unavailable metadata: "
@@ -380,7 +412,8 @@ class BM25Search:
             ).items()
         }
 
-    def search_rankings(self, filled, limit_per_source=10, source_constraints=None, mode=None):
+    def search_rankings(self, filled, limit_per_source=10, source_constraints=None, mode=None,
+                        *, programme_title=None, include_live=False):
         """Return independent BM25, dense, and hybrid RRF rankings for evaluation."""
         weights = mode_weights(mode or DEFAULT_MODE)
 
@@ -398,6 +431,9 @@ class BM25Search:
         requested_sources = {str(source).casefold() for source in requested_sources}
         source_scoped = bool(requested_sources)
         searchable = [(spec, value) for spec, value in filled if spec.get("mode") != "source"]
+
+        if programme_title:
+            return self._programme_rankings(programme_title, limit_per_source, requested_sources)
 
         if any(spec.get("mode") == "live" for spec, _ in searchable):
             live = self._search_live(searchable, limit_per_source, requested_sources)
@@ -454,9 +490,53 @@ class BM25Search:
                 "dense": dense_hits[:limit_per_source],
                 "rrf": hybrid,
             }
+        if include_live:
+            guide = self._search_live(
+                [({"mode": "live"}, "now"), *searchable],
+                limit_per_source, requested_sources, topic_only=True,
+            )
+            for name, hits in guide.items():
+                if hits:
+                    results[name]["bm25"] = reciprocal_rank_fusion(
+                        results[name]["bm25"], hits, k=RRF_K, limit=limit_per_source,
+                    )
+                    results[name]["rrf"] = reciprocal_rank_fusion(
+                        results[name]["rrf"], hits, k=RRF_K, limit=limit_per_source,
+                    )
         return results
 
-    def _search_live(self, searchable, limit_per_source, requested_sources, now=None):
+    def _programme_rankings(self, title, limit, requested_sources):
+        from data.psm.live import GUIDE
+
+        requested = programme_title_variants(title) - {""}
+
+        def matches_title(record):
+            variants = programme_title_variants(record.get("title") or "")
+            return any(value == term or value.startswith(term + " ") for term in requested for value in variants)
+
+        now = datetime.now(timezone.utc)
+
+        def airing_order(hit):
+            start = to_time(hit[1].get("start_time")) or now
+            end = to_time(hit[1].get("end_time")) or start
+            return (end <= now, -start.timestamp() if end <= now else start.timestamp())
+
+        results = {}
+        for name, index in self.indexes.items():
+            hits = []
+            if not requested_sources or name.casefold() in requested_sources:
+                catalogue = [(1.0, movie) for movie in index.movies if matches_title(movie)]
+                psm = SOURCES[name].get("psm")
+                airings = [
+                    (1.0, dict(movie, uid=f"{name}:live-{number}"))
+                    for number, movie in enumerate(GUIDE.records(psm) if psm else [], start=1)
+                    if matches_title(movie)
+                ]
+                hits = catalogue + sorted(airings, key=airing_order)
+            results[name] = {"bm25": hits[:limit], "dense": [], "rrf": hits[:limit]}
+        return results
+
+    def _search_live(self, searchable, limit_per_source, requested_sources, now=None, *, topic_only=False):
         """Search the programme guide instead of the catalogue (FunctionGemma's live field).
 
         The guide comes from data/psm/live.py, cached and fetched again when it
@@ -473,6 +553,8 @@ class BM25Search:
         channel_values = [value for spec, value in searchable if spec.get("field") == "channel"]
         wanted = resolve_channels(channel_values) if channel_values else None
         search_text = " ".join(value for spec, value in searchable if spec.get("mode") == "search")
+        if topic_only and search_text.casefold() in {"sport", "sports"}:
+            search_text += " esport esports deporte deportes futbol fútbol futsal fußball handbol handball bàsquet basketball"
         filters = [
             (spec, value) for spec, value in searchable
             if spec.get("mode") not in ("search", "live")
@@ -514,7 +596,7 @@ class BM25Search:
                 # "something on ARD at 20:00" still lists ARD at 20:00
                 matched = BM25(hits, field_config=load_metadata_mapping()).search(search_text, limit=len(hits))
                 first = {id(record) for _, record in matched}
-                ranked = matched + [pair for pair in ranked if id(pair[1]) not in first]
+                ranked = matched if topic_only else matched + [pair for pair in ranked if id(pair[1]) not in first]
             results[name] = ranked[:limit_per_source]
         return results
 

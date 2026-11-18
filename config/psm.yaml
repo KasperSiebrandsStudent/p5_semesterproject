@@ -29,7 +29,7 @@ sources:
       TV3: {sid: cgsid_tv3, aliases: ["canal 1", "channel 1"]}
       SX3: {sid: cgsid_sx3, aliases: [super3, "canal 2", "channel 2"]}
       3CatInfo: {sid: cgsid_324, aliases: ["324", "3/24", "canal 3", "channel 3"]}
-      Esport3: {sid: cgsid_esport3, aliases: [esport, "canal 4", "channel 4"]}
+      Esport3: {sid: cgsid_esport3, aliases: [esport, "canal 4", "channel 4"], watch_url: "https://www.3cat.cat/3cat/directes/esport3/"}
       "33": {page_slug: c33, aliases: [c33, "canal 5", "channel 5"]}
     media_url: https://dinamics.3cat.cat/pvideo/media.jsp
     sid: cgsid_tv3
