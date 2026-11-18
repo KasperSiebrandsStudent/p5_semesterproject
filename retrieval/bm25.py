@@ -144,18 +144,9 @@ def format_for_llm(entries, search_query=None, filters=None):
     for entry in entries:
         movie = entry["movie"]
 
-        broadcast = ""
-        if movie.get("live"):
-            broadcast = (
-                f"  Live broadcast on {movie.get('channel') or 'unknown channel'}: "
-                f"from {movie.get('start_time') or 'unknown'} "
-                f"to {movie.get('available_until') or 'unknown'} (UTC)\n"
-            )
-
         lines.append(
             f"- [{movie['uid']}] {movie['title']} ({year_of(movie)})\n"
             f"  Source: {movie.get('source') or movie.get('source_psm') or 'unknown'}\n"
-            f"{broadcast}"
             f"  Director: {movie.get('director') or 'unknown'}; "
             f"Cast: {', '.join(movie.get('castList', [])[:8]) or 'unknown'}\n"
             f"  Genres: {movie.get('genres') or 'unknown'}; "
@@ -167,6 +158,21 @@ def format_for_llm(entries, search_query=None, filters=None):
             f"  Programme URL: {movie.get('programme_url') or 'not provided'}\n"
             f"  {movie.get('description') or 'No description available.'}"
         )
+        if movie.get("running_state"):
+            schedule = (
+                f"  Broadcast on {movie.get('channel') or 'unknown channel'}: "
+                f"{movie['running_state']}"
+            )
+            if movie.get("start_time"):
+                schedule += f", starts {movie['start_time']}"
+            if movie.get("end_time"):
+                schedule += f", ends {movie['end_time']}"
+            lines.append(schedule)
+        if movie.get("metadata_missing"):
+            lines.append(
+                "  Unavailable metadata: "
+                + ", ".join(movie["metadata_missing"])
+            )
 
     return "\n".join(lines)
 
@@ -206,7 +212,7 @@ def verify(answer, entries, trace):
     }
 
     cited = set(
-        re.findall(r"\[(\w+:\d+)\]", answer)
+        re.findall(r"\[([^\]\s]+)\]", answer)
     )
 
     invalid = sorted(cited - valid)

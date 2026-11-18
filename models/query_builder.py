@@ -114,12 +114,13 @@ def to_time(text):
 def on_air(movie, when="now", now=None):
     """Is this live record on air now, or the next one to start?
 
-    Uses start_time and available_until rather than the stored running_state,
-    which is only true for the moment the database was built.
+    Uses start_time and end_time rather than the stored running_state, which
+    is only true for the moment the database was built.
     """
     if not movie.get("live"):
         return False
-    start, end = to_time(movie.get("start_time")), to_time(movie.get("available_until"))
+    start = to_time(movie.get("start_time"))
+    end = to_time(movie.get("end_time") or movie.get("available_until"))
     if start is None:
         return False
     now = now or datetime.now(timezone.utc)
@@ -140,8 +141,15 @@ def matches(movie, spec, value):
 
     if mode == "contains":
         if isinstance(value, (list, tuple)):
-            return all(item.lower() in data.lower() for item in value)
-        return value.lower() in data.lower()
+            return all(
+                any(str(item).casefold() in str(part).casefold() for part in data)
+                if isinstance(data, (list, tuple))
+                else str(item).casefold() in str(data).casefold()
+                for item in value
+            )
+        if isinstance(data, (list, tuple)):
+            return any(str(value).casefold() in str(part).casefold() for part in data)
+        return str(value).casefold() in str(data).casefold()
 
     if mode in ("year_min", "year_max"):
         limit, year = to_number(value), to_year(data)

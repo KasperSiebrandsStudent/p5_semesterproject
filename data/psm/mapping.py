@@ -30,6 +30,12 @@ CLEAN = {
     "subtitle_languages": normalize.languages,
 }
 
+OPTIONAL_METADATA = (
+    "description", "duration", "genres", "audio_languages", "subtitle_languages",
+    "age_rating", "programme_url", "available_until",
+)
+LIST_METADATA = {"genres", "audio_languages", "subtitle_languages"}
+
 
 def follow(value, path):
     """Follow a dot path. A list on the way is followed into every item."""
@@ -55,6 +61,19 @@ def clean(record):
     return record
 
 
+def mark_missing(record):
+    """Fill absent shared metadata with an empty value and list it explicitly."""
+    for field in OPTIONAL_METADATA:
+        record.setdefault(field, [] if field in LIST_METADATA else None)
+    record["metadata_missing"] = sorted(
+        field for field in OPTIONAL_METADATA
+        if record.get(field) is None
+        or record.get(field) == ""
+        or record.get(field) == []
+    )
+    return record
+
+
 def check(source):
     """Every field in the mapping of a source must be in our standard (config/fields.yaml)."""
     unknown = set(PSM[source]["fields"]) - set(load_yaml("fields.yaml")["fields"])
@@ -75,7 +94,7 @@ def records(source, limit=None, known=()):
     ):
         ids.append(programme_id)
         if raw is not None:
-            record = clean(map_record(raw, PSM[source]["fields"]))
+            record = mark_missing(clean(map_record(raw, PSM[source]["fields"])))
             record["uid"] = f"{source}:{record['id']}"
             record["source"] = source
             new.append(record)

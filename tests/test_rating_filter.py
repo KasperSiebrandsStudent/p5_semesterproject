@@ -241,13 +241,20 @@ def test_live_filter_keeps_only_what_is_on_air():
     from models.query_builder import on_air
 
     now = datetime(2026, 11, 18, 12, 0, tzinfo=timezone.utc)
-    on = {"live": True, "start_time": "2026-11-18T11:30:00Z", "available_until": "2026-11-18T12:15:00Z"}
-    past = {"live": True, "start_time": "2026-11-17T11:30:00Z", "available_until": "2026-11-17T12:15:00Z"}
-    later = {"live": True, "start_time": "2026-11-18T12:15:00Z", "available_until": "2026-11-18T13:00:00Z"}
-    catalogue = {"start_time": "2026-11-18T11:30:00Z", "available_until": "2026-11-18T12:15:00Z"}
+    on = {"live": True, "start_time": "2026-11-18T11:30:00Z", "end_time": "2026-11-18T12:15:00Z"}
+    past = {"live": True, "start_time": "2026-11-17T11:30:00Z", "end_time": "2026-11-17T12:15:00Z"}
+    later = {"live": True, "start_time": "2026-11-18T12:15:00Z", "end_time": "2026-11-18T13:00:00Z"}
+    catalogue = {"start_time": "2026-11-18T11:30:00Z", "end_time": "2026-11-18T12:15:00Z"}
 
     assert on_air(on, "now", now)
     assert not on_air(past, "now", now)  # a stale record from an old build
     assert not on_air(later, "now", now)
     assert on_air(later, "next", now)
     assert not on_air(catalogue, "now", now)  # catalogue programmes are never live
+
+
+def test_contains_filter_ignores_case():
+    from models.query_builder import matches
+
+    spec = {"mode": "contains", "field": "channel"}
+    assert matches({"channel": "Das Erste"}, spec, "das erste")

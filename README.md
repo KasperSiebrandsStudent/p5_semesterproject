@@ -31,8 +31,10 @@ python -m ui.server                # chat in the browser, http://127.0.0.1:8765
 The programmes of 3Cat and ARD are kept in a Qdrant database in `data/qdrant/`.
 `config/psm.yaml` says where each broadcaster is fetched from and which of its
 fields becomes which of ours, and `config/fields.yaml` is our metadata standard:
-the fields every programme has, whatever broadcaster it comes from. The current
-total cap is 100 programmes, split evenly across the two broadcasters:
+the shared field names used for both broadcasters. Optional values stay empty
+when a broadcaster does not supply them; `metadata_missing` lists shared fields
+with no value in that record. Age ratings stay as broadcaster labels (for example `FSK12` or
+`CE_TP`) and are separate from numeric movie ratings.
 
 ```sh
 python -m data.psm.build_database           # uses the configured limit, even with --all
@@ -40,13 +42,17 @@ python -m data.psm.build_database --unlimited # fetch the whole catalogues
 python -m data.psm.build_database --fresh   # start over after a change in config/psm.yaml
 ```
 
-Running it again updates the database: only the programmes that are new in the
-catalogue are fetched and embedded, the ones that are gone are deleted, and the
-rest keep their number, so `ARD:12` is the same programme every day. The
-embedding index of the chat in `data/indexes/` is written from the vectors in
+Running it again updates the database: only new catalogue programmes are
+fetched and embedded, and live current/next slots are refreshed and old slots
+removed. The embedding index of the chat in `data/indexes/` is written from the vectors in
 the database, so the chat does not embed the programmes again, and the BM25
-index is built at the next start. Without the cluster the page can replay
-recorded runs:
+index is built at the next start.
+
+3Cat's DVB-I schedule API supplies current/next entries for TV3, 3CatInfo, SX3,
+and Esport3. Channel 33 is read from 3Cat's official live page because it has no
+service ID on that schedule endpoint.
+
+Without the cluster the page can replay recorded runs:
 
 ```sh
 python -m ui.server --demo

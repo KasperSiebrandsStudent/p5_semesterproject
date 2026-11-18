@@ -1,7 +1,7 @@
-"""Query ARD now/next data and route live-TV queries for ARD and 3Cat.
+"""Query broadcaster now/next data and route live-TV queries for ARD and 3Cat.
 
-ARD schedule entries are read from its now/next endpoint. 3Cat has no configured
-schedule endpoint yet, so this module does not fabricate 3Cat programme data.
+ARD entries use its now/next feed. 3Cat uses its DVB-I schedule API, with the
+official live page as a fallback for channel 33, which has no DVB-I service ID.
 
 Usage:
     python -m data.psm.live                      # Show what is on now across all channels
@@ -10,8 +10,10 @@ Usage:
     python -m data.psm.live --extract --limit-per-channel 10
 """
 import argparse
-from datetime import datetime
+import html
+import json
 import re
+from xml.etree import ElementTree as ET
 
 try:
     from tqdm import tqdm
@@ -27,13 +29,15 @@ except ImportError:
                 print(f"{desc}: {count} {unit}", flush=True)
 
 from data.psm.fetch import PSM, get
+from data.psm import normalize
 
 # Channel names and aliases used to resolve user queries.
 CHANNELS_3CAT = {
-    "1": {"name": "TV3", "aliases": ["1", "tv3", "channel 1", "canal 1"]},
-    "2": {"name": "SX3", "aliases": ["2", "sx3", "super3", "33", "channel 2"]},
-    "3": {"name": "3/24", "aliases": ["3", "324", "3/24", "3catinfo", "channel 3"]},
+    "1": {"name": "TV3", "slug": "tv3", "aliases": ["1", "tv3", "channel 1", "canal 1"]},
+    "2": {"name": "SX3", "slug": "sx3", "aliases": ["2", "sx3", "super3", "channel 2", "canal 2"]},
+    "3": {"name": "3CatInfo", "slug": "324", "aliases": ["3", "324", "3/24", "3catinfo", "channel 3", "canal 3"]},
     "4": {"name": "Esport3", "aliases": ["4", "esport3", "channel 4"]},
+    "5": {"name": "33", "slug": "c33", "aliases": ["5", "33", "c33", "channel 5", "canal 5"]},
 }
 
 CHANNELS_ARD = {
@@ -74,9 +78,152 @@ def resolve_channel_ard(query_channel):
     return None
 
 
+def _extract_3cat_page_schedule(channel, limit):
+    """Use 3Cat's own current/next page where DVB-I does not list the service."""
+    response = get(PSM["3cat"]["live_page_url"])
+    if not response:
+        return []
+    match = re.search(
+        r'<script[^>]*id="__NEXT_DATA__"[^>]*>(.*?)</script>',
+        response.text,
+        re.DOTALL,
+    )
+    if not match:
+        return []
+    page = json.loads(html.unescape(match.group(1)))
+    structure = page.get("props", {}).get("pageProps", {}).get("layout", {}).get("structure", [])
+    unique = {}
+
+    def visit(value):
+        if isinstance(value, dict):
+            for state, key in (("now", "ara_fem"), ("next", "despres_fem")):
+                event = value.get(key)
+                if isinstance(event, dict) and event.get("codi_canal") == channel["slug"]:
+                    title, event_id, start = (
+                        event.get("titol_programa"),
+                        event.get("id_programa"),
+                        event.get("start_time"),
+                    )
+                    if title and event_id and start:
+                        unique[(state, str(event_id), start)] = (state, event_id, title, start)
+            for child in value.values():
+                visit(child)
+        elif isinstance(value, list):
+            for child in value:
+                visit(child)
+
+    visit(structure)
+    items = []
+    for state, event_id, title, start in unique.values():
+        items.append({
+            "id": str(event_id),
+            "uid": f"3cat:live:{channel['name']}:{state}",
+            "title": title,
+            "description": None,
+            "duration": None,
+            "genres": [],
+            "audio_languages": [],
+            "subtitle_languages": [],
+            "age_rating": None,
+            "programme_url": None,
+            "available_until": None,
+            "channel": channel["name"],
+            "start_time": start,
+            "end_time": None,
+            "running_state": state,
+            "source": "3cat",
+            "live": True,
+            "metadata_missing": [
+                "description", "duration", "genres", "audio_languages",
+                "subtitle_languages", "age_rating", "programme_url", "available_until",
+                "end_time",
+            ],
+        })
+    items.sort(key=lambda item: item["running_state"] != "now")
+    return items[:limit]
+
+
 def extract_3cat_channel_schedule(channel_key, limit=10):
-    """Return no 3Cat schedule until a valid schedule endpoint is configured."""
-    return []
+    """Read current/next TV schedule entries from 3Cat's DVB-I schedule API."""
+    if limit <= 0:
+        return []
+    ch = CHANNELS_3CAT.get(str(channel_key)) or resolve_channel_3cat(channel_key)
+    if not ch:
+        return []
+    try:
+        config = PSM["3cat"]
+        sid = config.get("live_channels", {}).get(ch["name"])
+        if not sid:
+            return _extract_3cat_page_schedule(ch, limit) if ch["name"] == "33" else []
+        response = get(config["live_schedule_url"], {"sid": sid, "now_next": "true"})
+        if not response:
+            return []
+        root = ET.fromstring(response.content)
+        information = {
+            node.get("programId"): node
+            for node in root.findall(".//{*}ProgramInformation")
+        }
+        items = []
+        schedule = root.find(".//{*}Schedule")
+        if schedule is None:
+            return []
+        for event in schedule.findall("{*}ScheduleEvent"):
+            program = event.find("{*}Program")
+            crid = program.get("crid") if program is not None else None
+            info = information.get(crid)
+            if info is None:
+                continue
+            state_ref = next(
+                (member.get("crid", "").rsplit("/", 1)[-1]
+                 for member in info.findall("{*}MemberOf")
+                 if member.get("crid", "").endswith(("/now", "/later"))),
+                None,
+            )
+            if state_ref not in ("now", "later"):
+                continue
+            title = info.findtext(".//{*}Title")
+            start = event.findtext("{*}PublishedStartTime")
+            duration = event.findtext("{*}PublishedDuration")
+            if not crid or not title or not start:
+                continue
+            synopsis = info.findtext(".//{*}Synopsis")
+            languages = sorted({
+                node.text.strip()
+                for node in event.findall(".//{*}AudioLanguage")
+                if node.text and node.text.strip()
+            })
+            item = {
+                "id": crid,
+                "uid": f"3cat:live:{ch['name']}:{state_ref}",
+                "title": title,
+                "description": synopsis or None,
+                "duration": normalize.seconds(duration),
+                "genres": [],
+                "audio_languages": normalize.languages(languages),
+                "subtitle_languages": [],
+                "age_rating": None,
+                "programme_url": None,
+                "available_until": None,
+                "channel": ch["name"],
+                "start_time": start,
+                "end_time": None,
+                "running_state": "now" if state_ref == "now" else "next",
+                "source": "3cat",
+                "live": True,
+            }
+            item["metadata_missing"] = [
+                field for field in (
+                    "description", "duration", "genres", "audio_languages",
+                    "subtitle_languages", "age_rating", "programme_url", "available_until", "end_time",
+                )
+                if item.get(field) is None or item.get(field) == "" or item.get(field) == []
+            ]
+            items.append(item)
+        items.sort(key=lambda item: item["running_state"] != "now")
+        return items[:limit]
+    except Exception as exc:
+        print(f"Could not extract 3Cat live schedule for {ch['name']}: {exc}", flush=True)
+        return []
 
 
 def extract_ard_channel_schedule(channel_key, limit=10):
@@ -112,31 +259,34 @@ def extract_ard_channel_schedule(channel_key, limit=10):
                 continue
             start = event.get("startDate")
             end = event.get("endDate")
-            try:
-                duration = int((datetime.fromisoformat(end.replace("Z", "+00:00")) - datetime.fromisoformat(start.replace("Z", "+00:00"))).total_seconds())
-            except (AttributeError, TypeError, ValueError):
-                duration = None
-            # One id per broadcast, not per now/next slot: build_database only
-            # adds ids it has not stored, so a slot id would keep the first
-            # programme it ever saw. The search filters on start_time and
-            # available_until, so past broadcasts are never shown as on air.
-            stable_id = f"live:{ch['mediathek_name']}:{event.get('id') or start or state}"
+            event_id = event.get("id")
+            if not event_id:
+                continue
             item = {
-                "id": stable_id,
+                "id": str(event_id),
+                "uid": f"ard:live:{ch['mediathek_name']}:{state}",
                 "title": title,
-                "description": event.get("synopsis") or "",
-                "duration": duration,
+                "description": event.get("synopsis") or None,
+                "duration": None,
+                "genres": [],
+                "audio_languages": [],
+                "subtitle_languages": [],
+                "age_rating": None,
+                "programme_url": None,
+                "available_until": None,
                 "channel": ch_name,
                 "start_time": start,
-                "available_until": end,
+                "end_time": end,
                 "running_state": state,
-                "genres": ["Live", ch_name],
-                "audio_languages": ["de"],
-                "programme_url": f"https://www.ardmediathek.de/live/{ch['mediathek_name']}",
                 "source": "ard",
-                "uid": f"ard:{stable_id}",
                 "live": True,
+                "metadata_missing": ["duration", "genres", "audio_languages", "subtitle_languages",
+                                     "age_rating", "programme_url", "available_until"],
             }
+            if not item["description"]:
+                item["metadata_missing"].append("description")
+            if not item["end_time"]:
+                item["metadata_missing"].append("end_time")
             items.append(item)
             if len(items) >= limit:
                 break
@@ -187,10 +337,10 @@ def get_live_now(broadcaster=None, channel=None):
 
 
 CHANNEL_KEYWORDS = (
-    "3cat", "tv3", "sx3", "super3", "33", "3/24", "324", "esport3", "esport",
+    "3cat", "tv3", "sx3", "super3", "33", "c33", "3/24", "324", "esport3", "esport",
     "ard", "das erste", "daserste", "tagesschau24", "tagesschau", "one",
-    "channel 1", "channel 2", "channel 3", "channel 4",
-    "canal 1", "canal 2", "canal 3", "canal 4",
+    "channel 1", "channel 2", "channel 3", "channel 4", "channel 5",
+    "canal 1", "canal 2", "canal 3", "canal 4", "canal 5",
 )
 
 LIVE_QUERY_RE = re.compile(
@@ -219,6 +369,8 @@ def parse_live_request(query):
         return "3cat", "3/24"
     if contains("esport3", "esport", "channel 4", "canal 4"):
         return "3cat", "Esport3"
+    if contains("33", "c33", "channel 5", "canal 5"):
+        return "3cat", "33"
     if contains("tv3", "channel 1", "canal 1", "3cat"):
         return "3cat", "TV3"
 
@@ -246,8 +398,10 @@ def get_live_answer(query):
         desc = item.get("description")
         ch_num_str = item.get("channel_number") or ("1" if c_name in ("TV3", "Das Erste") else "")
         ch_num_part = f" (Channel {ch_num_str})" if ch_num_str else ""
+        description = f" {desc}" if desc else ""
+        start = f" (scheduled from {item['start_time']})" if item.get("start_time") else ""
         parts.append(
-            f"On {b_name}'s {c_name}{ch_num_part}, **{title}** is currently on air: {desc}"
+            f"On {b_name}'s {c_name}{ch_num_part}, **{title}** is currently on air{start}.{description}"
         )
     return "\n\n".join(parts)
 
