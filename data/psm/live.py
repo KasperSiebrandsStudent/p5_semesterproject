@@ -77,6 +77,21 @@ def resolve_channels(value):
     return found
 
 
+def channel_in_question(question):
+    """Return a single configured channel explicitly named after a preposition."""
+    text = re.sub(r"\s+", " ", question).casefold()
+    named = {
+        name
+        for source in PSM
+        for name, channel in channels(source).items()
+        if any(
+            re.search(rf"(?<!\w)(?:on|auf|på|sur|en|a)\s+{re.escape(alias)}(?!\w)", text)
+            for alias in _names(name, channel)
+        )
+    }
+    return next(iter(named)) if len(named) == 1 else None
+
+
 # ---------------------------------------------------------------------------
 # Adapters: each returns programme records of one broadcaster
 # ---------------------------------------------------------------------------

@@ -16,7 +16,7 @@ from .bm25_core import BM25, has_method
 from .dense import BGERetriever, DEFAULT_MODEL
 from .fusion import DEFAULT_MODE, mode_weights, reciprocal_rank_fusion, title_matches_query
 from eval.sources import SOURCES, load_metadata_mapping, load_source
-from models.query_builder import matches, run_query, parse_filled_query
+from models.query_builder import LOCAL, matches, on_air, parse_filled_query, run_query, to_time
 from models.generation import ask_llm
 from eval.semantics import score_answer
 from config import load_yaml, project_path
@@ -161,11 +161,12 @@ def format_for_llm(entries, search_query=None, filters=None):
         )
         if movie.get("live"):
             schedule = f"  Broadcast on {movie.get('channel') or 'unknown channel'}"
-            if movie.get("start_time"):
-                schedule += f", starts {movie['start_time']}"
-            if movie.get("end_time"):
-                schedule += f", ends {movie['end_time']}"
-            lines.append(schedule + " (UTC, from the programme guide)")
+            for field, label in (("start_time", "starts"), ("end_time", "ends")):
+                moment = to_time(movie.get(field))
+                if moment is not None:
+                    local = moment.astimezone(LOCAL).isoformat(timespec="minutes")
+                    schedule += f", {label} {local}"
+            lines.append(schedule + f" ({LOCAL}, from the programme guide)")
         if movie.get("metadata_missing"):
             lines.append(
                 "  Unavailable metadata: "
@@ -259,12 +260,13 @@ def show_summary(report, semantic_scores, entries, trace):
             print(f"  [{uid}] NOT in the retrieved results")
             continue
 
-        print(f"  [{uid}] {movie['title']} <- {movie['file']}")
+        origin = movie.get("file") or ("programme guide" if movie.get("live") else "catalogue")
+        print(f"  [{uid}] {movie['title']} <- {origin}")
 
         sources.append({
             "uid": uid,
             "title": movie["title"],
-            "file": movie["file"]
+            "file": origin
         })
 
     if not report["cited"]:
@@ -492,7 +494,7 @@ class BM25Search:
                 dict(record, uid=f"{name}:live-{number}")
                 for number, record in enumerate(GUIDE.records(psm), start=1)
                 if (not wanted or (psm, record["channel"]) in wanted)
-                and matches(record, {"mode": "live"}, when)
+                and on_air(record, when, now)
                 and all(matches(record, spec, value) for spec, value in filters)
             ]
             if window_end is None:  # next: the first programme to start on each channel

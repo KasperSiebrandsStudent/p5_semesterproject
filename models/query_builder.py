@@ -124,6 +124,12 @@ CLOCK = re.compile(
 )
 
 
+def normalize_live_time(value):
+    """Format compact 24-hour times such as 2100 hours as 21:00."""
+    match = re.fullmatch(r"([01]\d|2[0-3])([0-5]\d)(?:\s*(?:hours?|hrs?))?", value, re.I)
+    return ":".join(match.groups()) if match else value
+
+
 def live_window(when="now", now=None):
     """Turn FunctionGemma's live value into a time window.
 
@@ -142,7 +148,7 @@ def live_window(when="now", now=None):
     now = now or datetime.now(timezone.utc)
     local_now = now.astimezone(LOCAL)
     midnight = datetime.combine(local_now.date() + timedelta(days=1), time(), LOCAL)
-    text = re.sub(r"\s+", " ", str(when or "now")).strip().casefold()
+    text = normalize_live_time(re.sub(r"\s+", " ", str(when or "now")).strip().casefold())
 
     if text == "next":
         return now, None

@@ -18,7 +18,7 @@ from xml.etree import ElementTree as ET
 
 from dotenv import load_dotenv
 from models.llm import KEEP_ALIVE, client
-from models.query_builder import load_template
+from models.query_builder import load_template, normalize_live_time
 from models.router_rules import ROUTER_SYSTEM_PROMPT, _clean, apply_rules
 from models.tool import FINETUNED_PROMPT, LLM_ANSWER, SEARCH_DB, TOOL_NAMES, TOOLS
 from retrieval.fusion import search_mode
@@ -188,7 +188,16 @@ class DecisionModel:
         # The mode decides which retriever counts most in the fusion
         # (mode_weights in config/fusion.yaml).
         if decision["tool"] == SEARCH_DB:
-            decision["mode"] = search_mode(decision.get("query"), decision.get("filters"))
+            filters = decision.get("filters") or {}
+            if filters.get("live"):
+                filters["live"] = normalize_live_time(filters["live"])
+                if not filters.get("channel"):
+                    from data.psm.live import channel_in_question
+
+                    channel = channel_in_question(query)
+                    if channel:
+                        filters["channel"] = channel
+            decision["mode"] = search_mode(decision.get("query"), filters)
 
         if trace is not None:
             trace.add(

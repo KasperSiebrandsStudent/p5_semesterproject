@@ -1,4 +1,8 @@
 """Exercise the search and trace data used by the chat page."""
+from datetime import datetime, timezone
+from functools import partial
+
+from data.psm.live import GUIDE
 from eval.tracing import Trace
 from models.decision import DecisionModel
 from models.query_builder import load_template, run_query
@@ -83,3 +87,42 @@ def test_empty_catalogue_search_returns_an_answer():
     response = result(state, trace.record)
     assert response['answer'] == "I couldn't find any programmes that match your request."
     assert response['programmes'] == []
+
+
+def test_live_answer_survives_summary_and_uses_the_requested_channel_and_time(monkeypatch):
+    router = DecisionModel.__new__(DecisionModel)
+    router.template = load_template()
+    router.finetuned = True
+    router._generate = lambda _: 'call:search_db{live:2100}'
+    search = BM25Search.__new__(BM25Search)
+    search.dense = False
+    search.indexes = {'ARD': BM25([]), '3CAT': BM25([])}
+    now = datetime(2026, 11, 18, 18, tzinfo=timezone.utc)
+    monkeypatch.setattr(search, '_search_live', partial(search._search_live, now=now))
+    evening = dict(title='Evening programme', channel='Das Erste', source='ard', live=True,
+                   start_time='2026-11-18T20:00:00Z', end_time='2026-11-18T21:00:00Z')
+    guide = {
+        'ard': [dict(evening, title='Earlier programme', start_time='2026-11-18T18:00:00Z',
+                     end_time='2026-11-18T19:00:00Z'), evening, dict(evening, channel='ONE')],
+        '3cat': [dict(evening, channel='TV3', source='3cat')],
+    }
+    monkeypatch.setattr(GUIDE, 'records', lambda source: guide[source])
+    answer = 'Evening programme [ARD:live-2] is on Das Erste at 21:00.'
+
+    def write_answer(query, context, trace, feedback):
+        assert 'starts 2026-11-18T21:00+01:00' in context
+        assert '[ARD:live-2]' in context
+        assert 'Earlier programme' not in context and 'Broadcast on ONE' not in context
+        assert 'TV3' not in context
+        trace.step('Write answer')
+        return answer
+
+    monkeypatch.setattr('orchestrator.nodes.write_answer', write_answer)
+    monkeypatch.setattr('retrieval.bm25.score_answer', lambda *_: [])
+    question = 'what is live on das erste at 2100 hours?'
+    trace = Trace(question)
+    state = build_graph(search, router).invoke({'query': question, 'trace': trace})
+    trace.finish()
+    assert state['route']['filters'] == {'channel': 'Das Erste', 'live': '21:00'}
+    assert result(state, trace.record)['answer'] == answer
+    assert trace.record['steps'][-1]['data']['sources'][0]['file'] == 'programme guide'
