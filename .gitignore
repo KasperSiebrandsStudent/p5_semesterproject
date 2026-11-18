@@ -6,6 +6,8 @@ data/qdrant/
 rag_experiment/dataset/
 traces/
 eval/results/
+finetune/output/
+fintune/data/
 
 bm25/dataset/
 bm25/movies_dvb-i.xml
