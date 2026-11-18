@@ -65,7 +65,8 @@ function renderJudgments(run) {
   activeEvaluation = run;
   currentGrades = {};
   const methods = Object.entries(METHODS).filter(([method]) => (run.rankings?.[method] || []).length);
-  const allItems = new Map(methods.flatMap(([_, rows]) => rows.map((item) => [item.uid, item])));
+  const allItems = new Map(methods.flatMap(([method]) =>
+    run.rankings[method].map((item) => [item.uid, item])));
   activeDocumentIds = new Set(allItems.keys());
   if (!allItems.size) {
     $('judgment-area').innerHTML = '';
