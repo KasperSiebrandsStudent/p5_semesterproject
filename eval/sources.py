@@ -34,6 +34,8 @@ def load_from_database(name):
     programmes = []
     for point in stored:
         programme = point.payload
+        if programme.get("live"):  # stored by an older build; live TV comes from the guide
+            continue
         genres = " ".join(programme.get("genres") or [])
         programmes.append(dict(programme, id=str(point.id), uid=f"{name}:{point.id}", file="database", castList=[],
                                genres=genres, text=f"{programme['title']} {programme.get('description') or ''} {genres}"))

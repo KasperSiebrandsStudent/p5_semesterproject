@@ -96,6 +96,10 @@ def main():
     bm25_search = BM25Search()
     print("BM25 indexes ready.")
 
+    # Live TV: keep the programme guides fresh in the background
+    from data.psm.live import GUIDE
+    GUIDE.start()
+
     print("Initializing decision model...")
     decision_model = load_decision_model()
 

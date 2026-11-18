@@ -1,7 +1,10 @@
 import re
-from datetime import datetime, timezone
+from datetime import datetime, time, timedelta, timezone
 from pathlib import Path
 from xml.etree import ElementTree as ET
+from zoneinfo import ZoneInfo
+
+from config import load_yaml
 
 TEMPLATE_FILE = Path(__file__).parent / "movie_query_template.xml"
 
@@ -111,22 +114,82 @@ def to_time(text):
     return moment if moment.tzinfo else moment.replace(tzinfo=timezone.utc)
 
 
-def on_air(movie, when="now", now=None):
-    """Is this live record on air now, or the next one to start?
+# "tonight" and "at 20:00" are local times of the broadcasters
+LOCAL = ZoneInfo(load_yaml("psm.yaml").get("epg_timezone", "Europe/Berlin"))
+# a guide entry without an end is taken to last this long
+UNKNOWN_LENGTH = timedelta(hours=1)
+CLOCK = re.compile(r"^(?:at\s+)?(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm|h|uhr)?$")
 
-    Uses start_time and end_time rather than the stored running_state, which
-    is only true for the moment the database was built.
+
+def live_window(when="now", now=None):
+    """Turn FunctionGemma's live value into a time window.
+
+    Returns (start, end) in UTC: a programme matches when it is on air at some
+    moment in [start, end]. start == end is one moment ("now", "20:00").
+    "next" gives (now, None): programmes that start after now.
+
+        now, ""          this moment (also for a value it does not know)
+        next             programmes that start later; the search keeps the first per channel
+        today            from now to midnight
+        tonight          from 18:00 (or now, if later) to midnight
+        tomorrow         all of tomorrow
+        20:00, 20, 8pm   that time today
+        2026-11-20       that day; 2026-11-20T20:15 that moment
+    """
+    now = now or datetime.now(timezone.utc)
+    local_now = now.astimezone(LOCAL)
+    midnight = datetime.combine(local_now.date() + timedelta(days=1), time(), LOCAL)
+    text = re.sub(r"\s+", " ", str(when or "now")).strip().casefold()
+
+    if text == "next":
+        return now, None
+    if text in ("today", "later", "later today"):
+        return now, midnight
+    if text in ("tonight", "this evening", "evening"):
+        evening = datetime.combine(local_now.date(), time(18), LOCAL)
+        return max(now, evening), midnight
+    if text == "tomorrow":
+        return midnight, midnight + timedelta(days=1)
+
+    clock = CLOCK.match(text)
+    if clock:
+        hour, minute = int(clock.group(1)), int(clock.group(2) or 0)
+        if clock.group(3) == "pm" and hour < 12:
+            hour += 12
+        if clock.group(3) == "am" and hour == 12:
+            hour = 0
+        if hour < 24 and minute < 60:
+            moment = datetime.combine(local_now.date(), time(hour, minute), LOCAL)
+            return moment, moment
+
+    if re.fullmatch(r"\d{4}-\d{2}-\d{2}", text):
+        day = datetime.combine(datetime.fromisoformat(text).date(), time(), LOCAL)
+        return day, day + timedelta(days=1)
+    moment = to_time(text.upper())
+    if moment is not None:
+        return moment, moment
+
+    return now, now
+
+
+def on_air(movie, when="now", now=None):
+    """Is this live record on air in the window FunctionGemma asked for?
+
+    Uses start_time and end_time, so the answer is right for the moment of
+    the question. Catalogue programmes (no live flag) never match.
     """
     if not movie.get("live"):
         return False
     start = to_time(movie.get("start_time"))
-    end = to_time(movie.get("end_time") or movie.get("available_until"))
     if start is None:
         return False
-    now = now or datetime.now(timezone.utc)
-    if str(when).strip().casefold() == "next":
-        return start > now
-    return start <= now and (end is None or now < end)
+    end = to_time(movie.get("end_time")) or start + UNKNOWN_LENGTH
+    window_start, window_end = live_window(when, now)
+    if window_end is None:  # next
+        return start > window_start
+    if window_start == window_end:
+        return start <= window_start < end
+    return start < window_end and end > window_start
 
 
 def matches(movie, spec, value):

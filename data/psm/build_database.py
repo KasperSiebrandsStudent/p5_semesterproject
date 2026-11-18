@@ -9,6 +9,9 @@ with BGE-M3. The ones that are gone from the catalogue are deleted, and the rest
 keep their point id. Afterwards the dense index of the chat is written from the
 vectors in the database, and the BM25 index is removed, so the next start of
 the chat builds it again from the new records.
+
+Live TV is not stored here: the chat reads it from the programme guides when
+it is asked (data/psm/live.py). Live records an older build stored are deleted.
 """
 import argparse
 
@@ -42,7 +45,6 @@ def write_indexes(client):
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--limit", type=int, default=None, help="limit per source (or total divided by sources)")
-    parser.add_argument("--live-limit", type=int, default=None, help="limit of live schedule items per channel (0 to disable)")
     parser.add_argument("--all", action="store_true", help="legacy alias; configured limit still applies")
     parser.add_argument("--unlimited", action="store_true", help="ignore the configured catalogue limit")
     parser.add_argument("--fresh", action="store_true", help="delete the database first and fetch everything again")
@@ -58,16 +60,16 @@ def main():
     else:
         limit = CONFIG.get("limit_per_source")
 
-    live_limit = args.live_limit if args.live_limit is not None else CONFIG.get("live_limit_per_channel", 0)
-
     client = connect()
     if args.fresh and client.collection_exists(CONFIG["collection"]):
         client.delete_collection(CONFIG["collection"])
     stored_points = read(client)
-    stored = {(point.payload["source"], point.payload["id"]): point.id for point in stored_points}
-    stored_live_uids = {
-        point.payload.get("uid") for point in stored_points if point.payload.get("live")
+    stored = {
+        (point.payload["source"], point.payload["id"]): point.id
+        for point in stored_points if not point.payload.get("live")
     }
+    # live TV comes from the programme guide now, so stored live slots go
+    old_live = [point.id for point in stored_points if point.payload.get("live")]
 
     in_catalogue, new = set(), []
     for source in CONFIG["sources"]:
@@ -78,29 +80,8 @@ def main():
         in_catalogue.update((source, programme_id) for programme_id in ids)
         new.extend(found)
 
-    live_refreshed = bool(live_limit and live_limit > 0)
-    if live_refreshed:
-        print(f"Extracting live channel schedules ({live_limit} items per channel)...", flush=True)
-        from data.psm.live import extract_all_live
-        live_records = extract_all_live(limit_per_channel=live_limit)
-        live_new = 0
-        for rec in live_records:
-            source = rec["source"]
-            key = (source, rec["id"])
-            in_catalogue.add(key)
-            new.append(rec)
-            if rec.get("uid") not in stored_live_uids:
-                live_new += 1
-        print(f"{len(live_records)} live programmes extracted across channels, {live_new} of them new.", flush=True)
-
     gone = [point_id for key, point_id in stored.items() if key not in in_catalogue] if limit is None else []
-    if live_refreshed:
-        current_live_uids = {programme.get("uid") for programme in new if programme.get("live")}
-        gone.extend(
-            point.id for point in stored_points
-            if point.payload.get("live") and point.payload.get("uid") not in current_live_uids
-        )
-        gone = list(set(gone))
+    gone.extend(old_live)
     print(f"Embedding {len(new)} new programmes and deleting {len(gone)} that are gone...", flush=True)
     update(client, new, embed(new) if new else [], gone)
     print(f"{len(read(client))} programmes in {CONFIG['database']}.")

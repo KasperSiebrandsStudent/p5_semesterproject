@@ -1,434 +1,454 @@
-"""Query broadcaster now/next data and route live-TV queries for ARD and 3Cat.
+"""Live TV from the broadcasters' programme guides (EPG).
 
-ARD entries use its now/next feed. 3Cat uses its DVB-I schedule API, with the
-official live page as a fallback for channel 33, which has no DVB-I service ID.
+The chat answers "what is on ARD now?" and "what is on TV3 tonight?" from the
+programme guide of each broadcaster in config/psm.yaml. The guide is not stored
+in the database: it changes every hour, so it is fetched when the chat needs it
+and kept in a cache (in memory and in epg_cache on disk). The chat starts a
+background thread (GUIDE.start()) that fetches the guides again every
+epg_refresh_hours, so a question never waits for the broadcasters. A guide
+covers epg_days days, so a cache that is a few hours old still knows what is on.
+
+The broadcasters and their channels are configuration, not code. Each
+broadcaster names an epg_adapter:
+    dvbi   the DVB-I schedule endpoint (one call per channel and time window);
+           any broadcaster that publishes DVB-I can use it
+    ard    ARD's programme guide (one call per day gives every channel)
+A channel without a DVB-I service id but with a page_slug (3Cat's 33) gets its
+now/next from the broadcaster's live page instead.
 
 Usage:
-    python -m data.psm.live                      # Show what is on now across all channels
-    python -m data.psm.live --source 3cat --channel 1
-    python -m data.psm.live --source ard --channel 1
-    python -m data.psm.live --extract --limit-per-channel 10
+    python -m data.psm.live                       # what is on now on every channel
+    python -m data.psm.live --when tonight --channel TV3
+    python -m data.psm.live --refresh             # fetch the guides again
 """
+
 import argparse
+from concurrent.futures import ThreadPoolExecutor
+from datetime import datetime, timedelta, timezone
 import html
 import json
 import re
+import threading
 from xml.etree import ElementTree as ET
+from zoneinfo import ZoneInfo
 
-try:
-    from tqdm import tqdm
-except ImportError:
-    def tqdm(iterable, total=None, desc="", unit="items", **kwargs):
-        count = 0
-        for item in iterable:
-            yield item
-            count += 1
-            if total and (count % max(1, total // 10) == 0 or count == total):
-                print(f"{desc}: {count}/{total} {unit}", flush=True)
-            elif not total and count % 50 == 0:
-                print(f"{desc}: {count} {unit}", flush=True)
-
-from data.psm.fetch import PSM, get
+from config import load_yaml, project_path
 from data.psm import normalize
+from data.psm.fetch import PSM, get
 
-# Channel names and aliases used to resolve user queries.
-CHANNELS_3CAT = {
-    "1": {"name": "TV3", "slug": "tv3", "aliases": ["1", "tv3", "channel 1", "canal 1"]},
-    "2": {"name": "SX3", "slug": "sx3", "aliases": ["2", "sx3", "super3", "channel 2", "canal 2"]},
-    "3": {"name": "3CatInfo", "slug": "324", "aliases": ["3", "324", "3/24", "3catinfo", "channel 3", "canal 3"]},
-    "4": {"name": "Esport3", "aliases": ["4", "esport3", "channel 4"]},
-    "5": {"name": "33", "slug": "c33", "aliases": ["5", "33", "c33", "channel 5", "canal 5"]},
-}
-
-CHANNELS_ARD = {
-    "1": {
-        "name": "Das Erste",
-        "mediathek_name": "daserste",
-        "aliases": ["1", "ard", "daserste", "das erste", "channel 1", "ard 1"],
-    },
-    "2": {
-        "name": "tagesschau24",
-        "mediathek_name": "tagesschau24",
-        "aliases": ["tagesschau24", "tagesschau", "news", "channel 2"],
-    },
-    "3": {
-        "name": "ONE",
-        "mediathek_name": "one",
-        "aliases": ["one", "ard one", "channel 3"],
-    },
-}
-
-def resolve_channel_3cat(query_channel):
-    if not query_channel:
-        return CHANNELS_3CAT["1"]
-    normalized = str(query_channel).strip().lower()
-    for key, ch in CHANNELS_3CAT.items():
-        if normalized == key or normalized == ch["name"].lower() or normalized in ch["aliases"]:
-            return ch
-    return None
+CONFIG = load_yaml("psm.yaml")
+EPG_DAYS = int(CONFIG.get("epg_days", 7))
+REFRESH = timedelta(hours=float(CONFIG.get("epg_refresh_hours", 6)))
+RETRY = timedelta(minutes=float(CONFIG.get("epg_retry_minutes", 10)))
+LOCAL = ZoneInfo(CONFIG.get("epg_timezone", "Europe/Berlin"))
+CACHE_DIR = project_path(CONFIG.get("epg_cache", "data/epg"))
+WORKERS = 8
 
 
-def resolve_channel_ard(query_channel):
-    if not query_channel:
-        return CHANNELS_ARD["1"]
-    normalized = str(query_channel).strip().lower()
-    for key, ch in CHANNELS_ARD.items():
-        if normalized == key or normalized == ch["name"].lower() or normalized in ch["aliases"]:
-            return ch
-    return None
+# ---------------------------------------------------------------------------
+# Channels
+# ---------------------------------------------------------------------------
+
+def channels(source):
+    """The configured channels of a broadcaster: {name: {sid|id|page_slug, aliases}}."""
+    return PSM[source].get("channels") or {}
 
 
-def _extract_3cat_page_schedule(channel, limit):
-    """Use 3Cat's own current/next page where DVB-I does not list the service."""
-    response = get(PSM["3cat"]["live_page_url"])
+def _names(name, channel):
+    """Every way a user may write a channel: its name, id, page slug and aliases."""
+    names = {name, channel.get("id"), channel.get("page_slug"), *channel.get("aliases", [])}
+    return {re.sub(r"\s+", " ", str(n)).strip().casefold() for n in names if n}
+
+
+def resolve_channels(value):
+    """The channels a user's channel text names, as {(source, channel name)}.
+
+    "Das Erste", "daserste" and "ard 1" all give Das Erste. A text that fits
+    several channels ("channel 1" is TV3 and Das Erste) gives all of them; the
+    source filter then picks the broadcaster. An unknown name gives an empty set.
+    """
+    values = value if isinstance(value, (list, tuple)) else [value]
+    wanted = {re.sub(r"\s+", " ", str(v)).strip().casefold() for v in values if v}
+    found = set()
+    for source in PSM:
+        for name, channel in channels(source).items():
+            if wanted & _names(name, channel):
+                found.add((source, name))
+    return found
+
+
+# ---------------------------------------------------------------------------
+# Adapters: each returns programme records of one broadcaster
+# ---------------------------------------------------------------------------
+
+def _record(source, channel, event_id, title, start, end, description=None,
+            duration=None, audio_languages=None, age_rating=None):
+    record = {
+        "id": str(event_id),
+        "title": title,
+        "description": description or None,
+        "duration": duration,
+        "genres": ["Live TV"],
+        "audio_languages": audio_languages or [],
+        "subtitle_languages": [],
+        "age_rating": age_rating,
+        "programme_url": None,
+        "available_until": None,
+        "channel": channel,
+        "start_time": start,
+        "end_time": end,
+        "source": source,
+        "live": True,
+    }
+    record["metadata_missing"] = [
+        field for field in ("description", "duration", "audio_languages", "age_rating", "end_time")
+        if record.get(field) in (None, "", [])
+    ]
+    return record
+
+
+def _iso(moment):
+    return moment.astimezone(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def _parse_time(text):
+    try:
+        moment = datetime.fromisoformat(str(text).replace("Z", "+00:00"))
+    except (TypeError, ValueError):
+        return None
+    return moment if moment.tzinfo else moment.replace(tzinfo=timezone.utc)
+
+
+def dvbi_channel(source, name, sid, start, end):
+    """One channel's guide from a DVB-I schedule endpoint, for [start, end)."""
+    response = get(PSM[source]["epg_url"], {
+        "sid": sid,
+        "start": int(start.timestamp()),
+        "end": int(end.timestamp()),
+    })
     if not response:
         return []
-    match = re.search(
-        r'<script[^>]*id="__NEXT_DATA__"[^>]*>(.*?)</script>',
-        response.text,
-        re.DOTALL,
-    )
+    root = ET.fromstring(response.content)
+    information = {node.get("programId"): node for node in root.findall(".//{*}ProgramInformation")}
+    records = []
+    for event in root.findall(".//{*}ScheduleEvent"):
+        program = event.find("{*}Program")
+        crid = program.get("crid") if program is not None else None
+        info = information.get(crid)
+        begin = _parse_time(event.findtext("{*}PublishedStartTime"))
+        title = info.findtext(".//{*}Title") if info is not None else None
+        if not crid or not title or begin is None:
+            continue
+        duration = normalize.seconds(event.findtext("{*}PublishedDuration"))
+        finish = begin + timedelta(seconds=duration) if duration else None
+        synopsis = info.findtext(".//{*}Synopsis")
+        if synopsis and synopsis.strip().casefold() == "informació no disponible":
+            synopsis = None
+        languages = sorted({
+            node.text.strip() for node in event.findall(".//{*}AudioLanguage")
+            if node.text and node.text.strip()
+        })
+        records.append(_record(
+            source, name, crid, title, _iso(begin), _iso(finish) if finish else None,
+            description=synopsis, duration=duration,
+            audio_languages=normalize.languages(languages),
+        ))
+    return records
+
+
+def page_now_next(source, name, slug):
+    """Now and next of a channel from the broadcaster's live page (3Cat's 33)."""
+    response = get(PSM[source]["live_page_url"])
+    if not response:
+        return []
+    match = re.search(r'<script[^>]*id="__NEXT_DATA__"[^>]*>(.*?)</script>', response.text, re.DOTALL)
     if not match:
         return []
     page = json.loads(html.unescape(match.group(1)))
-    structure = page.get("props", {}).get("pageProps", {}).get("layout", {}).get("structure", [])
-    unique = {}
+    found = {}
 
     def visit(value):
         if isinstance(value, dict):
             for state, key in (("now", "ara_fem"), ("next", "despres_fem")):
                 event = value.get(key)
-                if isinstance(event, dict) and event.get("codi_canal") == channel["slug"]:
-                    title, event_id, start = (
-                        event.get("titol_programa"),
-                        event.get("id_programa"),
-                        event.get("start_time"),
-                    )
-                    if title and event_id and start:
-                        unique[(state, str(event_id), start)] = (state, event_id, title, start)
+                if isinstance(event, dict) and event.get("codi_canal") == slug:
+                    if event.get("titol_programa") and event.get("start_time"):
+                        found[state] = event
             for child in value.values():
                 visit(child)
         elif isinstance(value, list):
             for child in value:
                 visit(child)
 
-    visit(structure)
-    items = []
-    for state, event_id, title, start in unique.values():
-        items.append({
-            "id": str(event_id),
-            "uid": f"3cat:live:{channel['name']}:{state}",
-            "title": title,
-            "description": None,
-            "duration": None,
-            "genres": [],
-            "audio_languages": [],
-            "subtitle_languages": [],
-            "age_rating": None,
-            "programme_url": None,
-            "available_until": None,
-            "channel": channel["name"],
-            "start_time": start,
-            "end_time": None,
-            "running_state": state,
-            "source": "3cat",
-            "live": True,
-            "metadata_missing": [
-                "description", "duration", "genres", "audio_languages",
-                "subtitle_languages", "age_rating", "programme_url", "available_until",
-                "end_time",
-            ],
-        })
-    items.sort(key=lambda item: item["running_state"] != "now")
-    return items[:limit]
+    visit(page.get("props", {}).get("pageProps", {}).get("layout", {}))
+    records = []
+    for state in ("now", "next"):
+        event = found.get(state)
+        if not event:
+            continue
+        begin = _parse_time(event["start_time"])
+        if begin is None:
+            continue
+        # the page gives no end; "now" ends when "next" starts
+        following = found.get("next") if state == "now" else None
+        finish = _parse_time(following["start_time"]) if following else None
+        records.append(_record(
+            source, name, event.get("id_programa") or f"{slug}:{event['start_time']}",
+            event["titol_programa"], _iso(begin), _iso(finish) if finish else None,
+        ))
+    return records
 
 
-def extract_3cat_channel_schedule(channel_key, limit=10):
-    """Read current/next TV schedule entries from 3Cat's DVB-I schedule API."""
-    if limit <= 0:
+def ard_day(source, day):
+    """Every configured ARD channel for one day of ARD's programme guide."""
+    by_id = {channel["id"]: name for name, channel in channels(source).items() if channel.get("id")}
+    response = get(PSM[source]["epg_url"], {"day": day.isoformat()})
+    if not response:
         return []
-    ch = CHANNELS_3CAT.get(str(channel_key)) or resolve_channel_3cat(channel_key)
-    if not ch:
+    records = []
+    for channel in response.json().get("channels", []):
+        name = by_id.get(channel.get("id"))
+        if not name:
+            continue
+        for slot in channel.get("timeSlots", []):
+            for event in slot if isinstance(slot, list) else [slot]:
+                begin, finish = _parse_time(event.get("broadcastedOn")), _parse_time(event.get("broadcastEnd"))
+                if not event.get("title") or begin is None:
+                    continue
+                duration = int((finish - begin).total_seconds()) if finish else None
+                records.append(_record(
+                    source, name, event.get("id") or f"{channel['id']}:{event['broadcastedOn']}",
+                    event["title"], _iso(begin), _iso(finish) if finish else None,
+                    description=event.get("synopsis"), duration=duration,
+                    age_rating=event.get("maturityContentRating"),
+                ))
+    return records
+
+
+def fetch_guide(source, now=None):
+    """The programme guide of one broadcaster, from yesterday to epg_days ahead.
+
+    Calls run in parallel; a channel or day that fails is left out, and the
+    others are still returned.
+    """
+    now = now or datetime.now(timezone.utc)
+    today = now.astimezone(LOCAL).date()
+    start = datetime.combine(today - timedelta(days=1), datetime.min.time(), LOCAL)
+    end = start + timedelta(days=EPG_DAYS + 1)
+    adapter = PSM[source].get("epg_adapter")
+
+    jobs = []
+    if adapter == "dvbi":
+        for name, channel in channels(source).items():
+            if channel.get("sid"):
+                jobs.append((dvbi_channel, (source, name, channel["sid"], start, end)))
+            elif channel.get("page_slug"):
+                jobs.append((page_now_next, (source, name, channel["page_slug"])))
+    elif adapter == "ard":
+        for offset in range(EPG_DAYS + 1):
+            jobs.append((ard_day, (source, start.date() + timedelta(days=offset))))
+    else:
         return []
-    try:
-        config = PSM["3cat"]
-        sid = config.get("live_channels", {}).get(ch["name"])
-        if not sid:
-            return _extract_3cat_page_schedule(ch, limit) if ch["name"] == "33" else []
-        response = get(config["live_schedule_url"], {"sid": sid, "now_next": "true"})
-        if not response:
+
+    def run(job):
+        function, args = job
+        try:
+            return function(*args)
+        except Exception as exc:  # one channel must not stop the others
+            print(f"Could not read the {source} guide ({function.__name__} {args[1]}): {exc}", flush=True)
             return []
-        root = ET.fromstring(response.content)
-        information = {
-            node.get("programId"): node
-            for node in root.findall(".//{*}ProgramInformation")
-        }
-        items = []
-        schedule = root.find(".//{*}Schedule")
-        if schedule is None:
-            return []
-        for event in schedule.findall("{*}ScheduleEvent"):
-            program = event.find("{*}Program")
-            crid = program.get("crid") if program is not None else None
-            info = information.get(crid)
-            if info is None:
-                continue
-            state_ref = next(
-                (member.get("crid", "").rsplit("/", 1)[-1]
-                 for member in info.findall("{*}MemberOf")
-                 if member.get("crid", "").endswith(("/now", "/later"))),
-                None,
+
+    with ThreadPoolExecutor(max_workers=WORKERS) as pool:
+        parts = list(pool.map(run, jobs))
+
+    unique = {}
+    for record in (record for part in parts for record in part):
+        unique[(record["channel"], record["start_time"], record["title"])] = record
+    return sorted(unique.values(), key=lambda r: (r["start_time"], r["channel"]))
+
+
+# ---------------------------------------------------------------------------
+# Cache
+# ---------------------------------------------------------------------------
+
+class Guide:
+    """The programme guides of all broadcasters, fetched again when they get old.
+
+    start() runs a background thread that fetches each guide when the chat
+    starts (unless the cache on disk is fresh) and again every
+    epg_refresh_hours, so no question waits for the broadcasters. While it
+    runs, records(source) always answers from the cache, also from a guide that
+    is being fetched again. Without the thread (tests, the command line),
+    records() fetches an old guide itself.
+
+    A failed fetch keeps the old guide, so the chat answers from the last known
+    schedule instead of from nothing, and is tried again after epg_retry_minutes.
+    """
+
+    def __init__(self, cache_dir=CACHE_DIR, refresh=REFRESH, fetch=fetch_guide, retry=RETRY):
+        self.cache_dir = cache_dir
+        self.refresh = refresh
+        self.retry = retry
+        self.fetch = fetch
+        self.guides = {}  # source -> (fetched_at, records)
+        self.failed = {}  # source -> time of the last failed fetch
+        self.lock = threading.Lock()
+        self.fetching = {}  # source -> lock, so one guide is fetched once at a time
+        self.thread = None
+        self.stop_event = threading.Event()
+
+    def _path(self, source):
+        return self.cache_dir / f"{source}.json"
+
+    def _load(self, source):
+        try:
+            data = json.loads(self._path(source).read_text(encoding="utf-8"))
+            return _parse_time(data["fetched_at"]), data["records"]
+        except (OSError, ValueError, KeyError):
+            return None
+
+    def _save(self, source, fetched_at, records):
+        try:
+            self.cache_dir.mkdir(parents=True, exist_ok=True)
+            self._path(source).write_text(
+                json.dumps({"fetched_at": _iso(fetched_at), "records": records}, ensure_ascii=False),
+                encoding="utf-8",
             )
-            if state_ref not in ("now", "later"):
-                continue
-            title = info.findtext(".//{*}Title")
-            start = event.findtext("{*}PublishedStartTime")
-            duration = event.findtext("{*}PublishedDuration")
-            if not crid or not title or not start:
-                continue
-            synopsis = info.findtext(".//{*}Synopsis")
-            languages = sorted({
-                node.text.strip()
-                for node in event.findall(".//{*}AudioLanguage")
-                if node.text and node.text.strip()
-            })
-            item = {
-                "id": crid,
-                "uid": f"3cat:live:{ch['name']}:{state_ref}",
-                "title": title,
-                "description": synopsis or None,
-                "duration": normalize.seconds(duration),
-                "genres": [],
-                "audio_languages": normalize.languages(languages),
-                "subtitle_languages": [],
-                "age_rating": None,
-                "programme_url": None,
-                "available_until": None,
-                "channel": ch["name"],
-                "start_time": start,
-                "end_time": None,
-                "running_state": "now" if state_ref == "now" else "next",
-                "source": "3cat",
-                "live": True,
-            }
-            item["metadata_missing"] = [
-                field for field in (
-                    "description", "duration", "genres", "audio_languages",
-                    "subtitle_languages", "age_rating", "programme_url", "available_until", "end_time",
-                )
-                if item.get(field) is None or item.get(field) == "" or item.get(field) == []
-            ]
-            items.append(item)
-        items.sort(key=lambda item: item["running_state"] != "now")
-        return items[:limit]
-    except Exception as exc:
-        print(f"Could not extract 3Cat live schedule for {ch['name']}: {exc}", flush=True)
-        return []
+        except OSError as exc:
+            print(f"Could not save the {source} guide: {exc}", flush=True)
+
+    def fresh(self, source, now=None):
+        now = now or datetime.now(timezone.utc)
+        cached = self.guides.get(source)
+        return bool(cached and cached[0] and now - cached[0] < self.refresh)
+
+    @property
+    def running(self):
+        return bool(self.thread and self.thread.is_alive())
+
+    def _cached(self, source):
+        """The guide in memory, read from disk the first time."""
+        if source not in self.guides:
+            loaded = self._load(source)
+            if loaded:
+                self.guides[source] = loaded
+        return self.guides.get(source)
+
+    def records(self, source, now=None, force=False):
+        """The guide of one broadcaster.
+
+        With the background thread running, this never waits for the
+        broadcasters once a guide is cached. Otherwise an old guide is fetched
+        here. Only the very first guide of a broadcaster, with nothing on
+        disk, is always fetched here.
+        """
+        now = now or datetime.now(timezone.utc)
+        with self.lock:
+            cached = self._cached(source)
+            have = bool(cached and cached[1])
+            if not force and have and (self.running or self.fresh(source, now)):
+                return cached[1]
+        return self.update(source, now, force=force)
+
+    def update(self, source, now=None, force=False):
+        """Fetch one guide again if it is old (or force), and return it."""
+        now = now or datetime.now(timezone.utc)
+        with self.lock:
+            fetching = self.fetching.setdefault(source, threading.Lock())
+        with fetching:
+            with self.lock:
+                self._cached(source)
+                if not force and self.fresh(source, now):
+                    return self.guides[source][1]
+            records = self.fetch(source, now)
+            with self.lock:
+                if records:
+                    self.guides[source] = (now, records)
+                    self.failed.pop(source, None)
+                else:
+                    self.failed[source] = now
+                    self.guides.setdefault(source, (None, []))
+                result = self.guides[source][1]
+            if records:
+                self._save(source, now, records)
+            return result
+
+    def due(self, source, now=None):
+        """When a guide should be fetched next: when it gets old, or a retry after a failure."""
+        now = now or datetime.now(timezone.utc)
+        with self.lock:
+            cached = self._cached(source)
+            failed = self.failed.get(source)
+        if failed:
+            return failed + self.retry
+        if not cached or not cached[0] or not cached[1]:
+            return now
+        return cached[0] + self.refresh
+
+    def refresh_all(self, sources, now=None):
+        """One round of the background thread: fetch the guides that are due.
+
+        Returns how many seconds to wait until the next guide is due.
+        """
+        now = now or datetime.now(timezone.utc)
+        for source in sources:
+            if self.due(source, now) <= now:
+                try:
+                    count = len(self.update(source, now))
+                    print(f"Programme guide of {source}: {count} programmes.", flush=True)
+                except Exception as exc:  # the thread must keep running
+                    with self.lock:
+                        self.failed[source] = now
+                    print(f"Could not refresh the {source} guide: {exc}", flush=True)
+        next_due = min(self.due(source, now) for source in sources)
+        return max(60.0, (next_due - now).total_seconds())
+
+    def start(self, sources=None):
+        """Keep the guides fresh in a background thread (once per process)."""
+        if self.running:
+            return
+        sources = list(sources or PSM)
+        self.stop_event.clear()
+
+        def run():
+            while not self.stop_event.is_set():
+                wait = self.refresh_all(sources)
+                self.stop_event.wait(wait)
+
+        self.thread = threading.Thread(target=run, name="epg-refresh", daemon=True)
+        self.thread.start()
+
+    def stop(self):
+        self.stop_event.set()
 
 
-def extract_ard_channel_schedule(channel_key, limit=10):
-    """Extract current and next schedule entries from ARD's now/next feed."""
-    if limit <= 0:
-        return []
-    ch = CHANNELS_ARD.get(str(channel_key)) or resolve_channel_ard(channel_key)
-    if not ch:
-        return []
-    ch_name = ch["name"]
-    items = []
-    try:
-        response = get(PSM["ard"]["live_url"])
-        data = response.json() if response else {}
-        channel_data = next(
-            (
-                entry for entry in data.get("channels", {}).values()
-                if entry.get("mediathekName") == ch["mediathek_name"]
-            ),
-            None,
-        )
-        if not channel_data:
-            return []
-        events = channel_data.get("events", [])
-        events.sort(key=lambda event: event.get("runningState") != "now")
-        for event in events:
-            state = event.get("runningState")
-            if state not in ("now", "next"):
-                continue
-            title_data = event.get("title") or {}
-            title = (title_data.get("short") or title_data.get("long")) if isinstance(title_data, dict) else title_data
-            if not title:
-                continue
-            start = event.get("startDate")
-            end = event.get("endDate")
-            event_id = event.get("id")
-            if not event_id:
-                continue
-            item = {
-                "id": str(event_id),
-                "uid": f"ard:live:{ch['mediathek_name']}:{state}",
-                "title": title,
-                "description": event.get("synopsis") or None,
-                "duration": None,
-                "genres": [],
-                "audio_languages": [],
-                "subtitle_languages": [],
-                "age_rating": None,
-                "programme_url": None,
-                "available_until": None,
-                "channel": ch_name,
-                "start_time": start,
-                "end_time": end,
-                "running_state": state,
-                "source": "ard",
-                "live": True,
-                "metadata_missing": ["duration", "genres", "audio_languages", "subtitle_languages",
-                                     "age_rating", "programme_url", "available_until"],
-            }
-            if not item["description"]:
-                item["metadata_missing"].append("description")
-            if not item["end_time"]:
-                item["metadata_missing"].append("end_time")
-            items.append(item)
-            if len(items) >= limit:
-                break
-    except Exception as exc:
-        print(f"Could not extract ARD live schedule for {ch_name}: {exc}", flush=True)
-    return items
+GUIDE = Guide()
 
 
-def extract_all_live(limit_per_channel=10):
-    """Extract live schedule items across all channels of all broadcasters."""
-    all_items = []
-    channels = [(ch, "3cat") for ch in CHANNELS_3CAT] + [(ch, "ard") for ch in CHANNELS_ARD]
-    for ch_key, source in tqdm(channels, desc="Extracting live schedules", unit="channel"):
-        if source == "3cat":
-            items = extract_3cat_channel_schedule(ch_key, limit=limit_per_channel)
-        else:
-            items = extract_ard_channel_schedule(ch_key, limit=limit_per_channel)
-        all_items.extend(items)
-    return all_items
-
-
-def get_live_now(broadcaster=None, channel=None):
-    """Return the currently airing programme for the given broadcaster and channel."""
-    b = (broadcaster or "").strip().lower()
-    results = []
-    if not b or "3cat" in b or "tv3" in b or "catalan" in b:
-        ch = resolve_channel_3cat(channel)
-        items = extract_3cat_channel_schedule(ch["name"], limit=1) if ch else []
-        if items:
-            item = dict(items[0])
-            item["channel_number"] = "1" if ch["name"] == "TV3" else ch.get("aliases", [""])[0]
-            item["broadcaster"] = "3Cat"
-            results.append(item)
-    if not b or "ard" in b or "german" in b or "daserste" in b:
-        ch = resolve_channel_ard(channel)
-        items = extract_ard_channel_schedule(ch["name"], limit=10) if ch else []
-        current = next((item for item in items if item.get("running_state") == "now"), None)
-        items = [current] if current else []
-        if items:
-            item = dict(items[0])
-            item["channel_number"] = next(
-                key for key, channel_info in CHANNELS_ARD.items()
-                if channel_info["name"] == ch["name"]
-            )
-            item["broadcaster"] = "ARD"
-            results.append(item)
-    return results
-
-
-CHANNEL_KEYWORDS = (
-    "3cat", "tv3", "sx3", "super3", "33", "c33", "3/24", "324", "esport3", "esport",
-    "ard", "das erste", "daserste", "tagesschau24", "tagesschau", "one",
-    "channel 1", "channel 2", "channel 3", "channel 4", "channel 5",
-    "canal 1", "canal 2", "canal 3", "canal 4", "canal 5",
-)
-
-LIVE_QUERY_RE = re.compile(
-    r"\b(what('?s| is)? (on|airing|playing)|right now|now|live|schedule|currently airing)\b",
-    re.IGNORECASE,
-)
-
-
-def is_live_query(text):
-    """Check if a query is asking for live / currently broadcasting content."""
-    t = text.lower()
-    has_live_indicator = bool(LIVE_QUERY_RE.search(t))
-    has_source = any(re.search(rf"(?<!\w){re.escape(k)}(?!\w)", t) for k in CHANNEL_KEYWORDS)
-    return has_live_indicator and has_source
-
-
-def parse_live_request(query):
-    """Identify the target broadcaster and channel from user query text."""
-    q = query.lower()
-
-    # 3Cat channels
-    contains = lambda *phrases: any(re.search(rf"(?<!\w){re.escape(p)}(?!\w)", q) for p in phrases)
-    if contains("sx3", "super3", "channel 2", "canal 2"):
-        return "3cat", "SX3"
-    if contains("3/24", "324", "channel 3", "canal 3"):
-        return "3cat", "3/24"
-    if contains("esport3", "esport", "channel 4", "canal 4"):
-        return "3cat", "Esport3"
-    if contains("33", "c33", "channel 5", "canal 5"):
-        return "3cat", "33"
-    if contains("tv3", "channel 1", "canal 1", "3cat"):
-        return "3cat", "TV3"
-
-    # ARD channels
-    if contains("tagesschau24", "tagesschau 24"):
-        return "ard", "tagesschau24"
-    if contains("one", "ard one"):
-        return "ard", "ONE"
-    if contains("ard", "das erste", "daserste"):
-        return "ard", "Das Erste"
-
-    return None, None
-
-
-def get_live_answer(query):
-    """Format a response string describing what is on live TV right now."""
-    broadcaster, channel = parse_live_request(query)
-    results = get_live_now(broadcaster=broadcaster, channel=channel)
-
-    parts = []
-    for item in results:
-        b_name = item.get("broadcaster", item.get("source", "").upper())
-        c_name = item.get("channel", "")
-        title = item.get("title")
-        desc = item.get("description")
-        ch_num_str = item.get("channel_number") or ("1" if c_name in ("TV3", "Das Erste") else "")
-        ch_num_part = f" (Channel {ch_num_str})" if ch_num_str else ""
-        description = f" {desc}" if desc else ""
-        start = f" (scheduled from {item['start_time']})" if item.get("start_time") else ""
-        parts.append(
-            f"On {b_name}'s {c_name}{ch_num_part}, **{title}** is currently on air{start}.{description}"
-        )
-    return "\n\n".join(parts)
-
+# ---------------------------------------------------------------------------
+# Command line
+# ---------------------------------------------------------------------------
 
 def main():
-    parser = argparse.ArgumentParser(description="Query live broadcaster schedules")
-    parser.add_argument("--source", choices=["3cat", "ard", "all"], default="all")
-    parser.add_argument("--channel", default="1", help="Channel number or name (e.g. 1, TV3, Das Erste)")
-    parser.add_argument("--extract", action="store_true", help="Extract schedule items for all channels")
-    parser.add_argument("--limit-per-channel", type=int, default=10, help="Number of items to extract per channel")
+    from models.query_builder import on_air
+
+    parser = argparse.ArgumentParser(description="Show what is on live TV from the programme guides")
+    parser.add_argument("--source", choices=[*PSM, "all"], default="all")
+    parser.add_argument("--channel", help="channel name or alias, e.g. TV3 or 'das erste'")
+    parser.add_argument("--when", default="now", help="now, next, today, tonight, tomorrow, 20:00 ...")
+    parser.add_argument("--refresh", action="store_true", help="fetch the guides again")
     args = parser.parse_args()
 
-    if args.extract:
-        items = extract_all_live(limit_per_channel=args.limit_per_channel)
-        print(f"Extracted {len(items)} live schedule items across all channels:")
-        for it in items:
-            print(f"[{it['source']}] {it['channel']}: {it['title']} ({it.get('duration')}s) - {it.get('start_time')}")
-        return
-
-    results = get_live_now(broadcaster=None if args.source == "all" else args.source, channel=args.channel)
-    for res in results:
-        b_name = res.get("broadcaster", res.get("source", "").upper())
-        print(f"[{b_name}] {res['channel']}: {res['title']}")
-        if res.get("description"):
-            print(f"   {res['description']}")
-        if res.get("programme_url"):
-            print(f"   Watch: {res['programme_url']}")
+    sources = list(PSM) if args.source == "all" else [args.source]
+    wanted = resolve_channels(args.channel) if args.channel else None
+    for source in sources:
+        records = GUIDE.records(source, force=args.refresh)
+        print(f"{source}: {len(records)} programmes in the guide")
+        for record in records:
+            if wanted is not None and (source, record["channel"]) not in wanted:
+                continue
+            if on_air(record, args.when):
+                print(f"  [{record['channel']}] {record['start_time']} - {record['end_time']}: {record['title']}")
 
 
 if __name__ == "__main__":

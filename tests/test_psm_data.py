@@ -158,7 +158,7 @@ def test_an_update_only_fetches_new_programmes_and_keeps_the_numbers(monkeypatch
     monkeypatch.setattr(database, "connect", lambda: client)
     monkeypatch.setattr(build_database, "connect", lambda: client)
     monkeypatch.setattr(build_database, "project_path", lambda path: tmp_path / path)
-    monkeypatch.setattr(sys, "argv", ["build_database", "--unlimited", "--live-limit", "0"])
+    monkeypatch.setattr(sys, "argv", ["build_database", "--unlimited"])
     vectors = {"A": [1, 0, 0, 0], "B": [0, 1, 0, 0], "C": [0, 0, 1, 0]}
     embedded = []
     monkeypatch.setattr(build_database, "embed", lambda new: embedded.extend(p["title"] for p in new)
@@ -186,47 +186,16 @@ def test_an_update_only_fetches_new_programmes_and_keeps_the_numbers(monkeypatch
     assert dense.tolist() == [vectors["B"], vectors["C"]]
 
 
-def test_live_data_channels_and_queries(monkeypatch):
-    from data.psm import live
-    from data.psm.live import (
-        resolve_channel_3cat,
-        resolve_channel_ard,
-        is_live_query,
-        parse_live_request,
-        get_live_now,
-        get_live_answer,
-    )
+def test_channel_aliases_come_from_the_config():
+    from data.psm.live import resolve_channels
 
-    assert resolve_channel_3cat("1")["name"] == "TV3"
-    assert resolve_channel_3cat("tv3")["name"] == "TV3"
-    assert resolve_channel_ard("1")["name"] == "Das Erste"
-    assert resolve_channel_ard("daserste")["name"] == "Das Erste"
-    assert resolve_channel_ard("someone") is None
-
-    assert is_live_query("what is on 3cat's channel 1 now?") is True
-    assert is_live_query("what is playing on ARD right now?") is True
-    assert is_live_query("what is live on sx3?") is True
-    assert is_live_query("what's on ONE right now?") is True
-    query = "i want to watch the live stuff on ard channel"
-    assert is_live_query(query) is True
-    assert parse_live_request(query) == ("ard", "Das Erste")
-    assert is_live_query("find a crime film with Tom Cruise") is False
-
-    def sample(channel, **kwargs):
-        return [{"title": "Verified programme", "description": "Live API result", "channel": channel, "source": "3cat", "running_state": "now"}]
-
-    monkeypatch.setattr(live, "extract_3cat_channel_schedule", sample)
-    monkeypatch.setattr(live, "extract_ard_channel_schedule", sample)
-    res_3cat = get_live_now(broadcaster="3cat", channel="1")
-    assert len(res_3cat) == 1
-    assert res_3cat[0]["channel"] == "TV3"
-    assert "title" in res_3cat[0]
-
-    answer = get_live_answer("what is on 3cat's channel 1 now?")
-    assert "TV3" in answer and "on air" in answer
-
-    answer_sx3 = get_live_answer("what is live on sx3?")
-    assert "SX3" in answer_sx3 and "on air" in answer_sx3
+    assert resolve_channels("TV3") == {("3cat", "TV3")}
+    assert resolve_channels("das  erste") == {("ard", "Das Erste")}
+    assert resolve_channels("daserste") == {("ard", "Das Erste")}
+    assert resolve_channels("3/24") == {("3cat", "3CatInfo")}
+    # one name for two broadcasters gives both; the source filter picks one
+    assert resolve_channels("channel 1") == {("3cat", "TV3"), ("ard", "Das Erste")}
+    assert resolve_channels("someone") == set()
 
 
 def test_get_graceful_on_http_500(monkeypatch):
@@ -242,38 +211,155 @@ def test_get_graceful_on_http_500(monkeypatch):
     assert result is None
 
 
-def test_live_extraction_returns_no_fabricated_data_when_api_unavailable(monkeypatch):
+DVBI_SCHEDULE = b"""<TVAMain xmlns="urn:tva:metadata:2024"><ProgramDescription>
+<ProgramInformationTable>
+  <ProgramInformation programId="crid://3cat/1"><BasicDescription>
+    <Title type="main">Telenoticies migdia</Title><Synopsis>Les noticies del dia</Synopsis>
+  </BasicDescription></ProgramInformation>
+  <ProgramInformation programId="crid://3cat/2"><BasicDescription>
+    <Title type="main">Cuines</Title><Synopsis>Informaci\xc3\xb3 no disponible</Synopsis>
+  </BasicDescription></ProgramInformation>
+</ProgramInformationTable>
+<ProgramLocationTable><Schedule serviceIDRef="tag:dvb.org,2023:cgsid_tv3">
+  <ScheduleEvent><Program crid="crid://3cat/1"/>
+    <InstanceDescription><AVAttributes><AudioAttributes><AudioLanguage>ca</AudioLanguage></AudioAttributes></AVAttributes></InstanceDescription>
+    <PublishedStartTime>2026-11-18T13:30:00Z</PublishedStartTime><PublishedDuration>PT1H</PublishedDuration>
+  </ScheduleEvent>
+  <ScheduleEvent><Program crid="crid://3cat/2"/>
+    <PublishedStartTime>2026-11-18T14:30:00Z</PublishedStartTime><PublishedDuration>PT30M</PublishedDuration>
+  </ScheduleEvent>
+</Schedule></ProgramLocationTable></ProgramDescription></TVAMain>"""
+
+
+def test_dvbi_guide_gives_start_end_and_description(monkeypatch):
+    from datetime import datetime, timezone
     from data.psm import live
 
-    monkeypatch.setattr(live, "get", lambda *args, **kwargs: None)
-    assert live.extract_3cat_channel_schedule("1") == []
-    assert live.extract_ard_channel_schedule("1") == []
-    assert live.extract_all_live(limit_per_channel=10) == []
+    class Response:
+        content = DVBI_SCHEDULE
+
+    asked = []
+    monkeypatch.setattr(live, "get", lambda url, params=None: asked.append(params) or Response())
+    start = datetime(2026, 11, 18, tzinfo=timezone.utc)
+    records = live.dvbi_channel("3cat", "TV3", "cgsid_tv3", start, start.replace(day=19))
+
+    assert asked[0]["sid"] == "cgsid_tv3" and asked[0]["start"] < asked[0]["end"]
+    assert [r["title"] for r in records] == ["Telenoticies migdia", "Cuines"]
+    assert records[0]["start_time"] == "2026-11-18T13:30:00Z"
+    assert records[0]["end_time"] == "2026-11-18T14:30:00Z"  # start + duration
+    assert records[0]["channel"] == "TV3" and records[0]["live"] is True
+    assert records[0]["audio_languages"] == ["ca"]
+    assert records[1]["description"] is None  # "not available" is not a description
 
 
-def test_ard_live_schedule_uses_now_next_feed(monkeypatch):
+def test_ard_guide_reads_every_configured_channel(monkeypatch):
+    from datetime import date
     from data.psm import live
 
     class Response:
         def json(self):
-            return {"channels": {"channel-id": {
-                "mediathekName": "daserste",
-                "events": [{
-                    "id": "event-1",
-                    "runningState": "now",
-                    "title": {"short": "Current show"},
-                    "synopsis": "Current description",
-                    "startDate": "2026-11-17T11:15:00+01:00",
-                    "endDate": "2026-11-17T12:00:00+01:00",
-                }],
-            }}}
+            return {"channels": [
+                {"id": "daserste", "timeSlots": [[{
+                    "id": "event-1", "title": "Tagesschau", "synopsis": "Nachrichten",
+                    "broadcastedOn": "2026-11-18T20:00:00+01:00",
+                    "broadcastEnd": "2026-11-18T20:15:00+01:00",
+                }]]},
+                {"id": "not-configured", "timeSlots": [[{
+                    "id": "event-2", "title": "Other", "broadcastedOn": "2026-11-18T20:00:00+01:00",
+                }]]},
+            ]}
 
-    monkeypatch.setattr(live, "get", lambda *args, **kwargs: Response())
-    items = live.extract_ard_channel_schedule("1", limit=1)
-    assert len(items) == 1
-    assert items[0]["title"] == "Current show"
-    assert items[0]["duration"] is None
-    assert items[0]["end_time"] == "2026-11-17T12:00:00+01:00"
-    assert items[0]["id"] == "event-1"
-    assert items[0]["uid"] == "ard:live:daserste:now"
-    assert "duration" in items[0]["metadata_missing"]
+    monkeypatch.setattr(live, "get", lambda url, params=None: Response())
+    records = live.ard_day("ard", date(2026, 11, 18))
+
+    assert len(records) == 1
+    assert records[0]["channel"] == "Das Erste"
+    assert records[0]["start_time"] == "2026-11-18T19:00:00Z"
+    assert records[0]["end_time"] == "2026-11-18T19:15:00Z"
+    assert records[0]["duration"] == 15 * 60
+
+
+def test_guide_cache_fetches_again_only_when_old(tmp_path):
+    from datetime import datetime, timedelta, timezone
+    from data.psm.live import Guide
+
+    calls = []
+
+    def fetch(source, now):
+        calls.append(now)
+        return [] if len(calls) == 3 else [{"title": f"fetch {len(calls)}"}]
+
+    guide = Guide(cache_dir=tmp_path, refresh=timedelta(hours=6), fetch=fetch)
+    t0 = datetime(2026, 11, 18, 8, tzinfo=timezone.utc)
+
+    assert guide.records("ard", now=t0)[0]["title"] == "fetch 1"
+    assert guide.records("ard", now=t0 + timedelta(hours=5))[0]["title"] == "fetch 1"
+    assert len(calls) == 1
+    assert guide.records("ard", now=t0 + timedelta(hours=7))[0]["title"] == "fetch 2"
+    # a failed fetch keeps the last guide instead of answering from nothing
+    assert guide.records("ard", now=t0 + timedelta(hours=14))[0]["title"] == "fetch 2"
+    assert len(calls) == 3
+
+    # a new chat reads the guide from disk and does not fetch while it is fresh
+    restarted = Guide(cache_dir=tmp_path, refresh=timedelta(hours=6), fetch=fetch)
+    assert restarted.records("ard", now=t0 + timedelta(hours=8))[0]["title"] == "fetch 2"
+    assert len(calls) == 3  # fetched at +7h, so still fresh at +8h
+
+
+def test_live_extraction_returns_no_fabricated_data_when_api_unavailable(monkeypatch):
+    from datetime import datetime, timezone
+    from data.psm import live
+
+    monkeypatch.setattr(live, "get", lambda *args, **kwargs: None)
+    start = datetime(2026, 11, 18, tzinfo=timezone.utc)
+    assert live.dvbi_channel("3cat", "TV3", "cgsid_tv3", start, start) == []
+    assert live.ard_day("ard", start.date()) == []
+    assert live.fetch_guide("3cat", now=start) == []
+    assert live.fetch_guide("ard", now=start) == []
+
+
+def test_background_refresh_fetches_when_due_and_questions_never_wait(tmp_path):
+    from datetime import datetime, timedelta, timezone
+    from data.psm.live import Guide
+
+    calls = []
+
+    def fetch(source, now):
+        calls.append((source, now))
+        return [{"title": f"{source} {len(calls)}"}]
+
+    guide = Guide(cache_dir=tmp_path, refresh=timedelta(hours=6), retry=timedelta(minutes=10), fetch=fetch)
+    t0 = datetime(2026, 11, 18, 8, tzinfo=timezone.utc)
+
+    # the first round fetches both guides and waits until they are 6 hours old
+    wait = guide.refresh_all(["ard", "3cat"], now=t0)
+    assert [source for source, _ in calls] == ["ard", "3cat"]
+    assert wait == timedelta(hours=6).total_seconds()
+
+    # nothing is due an hour later
+    guide.refresh_all(["ard", "3cat"], now=t0 + timedelta(hours=1))
+    assert len(calls) == 2
+
+    # while the thread runs, a question gets the cached guide even when it is old
+    guide.thread = type("Alive", (), {"is_alive": lambda self: True})()
+    assert guide.records("ard", now=t0 + timedelta(hours=9))[0]["title"] == "ard 1"
+    assert len(calls) == 2
+
+    # the next round after 6 hours fetches again
+    guide.refresh_all(["ard", "3cat"], now=t0 + timedelta(hours=6))
+    assert len(calls) == 4
+
+
+def test_background_refresh_retries_a_failed_guide_sooner(tmp_path):
+    from datetime import datetime, timedelta, timezone
+    from data.psm.live import Guide
+
+    results = {"ard": [[], [{"title": "ok"}]]}
+    guide = Guide(cache_dir=tmp_path, refresh=timedelta(hours=6), retry=timedelta(minutes=10),
+                  fetch=lambda source, now: results[source].pop(0))
+    t0 = datetime(2026, 11, 18, 8, tzinfo=timezone.utc)
+
+    wait = guide.refresh_all(["ard"], now=t0)
+    assert wait == timedelta(minutes=10).total_seconds()
+    guide.refresh_all(["ard"], now=t0 + timedelta(minutes=10))
+    assert guide.records("ard", now=t0 + timedelta(minutes=11))[0]["title"] == "ok"

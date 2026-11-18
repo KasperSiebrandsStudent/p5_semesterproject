@@ -22,7 +22,7 @@ PSM = load_yaml("psm.yaml")["sources"]
 HOSTS = {
     urlsplit(source[key]).hostname
     for source in PSM.values()
-    for key in ("url", "media_url", "live_url", "live_schedule_url", "live_page_url")
+    for key in ("url", "media_url", "epg_url", "live_page_url")
     if key in source
 }
 HEADERS = {"User-Agent": "AAU-P5-student-project/1.0 (programme metadata)"}

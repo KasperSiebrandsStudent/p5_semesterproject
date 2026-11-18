@@ -158,16 +158,13 @@ def format_for_llm(entries, search_query=None, filters=None):
             f"  Programme URL: {movie.get('programme_url') or 'not provided'}\n"
             f"  {movie.get('description') or 'No description available.'}"
         )
-        if movie.get("running_state"):
-            schedule = (
-                f"  Broadcast on {movie.get('channel') or 'unknown channel'}: "
-                f"{movie['running_state']}"
-            )
+        if movie.get("live"):
+            schedule = f"  Broadcast on {movie.get('channel') or 'unknown channel'}"
             if movie.get("start_time"):
                 schedule += f", starts {movie['start_time']}"
             if movie.get("end_time"):
                 schedule += f", ends {movie['end_time']}"
-            lines.append(schedule)
+            lines.append(schedule + " (UTC, from the programme guide)")
         if movie.get("metadata_missing"):
             lines.append(
                 "  Unavailable metadata: "
@@ -375,7 +372,6 @@ class BM25Search:
         from mode_weights in config/fusion.yaml (default when None).
         """
         weights = mode_weights(mode or DEFAULT_MODE)
-        """Search only eligible source indexes, then fuse BM25 and BGE-M3 rankings."""
 
         embedded_sources = [
             value for spec, value in filled
@@ -391,6 +387,9 @@ class BM25Search:
         requested_sources = {str(source).casefold() for source in requested_sources}
         source_scoped = bool(requested_sources)
         searchable = [(spec, value) for spec, value in filled if spec.get("mode") != "source"]
+
+        if any(spec.get("mode") == "live" for spec, _ in searchable):
+            return self._search_live(searchable, limit_per_source, requested_sources)
 
         results = {name: [] for name in self.indexes}
         for name, index in self.indexes.items():
@@ -427,6 +426,65 @@ class BM25Search:
                 limit=limit_per_source,
                 weights=[weights["bm25"], weights["dense"]],
             )
+        return results
+
+    def _search_live(self, searchable, limit_per_source, requested_sources, now=None):
+        """Search the programme guide instead of the catalogue (FunctionGemma's live field).
+
+        The guide comes from data/psm/live.py, cached and fetched again when it
+        is old. Only programmes on air in the asked window are kept ("next" keeps
+        the first one per channel), the channel field is looked up in the
+        configured channel aliases, and any search text ranks them with BM25.
+        Without search text they keep the order of the guide: by channel (in
+        config order) for one moment, by start time for a window.
+        """
+        from data.psm.live import GUIDE, channels, resolve_channels
+        from models.query_builder import live_window
+
+        when = next(value for spec, value in searchable if spec.get("mode") == "live")
+        channel_values = [value for spec, value in searchable if spec.get("field") == "channel"]
+        wanted = resolve_channels(channel_values) if channel_values else None
+        search_text = " ".join(value for spec, value in searchable if spec.get("mode") == "search")
+        filters = [
+            (spec, value) for spec, value in searchable
+            if spec.get("mode") not in ("search", "live")
+            # a known channel is matched by its aliases, an unknown one by its text
+            and not (spec.get("field") == "channel" and wanted)
+        ]
+        window_start, window_end = live_window(when, now)
+        moment = window_end is not None and window_start == window_end
+
+        results = {name: [] for name in self.indexes}
+        for name in self.indexes:
+            if requested_sources and name.casefold() not in requested_sources:
+                continue
+            psm = SOURCES[name].get("psm")
+            if not psm:
+                continue
+            order = {channel: i for i, channel in enumerate(channels(psm))}
+            hits = [
+                dict(record, uid=f"{name}:live-{number}")
+                for number, record in enumerate(GUIDE.records(psm), start=1)
+                if (not wanted or (psm, record["channel"]) in wanted)
+                and matches(record, {"mode": "live"}, when)
+                and all(matches(record, spec, value) for spec, value in filters)
+            ]
+            if window_end is None:  # next: the first programme to start on each channel
+                first = {}
+                for record in sorted(hits, key=lambda r: r["start_time"]):
+                    first.setdefault(record["channel"], record)
+                hits = list(first.values())
+
+            if search_text:
+                ranked = BM25(hits, field_config=load_metadata_mapping()).search(search_text, limit=len(hits))
+            else:
+                key = (
+                    (lambda r: (order.get(r["channel"], len(order)), r["start_time"]))
+                    if moment or window_end is None
+                    else (lambda r: (r["start_time"], order.get(r["channel"], len(order))))
+                )
+                ranked = [(0.0, record) for record in sorted(hits, key=key)]
+            results[name] = ranked[:limit_per_source]
         return results
 
 

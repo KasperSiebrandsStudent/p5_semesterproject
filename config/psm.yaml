@@ -8,18 +8,29 @@ database: data/qdrant
 collection: programmes
 limit: 10                    # total limit across all sources (e.g. 100 = 50 per source); null for whole catalogue
 limit_per_source: 10          # alternatively, explicit limit per source
-live_limit_per_channel: 500   # items to extract from each live channel schedule
+# Live TV is read from each broadcaster's programme guide (EPG), not stored in
+# the database: data/psm/live.py keeps the guides in a cache, and the chat
+# fetches them again in the background every epg_refresh_hours.
+epg_days: 7                  # days of programme guide to fetch, from yesterday on
+epg_refresh_hours: 6         # the chat fetches the guides again in the background this often
+epg_retry_minutes: 10        # after a failed fetch, try again this much later
+epg_timezone: Europe/Berlin  # "tonight" and "at 20:00" mean this local time
+epg_cache: data/epg          # the last guide of each broadcaster, so a restart does not fetch again
 sources:
   3cat:
     query_aliases: ["3 cat", TV3, SX3, Super3, "3/24", "324", Esport3]
     url: https://dvbi-api.3cat.cat/group_info
-    live_schedule_url: https://dvbi-api.3cat.cat/schedule
+    # DVB-I schedule: one call per channel (sid) for a time window
+    epg_adapter: dvbi
+    epg_url: https://dvbi-api.3cat.cat/schedule
+    # channel 33 has no DVB-I service; its now/next is read from the live page
     live_page_url: https://www.3cat.cat/3cat/directes/
-    live_channels:
-      TV3: cgsid_tv3
-      3CatInfo: cgsid_324
-      SX3: cgsid_sx3
-      Esport3: cgsid_esport3
+    channels:
+      TV3: {sid: cgsid_tv3, aliases: ["canal 1", "channel 1"]}
+      SX3: {sid: cgsid_sx3, aliases: [super3, "canal 2", "channel 2"]}
+      3CatInfo: {sid: cgsid_324, aliases: ["324", "3/24", "canal 3", "channel 3"]}
+      Esport3: {sid: cgsid_esport3, aliases: [esport, "canal 4", "channel 4"]}
+      "33": {page_slug: c33, aliases: [c33, "canal 5", "channel 5"]}
     media_url: https://dinamics.3cat.cat/pvideo/media.jsp
     sid: cgsid_tv3
     fields:
@@ -36,7 +47,27 @@ sources:
   ard:
     query_aliases: [ARD, "Das Erste", DasErste, tagesschau24, "tagesschau 24", "ARD One"]
     url: https://api.ardmediathek.de/page-gateway/pages/ard/compilation/alle-rubriken?embedded=true
-    live_url: https://programm-api.ard.de/nownext/api/now
+    # ARD's programme guide: one call per day gives every channel
+    epg_adapter: ard
+    epg_url: https://programm-api.ard.de/program/api/program
+    channels:
+      Das Erste: {id: daserste, aliases: [daserste, "ard 1", "channel 1"]}
+      tagesschau24: {id: tagesschau24, aliases: ["tagesschau 24", tagesschau]}
+      ONE: {id: one, aliases: ["ard one"]}
+      ARD alpha: {id: alpha, aliases: [alpha]}
+      BR: {id: br, aliases: [bayerischer rundfunk]}
+      HR: {id: hr, aliases: [hessischer rundfunk]}
+      MDR: {id: mdr, aliases: []}
+      NDR: {id: ndr, aliases: []}
+      Radio Bremen: {id: radiobremen, aliases: [radiobremen]}
+      RBB: {id: rbb, aliases: []}
+      SR: {id: sr, aliases: []}
+      SWR: {id: swr, aliases: [swr baden-württemberg]}
+      WDR: {id: wdr, aliases: []}
+      ARTE: {id: arte, aliases: []}
+      KiKA: {id: kika, aliases: []}
+      3sat: {id: 3sat, aliases: []}
+      phoenix: {id: phoenix, aliases: []}
     fields:
       id: id
       title: title

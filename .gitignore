@@ -33,3 +33,4 @@ rag_experiment/movies.db
 Modelfile
 
 .env
+data/epg/

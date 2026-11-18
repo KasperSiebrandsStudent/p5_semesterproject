@@ -8,10 +8,11 @@ final_results: 5
 # The mode of a search is the first field in this list that FunctionGemma
 # filled in; "query" is its free-text search. A search with only filters
 # (cast, genres, rating, ...) uses default. "live" is FunctionGemma's live
-# constraint ("what is on ARD now?"): only live schedule records that are on
-# air are kept, so ranking matters little and both retrievers count the same.
+# constraint ("what is on ARD now?"): it searches the programme guide
+# (data/psm/live.py), not the catalogue. The guide is not embedded, so only
+# BM25 ranks it, and only when there is search text.
 mode_weights:
-  live:        {bm25: 1.0, dense: 1.0}   # what is on air now or next
+  live:        {bm25: 1.0, dense: 0.0}   # what is on TV now, next, tonight ...
   title:       {bm25: 1.0, dense: 0.5}   # a named programme: exact words matter
   description: {bm25: 0.5, dense: 1.0}   # a plot: meaning matters, across languages
   keywords:    {bm25: 0.5, dense: 1.0}   # a theme

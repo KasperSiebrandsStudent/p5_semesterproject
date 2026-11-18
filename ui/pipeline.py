@@ -21,6 +21,9 @@ class Jobs:
     def __init__(self):
         start_llm()
         self.graph = build_graph(BM25Search(), load_decision_model())
+        # Live TV: keep the programme guides fresh in the background
+        from data.psm.live import GUIDE
+        GUIDE.start()
         self.jobs = {}
         self.busy = threading.Lock()
 

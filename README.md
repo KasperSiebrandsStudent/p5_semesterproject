@@ -43,14 +43,24 @@ python -m data.psm.build_database --fresh   # start over after a change in confi
 ```
 
 Running it again updates the database: only new catalogue programmes are
-fetched and embedded, and live current/next slots are refreshed and old slots
-removed. The embedding index of the chat in `data/indexes/` is written from the vectors in
-the database, so the chat does not embed the programmes again, and the BM25
-index is built at the next start.
+fetched and embedded, and the ones that are gone are deleted. The embedding
+index of the chat in `data/indexes/` is written from the vectors in the
+database, so the chat does not embed the programmes again, and the BM25 index
+is built at the next start.
 
-3Cat's DVB-I schedule API supplies current/next entries for TV3, 3CatInfo, SX3,
-and Esport3. Channel 33 is read from 3Cat's official live page because it has no
-service ID on that schedule endpoint.
+Live TV is not in the database. When FunctionGemma fills the `live` field
+("what is on ARD now?", "TV3 tonight", "3sat at 20:15"), the search reads the
+broadcasters' programme guides instead: 3Cat's DVB-I schedule (one call per
+channel) and ARD's programme guide (one call per day for all channels), a week
+ahead. `data/psm/live.py` keeps the guides in `data/epg/` and fetches them again
+when they are older than `epg_refresh_hours`; the channels and their aliases
+are in `config/psm.yaml`. Channel 33 has no DVB-I service, so only its now/next
+is read, from 3Cat's live page.
+
+```sh
+python -m data.psm.live                          # what is on now on every channel
+python -m data.psm.live --channel TV3 --when tonight
+```
 
 Without the cluster the page can replay recorded runs:
 

@@ -258,3 +258,68 @@ def test_contains_filter_ignores_case():
 
     spec = {"mode": "contains", "field": "channel"}
     assert matches({"channel": "Das Erste"}, spec, "das erste")
+
+
+def test_live_windows_for_tonight_tomorrow_and_a_clock_time():
+    from datetime import datetime, timezone
+    from models.query_builder import on_air
+
+    now = datetime(2026, 11, 18, 10, 0, tzinfo=timezone.utc)  # 11:00 in Berlin
+    evening = {"live": True, "start_time": "2026-11-18T19:00:00Z", "end_time": "2026-11-18T19:15:00Z"}
+    morning = {"live": True, "start_time": "2026-11-18T09:30:00Z", "end_time": "2026-11-18T10:30:00Z"}
+    next_day = {"live": True, "start_time": "2026-11-19T19:00:00Z", "end_time": "2026-11-19T20:00:00Z"}
+
+    assert on_air(morning, "now", now) and not on_air(evening, "now", now)
+    assert on_air(evening, "tonight", now) and not on_air(morning, "tonight", now)
+    assert on_air(evening, "today", now) and on_air(morning, "today", now)
+    assert not on_air(next_day, "today", now) and on_air(next_day, "tomorrow", now)
+    assert on_air(evening, "20:00", now)  # 20:00 Berlin is 19:00 UTC
+    assert on_air(evening, "8pm", now)
+    assert not on_air(evening, "21:00", now)
+
+
+def _guide_search(monkeypatch, filled):
+    from data.psm import live
+    from retrieval.bm25 import BM25Search
+    from datetime import datetime, timedelta, timezone
+
+    now = datetime.now(timezone.utc).replace(microsecond=0)
+    iso = lambda moment: moment.strftime("%Y-%m-%dT%H:%M:%SZ")
+
+    def show(channel, title, start, minutes, description=""):
+        return {"title": title, "description": description, "channel": channel, "genres": ["Live TV"],
+                "start_time": iso(now + timedelta(minutes=start)),
+                "end_time": iso(now + timedelta(minutes=start + minutes)), "source": "ard", "live": True}
+
+    guide = {
+        "ard": [
+            show("Das Erste", "Tagesschau", -10, 30, "Nachrichten"),
+            show("tagesschau24", "Reportage", -5, 60, "Natur im Norden"),
+            show("Das Erste", "Tatort", 20, 90, "Krimi"),
+            show("Das Erste", "Tagesthemen", 110, 30, "Nachrichten"),
+        ],
+        "3cat": [show("TV3", "Telenoticies", -15, 60, "Noticies")],
+    }
+    monkeypatch.setattr(live.GUIDE, "records", lambda source, **kwargs: guide[source])
+    search = object.__new__(BM25Search)
+    search.indexes = {"3CAT": None, "ARD": None}
+    return search.search(filled, limit_per_source=10)
+
+
+def test_live_search_reads_the_guide_for_now_and_next(monkeypatch):
+    router = make_router("")
+    now = _guide_search(monkeypatch, router.build_filled("", {"live": "now"}))
+    assert [m["title"] for _, m in now["ARD"]] == ["Tagesschau", "Reportage"]  # channel order
+    assert [m["title"] for _, m in now["3CAT"]] == ["Telenoticies"]
+    assert now["ARD"][0][1]["uid"].startswith("ARD:live-")
+
+    following = _guide_search(monkeypatch, router.build_filled("", {"live": "next", "channel": "das erste"}))
+    assert [m["title"] for _, m in following["ARD"]] == ["Tatort"]  # only the first one
+    assert following["3CAT"] == []
+
+
+def test_live_search_ranks_by_text_and_keeps_the_source(monkeypatch):
+    router = make_router("")
+    hits = _guide_search(monkeypatch, router.build_filled("natur", {"live": "now", "source": "ard"}))
+    assert [m["title"] for _, m in hits["ARD"]] == ["Reportage"]
+    assert hits["3CAT"] == []

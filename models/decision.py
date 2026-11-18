@@ -34,7 +34,7 @@ ROUTER_SYSTEM_PROMPT = (
     "You are a router for a movie assistant. Pick exactly one tool for the user's message.\n"
     f"- Use {SEARCH_DB} when the user wants movie recommendations, wants to find a movie, "
     "asks about movies by genre, plot, actor, director, or year, or asks what is on "
-    "TV now or next (the live schedule is in the database too).\n"
+    "TV now, next, tonight or at a time (the TV programme guide is searched too).\n"
     f"- Use {LLM_ANSWER} for everything else: greetings, questions about you, small talk, "
     "and general questions that do not need the database.\n"
     "For search_db, keep the user's broad request in query, then add structured fields "
@@ -46,9 +46,9 @@ ROUTER_SYSTEM_PROMPT = (
     "user states them: source, genres, director, cast, releaseDate (earliest year), "
     "rating (minimum numeric score), age_rating (the broadcaster's original age label), "
     "audio_language, subtitle_language, and keywords. Never convert an age rating into "
-    "a numeric movie rating or infer an age label. For live TV, set live to 'now' (or "
-    "'next' for what comes on next), channel when the user names a channel, and source "
-    "when the user names a broadcaster.\n"
+    "a numeric movie rating or infer an age label. For live TV, set live to when the user "
+    "asks about: 'now', 'next', 'today', 'tonight', 'tomorrow' or a time such as '20:00'; "
+    "channel when the user names a channel, and source when the user names a broadcaster.\n"
     "Examples:\n"
     "- 'I want to watch a movie about boats' -> search_db with query 'boats'\n"
     "- 'I want to watch Titanic' -> search_db with title 'Titanic'\n"
@@ -66,6 +66,9 @@ ROUTER_SYSTEM_PROMPT = (
     "- 'what is on ARD right now?' -> search_db with source 'ARD', live 'now'\n"
     "- 'what is on tagesschau24 now?' -> search_db with channel 'tagesschau24', live 'now'\n"
     "- 'what comes on Das Erste next?' -> search_db with channel 'Das Erste', live 'next'\n"
+    "- 'is there news on TV3 tonight?' -> search_db with channel 'TV3', live 'tonight', "
+    "query 'news'\n"
+    "- 'what is on 3sat at 20:15?' -> search_db with channel '3sat', live '20:15'\n"
 )
 
 # Matches: call:search_db{query:<escape>...<escape>, genres:<escape>...<escape>}
