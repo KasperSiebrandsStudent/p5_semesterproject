@@ -84,6 +84,12 @@ def result(state, record):
             programmes.append({'uid': movie['uid'], 'title': movie['title'], 'source': movie['uid'].split(':')[0],
                                'description': movie.get('description'), 'duration': movie.get('duration'),
                                'audio_languages': movie.get('audio_languages'),
-                               'year': (movie.get('releaseDate') or '')[:4], 'url': movie.get('programme_url')})
+                               'year': (movie.get('releaseDate') or '')[:4], 'url': movie.get('programme_url'),
+                               'age_rating': movie.get('age_rating'),
+                               'subtitle_languages': movie.get('subtitle_languages'),
+                               'available_until': movie.get('available_until'),
+                               'start_time': movie.get('start_time'), 'end_time': movie.get('end_time'),
+                               'running_state': movie.get('running_state'),
+                               'metadata_missing': movie.get('metadata_missing', [])})
     return {'answer': state.get('answer'), 'programmes': programmes,
             'total_seconds': record['timing']['total_seconds']}

@@ -272,5 +272,8 @@ def test_ard_live_schedule_uses_now_next_feed(monkeypatch):
     items = live.extract_ard_channel_schedule("1", limit=1)
     assert len(items) == 1
     assert items[0]["title"] == "Current show"
-    assert items[0]["duration"] == 45 * 60
-    assert items[0]["id"] == "live:daserste:now"
+    assert items[0]["duration"] is None
+    assert items[0]["end_time"] == "2026-11-17T12:00:00+01:00"
+    assert items[0]["id"] == "event-1"
+    assert items[0]["uid"] == "ard:live:daserste:now"
+    assert "duration" in items[0]["metadata_missing"]

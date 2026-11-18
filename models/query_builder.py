@@ -110,8 +110,15 @@ def matches(movie, spec, value):
 
     if mode == "contains":
         if isinstance(value, (list, tuple)):
-            return all(item.lower() in data.lower() for item in value)
-        return value.lower() in data.lower()
+            return all(
+                any(str(item).casefold() in str(part).casefold() for part in data)
+                if isinstance(data, (list, tuple))
+                else str(item).casefold() in str(data).casefold()
+                for item in value
+            )
+        if isinstance(data, (list, tuple)):
+            return any(str(value).casefold() in str(part).casefold() for part in data)
+        return str(value).casefold() in str(data)
 
     if mode in ("year_min", "year_max"):
         limit, year = to_number(value), to_year(data)

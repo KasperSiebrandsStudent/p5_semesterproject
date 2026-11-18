@@ -10,16 +10,16 @@ const W = 1260, H = 560, TOP = 90, MID = 290;
 const NODES = [
   { id: 'input', name: 'Your question', by: '', icon: 'chat', x: 85, y: MID },
   { id: 'route', name: 'Route', by: 'FunctionGemma', icon: 'gemma', model: true, decision: true, x: 260, y: MID },
-  { id: 'search', name: 'Search', by: 'BM25, BGE-M3', icon: 'search', x: 440, y: TOP },
-  { id: 'filter', name: 'Filter', by: 'Code', icon: 'filter', x: 620, y: TOP },
-  { id: 'rank', name: 'Rank', by: 'Rank fusion', icon: 'rank', x: 800, y: TOP },
+  { id: 'search', name: 'Search', by: 'BM25 + BGE-M3', icon: 'search', x: 440, y: TOP },
+  { id: 'filter', name: 'Filter', by: 'Metadata constraints', icon: 'filter', x: 620, y: TOP },
+  { id: 'rank', name: 'RRF', by: 'Hybrid + sources', icon: 'rank', x: 800, y: TOP },
   { id: 'answer', name: 'Answer', by: 'gpt-oss:20b', icon: 'openai', model: true, x: 990, y: MID },
   { id: 'check', name: 'Check sources', by: 'Code', icon: 'check', x: 1170, y: MID },
 ];
 
 const EDGES = [
   { from: 'input', to: 'route', path: `M160 ${MID} H190` },
-  { from: 'route', to: 'search', path: `M260 222 V${TOP} H363`, branch: 'search', label: 'Search the catalogues', x: 250, y: 160, anchor: 'end' },
+  { from: 'route', to: 'search', path: `M260 222 V${TOP} H363`, branch: 'search', label: 'Search scoped catalogues', x: 250, y: 160, anchor: 'end' },
   { from: 'search', to: 'filter', path: `M515 ${TOP} H543`, branch: 'search' },
   { from: 'filter', to: 'rank', path: `M695 ${TOP} H723`, branch: 'search' },
   { from: 'rank', to: 'answer', path: `M875 ${TOP} H990 V262`, branch: 'search' },
@@ -38,8 +38,8 @@ const STEP_NODE = {
 };
 
 const FILTER_NAMES = { source: 'Broadcaster', audio_language: 'Audio', subtitle_language: 'Subtitles',
-  max_duration_minutes: 'At most', max_age_rating: 'Age up to', category: 'Category', content_scope: 'Scope', live_kind: 'Live',
-  keywords: 'Keywords', cast: 'Cast', director: 'Director', genres: 'Genre', rating: 'Rating', releaseDate: 'Year' };
+  max_duration_minutes: 'At most', age_rating: 'Age rating', category: 'Category', content_scope: 'Scope', live_kind: 'Live',
+  keywords: 'Keywords', cast: 'Cast', director: 'Director', genres: 'Genre', rating: 'Numeric rating', releaseDate: 'Year' };
 const LANGUAGES = { de: 'German', ca: 'Catalan', en: 'English', da: 'Danish', es: 'Spanish' };
 const BROADCASTERS = { ard: 'ARD', '3cat': '3Cat', psm1: 'Movies 1', psm2: 'Movies 2' };
 const broadcaster = (name) => BROADCASTERS[String(name).toLowerCase()] || name;
@@ -152,8 +152,10 @@ function nodeOutputs(question, data) {
     out.route = '<div class="chips"><span class="chip">No search needed</span></div>';
   } else if (route) {
     const text = route.query ? `<span class="chip"><em>Search for</em>${esc(route.query)}</span>` : '<span class="chip">Filters only</span>';
-    out.route = `<div class="chips">${text}</div>` + (Object.keys(route.filters || {}).length ? chips(route.filters) : '');
-    out.filter = chips(route.filters);
+    const source = route.filters?.source;
+    out.route = `<div class="chips">${text}</div>` + (source ? `<div class="chips"><span class="chip broadcaster"><em>Only search</em>${esc(broadcaster(source))}</span></div>` : '');
+    const metadataFilters = Object.fromEntries(Object.entries(route.filters || {}).filter(([key]) => key !== 'source'));
+    out.filter = Object.keys(metadataFilters).length ? chips(metadataFilters) : '<span class="dim">No metadata constraints</span>';
   }
   const counts = data('BM25 database search').results_per_source;
   if (counts) {
@@ -165,7 +167,8 @@ function nodeOutputs(question, data) {
   const merged = data('Merge sources').merged;
   if (merged) {
     const titles = merged.slice(0, 3).map((p) => `<li>${esc(p.title)}</li>`).join('');
-    out.rank = titles ? `<ol class="list">${titles}</ol>` : '<span class="dim">No candidates left</span>';
+    out.rank = '<span class="dim">RRF first combines BM25 + BGE-M3 per source, then fuses source lists</span>' +
+      (titles ? `<ol class="list">${titles}</ol>` : '<span class="dim">No candidates left</span>');
   }
   const read = data('Format LLM context').context_length;
   const answer = data('Write answer').answer || data('Direct answer').answer;
@@ -263,7 +266,14 @@ function answerHtml(result) {
   }).join('');
   const cards = programmes.map((p, i) => {
     const audio = (p.audio_languages || []).map((l) => LANGUAGES[l] || l).join(', ');
-    const facts = [p.year, p.duration && Math.round(p.duration / 60) + ' min', audio && audio + ' audio'].filter(Boolean);
+    const subtitles = (p.subtitle_languages || []).map((l) => LANGUAGES[l] || l).join(', ');
+    const facts = [p.year, p.duration && Math.round(p.duration / 60) + ' min',
+      audio && audio + ' audio', subtitles && subtitles + ' subtitles',
+      p.age_rating && 'Age rating: ' + p.age_rating,
+      p.running_state && p.running_state + (p.start_time ? ' · ' + p.start_time : ''),
+      p.end_time && 'Until ' + p.end_time,
+      p.available_until && 'Available until ' + p.available_until,
+      p.metadata_missing?.length && 'Unavailable metadata: ' + p.metadata_missing.join(', ')].filter(Boolean);
     const link = /^https?:\/\//.test(p.url || '') ? `<a href="${esc(p.url)}" target="_blank" rel="noopener">Watch</a>` : '';
     const about = p.description ? `<span class="about">${esc(p.description)}</span>` : '';
     return `<div class="card"><span class="n">${i + 1}</span><span class="t">${esc(p.title)}</span>` +

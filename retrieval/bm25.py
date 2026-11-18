@@ -158,6 +158,18 @@ def format_for_llm(entries, search_query=None, filters=None):
             f"  Programme URL: {movie.get('programme_url') or 'not provided'}\n"
             f"  {movie.get('description') or 'No description available.'}"
         )
+        if movie.get("running_state"):
+            schedule = f"  Broadcast: {movie['running_state']}"
+            if movie.get("start_time"):
+                schedule += f", starts {movie['start_time']}"
+            if movie.get("end_time"):
+                schedule += f", ends {movie['end_time']}"
+            lines.append(schedule)
+        if movie.get("metadata_missing"):
+            lines.append(
+                "  Unavailable metadata: "
+                + ", ".join(movie["metadata_missing"])
+            )
 
     return "\n".join(lines)
 
@@ -197,7 +209,7 @@ def verify(answer, entries, trace):
     }
 
     cited = set(
-        re.findall(r"\[(\w+:\d+)\]", answer)
+        re.findall(r"\[([^\]\s]+)\]", answer)
     )
 
     invalid = sorted(cited - valid)

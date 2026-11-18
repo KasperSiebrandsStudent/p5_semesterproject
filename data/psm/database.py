@@ -11,10 +11,11 @@ def connect():
 
 
 def update(client, programmes, vectors, gone):
-    """Add the new programmes after the highest point id and delete the point ids in gone.
+    """Add catalog programmes and refresh live slots, then delete points in gone.
 
-    A programme keeps its point id as long as it is in the catalogue, so ARD:12 is
-    the same programme every day.
+    Catalog programmes keep their point ids. Live records reuse a stable UID per
+    channel and now/next slot so each build replaces the schedule instead of
+    accumulating old airings.
     """
     collection = CONFIG["collection"]
     if not client.collection_exists(collection):
@@ -22,11 +23,23 @@ def update(client, programmes, vectors, gone):
             return
         client.create_collection(collection, vectors_config=models.VectorParams(
             size=len(vectors[0]), distance=models.Distance.COSINE))
-    first = max((point.id for point in read(client)), default=0) + 1
+    existing = read(client)
+    first = max((point.id for point in existing), default=0) + 1
+    live_point_ids = {
+        point.payload.get("uid"): point.id
+        for point in existing
+        if point.payload.get("live") and point.payload.get("uid")
+    }
     if gone:
         client.delete(collection, points_selector=models.PointIdsList(points=gone))
-    points = [models.PointStruct(id=number, vector=vector.tolist(), payload=programme)
-              for number, (programme, vector) in enumerate(zip(programmes, vectors), start=first)]
+    points = []
+    next_id = first
+    for programme, vector in zip(programmes, vectors):
+        point_id = live_point_ids.get(programme.get("uid")) if programme.get("live") else None
+        if point_id is None:
+            point_id = next_id
+            next_id += 1
+        points.append(models.PointStruct(id=point_id, vector=vector.tolist(), payload=programme))
     for start in range(0, len(points), 256):
         client.upsert(collection, points[start:start + 256])
 

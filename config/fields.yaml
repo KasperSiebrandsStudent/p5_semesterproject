@@ -51,7 +51,16 @@ fields:
     type: date and time
     description: Scheduled linear broadcast start time (ISO 8601)
     example: 2026-11-17T14:00:00Z
+  end_time:
+    type: date and time
+    description: Broadcaster-provided scheduled end time (ISO 8601)
+    example: 2026-11-17T15:00:00Z
+  running_state:
+    type: text
+    description: Broadcaster-provided live schedule state, such as now or next
+    example: now
 
 # Added by data/psm/mapping.py for every programme:
 #   source  the broadcaster in config/psm.yaml, for example ard
-#   uid     source and id together, for example ard:Y3JpZDovL2FyZC5kZS9...
+#   uid     Stable source-scoped record key
+#   metadata_missing  Optional metadata fields empty in the broadcaster record

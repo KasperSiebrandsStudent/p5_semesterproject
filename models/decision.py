@@ -42,7 +42,9 @@ ROUTER_SYSTEM_PROMPT = (
     "When the user names a broadcaster or catalogue organization, set source to that "
     "organization so retrieval can search only that source. Add fields only when the "
     "user states them: source, genres, director, cast, releaseDate (earliest year), "
-    "rating (minimum score), and keywords.\n"
+    "rating (minimum numeric score), age_rating (the broadcaster's original age label), "
+    "audio_language, subtitle_language, and keywords. Never convert an age rating into "
+    "a numeric movie rating or infer an age label.\n"
     "Examples:\n"
     "- 'I want to watch a movie about boats' -> search_db with query 'boats'\n"
     "- 'I want to watch Titanic' -> search_db with title 'Titanic'\n"
@@ -176,7 +178,13 @@ def _extract_rating(text):
     Returns the limit as a filter value (e.g. ">3") and the text without it,
     or (None, text) if there is no rating limit.
     """
-    match = RATING_RE.search(text or "")
+    match = next(
+        (
+            candidate for candidate in RATING_RE.finditer(text or "")
+            if not re.search(r"\bage[ -]+$", (text or "")[:candidate.start()], re.IGNORECASE)
+        ),
+        None,
+    )
     if not match:
         return None, text
     operator, limit = parse_limit(match.group(0))

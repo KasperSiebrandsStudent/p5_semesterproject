@@ -6,6 +6,9 @@
     <rating mode="min" field="rating" type="number" format="numeric value from 0.5 to 5.0, e.g. 3.5" hint="Minimum rating" minimum="0.5" maximum="5.0"/>
     <director mode="contains" field="director" type="string" format="director name" hint="Director name"/>
     <genres mode="contains" field="genres" type="string" format="genre such as documentary or thriller" hint="Genre"/>
+    <audio_language mode="contains" field="audio_languages" type="string" format="language code such as ca, de or en" hint="Audio language the broadcaster lists"/>
+    <subtitle_language mode="contains" field="subtitle_languages" type="string" format="language code such as ca, de or en" hint="Subtitle language the broadcaster lists"/>
+    <age_rating mode="contains" field="age_rating" type="string" format="the broadcaster's own age rating, such as FSK12 or CE_TP" hint="Exact broadcaster age rating; do not convert it to a numeric movie rating"/>
     <keywords mode="contains" field="keywords" type="string" format="specific theme/search term such as time travel" hint="Specific search term or theme"/>
     <cast mode="contains" field="cast" type="string" format="actor or actress name" hint="Actor or actress name"/>
     <source mode="source" field="source" type="string" format="configured broadcaster/source name" hint="Restrict the search to one explicitly requested broadcaster, such as 3Cat or ARD"/>

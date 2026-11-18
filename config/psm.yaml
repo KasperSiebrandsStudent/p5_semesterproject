@@ -13,6 +13,13 @@ sources:
   3cat:
     query_aliases: ["3 cat", TV3, SX3, Super3, "3/24", "324", Esport3]
     url: https://dvbi-api.3cat.cat/group_info
+    live_schedule_url: https://dvbi-api.3cat.cat/schedule
+    live_page_url: https://www.3cat.cat/3cat/directes/
+    live_channels:
+      TV3: cgsid_tv3
+      3CatInfo: cgsid_324
+      SX3: cgsid_sx3
+      Esport3: cgsid_esport3
     media_url: https://dinamics.3cat.cat/pvideo/media.jsp
     sid: cgsid_tv3
     fields:
