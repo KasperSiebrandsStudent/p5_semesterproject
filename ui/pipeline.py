@@ -17,7 +17,9 @@ from orchestrator.graph import build_graph
 from retrieval.bm25 import BM25Search
 
 # what the flowchart shows from each step of the trace (ui/static/app.js)
-SHOWN = ('route', 'results_per_source', 'merged', 'context_length', 'answer', 'cited', 'invalid')
+SHOWN = ('route', 'results_per_source', 'merged', 'context_length', 'answer', 'cited', 'invalid',
+         'uncited', 'citation_status', 'fact_status', 'semantic_faithfulness',
+         'semantic_metric', 'evidence', 'evidence_sha256', 'keywords', 'filters')
 
 
 class Jobs:
@@ -103,15 +105,21 @@ class Jobs:
             print(f'The question failed: {error!r}', flush=True)
             job['error'] = 'The question could not be answered. See the server log.'
         finally:
-            job['trace'].finish()
-            self.busy.release()
+            try:
+                job['trace'].finish()
+                job['trace'].save(suffix='_' + identifier)
+            except Exception as error:
+                print(f'The trace could not be saved: {error!r}', flush=True)
+                job['error'] = 'The trace could not be saved. See the server log.'
+            finally:
+                self.busy.release()
 
     def get(self, identifier):
         job = self.jobs.get(identifier)
         if job is None:
             return None
         record = job['trace'].record
-        state = {'status': 'running', 'elapsed': round(time.time() - job['started'], 2), 'steps': steps(record)}
+        state = {'trace_id': record['trace_id'], 'status': 'running', 'elapsed': round(time.time() - job['started'], 2), 'steps': steps(record)}
         ranking_data = next((step['data'].get('retrieval_rankings') for step in record['steps']
                              if step['data'].get('retrieval_rankings')), None)
         if ranking_data:

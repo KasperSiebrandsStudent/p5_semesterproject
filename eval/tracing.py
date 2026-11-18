@@ -1,6 +1,7 @@
 import json
 import time
 from pathlib import Path
+from uuid import uuid4
 
 from config import project_path, load_yaml
 
@@ -11,6 +12,7 @@ class Trace:
     def __init__(self, query):
         self._t0 = time.perf_counter()
         self.record = {
+            "trace_id": uuid4().hex,
             "query": query,
             "started": time.strftime("%Y-%m-%d %H:%M:%S"),
             "steps": [],
@@ -102,10 +104,11 @@ class Trace:
 
     def save(self, suffix=""):
         # suffix keeps two traces saved in the same second apart (benchmark)
-        TRACE_DIR.mkdir(exist_ok=True)
-        path = TRACE_DIR / f"trace_{time.strftime('%Y%m%d_%H%M%S')}{suffix}.json"
+        TRACE_DIR.mkdir(parents=True, exist_ok=True)
+        path = TRACE_DIR / f"trace_{time.strftime('%Y%m%d_%H%M%S')}{suffix}_{self.record['trace_id']}.json"
         path.write_text(
             json.dumps(self.record, indent=2, default=str, ensure_ascii=False),
             encoding="utf-8",
         )
         print(f"(trace: {path.name})")
+        return path

@@ -105,3 +105,23 @@ den syntetiske pipelines datasæt/XML og den oprindelige pipelines traces og
 PSM-kataloger er alle ignoreret. De indgående ændringer omfatter også
 `advanced_rag/` og `requirements.txt`. Den eksisterende lokale commit med
 syntetiske data bevares; historikken omskrives ikke.
+
+## 18. november 2026 – isoleret arbejde med lookup og evaluering
+
+Branche `evaluation-lookup-tracing` fra main `70dc75b`: fælles citationsudtræk,
+rettelse af citation efter punktum, eksplicit status ved manglende citationer,
+bevarelse af native kilde-ID og automatisk tracefil fra UI-kørsler. Nye
+filtermetrikker skelner match, brud og ukendt; strukturerede faktapåstande kan
+kontrolleres direkte mod den citerede post. Dette er ikke automatisk
+faktaudtræk fra LLM-svar. Se `docs/EVALUATION_LOOKUP_TRACING.md`.
+
+Kontrolgrundlaget er et snapshot fra UI image 38 med 25 poster pr. kilde.
+Tolv kontrollerede svar er sammenlignet med rigtige BGE-M3-embeddings.
+Semantisk lighed skelner ikke sikkert korrekt og forkert varighed.
+Arbejdet er lokalt og ikke udrullet. Ved udrulning skal tracefiler have et
+vedvarende volume. Endelig teststatus fremgår af dagens lokale statusfil.
+
+Verifikation: 29 målrettede tests består, inklusive nye lookup/trace-tests og
+alle database-loader-tests. Bred kørsel før den sidste provenienstest: 46 beståede,
+6 fejl. Samme seks fejl findes på uændret main og vedrører rating/cast samt to
+forældede testfixtures; de er ikke rettet i denne afgrænsede branche.

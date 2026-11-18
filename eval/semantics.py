@@ -5,6 +5,7 @@ import re
 import numpy as np
 
 from retrieval.dense import DEFAULT_MODEL, OllamaEncoder, movie_text
+from eval.citations import citations, cited_text
 
 
 _SENTENCE_BOUNDARY = re.compile(r"(?<=[.!?])\s+|\n+")
@@ -22,13 +23,7 @@ def _cosine(left, right):
 
 def _answer_text_for_uid(answer, uid):
     """Return answer sentences carrying a citation for one database record."""
-    citation = re.compile(r"\[" + re.escape(uid) + r"\]")
-    sentences = [
-        sentence.strip()
-        for sentence in _SENTENCE_BOUNDARY.split(answer)
-        if sentence.strip() and citation.search(sentence)
-    ]
-    return " ".join(sentences)
+    return cited_text(answer, uid)
 
 
 def score_answer(answer, entries, encoder=None):
@@ -42,7 +37,7 @@ def score_answer(answer, entries, encoder=None):
         for entry in entries
     }
     cited = []
-    for match in re.findall(r"\[([^\]]+)\]", answer):
+    for match in citations(answer):
         if match in by_uid and match not in cited:
             cited.append(match)
 
@@ -53,9 +48,15 @@ def score_answer(answer, entries, encoder=None):
     pairs = []
     for uid in cited:
         claim = _answer_text_for_uid(answer, uid)
-        if not claim:
+        if not re.sub(r"\[[^\]]+\]", "", claim).strip(" .!?-–—*:\t\n"):
             continue
-        evidence = movie_text(by_uid[uid])
+        movie = by_uid[uid]
+        evidence = movie_text(movie)
+        # Search text alone omits facts such as duration and languages.
+        for field in ("source", "duration", "duration_s", "audio_languages", "subtitle_languages", "programme_url"):
+            value = movie.get(field)
+            if value is not None and value != "" and value != []:
+                evidence += f"\n{field}: {value}"
         pairs.append((uid, claim, evidence))
 
     if not pairs:
@@ -63,7 +64,7 @@ def score_answer(answer, entries, encoder=None):
 
     vectors = np.asarray(
         encoder.encode(
-            [text for _, claim, evidence in pairs for text in (claim, evidence)]
+            [text for _, claim, evidence in pairs for text in (re.sub(r"\[[^\]]+\]", "", claim).strip(), evidence)]
         ),
         dtype=np.float32,
     )

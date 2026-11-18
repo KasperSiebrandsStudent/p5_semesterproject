@@ -11,6 +11,7 @@ from pathlib import Path
 import pickle
 import re
 import json
+import hashlib
 
 from .bm25_core import BM25, has_method
 from .dense import BGERetriever, DEFAULT_MODEL
@@ -19,6 +20,7 @@ from eval.sources import SOURCES, load_metadata_mapping, load_source
 from models.query_builder import matches, run_query, parse_filled_query
 from models.generation import ask_llm
 from eval.semantics import score_answer
+from eval.citations import citations
 from config import load_yaml, project_path
 
 
@@ -209,9 +211,7 @@ def verify(answer, entries, trace):
         for entry in entries
     }
 
-    cited = set(
-        re.findall(r"\[([^\]\s]+)\]", answer)
-    )
+    cited = set(citations(answer))
 
     invalid = sorted(cited - valid)
 
@@ -227,7 +227,9 @@ def verify(answer, entries, trace):
     report = {
         "cited": sorted(cited),
         "invalid": invalid,
-        "uncited": uncited
+        "uncited": uncited,
+        "citation_status": "missing" if not cited else ("invalid" if invalid or uncited else "valid"),
+        "fact_status": "not_checked",
     }
 
     trace.add(**report)
@@ -238,7 +240,12 @@ def verify(answer, entries, trace):
 def semantic_faithfulness(answer, entries, trace):
     trace.step("Semantic faithfulness")
     scores = score_answer(answer, entries)
-    trace.add(semantic_faithfulness=scores)
+    evidence = [entry["movie"] for entry in entries]
+    evidence_hash = hashlib.sha256(json.dumps(evidence, sort_keys=True, default=str, ensure_ascii=False).encode()).hexdigest()
+    trace.add(semantic_faithfulness=scores, fact_status="not_checked",
+              evidence_sha256=evidence_hash,
+              semantic_metric="cosine_similarity_not_factual_verdict",
+              evidence=evidence)
     return scores
 
 
@@ -270,7 +277,7 @@ def show_summary(report, semantic_scores, entries, trace):
     if not report["cited"]:
         print("  none cited")
 
-    citation_check = "citations OK"
+    citation_check = "citations OK" if report["cited"] else "no citations to verify"
 
     if report["invalid"] or report["uncited"]:
         citation_check = (
