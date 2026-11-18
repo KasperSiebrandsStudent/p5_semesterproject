@@ -475,15 +475,18 @@ class BM25Search:
                     first.setdefault(record["channel"], record)
                 hits = list(first.values())
 
+            key = (
+                (lambda r: (order.get(r["channel"], len(order)), r["start_time"]))
+                if moment or window_end is None
+                else (lambda r: (r["start_time"], order.get(r["channel"], len(order))))
+            )
+            ranked = [(0.0, record) for record in sorted(hits, key=key)]
             if search_text:
-                ranked = BM25(hits, field_config=load_metadata_mapping()).search(search_text, limit=len(hits))
-            else:
-                key = (
-                    (lambda r: (order.get(r["channel"], len(order)), r["start_time"]))
-                    if moment or window_end is None
-                    else (lambda r: (r["start_time"], order.get(r["channel"], len(order))))
-                )
-                ranked = [(0.0, record) for record in sorted(hits, key=key)]
+                # the text ranks what is on air; it does not remove the rest, so
+                # "something on ARD at 20:00" still lists ARD at 20:00
+                matched = BM25(hits, field_config=load_metadata_mapping()).search(search_text, limit=len(hits))
+                first = {id(record) for _, record in matched}
+                ranked = matched + [pair for pair in ranked if id(pair[1]) not in first]
             results[name] = ranked[:limit_per_source]
         return results
 

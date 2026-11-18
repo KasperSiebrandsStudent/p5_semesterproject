@@ -1,0 +1,124 @@
+# Values the dataset fills into the question templates of build_dataset.py.
+# Every heldout_every-th value of each list (config.yaml) is kept for the test
+# set only, so the test measures whether the model generalises to titles,
+# names and topics it has not seen. Channels and broadcasters come from
+# config/psm.yaml, so a new channel there is also a new training example.
+
+titles:
+  - Tatort
+  - Polseres vermelles
+  - Merlí
+  - Titanic
+  - Babylon Berlin
+  - Dream Scenario
+  - Mission Impossible
+  - In aller Freundschaft
+  - Hauptstadtrevier
+  - Tierdetektive
+  - La Riera
+  - Com si fos ahir
+  - Plats bruts
+  - Polizeiruf 110
+  - Der Bergdoktor
+  - Sturm der Liebe
+  - Tagesschau
+  - Telenotícies
+  - Crims
+  - Atrapa'm si pots
+  - Die Sendung mit der Maus
+  - Wilsberg
+  - The Bridge
+  - Borgen
+  - Matador
+  - 101 Dalmatians
+  - Das Boot
+  - Lola rennt
+  - El cor de la ciutat
+  - Eisenbahn-Romantik
+  - Gefragt - Gejagt
+  - Quizduell
+  - Brahmaputra
+  - Panda, Gorilla & Co.
+  - Franklin und Freunde
+
+cast:
+  - Tom Hanks
+  - Tom Cruise
+  - Nicolas Cage
+  - Meryl Streep
+  - Sidse Babett Knudsen
+  - Mads Mikkelsen
+  - Axel Prahl
+  - Jan Josef Liefers
+  - Ulrich Tukur
+  - Volker Bruch
+  - Liv Lisa Fries
+  - Àlex Monner
+  - Carles Riera
+  - Emma Vilarasau
+  - Jordi Bosch
+  - Leonardo DiCaprio
+  - Kate Winslet
+  - Penélope Cruz
+  - Javier Bardem
+  - Franka Potente
+  - David Attenborough
+  - Nora Tschirner
+  - Til Schweiger
+  - Sergi López
+  - Clara Segura
+
+directors:
+  - Christopher Nolan
+  - Tom Tykwer
+  - Wim Wenders
+  - Pedro Almodóvar
+  - Isabel Coixet
+  - Fatih Akin
+  - Susanne Bier
+  - Lars von Trier
+  - Albert Serra
+  - Christian Petzold
+
+genres:
+  en: [thriller, comedy, documentary, crime series, drama, horror film, cartoon, quiz show, news, sports, science fiction, romance]
+  da: [thriller, komedie, dokumentar, krimiserie, drama, gyserfilm, tegnefilm, quizprogram, nyheder, sport, science fiction, romantisk film]
+  de: [Thriller, Komödie, Dokumentation, Krimiserie, Drama, Horrorfilm, Zeichentrickfilm, Quizshow, Nachrichten, Sport, Science-Fiction, Liebesfilm]
+  ca: [thriller, comèdia, documental, sèrie policíaca, drama, pel·lícula de terror, dibuixos animats, concurs, notícies, esports, ciència-ficció, pel·lícula romàntica]
+
+topics:
+  en: [boats, the sea, trains, cooking, elephants, the Second World War, football, politics, climate change, the Alps, Barcelona, Berlin, space, dogs, gardening, family life, a murder in a small town, time travel, music, art]
+  da: [både, havet, tog, madlavning, elefanter, anden verdenskrig, fodbold, politik, klimaforandringer, Alperne, Barcelona, Berlin, rummet, hunde, havearbejde, familieliv, et mord i en lille by, tidsrejser, musik, kunst]
+  de: [Boote, das Meer, Züge, Kochen, Elefanten, den Zweiten Weltkrieg, Fußball, Politik, den Klimawandel, die Alpen, Barcelona, Berlin, den Weltraum, Hunde, Gartenarbeit, Familienleben, einen Mord in einer Kleinstadt, Zeitreisen, Musik, Kunst]
+  ca: [vaixells, el mar, trens, cuina, elefants, la Segona Guerra Mundial, futbol, política, el canvi climàtic, els Alps, Barcelona, Berlín, l'espai, gossos, jardineria, la vida familiar, un assassinat en un poble petit, viatges en el temps, música, art]
+
+plots:
+  en: [a detective hunts a killer in Berlin, two friends travel across Europe by train, a family hides a secret on a farm, a doctor falls in love with a patient, kids save their school from closing, an old man builds a boat to sail around the world]
+  da: [en detektiv jager en morder i Berlin, to venner rejser gennem Europa med tog, en familie skjuler en hemmelighed på en gård, en læge forelsker sig i en patient, børn redder deres skole fra at lukke, en gammel mand bygger en båd for at sejle jorden rundt]
+  de: [ein Kommissar jagt einen Mörder in Berlin, zwei Freunde reisen mit dem Zug durch Europa, eine Familie versteckt ein Geheimnis auf einem Bauernhof, eine Ärztin verliebt sich in einen Patienten, Kinder retten ihre Schule vor der Schließung, ein alter Mann baut ein Boot, um die Welt zu umsegeln]
+  ca: [un detectiu persegueix un assassí a Berlín, dos amics viatgen per Europa en tren, una família amaga un secret en una granja, una metgessa s'enamora d'un pacient, uns nens salven la seva escola del tancament, un home gran construeix un vaixell per donar la volta al món]
+
+# language name in the user's language -> code for audio_language / subtitle_language
+languages:
+  en: {German: de, English: en, Catalan: ca, Spanish: es, Danish: da}
+  da: {tysk: de, engelsk: en, catalansk: ca, spansk: es, dansk: da}
+  de: {Deutsch: de, Englisch: en, Katalanisch: ca, Spanisch: es, Dänisch: da}
+  ca: {alemany: de, anglès: en, català: ca, castellà: es, danès: da}
+
+age_ratings: [FSK0, FSK6, FSK12, FSK16, CE_TP, CE_7, CE_12, CE_16]
+
+# how a user says when -> the live value the model must give
+when:
+  en: {now: [now, right now, at the moment, currently], next: [next, after this, coming up next], today: [today, later today], tonight: [tonight, this evening], tomorrow: [tomorrow]}
+  da: {now: [nu, lige nu, i øjeblikket], next: [bagefter, som det næste, efter det her], today: [i dag, senere i dag], tonight: [i aften], tomorrow: [i morgen]}
+  de: {now: [jetzt, gerade, im Moment], next: [als Nächstes, danach], today: [heute, später heute], tonight: [heute Abend], tomorrow: [morgen]}
+  ca: {now: [ara, ara mateix, en aquest moment], next: [després, a continuació], today: [avui, més tard avui], tonight: [aquesta nit, aquest vespre], tomorrow: [demà]}
+
+# how a user writes a clock time; {h} and {m} are filled, the value is HH:MM
+clock:
+  en: ["at {h}:{m}", "at {h}.{m}", "at {h12}pm"]
+  da: ["kl. {h}.{m}", "kl. {h}", "klokken {h}"]
+  de: ["um {h}:{m} Uhr", "um {h} Uhr", "um {h}.{m}"]
+  ca: ["a les {h}:{m}", "a les {h}h", "a les {h}.{m}"]
+hours: [6, 8, 12, 13, 18, 19, 20, 21, 22, 23]
+minutes: ["00", "15", "30", "45"]

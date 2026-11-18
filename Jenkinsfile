@@ -70,6 +70,13 @@ pipeline {
                         for model in gpt-oss:20b functiongemma:latest bge-m3; do docker exec ebu-ollama ollama pull $model; done
                         docker exec ebu-ollama ollama list
                     fi
+                    # the trained router is not pulled: python -m finetune.sync uploads it to
+                    # this server, and it stays in the ebu-ollama-models volume
+                    if docker exec ebu-ollama ollama list | grep -q '^functiongemma-p5'; then
+                        echo 'Trained router functiongemma-p5 is on the server.'
+                    else
+                        echo 'WARNING: functiongemma-p5 is not on the server; the chat routes with the untrained functiongemma. Run python -m finetune.sync.'
+                    fi
                 '''
             }
         }

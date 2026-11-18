@@ -34,3 +34,4 @@ Modelfile
 
 .env
 data/epg/
+finetune/output/

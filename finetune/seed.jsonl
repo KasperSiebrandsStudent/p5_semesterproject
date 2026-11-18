@@ -1,0 +1,22 @@
+{"language": "da", "question": "jeg vil se noget fra ARD kl. 20.00", "call": {"name": "search_db", "arguments": {"source": "ard", "live": "20:00"}}}
+{"language": "en", "question": "what is on ARD at 20:00?", "call": {"name": "search_db", "arguments": {"source": "ard", "live": "20:00"}}}
+{"language": "en", "question": "what is on Das Erste tonight?", "call": {"name": "search_db", "arguments": {"channel": "Das Erste", "live": "tonight"}}}
+{"language": "en", "question": "what comes on Das Erste next?", "call": {"name": "search_db", "arguments": {"channel": "Das Erste", "live": "next"}}}
+{"language": "en", "question": "what is on 3sat at 20:15?", "call": {"name": "search_db", "arguments": {"channel": "3sat", "live": "20:15"}}}
+{"language": "en", "question": "is there news on TV3 tonight?", "call": {"name": "search_db", "arguments": {"channel": "TV3", "live": "tonight", "query": "news"}}}
+{"language": "en", "question": "I want to watch a movie about boats", "call": {"name": "search_db", "arguments": {"query": "boats"}}}
+{"language": "en", "question": "I want to watch Titanic", "call": {"name": "search_db", "arguments": {"title": "Titanic"}}}
+{"language": "en", "question": "a thriller with Tom Cruise from after 2010", "call": {"name": "search_db", "arguments": {"genres": "thriller", "cast": "Tom Cruise", "releaseDate": 2010}}}
+{"language": "en", "question": "movies with Tom Hanks", "call": {"name": "search_db", "arguments": {"cast": "Tom Hanks"}}}
+{"language": "en", "question": "3Cat stand-up comedy", "call": {"name": "search_db", "arguments": {"source": "3cat", "query": "stand-up comedy"}}}
+{"language": "en", "question": "a nature documentary with David Attenborough", "call": {"name": "search_db", "arguments": {"query": "nature", "genres": "documentary", "cast": "David Attenborough"}}}
+{"language": "en", "question": "German programmes with English subtitles", "call": {"name": "search_db", "arguments": {"audio_language": "de", "subtitle_language": "en"}}}
+{"language": "en", "question": "Find a documentary", "call": {"name": "search_db", "arguments": {"genres": "documentary"}}}
+{"language": "da", "question": "Find en dansk dokumentar", "call": {"name": "search_db", "arguments": {"genres": "dokumentar", "audio_language": "da"}}}
+{"language": "en", "question": "programmes for children", "call": {"name": "search_db", "arguments": {"query": "children"}}}
+{"language": "en", "question": "news about politics", "call": {"name": "search_db", "arguments": {"genres": "news", "query": "politics"}}}
+{"language": "en", "question": "Show me something from 3Cat", "call": {"name": "search_db", "arguments": {"source": "3cat"}}}
+{"language": "en", "question": "Hi, how are you?", "call": {"name": "llm_answer", "arguments": {}}}
+{"language": "en", "question": "What is the capital of France?", "call": {"name": "llm_answer", "arguments": {}}}
+{"language": "en", "question": "who are you?", "call": {"name": "llm_answer", "arguments": {}}}
+{"language": "da", "question": "hej", "call": {"name": "llm_answer", "arguments": {}}}

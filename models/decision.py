@@ -19,7 +19,7 @@ from xml.etree import ElementTree as ET
 from dotenv import load_dotenv
 from models.llm import KEEP_ALIVE, client
 from models.query_builder import NUMBER, load_template, parse_limit
-from models.tool import LLM_ANSWER, LLM_TOOL, SEARCH_DB, SEARCH_TOOL, TOOL_NAMES, TOOLS
+from models.tool import FINETUNED_PROMPT, LLM_ANSWER, LLM_TOOL, SEARCH_DB, SEARCH_TOOL, TOOL_NAMES, TOOLS
 from retrieval.fusion import search_mode
 from config import load_yaml
 
@@ -27,8 +27,14 @@ load_dotenv()
 DECISION_CONFIG = load_yaml("decision.yaml")
 PSM_SOURCES = load_yaml("psm.yaml")["sources"]
 
-# FunctionGemma on the Ollama server (downloaded there if missing)
+# FunctionGemma on the Ollama server. model is the one trained in finetune/;
+# until finetune/sync.py has put it on the server, the chat uses fallback_model,
+# the untrained base (downloaded there if missing).
 FUNCTIONGEMMA_MODEL = DECISION_CONFIG["model"]
+FALLBACK_MODEL = DECISION_CONFIG.get("fallback_model", "functiongemma:latest")
+# models trained in finetune/ get the short prompt they were trained with;
+# any other model gets ROUTER_SYSTEM_PROMPT with its rules and examples
+FINETUNED_MODELS = set(DECISION_CONFIG.get("finetuned_models", [FUNCTIONGEMMA_MODEL]))
 
 ROUTER_SYSTEM_PROMPT = (
     "You are a router for a movie assistant. Pick exactly one tool for the user's message.\n"
@@ -276,13 +282,20 @@ class DecisionModel:
     stays busy. think is only for thinking models (gpt-oss: "low").
     """
 
-    def __init__(self, template=None, model=FUNCTIONGEMMA_MODEL, num_predict=96, think=None):
+    def __init__(self, template=None, model=FUNCTIONGEMMA_MODEL, num_predict=96, think=None, fallback=True):
         self.template = template if template is not None else load_template()
         self.model = model
         self.num_predict = num_predict
         self.think = think
 
         installed_models = [model["model"] for model in client.list()["models"]]
+        if self.model in FINETUNED_MODELS and self.model not in installed_models:
+            # a trained model cannot be downloaded; it comes from finetune/sync.py
+            if not fallback:
+                raise RuntimeError(f"'{self.model}' is not on the Ollama server; run python -m finetune.sync")
+            print(f"Trained router '{self.model}' is not on the server yet (python -m finetune.sync); "
+                  f"using the untrained '{FALLBACK_MODEL}'.")
+            self.model = FALLBACK_MODEL
         if self.model not in installed_models:
             print(f"Model '{self.model}' not found. Downloading...")
             client.pull(self.model)
@@ -290,13 +303,18 @@ class DecisionModel:
         else:
             print(f"Decision model '{self.model}' is available.")
 
+        self.finetuned = self.model in FINETUNED_MODELS
+        self.system_prompt = FINETUNED_PROMPT if self.finetuned else ROUTER_SYSTEM_PROMPT
+        print(f"Router prompt: {'the fine-tuned prompt' if self.finetuned else 'ROUTER_SYSTEM_PROMPT'}")
+
     # ------------------------------------------------------------------
     # FunctionGemma inference
     # ------------------------------------------------------------------
 
     def _generate(self, query):
         messages = [
-            {"role": "system", "content": ROUTER_SYSTEM_PROMPT},
+            # "developer" is FunctionGemma's own role, as in finetune/ (Ollama renders "system" the same)
+            {"role": "developer" if self.finetuned else "system", "content": self.system_prompt},
             {"role": "user", "content": query},
         ]
         response = client.chat(

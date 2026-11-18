@@ -321,5 +321,21 @@ def test_live_search_reads_the_guide_for_now_and_next(monkeypatch):
 def test_live_search_ranks_by_text_and_keeps_the_source(monkeypatch):
     router = make_router("")
     hits = _guide_search(monkeypatch, router.build_filled("natur", {"live": "now", "source": "ard"}))
-    assert [m["title"] for _, m in hits["ARD"]] == ["Reportage"]
+    assert [m["title"] for _, m in hits["ARD"]] == ["Reportage", "Tagesschau"]  # the match first
     assert hits["3CAT"] == []
+
+
+def test_live_clock_times_in_several_languages():
+    from datetime import datetime, timezone
+    from models.query_builder import live_window
+
+    now = datetime(2026, 11, 18, 10, 0, tzinfo=timezone.utc)
+    eight = live_window("20:00", now)
+    for text in ("kl. 20.00", "kl 20", "klokken 20", "um 20 Uhr", "at 8pm", "20h", "a les 20h"):
+        assert live_window(text, now) == eight, text
+
+
+def test_live_search_text_ranks_but_keeps_everything_on_air(monkeypatch):
+    router = make_router("")
+    hits = _guide_search(monkeypatch, router.build_filled("something", {"live": "now", "source": "ard"}))
+    assert [m["title"] for _, m in hits["ARD"]] == ["Tagesschau", "Reportage"]

@@ -89,4 +89,9 @@ LLM_TOOL = {
 TOOLS = [SEARCH_TOOL, LLM_TOOL]
 TOOL_NAMES = {SEARCH_DB, LLM_ANSWER}
 
-__all__ = ["SEARCH_DB", "LLM_ANSWER", "TOOLS", "TOOL_NAMES"]
+# The system prompt of the fine-tuned FunctionGemma: the one Google trained it
+# with. finetune/ trains with exactly this prompt and TOOLS above, and the chat
+# routes with them, so the model sees the same input in training and in use.
+FINETUNED_PROMPT = "You are a model that can do function calling with the following functions"
+
+__all__ = ["SEARCH_DB", "LLM_ANSWER", "TOOLS", "TOOL_NAMES", "FINETUNED_PROMPT"]

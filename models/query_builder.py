@@ -118,7 +118,10 @@ def to_time(text):
 LOCAL = ZoneInfo(load_yaml("psm.yaml").get("epg_timezone", "Europe/Berlin"))
 # a guide entry without an end is taken to last this long
 UNKNOWN_LENGTH = timedelta(hours=1)
-CLOCK = re.compile(r"^(?:at\s+)?(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm|h|uhr)?$")
+# 20:00, 20.15, 20, 8pm, at 20:00, kl. 20.00, klokken 20, um 20 Uhr, a les 20h
+CLOCK = re.compile(
+    r"^(?:at|kl\.?|klokken|um|a les|à)?\s*(\d{1,2})(?:[:.](\d{2}))?\s*(am|pm|h|uhr)?$"
+)
 
 
 def live_window(when="now", now=None):

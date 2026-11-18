@@ -1,0 +1,36 @@
+# Fine-tuning of FunctionGemma as the router (finetune/README.md).
+
+# The base model on Hugging Face. It is gated: accept the Gemma licence on its
+# page and log in with `hf auth login` before the first training.
+base_model: google/functiongemma-270m-it
+
+# The name of the trained model on the Ollama server of the cluster. The chat
+# uses it when it is there (config/decision.yaml).
+ollama_model: functiongemma-p5:latest
+
+data_dir: finetune/data          # train.jsonl, val.jsonl, test.jsonl (build_dataset.py)
+output_dir: finetune/output      # adapter/ and merged/ (train.py), not in git
+
+dataset:
+  seed: 7
+  train_size: 4000               # generated examples, before duplicates are removed
+  val_fraction: 0.1              # of the train examples, for choosing the best epoch
+  test_size: 600                 # examples with held-out values (titles, names, channels)
+  heldout_every: 5               # every 5th value of each list is only used in the test set
+
+# The base model is frozen; only LoRA adapters on these layers are trained.
+lora:
+  r: 16
+  alpha: 32
+  dropout: 0.05
+  target_modules: [q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj]
+
+training:
+  epochs: 3
+  learning_rate: 2.0e-4
+  batch_size: 8
+  gradient_accumulation: 2
+  warmup_ratio: 0.05
+  weight_decay: 0.0
+  max_length: 2048               # the prompt with the tool schema is about 830 tokens
+  logging_steps: 20
