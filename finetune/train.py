@@ -190,6 +190,7 @@ def main():
     set_peft_model_state_dict(model, best_weights)
     model.save_pretrained(adapter_dir, save_embedding_layers=False)
     base_config.save_pretrained(output_dir / "base_config")
+    tokenizer.save_pretrained(output_dir / "base_config")
     log["minutes"] = (time.time() - started) / 60
     log["best_val_loss"] = best
     (output_dir / "training_log.json").write_text(json.dumps(log, indent=2), encoding="utf-8")

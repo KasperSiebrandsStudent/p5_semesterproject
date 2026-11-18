@@ -38,7 +38,7 @@ def sha256(file):
 
 
 def stock_model(output_dir):
-    """Use the full-precision Ollama base and preserve its tokenizer metadata."""
+    """Get the verified full-precision Ollama base weights."""
     cached = output_dir / f"functiongemma-{BASE_TAG}-{BASE_DIGEST_PREFIX}.gguf"
     prefix = "sha256:" + BASE_DIGEST_PREFIX
     if cached.is_file() and sha256(cached).startswith(prefix):
@@ -65,6 +65,47 @@ def stock_model(output_dir):
     return cached
 
 
+def restore_tokenizer(merged, model, tokenizer_file, llama_cpp):
+    """Restore the training tokenizer's BPE merges and keep argument delimiters visible."""
+    import_path = sys.path.copy()
+    sys.path.insert(0, str(llama_cpp / "gguf-py"))
+    try:
+        import gguf
+        from gguf.scripts.gguf_new_metadata import MetadataDetails, copy_with_new_metadata
+    finally:
+        sys.path[:] = import_path
+
+    tokenizer = json.loads(tokenizer_file.read_text(encoding="utf-8"))["model"]
+    reader = gguf.GGUFReader(merged)
+    keys = gguf.Keys.Tokenizer
+    tokens = reader.fields[keys.LIST].contents()
+    vocab = tokenizer["vocab"]
+    if tokenizer["type"] != "BPE" or any(
+        not 0 <= index < len(tokens) or tokens[index] != token for token, index in vocab.items()
+    ):
+        del reader  # Release the memory-mapped file before Windows cleans up the temporary directory.
+        raise ValueError("Training tokenizer IDs do not match the GGUF vocabulary.")
+
+    types = reader.fields[keys.TOKEN_TYPE].contents()
+    # Ollama's parser needs <escape> to distinguish strings such as 20:15 from numbers.
+    types[vocab["<escape>"]] = gguf.TokenType.USER_DEFINED
+    value_type = gguf.GGUFValueType
+    metadata = {
+        keys.MODEL: MetadataDetails(value_type.STRING, "gpt2"),
+        # This llama.cpp tokenizer preset applies the same space-to-▁ BPE
+        # normalization as FunctionGemma. The model architecture stays Gemma 3.
+        keys.PRE: MetadataDetails(value_type.STRING, "gemma4"),
+        keys.TOKEN_TYPE: MetadataDetails(value_type.ARRAY, types, sub_type=value_type.INT32),
+        keys.EOM_ID: MetadataDetails(value_type.UINT32, vocab["<start_function_response>"]),
+        keys.EOT_ID: MetadataDetails(value_type.UINT32, vocab["<end_of_turn>"]),
+    }
+    writer = gguf.GGUFWriter(
+        model, reader.fields[gguf.Keys.General.ARCHITECTURE].contents(), endianess=reader.endianess,
+    )
+    writer.add_token_merges([" ".join(pair) if isinstance(pair, list) else pair for pair in tokenizer["merges"]])
+    copy_with_new_metadata(reader, writer, metadata, [keys.SCORES, keys.MERGES])
+
+
 def package(config, converter, exporter, work):
     output_dir = path(config["output_dir"])
     adapter = output_dir / "adapter"
@@ -79,15 +120,24 @@ def package(config, converter, exporter, work):
     ):
         raise SystemExit("The adapter was trained on a different base revision. Train again.")
 
+    tokenizer = base_config / "tokenizer.json"
+    if not tokenizer.is_file():
+        from huggingface_hub import hf_hub_download
+
+        tokenizer = Path(hf_hub_download(config["base_model"], "tokenizer.json", revision=config["base_revision"]))
+
     base = stock_model(output_dir)
-    gguf_adapter, model = work / "adapter.gguf", work / "functiongemma.gguf"
+    gguf_adapter, merged = work / "adapter.gguf", work / "merged.gguf"
     subprocess.run([
         sys.executable, str(converter), "--base", str(base_config), "--outtype", "f32",
         "--outfile", str(gguf_adapter), str(adapter),
     ], check=True)
     subprocess.run([
-        exporter, "--model", str(base), "--lora", str(gguf_adapter), "--output", str(model),
+        exporter, "--model", str(base), "--lora", str(gguf_adapter), "--output", str(merged),
     ], check=True)
+    model = work / "functiongemma.gguf"
+    print("Restoring the training tokenizer in the merged GGUF...", flush=True)
+    restore_tokenizer(merged, model, tokenizer, converter.parent)
     return model
 
 
@@ -118,11 +168,16 @@ def publish(client, model, name, num_predict):
                 "options": {"temperature": 0, "num_predict": num_predict},
             })
             response.raise_for_status()
-            calls = response.json()["message"].get("tool_calls") or []
+            result = response.json()
+            message = result["message"]
+            calls = message.get("tool_calls") or []
             got = calls[0]["function"] if len(calls) == 1 else None
             exact = score({"name": tool, "arguments": arguments}, got)["exact"]
             passed &= exact
             print(f"{'OK' if exact else 'FAIL'} {ascii(question)} -> {ascii(got)}")
+            if not exact:
+                print(f"  calls={ascii(calls)}, content={ascii((message.get('content') or '')[:240])}, "
+                      f"stop={result.get('done_reason')}, tokens={result.get('eval_count')}")
         if not passed:
             raise SystemExit("Router failed the Ollama smoke checks. Review its calls above.")
 

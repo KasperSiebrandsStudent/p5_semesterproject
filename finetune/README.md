@@ -17,7 +17,7 @@ The first command rebuilds the fixed-seed splits in `finetune/data/`. Do this be
 
 Training uses the pinned base revision and the LoRA settings in `finetune/config.yaml`. It saves the adapter with the best validation loss to `finetune/output/adapter/`.
 
-Sync merges that adapter with [Ollama's full-precision FunctionGemma GGUF](https://ollama.com/library/functiongemma:270m-it-fp16), retaining its tokenizer metadata. It checks exact tool calls on a temporary model before publishing to the tag in `config/decision.yaml`. Jenkins serves the model on its existing Ollama instance. The chat selects it at startup. If an earlier Jenkins build started `ebu-functiongemma-router`, stop that container after the updated chat is serving the Ollama model.
+Sync merges that adapter with [Ollama's full-precision FunctionGemma GGUF](https://ollama.com/library/functiongemma:270m-it-fp16) and restores the BPE tokenizer used in training. For existing adapters, sync gets the tokenizer from the pinned Hugging Face revision if it is missing from `finetune/output/base_config/`. It checks exact tool calls on a temporary model before publishing to the tag in `config/decision.yaml`. Jenkins serves the model on its existing Ollama instance. The chat selects it at startup. If an earlier Jenkins build started `ebu-functiongemma-router`, stop that container after the updated chat is serving the Ollama model.
 
 ## Evaluation and benchmark
 
