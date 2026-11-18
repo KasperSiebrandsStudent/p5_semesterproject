@@ -67,7 +67,7 @@ python -m ui.server --demo
 | --- | --- | --- |
 | Build image | Builds `deploy/ui/Dockerfile` on GPU Worker 2 | always |
 | Code test | Runs the unit tests in the container | yes |
-| Load models | Starts Ollama on GPU Worker 3 and pulls the three models | no |
+| Load models | Checks Ollama GPU access on GPU Worker 3, recreates a container with broken GPU access, and pulls the three models when selected | runs with Host UI or when selected |
 | Database | Updates within the configured cap; `ALL_PROGRAMMES` fetches everything; `RESET_DATABASE` clears and rebuilds at the configured cap | no |
 | Host UI | Starts the chat, http://172.24.198.44:8766 | yes |
 | Run test | Asks the chat two questions (`eval/smoke.py`) | yes |

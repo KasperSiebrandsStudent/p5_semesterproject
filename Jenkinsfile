@@ -48,16 +48,28 @@ pipeline {
             }
         }
         stage('Load models') {
-            when { expression { params.LOAD_MODELS } }
+            when { anyOf { expression { params.LOAD_MODELS }; expression { params.HOST_UI } } }
             agent { label 'GPU Worker 3' }
             steps {
-                // starts Ollama only if it is not running, so loaded models stay loaded
+                // Reuse a healthy container so loaded models stay warm. Recreate
+                // containers whose GPU devices are stale or were not injected.
                 sh '''
-                    docker start ebu-ollama 2>/dev/null || docker run -d --name ebu-ollama --restart unless-stopped --gpus all \
-                        -p 11434:11434 -v ebu-ollama-models:/root/.ollama -e OLLAMA_CONTEXT_LENGTH=131072 ollama/ollama
+                    if docker inspect ebu-ollama >/dev/null 2>&1; then
+                        docker start ebu-ollama >/dev/null 2>&1 || true
+                        if ! docker exec ebu-ollama nvidia-smi >/dev/null 2>&1; then
+                            echo 'Ollama container cannot access NVIDIA GPU; recreating it.'
+                            docker rm -f ebu-ollama
+                        fi
+                    fi
+                    if ! docker inspect ebu-ollama >/dev/null 2>&1; then
+                        docker run -d --name ebu-ollama --restart unless-stopped --gpus all \
+                            -p 11434:11434 -v ebu-ollama-models:/root/.ollama -e OLLAMA_CONTEXT_LENGTH=131072 ollama/ollama
+                    fi
                     timeout 60 sh -c 'until curl -sf http://127.0.0.1:11434/api/tags >/dev/null; do sleep 1; done'
-                    for model in gpt-oss:20b functiongemma:latest bge-m3; do docker exec ebu-ollama ollama pull $model; done
-                    docker exec ebu-ollama ollama list
+                    if [ "$LOAD_MODELS" = 'true' ]; then
+                        for model in gpt-oss:20b functiongemma:latest bge-m3; do docker exec ebu-ollama ollama pull $model; done
+                        docker exec ebu-ollama ollama list
+                    fi
                 '''
             }
         }
