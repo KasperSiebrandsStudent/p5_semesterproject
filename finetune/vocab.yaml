@@ -122,3 +122,5 @@ clock:
   ca: ["a les {h}:{m}", "a les {h}h", "a les {h}.{m}"]
 hours: [6, 8, 12, 13, 18, 19, 20, 21, 22, 23]
 minutes: ["00", "15", "30", "45"]
+
+max_durations_minutes: [15, 20, 30, 45, 60, 90, 120, 180]

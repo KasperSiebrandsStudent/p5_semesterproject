@@ -7,6 +7,31 @@ The source mappings are defined in
 [`config/psm.yaml`](config/psm.yaml). The examples are covered by
 [`tests/test_psm_data.py`](tests/test_psm_data.py).
 
+## EBUCorePlus in Qdrant
+
+Catalogue payloads include an `ebucoreplus` JSON-LD object of type
+`ec:EditorialObject` alongside the flat fields used by retrieval. The JSON-LD
+context and profile version are in [`config/fields.yaml`](config/fields.yaml).
+The mapping uses [EBUCorePlus 2.1.0](https://github.com/ebu/ebucoreplus/releases/tag/v2.1.0).
+
+| Catalogue field | JSON-LD property or path |
+| --- | --- |
+| `id` | `ec:hasIdentifier` → `ec:identifierValue` |
+| `title` | `ec:title` |
+| `description` | `ec:contentDescription` |
+| `duration` | `ec:hasDuration` → `ec:equivalentTime` in seconds |
+| `genres` | `ec:hasGenre` → `skos:prefLabel` with the broadcaster's category label |
+| `audio_languages` | `ec:isInstantiatedBy` → `ec:hasAudioTrack` → `ec:hasLanguage` |
+| `subtitle_languages` | `ec:hasSubtitling` → `ec:hasLanguage` |
+| `age_rating` | `ec:hasRating` → `ec:ratingValue` with the broadcaster's rating label |
+| `programme_url` | `rdfs:seeAlso` links to the broadcaster's watch page |
+| `available_until` | `ec:hasPublicationHistory` → `ec:hasPublicationEvent` → `time:hasEnd` for a timestamp with a time zone |
+
+Language concepts carry the normalized code in `skos:notation`. The catalogue
+provides language lists, so track counts and track IDs are unknown. Missing
+values are omitted from the JSON-LD. Live schedule records are handled by the
+programme-guide cache.
+
 ## 3Cat
 
 ### Raw record

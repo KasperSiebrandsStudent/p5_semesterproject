@@ -2,6 +2,7 @@
 from qdrant_client import QdrantClient, models
 
 from config import load_yaml, project_path
+from data.psm.ebucoreplus import PROFILE, editorial_object
 
 CONFIG = load_yaml("psm.yaml")
 
@@ -15,7 +16,8 @@ def update(client, programmes, vectors, gone):
 
     Catalog programmes keep their point ids. Live records reuse a stable UID per
     channel and now/next slot so each build replaces the schedule instead of
-    accumulating old airings.
+    accumulating old airings. Existing catalogue payloads get the metadata
+    profile in place, keeping their vectors.
     """
     collection = CONFIG["collection"]
     if not client.collection_exists(collection):
@@ -32,6 +34,17 @@ def update(client, programmes, vectors, gone):
     }
     if gone:
         client.delete(collection, points_selector=models.PointIdsList(points=gone))
+    removed = set(gone)
+    payloads = []
+    for point in existing:
+        if point.id in removed or point.payload.get("live"):
+            continue
+        if point.payload.get("ebucoreplus_version") != PROFILE["version"]:
+            payloads.append(models.SetPayloadOperation(set_payload=models.SetPayload(
+                points=[point.id], payload=ebucoreplus_payload(point.payload),
+            )))
+    for start in range(0, len(payloads), 256):
+        client.batch_update_points(collection, payloads[start:start + 256])
     points = []
     next_id = first
     for programme, vector in zip(programmes, vectors):
@@ -39,9 +52,14 @@ def update(client, programmes, vectors, gone):
         if point_id is None:
             point_id = next_id
             next_id += 1
-        points.append(models.PointStruct(id=point_id, vector=vector.tolist(), payload=programme))
+        payload = programme if programme.get("live") else {**programme, **ebucoreplus_payload(programme)}
+        points.append(models.PointStruct(id=point_id, vector=vector.tolist(), payload=payload))
     for start in range(0, len(points), 256):
         client.upsert(collection, points[start:start + 256])
+
+
+def ebucoreplus_payload(programme):
+    return {"ebucoreplus": editorial_object(programme), "ebucoreplus_version": PROFILE["version"]}
 
 
 def read(client, psm=None, vectors=False):

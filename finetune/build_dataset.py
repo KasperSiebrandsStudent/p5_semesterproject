@@ -3,15 +3,9 @@
     python -m finetune.build_dataset          # writes finetune/data/{train,val,test}.jsonl
 
 Each example is a question in English, Danish, German or Catalan and the call
-the router must make, with the argument values the chat expects (README.md,
-"Argument conventions"). The questions come from templates filled with the
-values in finetune/vocab.yaml and the channels and broadcasters of
-config/psm.yaml. Hand-written examples in finetune/seed.jsonl go to the train
-set.
-
-The test set is built from held-out values: every heldout_every-th title,
-name, topic, channel ... is never used in train or val. A good test score
-then means the model learned to route, not to remember the training values.
+the router must make. Templates use finetune/vocab.yaml and the broadcasters
+in config/psm.yaml. Handwritten examples go in the training split. The test
+split uses held-out values including titles, names and topics.
 """
 
 import argparse
@@ -22,143 +16,20 @@ import yaml
 
 from config import ROOT, load_yaml
 from finetune.common import load_config, messages, path, read_jsonl, write_jsonl
+from finetune.templates import CHAT, SEARCH
 from models.tool import LLM_ANSWER, SEARCH_DB, TOOLS
 
 LANGUAGES = ("en", "da", "de", "ca")
 SEARCH_FIELDS = set(TOOLS[0]["function"]["parameters"]["properties"])
 
-# Questions that need no database. Every heldout_every-th is test only.
-CHAT = {
-    "en": ["hi", "hello there", "good morning", "thanks a lot", "who are you?", "what can you do?",
-           "how are you?", "what is the capital of France?", "tell me a joke", "how do you work?",
-           "what is 2 + 2?", "can you help me?", "explain what a public broadcaster is",
-           "what time zone is Berlin in?", "goodbye", "what's the weather like?", "write a short poem",
-           "how old is the universe?", "translate good night into German", "who won the world cup in 2014?",
-           "what does EBU stand for?", "are you a robot?", "nice to meet you", "good evening", "I'm bored"],
-    "da": ["hej", "godmorgen", "tak for hjælpen", "hvem er du?", "hvad kan du?", "hvordan har du det?",
-           "hvad er hovedstaden i Frankrig?", "fortæl en vittighed", "hvordan virker du?",
-           "hvad er 2 + 2?", "kan du hjælpe mig?", "forklar hvad public service er", "farvel",
-           "hvordan er vejret?", "skriv et kort digt", "hvor gammelt er universet?", "godaften",
-           "hvad står EBU for?", "er du en robot?", "rart at møde dig", "jeg keder mig"],
-    "de": ["hallo", "guten Morgen", "danke schön", "wer bist du?", "was kannst du?", "wie geht es dir?",
-           "was ist die Hauptstadt von Frankreich?", "erzähl mir einen Witz", "wie funktionierst du?",
-           "was ist 2 + 2?", "kannst du mir helfen?", "erkläre, was öffentlich-rechtlicher Rundfunk ist",
-           "tschüss", "wie ist das Wetter?", "schreib ein kurzes Gedicht", "wie alt ist das Universum?",
-           "guten Abend", "wofür steht EBU?", "bist du ein Roboter?", "freut mich", "mir ist langweilig"],
-    "ca": ["hola", "bon dia", "moltes gràcies", "qui ets?", "què pots fer?", "com estàs?",
-           "quina és la capital de França?", "explica'm un acudit", "com funciones?",
-           "quant fan 2 + 2?", "em pots ajudar?", "explica què és un mitjà públic", "adéu",
-           "quin temps fa?", "escriu un poema curt", "quants anys té l'univers?", "bona nit",
-           "què vol dir EBU?", "ets un robot?", "encantat de conèixer-te", "m'avorreixo"],
-}
-
-# (template, arguments): slot names in braces; the arguments say which slots
-# become which tool fields. "live" and "source" are filled specially.
-SEARCH = {
-    "title": {
-        "en": ["I want to watch {title}", "is {title} available?", "find {title}", "show me {title}",
-               "{title}", "I'm looking for the programme called {title}"],
-        "da": ["jeg vil se {title}", "har I {title}?", "find {title}", "vis mig {title}", "{title}",
-               "jeg leder efter programmet {title}"],
-        "de": ["ich möchte {title} sehen", "gibt es {title}?", "finde {title}", "zeig mir {title}",
-               "{title}", "ich suche die Sendung {title}"],
-        "ca": ["vull veure {title}", "teniu {title}?", "busca {title}", "mostra'm {title}", "{title}",
-               "busco el programa {title}"],
-    },
-    "cast": {
-        "en": ["movies with {cast}", "something starring {cast}", "I want to see a film with {cast}"],
-        "da": ["film med {cast}", "noget hvor {cast} medvirker", "jeg vil se en film med {cast}"],
-        "de": ["Filme mit {cast}", "etwas mit {cast} in der Hauptrolle", "ich will einen Film mit {cast} sehen"],
-        "ca": ["pel·lícules amb {cast}", "alguna cosa amb {cast}", "vull veure una pel·lícula amb {cast}"],
-    },
-    "director": {
-        "en": ["films by {director}", "something directed by {director}"],
-        "da": ["film af {director}", "noget instrueret af {director}"],
-        "de": ["Filme von {director}", "etwas von Regisseur {director}"],
-        "ca": ["pel·lícules de {director}", "alguna cosa dirigida per {director}"],
-    },
-    "topic": {
-        "en": ["a movie about {topic}", "something about {topic}", "I want to watch something about {topic}",
-               "programmes about {topic}"],
-        "da": ["en film om {topic}", "noget om {topic}", "jeg vil se noget om {topic}", "programmer om {topic}"],
-        "de": ["ein Film über {topic}", "etwas über {topic}", "ich möchte etwas über {topic} sehen",
-               "Sendungen über {topic}"],
-        "ca": ["una pel·lícula sobre {topic}", "alguna cosa sobre {topic}", "vull veure alguna cosa sobre {topic}",
-               "programes sobre {topic}"],
-    },
-    "genre": {
-        "en": ["I'd like to watch a {genre}", "recommend a {genre}", "any good {genre}?"],
-        "da": ["jeg vil gerne se en {genre}", "anbefal en {genre}", "har I en god {genre}?"],
-        "de": ["ich möchte eine {genre} sehen", "empfiehl mir eine {genre}", "gibt es eine gute {genre}?"],
-        "ca": ["m'agradaria veure un {genre}", "recomana'm un {genre}", "teniu algun bon {genre}?"],
-    },
-    "genre_year": {
-        "en": ["a {genre} from after {year}", "a {genre} made since {year}"],
-        "da": ["en {genre} fra efter {year}", "en {genre} lavet siden {year}"],
-        "de": ["eine {genre} nach {year}", "eine {genre} seit {year}"],
-        "ca": ["un {genre} posterior a {year}", "un {genre} des de {year}"],
-    },
-    "genre_cast": {
-        "en": ["a {genre} with {cast}"],
-        "da": ["en {genre} med {cast}"],
-        "de": ["eine {genre} mit {cast}"],
-        "ca": ["un {genre} amb {cast}"],
-    },
-    "genre_rating": {
-        "en": ["a {genre} with a rating of at least {rating}", "a {genre} rated {rating} or more"],
-        "da": ["en {genre} med en rating på mindst {rating}", "en {genre} med rating {rating} eller mere"],
-        "de": ["eine {genre} mit einer Bewertung von mindestens {rating}", "eine {genre} ab Bewertung {rating}"],
-        "ca": ["un {genre} amb una valoració d'almenys {rating}", "un {genre} amb nota {rating} o més"],
-    },
-    "topic_source": {
-        "en": ["{topic} on {source}", "something about {topic} from {source}"],
-        "da": ["{topic} på {source}", "noget om {topic} fra {source}"],
-        "de": ["{topic} bei {source}", "etwas über {topic} von {source}"],
-        "ca": ["{topic} a {source}", "alguna cosa sobre {topic} de {source}"],
-    },
-    "plot": {
-        "en": ["a film where {plot}", "the one where {plot}"],
-        "da": ["en film hvor {plot}", "den hvor {plot}"],
-        "de": ["ein Film, in dem {plot}", "der Film, wo {plot}"],
-        "ca": ["una pel·lícula on {plot}", "aquella on {plot}"],
-    },
-    "language": {
-        "en": ["{audio} programmes with {subtitle} subtitles", "something in {audio} with {subtitle} subtitles"],
-        "da": ["programmer på {audio} med {subtitle} undertekster", "noget på {audio} med {subtitle} undertekster"],
-        "de": ["Sendungen auf {audio} mit {subtitle} Untertiteln", "etwas auf {audio} mit {subtitle} Untertiteln"],
-        "ca": ["programes en {audio} amb subtítols en {subtitle}", "alguna cosa en {audio} amb subtítols en {subtitle}"],
-    },
-    "age": {
-        "en": ["programmes with age rating {age}", "something rated {age}"],
-        "da": ["programmer med aldersmærkning {age}", "noget mærket {age}"],
-        "de": ["Sendungen mit Altersfreigabe {age}", "etwas mit {age}"],
-        "ca": ["programes amb qualificació {age}", "alguna cosa qualificada {age}"],
-    },
-    "live_channel": {
-        "en": ["what is on {channel} {when}", "what's playing on {channel} {when}", "what can I watch on {channel} {when}"],
-        "da": ["hvad kører på {channel} {when}", "hvad sender {channel} {when}", "hvad kan jeg se på {channel} {when}"],
-        "de": ["was läuft auf {channel} {when}", "was kommt {when} auf {channel}", "was zeigt {channel} {when}"],
-        "ca": ["què fan a {channel} {when}", "què emet {channel} {when}", "què puc veure a {channel} {when}"],
-    },
-    "live_source": {
-        "en": ["what is on {source} {when}", "I want to watch something on {source} {when}"],
-        "da": ["hvad kører på {source} {when}", "jeg vil se noget fra {source} {when}"],
-        "de": ["was läuft bei {source} {when}", "ich will {when} etwas bei {source} sehen"],
-        "ca": ["què fan a {source} {when}", "vull veure alguna cosa de {source} {when}"],
-    },
-    "live_topic": {
-        "en": ["is there {genre} on {channel} {when}?", "any {genre} on {channel} {when}?"],
-        "da": ["er der {genre} på {channel} {when}?", "sender {channel} {genre} {when}?"],
-        "de": ["gibt es {when} {genre} auf {channel}?", "läuft {when} {genre} auf {channel}?"],
-        "ca": ["hi ha {genre} a {channel} {when}?", "fan {genre} a {channel} {when}?"],
-    },
-}
-
 # how often each kind is drawn
 WEIGHTS = {
     "chat": 12, "title": 9, "cast": 6, "director": 3, "topic": 9, "genre": 5, "genre_year": 4,
     "genre_cast": 3, "genre_rating": 3, "topic_source": 5, "plot": 4, "language": 3, "age": 2,
-    "live_channel": 10, "live_source": 7, "live_topic": 5,
+    "live_channel": 10, "live_source": 7, "live_topic": 5, "live_only": 4,
+    "keywords": 4, "source": 3, "audio_only": 4, "subtitle_only": 3, "duration": 4,
+    "source_audio": 4, "source_audio_duration": 5, "topic_source_audio_duration": 5,
+    "title_source_duration": 4, "live_source_duration": 4, "live_source_audio_duration": 4,
 }
 
 SOURCE_NAMES = {"3cat": ["3Cat", "3cat", "3 Cat"], "ard": ["ARD", "ard"]}
@@ -189,6 +60,7 @@ class Values:
         self.clock = vocab["clock"]
         self.hours = vocab["hours"]
         self.minutes = vocab["minutes"]
+        self.durations = pick(vocab["max_durations_minutes"])
         self.chat = {lang: pick(v) for lang, v in CHAT.items()}
 
         psm = load_yaml("psm.yaml")["sources"]
@@ -234,6 +106,8 @@ def example(kind, lang, values, rng):
         slots["director"] = args["director"] = rng.choice(values.directors)
     if "{topic}" in template:
         slots["topic"] = args["query"] = rng.choice(values.topics[lang])
+    if "{keyword}" in template:
+        slots["keyword"] = args["keywords"] = rng.choice(values.topics[lang])
     if "{plot}" in template:
         slots["plot"] = args["description"] = rng.choice(values.plots[lang])
     if "{genre}" in template:
@@ -246,17 +120,22 @@ def example(kind, lang, values, rng):
         rating = rng.choice([2, 2.5, 3, 3.5, 4])
         slots["rating"], args["rating"] = f"{rating:g}", rating
     if "{source}" in template:
-        source = rng.choice(list(SOURCE_NAMES))
+        # Only the 3Cat DVB-I guide supplies audio language metadata.
+        source = "3cat" if kind == "live_source_audio_duration" else rng.choice(list(SOURCE_NAMES))
         slots["source"], args["source"] = rng.choice(SOURCE_NAMES[source]), source
     if "{channel}" in template:
         slots["channel"] = args["channel"] = rng.choice(values.channels)
     if "{when}" in template:
         slots["when"], args["live"] = when_phrase(values, rng, lang)
+    names = values.languages[lang]
     if "{audio}" in template:
-        names = values.languages[lang]
-        audio, subtitle = rng.sample(list(names), 2)
-        slots["audio"], slots["subtitle"] = audio, subtitle
-        args["audio_language"], args["subtitle_language"] = names[audio], names[subtitle]
+        audio = slots["audio"] = rng.choice(list(names))
+        args["audio_language"] = names[audio]
+    if "{subtitle}" in template:
+        subtitle = slots["subtitle"] = rng.choice([name for name in names if name != slots.get("audio")])
+        args["subtitle_language"] = names[subtitle]
+    if "{duration}" in template:
+        slots["duration"] = args["max_duration_minutes"] = rng.choice(values.durations)
     if "{age}" in template:
         slots["age"] = args["age_rating"] = rng.choice(values.age_ratings)
 
@@ -271,33 +150,35 @@ def example(kind, lang, values, rng):
         # a value at the start of the question gets the capital letter it now has
         args = {k: v[0].upper() + v[1:] if isinstance(v, str) and v and v not in question
                 and question.startswith(v[0].upper() + v[1:]) else v for k, v in args.items()}
-    assert set(args) <= SEARCH_FIELDS | {"query"}, args
+    assert set(args) <= SEARCH_FIELDS, args
     return question, {"name": SEARCH_DB, "arguments": args}
 
 
-def generate(count, values, rng):
+def question_key(question):
+    return question.rstrip(" ?!.").casefold()
+
+
+def generate(count, values, rng, seen):
     kinds, weights = zip(*WEIGHTS.items())
-    rows, seen = [], set()
-    for _ in range(count * 3):
+    rows = []
+    for _ in range(count * 12):
         if len(rows) >= count:
             break
         kind = rng.choices(kinds, weights)[0]
         lang = rng.choice(LANGUAGES)
         question, call = example(kind, lang, values, rng)
-        key = question if kind == "chat" else question.casefold()  # chat varies only in case and punctuation
+        key = question_key(question)
         if key in seen:
             continue
         seen.add(key)
         rows.append({"kind": kind, "language": lang, "question": question, "call": call,
                      "messages": messages(question, call)})
+    if len(rows) != count:
+        raise RuntimeError(f"Generated only {len(rows)} of {count} unique questions.")
     return rows
 
 
-def main():
-    parser = argparse.ArgumentParser(description=__doc__.splitlines()[0])
-    parser.parse_args()
-    config = load_config()
-    settings = config["dataset"]
+def build_splits(settings):
     rng = random.Random(settings["seed"])
     with (ROOT / "finetune" / "vocab.yaml").open(encoding="utf-8") as stream:
         vocab = yaml.safe_load(stream)
@@ -305,22 +186,22 @@ def main():
     every = settings["heldout_every"]
     train_values, test_values = Values(vocab, "train", every), Values(vocab, "test", every)
 
-    rows = generate(settings["train_size"], train_values, rng)
-    seed_file = ROOT / "finetune" / "seed.jsonl"
-    if seed_file.exists():
-        for seed in read_jsonl(seed_file):
-            rows.append({"kind": "seed", "language": seed.get("language", "?"), "question": seed["question"],
-                         "call": seed["call"], "messages": messages(seed["question"], seed["call"])})
+    seeds = read_jsonl(ROOT / "finetune" / "seed.jsonl")
+    for row in seeds:
+        row.update(kind="seed", messages=messages(row["question"], row["call"]))
+    seen = {question_key(row["question"]) for row in seeds}
+    rows = generate(settings["train_size"], train_values, rng, seen)
     rng.shuffle(rows)
     n_val = int(len(rows) * settings["val_fraction"])
-    val, train = rows[:n_val], rows[n_val:]
+    test = generate(settings["test_size"], test_values, rng, seen)
+    return {"train": rows[n_val:] + seeds, "val": rows[:n_val], "test": test}
 
-    known = {row["question"].rstrip("?!.").casefold() for row in rows}
-    test = [row for row in generate(settings["test_size"] * 2, test_values, rng)
-            if row["question"].rstrip("?!.").casefold() not in known][:settings["test_size"]]
 
+def main():
+    argparse.ArgumentParser(description=__doc__.splitlines()[0]).parse_args()
+    config = load_config()
     data_dir = path(config["data_dir"])
-    for name, part in (("train", train), ("val", val), ("test", test)):
+    for name, part in build_splits(config["dataset"]).items():
         write_jsonl(data_dir / f"{name}.jsonl", part)
         kinds = Counter(row["kind"] for row in part)
         print(f"{name}: {len(part)} examples | " + ", ".join(f"{k} {n}" for k, n in sorted(kinds.items())))

@@ -20,3 +20,8 @@
 {"language": "en", "question": "What is the capital of France?", "call": {"name": "llm_answer", "arguments": {}}}
 {"language": "en", "question": "who are you?", "call": {"name": "llm_answer", "arguments": {}}}
 {"language": "da", "question": "hej", "call": {"name": "llm_answer", "arguments": {}}}
+{"language": "en", "question": "Is there a German-language programme from ARD that runs for no more than half an hour?", "call": {"name": "search_db", "arguments": {"source": "ard", "audio_language": "de", "max_duration_minutes": 30}}}
+{"language": "da", "question": "Har ARD noget med tysk lyd, der varer højst 45 minutter?", "call": {"name": "search_db", "arguments": {"source": "ard", "audio_language": "de", "max_duration_minutes": 45}}}
+{"language": "de", "question": "Ich suche bei 3Cat eine höchstens 20 Minuten lange Sendung mit katalanischem Ton.", "call": {"name": "search_db", "arguments": {"source": "3cat", "audio_language": "ca", "max_duration_minutes": 20}}}
+{"language": "ca", "question": "Què puc veure a ARD amb àudio en alemany i que duri com a màxim 90 minuts?", "call": {"name": "search_db", "arguments": {"source": "ard", "audio_language": "de", "max_duration_minutes": 90}}}
+{"language": "en", "question": "Anything on 3Cat tonight with Catalan audio that lasts half an hour or less?", "call": {"name": "search_db", "arguments": {"source": "3cat", "live": "tonight", "audio_language": "ca", "max_duration_minutes": 30}}}

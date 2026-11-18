@@ -1,29 +1,16 @@
-"""Measure the router on the test set: the base model, the trained one, local or on the server.
-
-    python -m finetune.evaluate --ollama functiongemma:latest        # the untrained base on the cluster
-    python -m finetune.evaluate --ollama functiongemma-p5:latest     # the trained model on the cluster
-    python -m finetune.evaluate --local finetune/output/merged       # the trained model, before sync
-    python -m finetune.evaluate --ollama functiongemma-p5:latest --rules   # with the chat's rules after the model
-
---ollama asks the model exactly as the chat does (models/decision.py), so the
-number is what the chat gets. --rules also runs the chat's rules after the
-model (rating, cast, title, source), to see how much they still add.
-
-Scores, overall and per kind and language:
-    tool      the right tool (search_db or llm_answer)
-    exact     the right tool and exactly the right arguments
-    field F1  the arguments as (field, value) pairs, partly right counts
-    parsed    the output was a call at all
-The report is saved in finetune/output/eval_<model>.json.
-"""
+"""Score FunctionGemma tool calls against a dataset split."""
 
 import argparse
 import json
 import re
 import time
 from collections import defaultdict
+from pathlib import Path
 
-from finetune.common import TOOLS, load_config, normalise, parse_call, path, read_jsonl
+from config import load_yaml
+
+from finetune.common import FINETUNED_PROMPT, load_config, messages, normalise, parse_call, path, read_jsonl
+from finetune.train import pick_device, render
 
 
 def pairs(call):
@@ -47,11 +34,13 @@ def score(expected, got):
 class OllamaRouter:
     """The router of the chat, with or without the rules after the model."""
 
-    def __init__(self, model, rules):
+    def __init__(self, model, rules=False, *, training_prompt=False):
         from models.decision import DecisionModel
 
         self.router = DecisionModel(model=model, fallback=False)
         self.rules = rules
+        if training_prompt:
+            self.router.system_prompt = FINETUNED_PROMPT
 
     def __call__(self, question):
         if self.rules:
@@ -66,24 +55,28 @@ class OllamaRouter:
 
 
 class LocalRouter:
-    """The merged model in finetune/output/merged, with transformers."""
+    """Run a local adapter or merged checkpoint with Transformers."""
 
     def __init__(self, model_dir):
         import torch
+        from peft import PeftModel
         from transformers import AutoModelForCausalLM, AutoTokenizer
-
-        from finetune.train import pick_device
 
         self.torch = torch
         self.device, dtype = pick_device(torch)
-        self.tokenizer = AutoTokenizer.from_pretrained(model_dir)
-        self.model = AutoModelForCausalLM.from_pretrained(model_dir, torch_dtype=dtype).to(self.device).eval()
+        config = load_config()
+        is_adapter = (Path(model_dir) / "adapter_config.json").is_file()
+        source = config["base_model"] if is_adapter else model_dir
+        revision = config["base_revision"] if is_adapter else None
+        self.tokenizer = AutoTokenizer.from_pretrained(source, revision=revision)
+        model = AutoModelForCausalLM.from_pretrained(source, revision=revision, dtype=dtype,
+                                                    attn_implementation="eager")
+        if is_adapter:
+            model = PeftModel.from_pretrained(model, model_dir)
+        self.model = model.to(self.device).eval()
 
     def __call__(self, question):
-        from finetune.common import messages
-
-        prompt = self.tokenizer.apply_chat_template(messages(question), tools=TOOLS, tokenize=False,
-                                                    add_generation_prompt=True)
+        prompt = render(self.tokenizer, messages(question), generation_prompt=True)
         ids = self.tokenizer(prompt, add_special_tokens=False, return_tensors="pt").to(self.device)
         with self.torch.no_grad():
             out = self.model.generate(**ids, max_new_tokens=96, do_sample=False)
@@ -91,24 +84,7 @@ class LocalRouter:
         return parse_call(text)
 
 
-def main():
-    parser = argparse.ArgumentParser(description="Score the router on the test set.")
-    where = parser.add_mutually_exclusive_group()
-    where.add_argument("--ollama", help="a model on the Ollama server (default: the trained one in config.yaml)")
-    where.add_argument("--local", help="a merged model directory, run with transformers")
-    parser.add_argument("--split", default="test", choices=["train", "val", "test"])
-    parser.add_argument("--limit", type=int, help="only the first N examples")
-    parser.add_argument("--rules", action="store_true", help="with --ollama: also run the chat's rules")
-    args = parser.parse_args()
-
-    config = load_config()
-    rows = read_jsonl(path(config["data_dir"]) / f"{args.split}.jsonl")[:args.limit]
-    if args.local:
-        router, name = LocalRouter(args.local), "local-" + path(args.local).name
-    else:
-        model = args.ollama or config["ollama_model"]
-        router, name = OllamaRouter(model, args.rules), model + ("+rules" if args.rules else "")
-
+def evaluate(router, name, rows):
     totals = defaultdict(lambda: defaultdict(float))
     failures, started = [], time.time()
     from tqdm import tqdm
@@ -125,20 +101,50 @@ def main():
             failures.append({"question": row["question"], "expected": row["call"], "got": got})
         progress.set_postfix(exact=f"{totals['all']['exact'] / i:.1%}")
 
-    print(f"\n{name} on {args.split} ({len(rows)} examples, {time.time() - started:.0f}s)")
-    print(f"{'':22} {'n':>5} {'parsed':>7} {'tool':>7} {'exact':>7} {'F1':>7}")
     report = {}
     for group in sorted(totals, key=lambda g: (g != "all", g)):
         t = totals[group]
         row = {key: t[key] / t["n"] for key in ("parsed", "tool", "exact", "f1")}
         report[group] = dict(row, n=int(t["n"]))
-        print(f"{group:22} {int(t['n']):>5} {row['parsed']:>7.1%} {row['tool']:>7.1%} "
+    return {"model": name, "scores": report, "seconds": round(time.time() - started, 1),
+            "failures": failures[:200]}
+
+
+def main():
+    parser = argparse.ArgumentParser(description="Score the router on the test set.")
+    where = parser.add_mutually_exclusive_group()
+    where.add_argument("--ollama", help="a model on the Ollama server (default: the trained model from decision.yaml)")
+    where.add_argument("--local", help="a trained adapter directory, run with Transformers")
+    parser.add_argument("--split", default="test", choices=["train", "val", "test"])
+    parser.add_argument("--limit", type=int, help="only the first N examples")
+    parser.add_argument("--rules", action="store_true", help="with --ollama: also run the chat's rules")
+    args = parser.parse_args()
+    if args.limit is not None and args.limit < 1:
+        parser.error("--limit must be positive")
+    if args.local and args.rules:
+        parser.error("--rules requires an Ollama model")
+
+    config = load_config()
+    rows = read_jsonl(path(config["data_dir"]) / f"{args.split}.jsonl")[:args.limit]
+    if not rows:
+        parser.error("the selected dataset has no examples")
+    if args.local:
+        router, name = LocalRouter(args.local), "local-" + path(args.local).name
+    else:
+        model = args.ollama or load_yaml("decision.yaml")["model"]
+        router, name = OllamaRouter(model, args.rules), model + ("+rules" if args.rules else "")
+
+    result = evaluate(router, name, rows)
+    print(f"\n{name} on {args.split} ({len(rows)} examples, {result['seconds']:.1f}s)")
+    print(f"{'':22} {'n':>5} {'parsed':>7} {'tool':>7} {'exact':>7} {'F1':>7}")
+    for group, row in result["scores"].items():
+        print(f"{group:22} {row['n']:>5} {row['parsed']:>7.1%} {row['tool']:>7.1%} "
               f"{row['exact']:>7.1%} {row['f1']:>7.1%}")
 
     output = path(config["output_dir"]) / f"eval_{re.sub(r'[^A-Za-z0-9.+-]', '_', name)}_{args.split}.json"
     output.parent.mkdir(parents=True, exist_ok=True)
-    output.write_text(json.dumps({"model": name, "split": args.split, "scores": report,
-                                  "failures": failures[:200]}, indent=2, ensure_ascii=False), encoding="utf-8")
+    result["split"] = args.split
+    output.write_text(json.dumps(result, indent=2, ensure_ascii=False), encoding="utf-8")
     print(f"\nReport with the failures: {output}")
 
 

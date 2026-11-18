@@ -1,7 +1,16 @@
-# Our metadata standard: the fields every programme has in the database, no
-# matter which broadcaster it comes from. config/psm.yaml maps the fields of each
-# broadcaster to these names, and data/psm/mapping.py stops if a mapping uses a
-# field that is not here. A field a broadcaster does not have is left out.
+# Shared search fields. config/psm.yaml maps each broadcaster to these names.
+# data/psm/ebucoreplus.py maps catalogue fields to the JSON-LD saved in Qdrant.
+ebucoreplus:
+  version: "2.1.0"
+  context:
+    ec: "http://www.ebu.ch/metadata/ontologies/ebucoreplus#"
+    rdfs: "http://www.w3.org/2000/01/rdf-schema#"
+    skos: "http://www.w3.org/2004/02/skos/core#"
+    time: "http://www.w3.org/2006/time#"
+    xsd: "http://www.w3.org/2001/XMLSchema#"
+    "ec:equivalentTime": {"@type": "xsd:float"}
+    "time:inXSDDateTimeStamp": {"@type": "xsd:dateTimeStamp"}
+
 fields:
   id:
     type: text

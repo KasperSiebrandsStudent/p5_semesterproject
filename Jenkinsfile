@@ -44,7 +44,7 @@ pipeline {
             when { expression { params.CODE_TEST } }
             agent { label 'GPU Worker 2' }
             steps {
-                sh 'docker run --rm $IMAGE python -m pytest -q tests/test_chat_demo.py tests/test_chat_pipeline.py tests/test_psm_data.py'
+                sh 'docker run --rm $IMAGE python -m pytest -q tests/test_chat_demo.py tests/test_chat_pipeline.py tests/test_psm_data.py tests/test_finetune.py'
             }
         }
         stage('Load models') {

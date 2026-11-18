@@ -236,6 +236,15 @@ def matches(movie, spec, value):
             return False
         return compare(number, operator, limit)
 
+    if mode == "max_minutes":
+        minutes = to_number(value)
+        seconds = to_number(data)
+        return (
+            minutes is not None and minutes.is_integer()
+            and 1 <= minutes <= int(spec.get("maximum", 600))
+            and seconds is not None and 0 < seconds <= minutes * 60
+        )
+
     return True
 
 
