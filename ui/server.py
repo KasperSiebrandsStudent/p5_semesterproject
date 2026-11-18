@@ -10,7 +10,7 @@ from pathlib import Path
 from urllib.parse import urlsplit
 
 STATIC = Path(__file__).parent / 'static'
-FILES = {'/': ('index.html', 'text/html'), '/dashboard': ('dashboard.html', 'text/html'),
+FILES = {'/': ('index.html', 'text/html'),
          '/app.js': ('app.js', 'text/javascript'), '/dashboard.js': ('dashboard.js', 'text/javascript'),
          '/style.css': ('style.css', 'text/css'),
          '/dashboard.css': ('dashboard.css', 'text/css'),

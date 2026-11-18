@@ -70,10 +70,11 @@ python -m ui.server --demo
 
 ## Retrieval evaluation
 
-Open `/dashboard` while the chat is running. Search a query, grade the pooled
-top-10 results from BM25, BGE-M3, and hybrid RRF from 0 (not relevant) to 3
-(highly relevant), then save. The dashboard reports separate mean DCG@10
-scores and keeps the judgments and rankings in
+The retrieval evaluation dashboard stays visible in the left panel beside the
+chat. Search a query, grade the pooled top-10 results from BM25, BGE-M3, and
+hybrid RRF from 0 (not relevant) to 3 (highly relevant), then save. An unsaved
+DCG@10 preview updates as grades change. Saving adds the query's separate
+BM25, BGE-M3, and RRF DCG scores to the dashboard averages. Judgments and rankings are kept in
 `eval/results/retrieval_evaluations.json`. DCG uses gain `2^relevance - 1`
 with logarithmic rank discount; no relevance scores are guessed automatically.
 

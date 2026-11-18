@@ -1,3 +1,4 @@
+(() => {
 const $ = (id) => document.getElementById(id);
 const METHODS = { bm25: 'BM25', dense: 'BGE-M3', rrf: 'Hybrid RRF' };
 let activeEvaluation = null;
@@ -86,11 +87,28 @@ function renderJudgments(run) {
   }).join('');
   $('judgment-area').innerHTML = `<div class="judgments"><table class="judgment-table"><thead><tr>` +
     '<th>Programme</th><th>BM25 rank</th><th>BGE-M3 rank</th><th>RRF rank</th><th>Relevance</th>' +
-    `</tr></thead><tbody>${rows}</tbody></table><div class="judgment-actions">` +
+    `</tr></thead><tbody>${rows}</tbody></table><div class="dcg-preview" id="dcg-preview" aria-live="polite"></div><div class="judgment-actions">` +
     `<p class="note">Grade the union of the top ${run.k} results so each method is judged against the same pool.</p>` +
     '<button class="save-evaluation" id="save-evaluation">Save judgments and DCG</button></div></div>';
   $('save-evaluation').addEventListener('click', saveJudgments);
+  document.querySelectorAll('[data-judgment]').forEach((select) => select.addEventListener('change', () => updateDcgPreview(run)));
+  updateDcgPreview(run);
   $('eval-message').textContent = `Found ${byUid.size} unique programmes. Rate each one; grade 0 means not relevant.`;
+}
+
+function updateDcgPreview(run) {
+  const grades = Object.fromEntries([...document.querySelectorAll('[data-judgment]')].map((select) =>
+    [select.dataset.judgment, Number(select.value)]));
+  const values = Object.entries(METHODS).map(([method, label]) => {
+    const dcg = (run.rankings?.[method] || []).slice(0, run.k).reduce((sum, item, index) => {
+      const grade = grades[item.uid] || 0;
+      return sum + (2 ** grade - 1) / Math.log2(index + 2);
+    }, 0);
+    return `<span><b>${esc(label)}</b> ${dcg.toFixed(3)}</span>`;
+  }).join('');
+  const preview = $('dcg-preview');
+  if (preview) preview.innerHTML = `<strong>Unsaved DCG@${run.k} preview</strong><div class="preview-values">${values}</div>` +
+    '<small>Changes as you grade. Save judgments to add this query to the dashboard metrics.</small>';
 }
 
 async function refreshOverview() {
@@ -146,3 +164,4 @@ document.addEventListener('DOMContentLoaded', async () => {
     $('eval-message').textContent = error.message;
   }
 });
+})();

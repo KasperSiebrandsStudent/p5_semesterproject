@@ -133,7 +133,7 @@ class Nodes:
         trace = state["trace"]
         trace.step("Fuse results")
 
-        entries = fuse(state["per_source"], trace)
+        entries = fuse(state["per_source"], trace, query=state.get("keywords") or state["query"])
         trace.add(entries_count=len(entries))
 
         return {"entries": entries}
