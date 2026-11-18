@@ -111,7 +111,10 @@ def main():
 
     totals = defaultdict(lambda: defaultdict(float))
     failures, started = [], time.time()
-    for i, row in enumerate(rows, start=1):
+    from tqdm import tqdm
+
+    progress = tqdm(rows, desc=name, unit="question", dynamic_ncols=True)
+    for i, row in enumerate(progress, start=1):
         got = router(row["question"])
         result = score(row["call"], got)
         for group in ("all", f"kind:{row['kind']}", f"language:{row['language']}"):
@@ -120,8 +123,7 @@ def main():
                 totals[group][key] += float(value)
         if not result["exact"]:
             failures.append({"question": row["question"], "expected": row["call"], "got": got})
-        if i % 50 == 0:
-            print(f"{i}/{len(rows)} exact so far {totals['all']['exact'] / i:.1%}", flush=True)
+        progress.set_postfix(exact=f"{totals['all']['exact'] / i:.1%}")
 
     print(f"\n{name} on {args.split} ({len(rows)} examples, {time.time() - started:.0f}s)")
     print(f"{'':22} {'n':>5} {'parsed':>7} {'tool':>7} {'exact':>7} {'F1':>7}")

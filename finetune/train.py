@@ -90,11 +90,14 @@ def loss_of(torch, model, batch, pad_id, device):
     )
 
 
-def evaluate_loss(torch, model, examples, size, pad_id, device):
+def evaluate_loss(torch, model, examples, size, pad_id, device, label="val loss"):
+    from tqdm import tqdm
+
     model.eval()
     total, count = 0.0, 0
     with torch.no_grad():
-        for batch in batches(examples, size, False, None):
+        for batch in tqdm(batches(examples, size, False, None), total=math.ceil(len(examples) / size),
+                          desc=label, unit="batch", leave=False, dynamic_ncols=True):
             total += loss_of(torch, model, batch, pad_id, device).item() * len(batch)
             count += len(batch)
     model.train()
@@ -109,6 +112,7 @@ def main():
 
     import torch
     from peft import LoraConfig, PeftModel, get_peft_model
+    from tqdm import tqdm
     from transformers import AutoModelForCausalLM, AutoTokenizer, get_linear_schedule_with_warmup
 
     config = load_config()
@@ -125,7 +129,8 @@ def main():
 
     def load(name):
         rows = read_jsonl(data_dir / f"{name}.jsonl")
-        encoded = [encode(tokenizer, row, settings["max_length"]) for row in rows]
+        encoded = [encode(tokenizer, row, settings["max_length"])
+                   for row in tqdm(rows, desc=f"tokenising {name}", unit="example", dynamic_ncols=True)]
         kept = [e for e in encoded if e is not None]
         print(f"{name}: {len(kept)} examples ({len(rows) - len(kept)} longer than max_length left out)", flush=True)
         return kept
@@ -159,7 +164,11 @@ def main():
     print(f"val loss before training: {log['val_loss_before']:.4f}", flush=True)
 
     model.train()
+    # one bar over every batch of every epoch, so its time left is for the whole training
+    per_epoch = math.ceil(len(train) / settings["batch_size"])
+    progress = tqdm(total=per_epoch * epochs, unit="batch", dynamic_ncols=True, smoothing=0.05)
     for epoch in range(1, epochs + 1):
+        progress.set_description(f"epoch {epoch}/{epochs}")
         running = []
         for i, batch in enumerate(batches(train, settings["batch_size"], True, rng), start=1):
             loss = loss_of(torch, model, batch, pad_id, device) / settings["gradient_accumulation"]
@@ -174,16 +183,18 @@ def main():
                 if step % settings["logging_steps"] == 0:
                     mean = sum(running) / len(running)
                     log["steps"].append({"step": step, "loss": mean})
-                    print(f"epoch {epoch} step {step}/{steps} loss {mean:.4f} "
-                          f"({time.time() - started:.0f}s)", flush=True)
+                    progress.set_postfix(loss=f"{mean:.4f}", step=f"{step}/{steps}")
                     running = []
+            progress.update(1)
         val_loss = evaluate_loss(torch, model, val, settings["batch_size"], pad_id, device)
         log["epochs"].append({"epoch": epoch, "val_loss": val_loss})
-        print(f"epoch {epoch}: val loss {val_loss:.4f}", flush=True)
-        if val_loss < best:
+        saved = val_loss < best
+        if saved:
             best = val_loss
             model.save_pretrained(adapter_dir)
-            print(f"  best so far, adapter saved to {adapter_dir}", flush=True)
+        tqdm.write(f"epoch {epoch}: val loss {val_loss:.4f}"
+                   + (f" (best so far, adapter saved to {adapter_dir})" if saved else ""))
+    progress.close()
 
     log["minutes"] = (time.time() - started) / 60
     log["best_val_loss"] = best
