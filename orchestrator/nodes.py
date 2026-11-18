@@ -180,9 +180,10 @@ class Nodes:
         return {"context": context}
 
     def no_results(self, state: OrchestratorState):
-        print("\nNo matching movies found in the database.")
-        state["trace"].add(route="search_db", result="no hits")
-        return {}
+        answer = "I couldn't find any programmes that match your request."
+        print(f"\n{answer}")
+        state["trace"].add(route="search_db", answer=answer, result="no hits")
+        return {"answer": answer}
 
     def llm_rewrite(self, state: OrchestratorState):
         """Written from the database results only; streamed by ask_llm."""

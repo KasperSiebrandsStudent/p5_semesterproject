@@ -7,8 +7,8 @@ from retrieval.fusion import reciprocal_rank_fusion
 class FakeEncoder:
     def encode(self, texts, **kwargs):
         vectors = {
-            "blue sea": [1.0, 0.0],
-            "red desert": [0.0, 1.0],
+            "Sea blue sea": [1.0, 0.0],
+            "Desert red desert": [0.0, 1.0],
             "sea": [1.0, 0.0],
         }
         return np.array([vectors[text] for text in texts], dtype=np.float32)

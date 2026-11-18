@@ -256,7 +256,7 @@ def run_query(index, filled, limit=5):
         ranked = index.search(search_text, limit=len(index.movies))
     else:
         ranked = sorted(
-            ((to_number(movie["rating"]) or 0.0, movie) for movie in index.movies),
+            ((to_number(movie.get("rating")) or 0.0, movie) for movie in index.movies),
             key=lambda pair: pair[0],
             reverse=True,
         )

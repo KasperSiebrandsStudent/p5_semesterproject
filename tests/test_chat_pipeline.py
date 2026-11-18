@@ -1,4 +1,10 @@
-"""The chat page gets the steps of the graph's Trace with the data each box shows."""
+"""Exercise the search and trace data used by the chat page."""
+from eval.tracing import Trace
+from models.decision import DecisionModel
+from models.query_builder import load_template, run_query
+from orchestrator.graph import build_graph
+from retrieval.bm25 import BM25Search
+from retrieval.bm25_core import BM25
 from ui.pipeline import result, steps
 
 
@@ -35,3 +41,45 @@ def test_only_the_cited_programmes_become_cards():
     assert [p['uid'] for p in out['programmes']] == ['ARD:18']
     assert out['programmes'][0]['source'] == 'ARD' and out['programmes'][0]['duration'] == 5346
     assert out['total_seconds'] == 4.0
+
+
+def test_catalogue_filter_search_accepts_programmes_without_ratings():
+    router = DecisionModel.__new__(DecisionModel)
+    router.template = load_template()
+    films = [
+        {'uid': 'ARD:1', 'title': 'Short film', 'audio_languages': ['de'], 'duration': 1800},
+        {'uid': 'ARD:2', 'title': 'Long film', 'audio_languages': ['de'], 'duration': 1801},
+        {'uid': 'ARD:3', 'title': 'English film', 'audio_languages': ['en'], 'duration': 1200},
+    ]
+    search = BM25Search.__new__(BM25Search)
+    search.dense = False
+    search.indexes = {'ARD': BM25(films), '3CAT': BM25([dict(films[0], uid='3CAT:1')])}
+    filled = router.build_filled('', {'source': 'ard', 'audio_language': 'de', 'max_duration_minutes': '30'})
+    assert search.search(filled) == {'ARD': [(0.0, films[0])], '3CAT': []}
+    assert not any(search.search(router.build_filled('', {'rating': '3'})).values())
+
+
+def test_smoke_genre_search_can_match_a_programme_description():
+    router = DecisionModel.__new__(DecisionModel)
+    router.template = load_template()
+    film = {'title': 'Tatort', 'genres': 'Filme', 'description': 'A crime investigation.'}
+    filled = router.build_filled('', {'genres': 'crime film'})
+    assert filled[0][0].get('mode') == 'search'
+    assert [movie for _, movie in run_query(BM25([film]), filled)] == [film]
+
+
+def test_empty_catalogue_search_returns_an_answer():
+    router = DecisionModel.__new__(DecisionModel)
+    router.template = load_template()
+    router.finetuned = True
+    router._generate = lambda _: 'call:search_db{source:ard,audio_language:de,max_duration_minutes:30}'
+    search = BM25Search.__new__(BM25Search)
+    search.dense = False
+    search.indexes = {'ARD': BM25([])}
+    question = 'Programmes from ARD with German audio, at most 30 minutes'
+    trace = Trace(question)
+    state = build_graph(search, router).invoke({'query': question, 'trace': trace})
+    trace.finish()
+    response = result(state, trace.record)
+    assert response['answer'] == "I couldn't find any programmes that match your request."
+    assert response['programmes'] == []

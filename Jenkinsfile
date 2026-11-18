@@ -114,6 +114,11 @@ pipeline {
             steps {
                 sh 'docker run --rm --network host $IMAGE python -m eval.smoke --url http://127.0.0.1:$PORT'
             }
+            post {
+                failure {
+                    sh "docker logs --tail 200 ebu-chat-ui 2>&1 | grep -F 'The question failed:' || true"
+                }
+            }
         }
     }
     post {
