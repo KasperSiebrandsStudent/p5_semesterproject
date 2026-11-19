@@ -36,7 +36,7 @@ The programmes of 3Cat and ARD are kept in a Qdrant database in `data/qdrant/`.
 fields becomes which of ours. `config/fields.yaml` defines the shared search
 fields and the EBUCorePlus JSON-LD context. Qdrant stores the mapped metadata
 under `ebucoreplus` in each catalogue payload. See
-[the metadata mapping](metadata_overview.md#ebucoreplus-in-qdrant).
+[the metadata mapping](metadata_overview.md#ebucoreplus-in-qdrant). For the extraction workflow, extensions and known issues, see [data extraction](data_extraction.md).
 Optional search values stay empty
 when a broadcaster does not supply them; `metadata_missing` lists shared fields
 with no value in that record. Age ratings stay as broadcaster labels (for example `FSK12` or
