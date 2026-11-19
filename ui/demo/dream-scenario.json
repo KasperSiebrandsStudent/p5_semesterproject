@@ -3,12 +3,15 @@
  "steps": [
   {
    "label": "Route query",
-   "seconds": 0.26,
+   "seconds": 0.09,
    "data": {
     "route": {
      "tool": "search_db",
-     "query": "find the film dream scenario and tell me what it is about",
-     "filters": {}
+     "query": "",
+     "filters": {
+      "title": "Dream Scenario"
+     },
+     "mode": "title"
     }
    }
   },
@@ -24,12 +27,13 @@
   },
   {
    "label": "BM25 database search",
-   "seconds": 0.28,
+   "seconds": 5.88,
    "data": {
     "results_per_source": {
      "3CAT": 10,
      "ARD": 10
-    }
+    },
+    "filter_funnel": null
    }
   },
   {
@@ -58,28 +62,28 @@
    "data": {
     "merged": [
      {
-      "uid": "3CAT:6",
-      "title": "T1xC6",
-      "rrf": 0.01639
-     },
-     {
-      "uid": "ARD:12",
+      "uid": "ARD:52",
       "title": "Dream Scenario",
       "rrf": 0.01639
      },
      {
-      "uid": "3CAT:4",
-      "title": "T1xC4",
-      "rrf": 0.01613
+      "uid": "3CAT:39",
+      "title": "T2xC1 - Passatgers",
+      "rrf": 0.01639
      },
      {
-      "uid": "ARD:18",
-      "title": "Wunschkind (30) - Der Usedom-Krimi",
-      "rrf": 0.01613
-     },
-     {
-      "uid": "3CAT:3",
+      "uid": "3CAT:28",
       "title": "T1xC3",
+      "rrf": 0.01613
+     },
+     {
+      "uid": "ARD:78",
+      "title": "Rosenkrieg – Einspruch, Schatz! (S01/E09)",
+      "rrf": 0.01613
+     },
+     {
+      "uid": "3CAT:27",
+      "title": "T1xC2",
       "rrf": 0.01587
      }
     ]
@@ -89,14 +93,14 @@
    "label": "Format LLM context",
    "seconds": 0.0,
    "data": {
-    "context_length": 4894
+    "context_length": 4898
    }
   },
   {
    "label": "Write answer",
-   "seconds": 8.07,
+   "seconds": 4.45,
    "data": {
-    "answer": "**Dream Scenario** [ARD:12]  \n- A 2023 US/Canada film starring Nicolas Cage as Paul Matthews, a college professor whose appearance in other people's dreams shifts from a passive observer to a terrifying monster.  \n- The media frenzy that follows turns his life upside-down, as a marketing team tries to profit from the phenomenon while Paul's personal and family relationships crumble.  \n- The story follows Paul's struggle to cope with the unintended horror he brings to others' subconscious worlds."
+    "answer": "**Dream Scenario** [ARD:52] is a 94‑minute film about Paul Matthews, a college professor of evolutionary biology, who unexpectedly finds himself appearing in the dreams of others. Initially a passive observer, Paul’s presence turns into a terrifying nightmare, sparking media frenzy and backlash. As the situation spirals, he must confront the consequences of his involuntary role in people’s subconscious while his personal and professional life begins to unravel. The film stars Nicolas Cage, Julianne Nicholson, Michael Cera, Tim Meadows, and Dylan Gelula, and is rated FSK12.  \n\nLet me know if you’d like to find out where you can watch it or anything else!"
    }
   },
   {
@@ -109,14 +113,14 @@
    "seconds": 0.0,
    "data": {
     "cited": [
-     "ARD:12"
+     "ARD:52"
     ],
     "invalid": []
    }
   },
   {
    "label": "Semantic faithfulness",
-   "seconds": 0.19,
+   "seconds": 0.15,
    "data": {}
   },
   {
@@ -126,22 +130,70 @@
   }
  ],
  "result": {
-  "answer": "**Dream Scenario** [ARD:12]  \n- A 2023 US/Canada film starring Nicolas Cage as Paul Matthews, a college professor whose appearance in other people's dreams shifts from a passive observer to a terrifying monster.  \n- The media frenzy that follows turns his life upside-down, as a marketing team tries to profit from the phenomenon while Paul's personal and family relationships crumble.  \n- The story follows Paul's struggle to cope with the unintended horror he brings to others' subconscious worlds.",
+  "answer": "**Dream Scenario** [ARD:52] is a 94‑minute film about Paul Matthews, a college professor of evolutionary biology, who unexpectedly finds himself appearing in the dreams of others. Initially a passive observer, Paul’s presence turns into a terrifying nightmare, sparking media frenzy and backlash. As the situation spirals, he must confront the consequences of his involuntary role in people’s subconscious while his personal and professional life begins to unravel. The film stars Nicolas Cage, Julianne Nicholson, Michael Cera, Tim Meadows, and Dylan Gelula, and is rated FSK12.  \n\nLet me know if you’d like to find out where you can watch it or anything else!",
   "programmes": [
    {
-    "uid": "ARD:12",
+    "uid": "ARD:52",
     "title": "Dream Scenario",
     "source": "ARD",
-    "description": "Spielfilm USA/Kanada 2023 Paul Matthews (Nicolas Cage), College-Professor für Evolutionsbiologie und Familienvater, führt ein unspektakuläres Leben. Ihn schmerzt es, weder im Hörsaal noch zu Hause bei seiner Frau Janet (Julianne Nicholson) und den beiden Töchtern die heimlich ersehnte Bewunderung zu bekommen. Wie durch ein Wunder erfährt er ungeahnte Aufmerksamkeit: Paul erscheint in den Träumen anderer Menschen - zwar nur als passiver Anwesender, aber immerhin! Als die Medien über dieses Phänomen berichten, genießt Paul das unverhoffte Scheinwerferlicht. Der Vermarktungsprofi Trent (Michael Cera) und dessen Team wenden sich an ihn, um Kapital aus dem Hype zu schlagen. Doch dann kippt Pauls Rolle in den Träumen: Aus dem harmlosen Beobachter wird ein angsteinflößendes Monster. Nun schlagen ihm Ablehnung und Hass entgegen - obwohl Paul nichts tut, was mit den Albträumen der Menschen um ihn herum in Verbindung gebracht werden kann. Nach Protesten der Studierenden muss der Unidekan (Tim Meadows), eigentlich Pauls Freund, handeln. Selbst der Rückhalt in der eigenen Familie bröckelt. Während ihm immer mehr sein zuweilen langweiliges, aber wohlgefügtes Leben entgleitet, stemmt sich Paul verzweifelt gegen etwas, wofür er nichts kann ... Mit Nicolas Cage, Julianne Nicholson, Michael Cera, Tim Meadows, Dylan Gelula u.a. | Buch und Regie: Kristoffer Borgli",
+    "description": "Spielfilm USA/Kanada 2023 Paul Matthews (Nicolas Cage), College-Professor für Evolutionsbiologie und Familienvater, führt ein unspektakuläres Leben. Ihn schmerzt es, weder im Hörsaal noch zu Hause bei seiner Frau Janet (Julianne Nicholson) und den beiden Töchtern die heimlich ersehnte Bewunderung zu bekommen. Wie durch ein Wunder erfährt er ungeahnte Aufmerksamkeit: Paul erscheint in den Träumen anderer Menschen – zwar nur als passiver Anwesender, aber immerhin! Als die Medien über dieses Phänomen berichten, genießt Paul das unverhoffte Scheinwerferlicht. Der Vermarktungsprofi Trent (Michael Cera) und dessen Team wenden sich an ihn, um Kapital aus dem Hype zu schlagen. Doch dann kippt Pauls Rolle in den Träumen: Aus dem harmlosen Beobachter wird ein angsteinflößendes Monster. Nun schlagen ihm Ablehnung und Hass entgegen – obwohl Paul nichts tut, was mit den Albträumen der Menschen um ihn herum in Verbindung gebracht werden kann. Nach Protesten der Studierenden muss der Unidekan (Tim Meadows), eigentlich Pauls Freund, handeln. Selbst der Rückhalt in der eigenen Familie bröckelt. Während ihm immer mehr sein zuweilen langweiliges, aber wohlgefügtes Leben entgleitet, stemmt sich Paul verzweifelt gegen etwas, wofür er nichts kann … Mit Nicolas Cage, Julianne Nicholson, Michael Cera, Tim Meadows, Dylan Gelula u.a. | Buch und Regie: Kristoffer Borgli",
     "duration": 5639,
     "audio_languages": [
      "de",
      "en"
     ],
     "year": "",
-    "url": null
+    "url": null,
+    "channel": null,
+    "live_url": null,
+    "live": false,
+    "age_rating": "FSK12",
+    "subtitle_languages": [
+     "de"
+    ],
+    "available_until": "2026-12-13T04:30:00Z",
+    "start_time": null,
+    "end_time": null,
+    "running_state": null,
+    "metadata_missing": [],
+    "checks": [],
+    "why": {
+     "bm25": null,
+     "dense": null,
+     "title_match": true,
+     "guide": false,
+     "requirements_only": true
+    }
    }
   ],
-  "total_seconds": 8.8139
+  "explanation": {
+   "tool": "search_db",
+   "text": "",
+   "title_lookup": false,
+   "searched": [
+    "3CAT",
+    "ARD"
+   ],
+   "source": null,
+   "constraints": [],
+   "live": false,
+   "mode": "title",
+   "funnel": null,
+   "found": 5
+  },
+  "metrics": {
+   "requirements": {
+    "rules": 0,
+    "checked": 5,
+    "share": null
+   },
+   "citations": {
+    "cited": 1,
+    "valid": 1.0,
+    "context_coverage": 0.2
+   }
+  },
+  "history_summary": "",
+  "total_seconds": 10.5779
  }
 }

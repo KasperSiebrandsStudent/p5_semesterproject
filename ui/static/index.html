@@ -3,6 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="color-scheme" content="light dark">
   <title>Programme finder</title>
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="/style.css">
@@ -11,100 +12,131 @@
   <script src="/app.js" defer></script>
   <script src="/dashboard.js" defer></script>
 </head>
-<body>
+<body data-view="chat">
   <svg class="sprite" aria-hidden="true">
-    <symbol id="icon-chat" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></symbol>
-    <symbol id="icon-gemma" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M11.04 19.32Q12 21.51 12 24q0-2.49.93-4.68.96-2.19 2.58-3.81t3.81-2.55Q21.51 12 24 12q-2.49 0-4.68-.93a12.3 12.3 0 0 1-3.81-2.58 12.3 12.3 0 0 1-2.58-3.81Q12 2.49 12 0q0 2.49-.96 4.68-.93 2.19-2.55 3.81a12.3 12.3 0 0 1-3.81 2.58Q2.49 12 0 12q2.49 0 4.68.96 2.19.93 3.81 2.55t2.55 3.81"/></symbol>
-    <symbol id="icon-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></symbol>
-    <symbol id="icon-filter" viewBox="0 0 24 24"><path d="M4 5h16l-6 7v6l-4 2v-8z"/></symbol>
-    <symbol id="icon-rank" viewBox="0 0 24 24"><path d="M5 20v-6M12 20V6M19 20v-10"/></symbol>
-    <symbol id="icon-openai" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M22.2819 9.8211a5.9847 5.9847 0 0 0-.5157-4.9108 6.0462 6.0462 0 0 0-6.5098-2.9A6.0651 6.0651 0 0 0 4.9807 4.1818a5.9847 5.9847 0 0 0-3.9977 2.9 6.0462 6.0462 0 0 0 .7427 7.0966 5.98 5.98 0 0 0 .511 4.9107 6.051 6.051 0 0 0 6.5146 2.9001A5.9847 5.9847 0 0 0 13.2599 24a6.0557 6.0557 0 0 0 5.7718-4.2058 5.9894 5.9894 0 0 0 3.9977-2.9001 6.0557 6.0557 0 0 0-.7475-7.0729zm-9.022 12.6081a4.4755 4.4755 0 0 1-2.8764-1.0408l.1419-.0804 4.7783-2.7582a.7948.7948 0 0 0 .3927-.6813v-6.7369l2.02 1.1686a.071.071 0 0 1 .038.052v5.5826a4.504 4.504 0 0 1-4.4945 4.4944zm-9.6607-4.1254a4.4708 4.4708 0 0 1-.5346-3.0137l.142.0852 4.783 2.7582a.7712.7712 0 0 0 .7806 0l5.8428-3.3685v2.3324a.0804.0804 0 0 1-.0332.0615L9.74 19.9502a4.4992 4.4992 0 0 1-6.1408-1.6464zM2.3408 7.8956a4.485 4.485 0 0 1 2.3655-1.9728V11.6a.7664.7664 0 0 0 .3879.6765l5.8144 3.3543-2.0201 1.1685a.0757.0757 0 0 1-.071 0l-4.8303-2.7865A4.504 4.504 0 0 1 2.3408 7.872zm16.5963 3.8558L13.1038 8.364 15.1192 7.2a.0757.0757 0 0 1 .071 0l4.8303 2.7913a4.4944 4.4944 0 0 1-.6765 8.1042v-5.6772a.79.79 0 0 0-.407-.667zm2.0107-3.0231l-.142-.0852-4.7735-2.7818a.7759.7759 0 0 0-.7854 0L9.409 9.2297V6.8974a.0662.0662 0 0 1 .0284-.0615l4.8303-2.7866a4.4992 4.4992 0 0 1 6.6802 4.66zM8.3065 12.863l-2.02-1.1638a.0804.0804 0 0 1-.038-.0567V6.0742a4.4992 4.4992 0 0 1 7.3757-3.4537l-.142.0805L8.704 5.459a.7948.7948 0 0 0-.3927.6813zm1.0976-2.3654l2.602-1.4998 2.6069 1.4998v2.9994l-2.5974 1.4997-2.6067-1.4997Z"/></symbol>
-    <symbol id="icon-check" viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6z"/><path d="M9 12l2 2 4-4"/></symbol>
+    <symbol id="i-question" viewBox="0 0 24 24"><path d="M4 5h16v11H9l-5 4z"/></symbol>
+    <symbol id="i-understand" viewBox="0 0 24 24"><path fill="currentColor" stroke="none" d="M11.04 19.32Q12 21.51 12 24q0-2.49.93-4.68.96-2.19 2.58-3.81t3.81-2.55Q21.51 12 24 12q-2.49 0-4.68-.93a12.3 12.3 0 0 1-3.81-2.58 12.3 12.3 0 0 1-2.58-3.81Q12 2.49 12 0q0 2.49-.96 4.68-.93 2.19-2.55 3.81a12.3 12.3 0 0 1-3.81 2.58Q2.49 12 0 12q2.49 0 4.68.96 2.19.93 3.81 2.55t2.55 3.81"/></symbol>
+    <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.5" cy="10.5" r="6"/><path d="M15 15l5 5"/></symbol>
+    <symbol id="i-filter" viewBox="0 0 24 24"><path d="M4 5h16l-6 7v6l-4 2v-8z"/></symbol>
+    <symbol id="i-sort" viewBox="0 0 24 24"><path d="M5 20v-6M12 20V6M19 20v-10"/></symbol>
+    <symbol id="i-write" viewBox="0 0 24 24"><path d="M4 20h4L19 9l-4-4L4 16z"/><path d="M13 7l4 4"/></symbol>
+    <symbol id="i-check" viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6z"/><path d="M9 12l2 2 4-4"/></symbol>
+    <symbol id="i-send" viewBox="0 0 24 24"><path d="M4 12h13M12 5l7 7-7 7"/></symbol>
+    <symbol id="i-close" viewBox="0 0 24 24"><path d="M6 6l12 12M18 6L6 18"/></symbol>
   </svg>
 
-  <div class="workspace" id="workspace">
-  <aside id="dashboard" class="dashboard eval-sidebar" aria-label="Execution dashboard">
-    <header class="dashboard-header">
-      <div><h1>Dashboard</h1><p>Executions and retrieval quality</p></div>
-      <span class="eval-mark" aria-hidden="true"></span>
-      <button type="button" class="panel-switch" id="show-chat">Back to chat</button>
-    </header>
-    <nav class="dashboard-tabs" aria-label="Dashboard views">
-      <button type="button" aria-pressed="true" data-dashboard-view="analytics-panel">Executions</button>
-      <button type="button" aria-pressed="false" data-dashboard-view="relevance-panel">Relevance &amp; DCG</button>
+  <header class="bar">
+    <div class="brand">
+      <span class="logo" aria-hidden="true"></span>
+      <div><b>Programme finder</b><small>3Cat and ARD · a retrieval-augmented assistant</small></div>
+    </div>
+    <nav class="views" aria-label="Views">
+      <button type="button" data-view="chat" aria-pressed="true">Chat</button>
+      <button type="button" data-view="evaluation" aria-pressed="false">Evaluation</button>
     </nav>
-    <div id="analytics-panel">
-      <section class="overview" aria-labelledby="execution-overview-title">
-        <h2 id="execution-overview-title">Execution analytics</h2>
-        <label class="execution-scope">Scope
-          <select id="execution-scope"><option value="">Across conversations</option></select>
-        </label>
-        <div id="execution-overview" aria-live="polite"><p class="note">Loading execution data…</p></div>
+  </header>
+
+  <div class="app" id="workspace">
+    <main class="conversation" id="chat-view" aria-label="Conversation">
+      <section class="log" id="log" tabindex="0" aria-live="polite">
+        <div class="welcome" id="empty">
+          <h1>What do you want to watch?</h1>
+          <p>Ask for a title, a subject, a language, a length, or what is on TV. Every answer shows how it was found.</p>
+          <div class="examples" id="examples">
+            <button type="button">Find the film Dream Scenario and tell me what it is about</button>
+            <button type="button">Programmes from ARD with German audio, at most 30 minutes</button>
+            <button type="button">What is on Das Erste tonight?</button>
+            <button type="button">Hi, what can you help me with?</button>
+          </div>
+        </div>
       </section>
-      <details class="history-panel" id="execution-history-panel">
-        <summary>Recent executions</summary>
-        <div id="execution-history"></div>
-      </details>
-    </div>
-    <div id="relevance-panel" hidden>
-    <section class="overview" aria-labelledby="overview-title">
-      <h2 id="overview-title">Ranking quality</h2>
-      <div class="metric-grid" id="metric-grid" aria-live="polite"></div>
-      <p class="note">DCG@10 uses relevance grades from 0 (not relevant) to 3 (highly relevant). Scores are separate for BM25, BGE-M3, and RRF. An exact title named in the query is prioritized in the combined ranking.</p>
-    </section>
-    <section class="evaluation-panel" aria-labelledby="judge-title">
-      <h2 id="judge-title">Rate this search</h2>
-      <p class="eval-message" id="eval-message" role="status"></p>
-      <div id="judgment-area"></div>
-    </section>
-    <details class="history-panel">
-      <summary id="history-title">Evaluated queries</summary>
-      <div id="history" class="history-wrap"></div>
-    </details>
-    </div>
-  </aside>
-  <main class="chat">
-    <header class="top">
-      <span class="mark" aria-hidden="true"></span>
-      <span class="name">Programme finder</span>
-      <span class="sources">3Cat and ARD</span>
-      <button type="button" class="panel-switch" id="show-dashboard">Dashboard</button>
-    </header>
+      <form class="composer" id="composer">
+        <label class="sr" for="question">Your question</label>
+        <textarea id="question" rows="1" maxlength="1500" placeholder="Ask for a programme…" required></textarea>
+        <button type="submit" id="send" aria-label="Send"><svg><use href="#i-send"/></svg></button>
+      </form>
+    </main>
 
-    <section class="log" id="log" aria-label="Conversation" tabindex="0">
-      <div class="empty" id="empty">
-        <h1>What do you want to watch?</h1>
-        <p>Ask for a title, a subject, a language or a length.</p>
-        <div class="examples" id="examples">
-          <button type="button">Find the film Dream Scenario and tell me what it is about</button>
-          <button type="button">Programmes from ARD with German audio, at most 30 minutes</button>
-          <button type="button">Hi, what can you help me with?</button>
-        </div>
-      </div>
-    </section>
-
-    <form class="composer" id="composer">
-      <label class="hidden" for="question">Your question</label>
-      <textarea id="question" rows="1" maxlength="1500" placeholder="Ask for a programme" required></textarea>
-      <button type="submit" id="send" aria-label="Send">
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 12h13M12 5l7 7-7 7"/></svg>
-      </button>
-    </form>
-  </main>
-  </div>
-
-  <div class="flow" id="flow" hidden>
-    <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="flow-title">
-      <header class="flow-top">
+    <aside class="inspector" id="inspector" aria-labelledby="inspector-title">
+      <header class="inspector-head">
         <div>
-          <h2 id="flow-title">Pipeline</h2>
-          <p id="flow-status">Waiting for a question</p>
+          <p class="eyebrow">How this answer was made</p>
+          <h2 id="inspector-title">The pipeline</h2>
+          <p class="inspector-status" id="inspector-status">Every question goes through these steps. Ask one to watch them run.</p>
         </div>
-        <button type="button" class="close" id="close" aria-label="Close the pipeline">
-          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M6 6l12 12M18 6L6 18"/></svg>
+        <button type="button" class="icon-button close-inspector" id="close-inspector" aria-label="Close">
+          <svg><use href="#i-close"/></svg>
         </button>
       </header>
-      <div class="chart"><div class="canvas" id="canvas"></div></div>
+      <ol class="timeline" id="timeline"></ol>
+    </aside>
+
+    <section class="evaluation" id="dashboard" aria-label="Evaluation" hidden>
+      <header class="evaluation-head">
+        <div>
+          <h1>Evaluation</h1>
+          <p>What the system did across questions, and how good its rankings are.</p>
+        </div>
+        <nav class="tabs" aria-label="Evaluation views">
+          <button type="button" aria-pressed="true" data-dashboard-view="analytics-panel">Runs</button>
+          <button type="button" aria-pressed="false" data-dashboard-view="relevance-panel">Ranking quality</button>
+          <button type="button" aria-pressed="false" data-dashboard-view="router-panel">Router</button>
+        </nav>
+      </header>
+
+      <div id="analytics-panel" class="evaluation-body">
+        <section class="panel">
+          <div class="panel-head">
+            <h2>Runs</h2>
+            <label class="scope">Show
+              <select id="execution-scope"><option value="">All questions</option></select>
+            </label>
+          </div>
+          <div id="execution-overview" aria-live="polite"><p class="note">Loading…</p></div>
+        </section>
+        <section class="panel">
+          <h2>Recent questions</h2>
+          <div id="execution-history" class="history"></div>
+        </section>
+      </div>
+
+      <div id="router-panel" class="evaluation-body" hidden>
+        <section class="panel">
+          <h2>Router: does the question go the right way?</h2>
+          <p class="note">Each model answers the same held-out test questions, and its tool call is compared with the
+            expected one (finetune/evaluate.py). <b>Tool</b>: the right choice between searching and answering directly.
+            <b>Exact</b>: the right tool and exactly the right search words and requirements. <b>Precision</b> is low
+            when it adds requirements nobody asked for, <b>recall</b> when it misses some.</p>
+          <div id="router-compare" aria-live="polite"><p class="note">Loading…</p></div>
+        </section>
+        <section class="panel">
+          <div class="panel-head">
+            <h2>One model in detail</h2>
+            <label class="scope">Model <select id="router-model"></select></label>
+          </div>
+          <div id="router-detail"></div>
+        </section>
+      </div>
+
+      <div id="relevance-panel" class="evaluation-body" hidden>
+        <section class="panel">
+          <h2>Ranking quality</h2>
+          <p class="note">You grade each programme a search returned, from 0 (not relevant) to 3 (exactly right).
+            DCG@10 then scores how high the good programmes stand in each ranking: keyword search (BM25),
+            meaning search (BGE-M3) and the combined list the chat uses (RRF). A full title named in the question
+            is put first in the combined list.</p>
+          <div class="metric-grid" id="metric-grid" aria-live="polite"></div>
+        </section>
+        <section class="panel">
+          <h2>Grade the latest search</h2>
+          <p class="note" id="eval-message" role="status">Ask a question in the chat, then grade its results here.</p>
+          <div id="judgment-area"></div>
+        </section>
+        <section class="panel">
+          <h2>Graded questions</h2>
+          <div id="history" class="history"></div>
+        </section>
+      </div>
     </section>
   </div>
 </body>

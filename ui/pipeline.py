@@ -217,7 +217,7 @@ def trace_data(record, key):
 def result(state, record):
     """The answer and the programmes it cites, for the chat message."""
     from data.psm.live import live_watch_url
-    from retrieval.explain import checks, why
+    from retrieval.explain import answer_metrics, checks, why
     from retrieval.fusion import title_matches_query
 
     route = state.get('route') or {}
@@ -248,5 +248,8 @@ def result(state, record):
     return {'answer': state.get('answer'), 'programmes': programmes,
             'explanation': explanation(route, len(state.get('entries') or []),
                                        state.get('filter_funnel'), plan.get('providers')),
+            'metrics': answer_metrics(state.get('answer') or '',
+                                      [entry['movie'] for entry in state.get('entries') or []], filters)
+                       if route.get('tool') != 'llm_answer' else None,
             'history_summary': state.get('history_summary', ''),
             'total_seconds': record['timing']['total_seconds']}

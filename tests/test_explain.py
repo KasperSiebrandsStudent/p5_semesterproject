@@ -99,3 +99,53 @@ def test_why_does_not_claim_a_word_match_without_search_words():
     assert why("ARD:1", ranks)["bm25"] == 1
     plain = why("ARD:1", ranks, searched_words=False)
     assert plain["bm25"] is None and plain["requirements_only"]
+
+
+def test_constraint_rules_turn_filters_into_eval_metrics_rules():
+    from retrieval.explain import constraint_rules
+
+    rules = constraint_rules({"source": "ard", "audio_language": "de", "max_duration_minutes": 30,
+                              "query": "news", "live": "now"})
+    assert rules == {"source": {"equals": "ard"}, "audio_languages": {"equals": "de"},
+                     "duration": {"max": 1800.0}}
+
+
+def test_answer_metrics_share_meeting_requirements_and_valid_citations():
+    from retrieval.explain import answer_metrics
+
+    passed = CATALOGUE[:2]  # ARD:1 meets both, ARD:2 is too long
+    result = answer_metrics("See [ARD:1] and [ARD:9].", passed, {"audio_language": "de", "max_duration_minutes": 30})
+    assert result["requirements"] == {"rules": 2, "checked": 2, "share": 0.5}
+    assert result["citations"]["valid"] == 0.5          # ARD:9 was never given to the answer
+    assert result["citations"]["context_coverage"] == 0.5
+    assert answer_metrics("", passed, {"query": "news"})["requirements"]["share"] is None
+
+
+def test_router_reports_read_evaluations_and_benchmarks(monkeypatch, tmp_path):
+    import json
+
+    from eval import router_reports
+
+    (tmp_path / "eval_x_test.json").write_text(json.dumps({
+        "model": "x", "split": "test", "scores": {"all": {"exact": 0.9, "n": 10}},
+        "confusion": [{"expected": "search_db", "got": "search_db", "count": 10}]}))
+    (tmp_path / "benchmark_test.json").write_text(json.dumps({"split": "test", "results": {
+        "base": {"model": "b", "scores": {"all": {"exact": 0.0}}},
+        "finetuned": {"model": "f", "scores": {"all": {"exact": 0.9}}}}}))
+    monkeypatch.setattr(router_reports, "project_path", lambda folder: tmp_path)
+    monkeypatch.setattr(router_reports, "FOLDERS", ("one",))
+    reports = router_reports.router_reports()
+    names = sorted(r["name"] for r in reports)
+    assert names == ["b (base, benchmark)", "f (finetuned, benchmark)", "x"]
+    assert next(r for r in reports if r["name"] == "x")["confusion"][0]["count"] == 10
+
+
+def test_router_evaluation_counts_the_tool_matrix_over_every_question():
+    from finetune.evaluate import evaluate
+
+    rows = [{"question": q, "kind": "k", "language": "en", "call": {"name": tool, "arguments": {}}}
+            for q, tool in (("hi", "llm_answer"), ("tatort", "search_db"), ("boats", "search_db"))]
+    answers = {"hi": None, "tatort": {"name": "search_db", "arguments": {}}, "boats": {"name": "llm_answer", "arguments": {}}}
+    report = evaluate(lambda question: answers[question], "fake", rows)
+    matrix = {(row["expected"], row["got"]): row["count"] for row in report["confusion"]}
+    assert matrix == {("llm_answer", None): 1, ("search_db", "search_db"): 1, ("search_db", "llm_answer"): 1}

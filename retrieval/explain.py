@@ -187,5 +187,48 @@ def branch_ranks(per_source_rankings):
     return ranks
 
 
-__all__ = ["LABELS", "branch_ranks", "checks", "constraints", "funnel", "merge_funnels",
+# The router's filters as the rules of eval/metrics.satisfies(); "live" is a
+# time window, checked by on_air() instead, so it has no rule here.
+def constraint_rules(filters):
+    rules = {}
+    for field, value in (filters or {}).items():
+        if field in SEARCH_FIELDS or value in (None, "", []):
+            continue
+        if field == "source":
+            rules["source"] = {"equals": value}
+        elif field in ("audio_language", "subtitle_language"):
+            rules["audio_languages" if field == "audio_language" else "subtitle_languages"] = {"equals": value}
+        elif field == "max_duration_minutes" and to_number(value) is not None:
+            rules["duration"] = {"max": to_number(value) * 60}
+        elif field == "releaseDate" and to_number(value) is not None:
+            rules["releaseDate"] = {"min": to_number(value)}
+        elif field in ("age_rating", "channel", "cast", "director"):
+            spec = _spec(field)
+            rules[spec.get("field") if spec is not None else field] = {"contains": value}
+    return rules
+
+
+def answer_metrics(answer, passed, filters):
+    """Two metrics of eval/metrics.py for one answer, needing no relevance grades.
+
+    requirements: the share of the programmes passed to the answer that meet
+                  every hard requirement (constraint_satisfaction)
+    citations:    whether the answer cites only programmes it was given, and
+                  how many of them it cites (citation_metrics)
+    """
+    from eval.metrics import citation_metrics, constraint_satisfaction
+
+    rules = constraint_rules(filters)
+    passed = list(passed)
+    return {
+        "requirements": {
+            "rules": len(rules),
+            "checked": len(passed),
+            "share": constraint_satisfaction(passed, rules) if rules else None,
+        },
+        "citations": citation_metrics(answer, [movie["uid"] for movie in passed]),
+    }
+
+
+__all__ = ["LABELS", "answer_metrics", "constraint_rules", "branch_ranks", "checks", "constraints", "funnel", "merge_funnels",
            "no_results_message", "wanted", "why"]

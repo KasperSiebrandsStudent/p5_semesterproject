@@ -51,6 +51,10 @@ class Handler(BaseHTTPRequestHandler):
             name, kind = FILES[path]
             charset = '' if kind.startswith('font') else '; charset=utf-8'
             return self.send(200, (STATIC / name).read_bytes(), kind + charset)
+        if path == '/api/router':
+            from eval.router_reports import router_reports
+
+            return self.send(200, {'reports': router_reports()})
         if path == '/api/status':
             from ui.demo import QUESTIONS
 

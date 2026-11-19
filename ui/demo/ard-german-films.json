@@ -1,8 +1,9 @@
 {
+ "question": "German films from ARD that are at most 100 minutes long",
  "steps": [
   {
    "label": "Route query",
-   "seconds": 0.11,
+   "seconds": 0.12,
    "data": {
     "route": {
      "tool": "search_db",
@@ -35,6 +36,7 @@
     },
     "filter_funnel": {
      "total": 50,
+     "label": "programmes in the catalogue",
      "matched": 42,
      "steps": [
       {
@@ -125,9 +127,9 @@
   },
   {
    "label": "Write answer",
-   "seconds": 5.15,
+   "seconds": 15.71,
    "data": {
-    "answer": "Here are the German ARD films that run 100 minutes or less:\n\n1. **Narrentanz** [ARD:51] – 89 min  \n   A thriller about a Münster carnival dance troupe, featuring Jan Josef Liefers and Axel Prahl.\n\n2. **Dream Scenario** [ARD:52] – 94 min  \n   An American‑Canadian drama starring Nicolas Cage, where a biology professor’s dreams become a nightmare.\n\n3. **Schlaflos in Bochum** [ARD:53] – 89 min  \n   A coming‑of‑age story about a high‑schooler who dreams of acting, starring Leela Scherbaum.\n\n4. **Novemberliebe – Eine St. Martins Geschichte** [ARD:54] – 88 min  \n   A romantic tale set on a dating platform, featuring Tobias van Dieken and Bettina Zimmermann.\n\n5. **Drei Haselnüsse für Aschenbrödel** [ARD:55] – 82 min  \n   A classic Christmas film from 1973, now a staple of holiday programming.\n\nLet me know if you’d like more details or help finding another film!"
+    "answer": "Here are the German ARD films that run 100 minutes or less:\n\n  \n\n1. **Narrentanz** [ARD:51] – 89 min.  \n   A crime‑drama set in a Münster carnival, starring Jan Josef Liefers and Axel Prahl, directed by Nils Willbrandt. FSK 12, available until 2027‑11‑15.\n\n2. **Dream Scenario** [ARD:52] – 94 min.  \n   An American/Canadian film featuring Nicolas Cage, Julianne Nicholson, Michael Cera, directed by Kristoffer Borgli. FSK 12, available until 2026‑12‑13.\n\n3. **Schlaflos in Bochum** [ARD:53] – 89 min.  \n   A German coming‑of‑age story about a high‑school girl, starring Leela Scherbaum and Christina Große, directed by Julia Schubeius. FSK 6, available until 2027‑11‑14.\n\n4. **Novemberliebe – Eine St. Martins Geschichte** [ARD:54] – 88 min.  \n   A German romance set on a dating platform, starring Bettina Zimmermann and Tobias van Dieken, directed by Tomy Wigand. FSK 6, available until 2027‑11‑15.\n\n5. **Drei Haselnüsse für Aschenbrödel** [ARD:55] – 82 min.  \n   A 1973 Czechoslovak/DDR fairy‑tale classic, FSK 0, available until 2027‑01‑13.\n\nFeel free to let me know if you’d like more details or help finding another film!"
    }
   },
   {
@@ -151,7 +153,7 @@
   },
   {
    "label": "Semantic faithfulness",
-   "seconds": 0.32,
+   "seconds": 6.05,
    "data": {}
   },
   {
@@ -161,7 +163,7 @@
   }
  ],
  "result": {
-  "answer": "Here are the German ARD films that run 100 minutes or less:\n\n1. **Narrentanz** [ARD:51] – 89 min  \n   A thriller about a Münster carnival dance troupe, featuring Jan Josef Liefers and Axel Prahl.\n\n2. **Dream Scenario** [ARD:52] – 94 min  \n   An American‑Canadian drama starring Nicolas Cage, where a biology professor’s dreams become a nightmare.\n\n3. **Schlaflos in Bochum** [ARD:53] – 89 min  \n   A coming‑of‑age story about a high‑schooler who dreams of acting, starring Leela Scherbaum.\n\n4. **Novemberliebe – Eine St. Martins Geschichte** [ARD:54] – 88 min  \n   A romantic tale set on a dating platform, featuring Tobias van Dieken and Bettina Zimmermann.\n\n5. **Drei Haselnüsse für Aschenbrödel** [ARD:55] – 82 min  \n   A classic Christmas film from 1973, now a staple of holiday programming.\n\nLet me know if you’d like more details or help finding another film!",
+  "answer": "Here are the German ARD films that run 100 minutes or less:\n\n  \n\n1. **Narrentanz** [ARD:51] – 89 min.  \n   A crime‑drama set in a Münster carnival, starring Jan Josef Liefers and Axel Prahl, directed by Nils Willbrandt. FSK 12, available until 2027‑11‑15.\n\n2. **Dream Scenario** [ARD:52] – 94 min.  \n   An American/Canadian film featuring Nicolas Cage, Julianne Nicholson, Michael Cera, directed by Kristoffer Borgli. FSK 12, available until 2026‑12‑13.\n\n3. **Schlaflos in Bochum** [ARD:53] – 89 min.  \n   A German coming‑of‑age story about a high‑school girl, starring Leela Scherbaum and Christina Große, directed by Julia Schubeius. FSK 6, available until 2027‑11‑14.\n\n4. **Novemberliebe – Eine St. Martins Geschichte** [ARD:54] – 88 min.  \n   A German romance set on a dating platform, starring Bettina Zimmermann and Tobias van Dieken, directed by Tomy Wigand. FSK 6, available until 2027‑11‑15.\n\n5. **Drei Haselnüsse für Aschenbrödel** [ARD:55] – 82 min.  \n   A 1973 Czechoslovak/DDR fairy‑tale classic, FSK 0, available until 2027‑01‑13.\n\nFeel free to let me know if you’d like more details or help finding another film!",
   "programmes": [
    {
     "uid": "ARD:51",
@@ -390,6 +392,7 @@
    "mode": "default",
    "funnel": {
     "total": 50,
+    "label": "programmes in the catalogue",
     "matched": 42,
     "steps": [
      {
@@ -418,8 +421,19 @@
    },
    "found": 5
   },
+  "metrics": {
+   "requirements": {
+    "rules": 2,
+    "checked": 5,
+    "share": 1.0
+   },
+   "citations": {
+    "cited": 5,
+    "valid": 1.0,
+    "context_coverage": 1.0
+   }
+  },
   "history_summary": "",
-  "total_seconds": 5.5964
- },
- "question": "German films from ARD that are at most 100 minutes long"
+  "total_seconds": 21.8847
+ }
 }

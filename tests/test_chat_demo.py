@@ -17,7 +17,8 @@ def test_replay_shows_the_steps_one_by_one_and_finishes():
     time.sleep(0.1)
     state = jobs.get(identifier)
     assert state['status'] == 'complete'
-    assert state['result']['programmes'][0]['uid'] == 'ARD:12'
+    # the title, not the uid: point numbers change when the database is built again
+    assert state['result']['programmes'][0]['title'] == 'Dream Scenario'
     assert jobs.get('unknown') is None
 
 

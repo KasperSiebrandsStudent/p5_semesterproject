@@ -3,7 +3,7 @@
  "steps": [
   {
    "label": "Route query",
-   "seconds": 0.13,
+   "seconds": 0.09,
    "data": {
     "route": {
      "tool": "llm_answer"
@@ -12,16 +12,21 @@
   },
   {
    "label": "Direct answer",
-   "seconds": 2.05,
+   "seconds": 2.18,
    "data": {
     "route": "llm_answer",
-    "answer": "I'm here to help with a wide range of questions and tasks-whether you need information, explanations, or guidance on a specific topic. Just let me know what you'd like to work on!"
+    "answer": "I can help answer questions, provide information, and assist with a wide range of tasks. Just let me know what you need!"
    }
   }
  ],
  "result": {
-  "answer": "I'm here to help with a wide range of questions and tasks-whether you need information, explanations, or guidance on a specific topic. Just let me know what you'd like to work on!",
+  "answer": "I can help answer questions, provide information, and assist with a wide range of tasks. Just let me know what you need!",
   "programmes": [],
-  "total_seconds": 2.1791
+  "explanation": {
+   "tool": "llm_answer"
+  },
+  "metrics": null,
+  "history_summary": "",
+  "total_seconds": 2.2768
  }
 }

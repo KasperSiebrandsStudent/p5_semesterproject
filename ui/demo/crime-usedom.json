@@ -3,12 +3,13 @@
  "steps": [
   {
    "label": "Route query",
-   "seconds": 0.14,
+   "seconds": 6.02,
    "data": {
     "route": {
      "tool": "search_db",
-     "query": "is there a crime film from usedom",
-     "filters": {}
+     "query": "crime film",
+     "filters": {},
+     "mode": "query"
     }
    }
   },
@@ -24,12 +25,13 @@
   },
   {
    "label": "BM25 database search",
-   "seconds": 0.22,
+   "seconds": 5.94,
    "data": {
     "results_per_source": {
      "3CAT": 10,
      "ARD": 10
-    }
+    },
+    "filter_funnel": null
    }
   },
   {
@@ -58,28 +60,28 @@
    "data": {
     "merged": [
      {
-      "uid": "3CAT:6",
-      "title": "T1xC6",
-      "rrf": 0.01639
-     },
-     {
-      "uid": "ARD:18",
-      "title": "Wunschkind (30) - Der Usedom-Krimi",
-      "rrf": 0.01639
-     },
-     {
-      "uid": "3CAT:3",
-      "title": "T1xC3",
-      "rrf": 0.01613
-     },
-     {
-      "uid": "ARD:14",
-      "title": "Novemberliebe - Eine St. Martins Geschichte",
-      "rrf": 0.01613
-     },
-     {
-      "uid": "3CAT:7",
+      "uid": "3CAT:33",
       "title": "T1xC8",
+      "rrf": 0.01639
+     },
+     {
+      "uid": "ARD:62",
+      "title": "Führer und Verführer",
+      "rrf": 0.01639
+     },
+     {
+      "uid": "3CAT:36",
+      "title": "T1xC11",
+      "rrf": 0.01613
+     },
+     {
+      "uid": "ARD:96",
+      "title": "Nikita",
+      "rrf": 0.01613
+     },
+     {
+      "uid": "3CAT:11",
+      "title": "Ronda 3 - Elefantana, Marc Lebowski, Beans McPèrnils i Borja Calvo",
       "rrf": 0.01587
      }
     ]
@@ -89,14 +91,14 @@
    "label": "Format LLM context",
    "seconds": 0.0,
    "data": {
-    "context_length": 4007
+    "context_length": 4967
    }
   },
   {
    "label": "Write answer",
-   "seconds": 2.45,
+   "seconds": 4.17,
    "data": {
-    "answer": "Yes - the German film **Wunschkind (30) - Der Usedom-Krimi** is a crime movie set on the island of Usedom. It runs 5346 seconds, is in German with German subtitles, and is rated FSK 12 [ARD:18]."
+    "answer": "I couldn’t find a crime film from Usedom in the database. If you’d like help looking for something else, just let me know!"
    }
   },
   {
@@ -108,15 +110,13 @@
    "label": "Check citations",
    "seconds": 0.0,
    "data": {
-    "cited": [
-     "ARD:18"
-    ],
+    "cited": [],
     "invalid": []
    }
   },
   {
    "label": "Semantic faithfulness",
-   "seconds": 0.15,
+   "seconds": 0.0,
    "data": {}
   },
   {
@@ -126,21 +126,36 @@
   }
  ],
  "result": {
-  "answer": "Yes - the German film **Wunschkind (30) - Der Usedom-Krimi** is a crime movie set on the island of Usedom. It runs 5346 seconds, is in German with German subtitles, and is rated FSK 12 [ARD:18].",
-  "programmes": [
-   {
-    "uid": "ARD:18",
-    "title": "Wunschkind (30) - Der Usedom-Krimi",
-    "source": "ARD",
-    "description": "Spielfilm Deutschland 2026 Karin (Katrin Sass) unterstützt einen Familienhilfeverein in juristischen Fragen und lernt dabei Nathalie (Hannah Schiller) kennen, die das Sorgerecht für ihre Tochter zurückhaben will. Die kleine Greta (Frieda Fuchs) lebt in einer Pflegefamilie. Rainer (Till Firit) und Ellen (Rikke Lylloff) müssen kurz darauf Ermittlungen zum Tod des Pflegevaters aufnehmen. Während sie zunächst eine Spur im Zusammenhang mit der Anwaltskanzlei des Ehepaares verfolgen, taucht Karin in ein verworrenes Beziehungsgeflecht ein: zwischen Nathalie, deren Mutter, Nathalies Freund und der Pflegefamilie. Sie gerät dabei zunehmend in ein juristisches und emotionales Dilemma. Mit Katrin Sass, Till Firit, Rikke Lylloff, Jana Julia Roth u.a. | Buch: Dinah Marte Golch und Isabell Serauky | Regie: Matthias Tiefenbacher",
-    "duration": 5346,
-    "audio_languages": [
-     "de"
-    ],
-    "year": "",
-    "url": null
+  "answer": "I couldn’t find a crime film from Usedom in the database. If you’d like help looking for something else, just let me know!",
+  "programmes": [],
+  "explanation": {
+   "tool": "search_db",
+   "text": "crime film",
+   "title_lookup": false,
+   "searched": [
+    "3CAT",
+    "ARD"
+   ],
+   "source": null,
+   "constraints": [],
+   "live": false,
+   "mode": "query",
+   "funnel": null,
+   "found": 5
+  },
+  "metrics": {
+   "requirements": {
+    "rules": 0,
+    "checked": 5,
+    "share": null
+   },
+   "citations": {
+    "cited": 0,
+    "valid": null,
+    "context_coverage": 0.0
    }
-  ],
-  "total_seconds": 2.9628
+  },
+  "history_summary": "",
+  "total_seconds": 16.139
  }
 }

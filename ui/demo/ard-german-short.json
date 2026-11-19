@@ -3,7 +3,7 @@
  "steps": [
   {
    "label": "Route query",
-   "seconds": 0.14,
+   "seconds": 6.01,
    "data": {
     "route": {
      "tool": "search_db",
@@ -37,6 +37,7 @@
     },
     "filter_funnel": {
      "total": 50,
+     "label": "programmes in the catalogue",
      "matched": 0,
      "steps": [
       {
@@ -151,6 +152,7 @@
    "mode": "default",
    "funnel": {
     "total": 50,
+    "label": "programmes in the catalogue",
     "matched": 0,
     "steps": [
      {
@@ -193,7 +195,19 @@
    },
    "found": 0
   },
+  "metrics": {
+   "requirements": {
+    "rules": 3,
+    "checked": 0,
+    "share": null
+   },
+   "citations": {
+    "cited": 0,
+    "valid": null,
+    "context_coverage": null
+   }
+  },
   "history_summary": "",
-  "total_seconds": 0.1509
+  "total_seconds": 6.02
  }
 }

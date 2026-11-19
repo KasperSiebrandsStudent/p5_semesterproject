@@ -9,26 +9,14 @@ from pathlib import Path
 
 from config import load_yaml
 
-from finetune.common import FINETUNED_PROMPT, load_config, messages, normalise, parse_call, path, read_jsonl
+from eval.metrics import route_score, tool_confusion
+from finetune.common import FINETUNED_PROMPT, load_config, messages, parse_call, path, read_jsonl
 from finetune.train import pick_device, render
 
 
-def pairs(call):
-    if not call:
-        return set()
-    return {(field, normalise(value)) for field, value in (call.get("arguments") or {}).items()}
-
-
 def score(expected, got):
-    if got is None:  # no call at all scores nothing, also where no arguments were expected
-        return {"parsed": False, "tool": False, "exact": False, "f1": 0.0}
-    exp, out = pairs(expected), pairs(got)
-    right_tool = got["name"] == expected["name"]
-    hit = len(exp & out)
-    precision = hit / len(out) if out else float(not exp)
-    recall = hit / len(exp) if exp else float(not out)
-    f1 = 0.0 if precision + recall == 0 else 2 * precision * recall / (precision + recall)
-    return {"parsed": got is not None, "tool": right_tool, "exact": right_tool and exp == out, "f1": f1}
+    """The routing score shared with eval/metrics.py."""
+    return route_score(expected, got)
 
 
 class OllamaRouter:
@@ -86,13 +74,14 @@ class LocalRouter:
 
 def evaluate(router, name, rows):
     totals = defaultdict(lambda: defaultdict(float))
-    failures, started = [], time.time()
+    failures, pairs, started = [], [], time.time()
     from tqdm import tqdm
 
     progress = tqdm(rows, desc=name, unit="question", dynamic_ncols=True)
     for i, row in enumerate(progress, start=1):
         got = router(row["question"])
         result = score(row["call"], got)
+        pairs.append((row["call"], got))
         for group in ("all", f"kind:{row['kind']}", f"language:{row['language']}"):
             totals[group]["n"] += 1
             for key, value in result.items():
@@ -104,10 +93,13 @@ def evaluate(router, name, rows):
     report = {}
     for group in sorted(totals, key=lambda g: (g != "all", g)):
         t = totals[group]
-        row = {key: t[key] / t["n"] for key in ("parsed", "tool", "exact", "f1")}
+        row = {key: t[key] / t["n"] for key in ("parsed", "tool", "exact", "precision", "recall", "f1")}
         report[group] = dict(row, n=int(t["n"]))
-    return {"model": name, "scores": report, "seconds": round(time.time() - started, 1),
-            "failures": failures[:200]}
+    # which tool it chose for each expected tool, over every question (None: no call)
+    confusion = [{"expected": expected, "got": got, "count": count}
+                 for (expected, got), count in sorted(tool_confusion(pairs).items(), key=str)]
+    return {"model": name, "scores": report, "confusion": confusion,
+            "seconds": round(time.time() - started, 1), "failures": failures[:200]}
 
 
 def main():
@@ -136,10 +128,10 @@ def main():
 
     result = evaluate(router, name, rows)
     print(f"\n{name} on {args.split} ({len(rows)} examples, {result['seconds']:.1f}s)")
-    print(f"{'':22} {'n':>5} {'parsed':>7} {'tool':>7} {'exact':>7} {'F1':>7}")
+    print(f"{'':22} {'n':>5} {'parsed':>7} {'tool':>7} {'exact':>7} {'prec':>7} {'recall':>7} {'F1':>7}")
     for group, row in result["scores"].items():
         print(f"{group:22} {row['n']:>5} {row['parsed']:>7.1%} {row['tool']:>7.1%} "
-              f"{row['exact']:>7.1%} {row['f1']:>7.1%}")
+              f"{row['exact']:>7.1%} {row['precision']:>7.1%} {row['recall']:>7.1%} {row['f1']:>7.1%}")
 
     output = path(config["output_dir"]) / f"eval_{re.sub(r'[^A-Za-z0-9.+-]', '_', name)}_{args.split}.json"
     output.parent.mkdir(parents=True, exist_ok=True)

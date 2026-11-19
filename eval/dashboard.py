@@ -5,7 +5,7 @@ import threading
 from datetime import datetime, timezone
 
 from config import load_yaml, project_path
-from eval.metrics import aggregate_evaluations
+from eval.metrics import aggregate_evaluations, evaluate_rankings
 
 _CONFIG = load_yaml("eval.yaml")
 _RESULTS_PATH = project_path(_CONFIG.get("dashboard_results", "eval/results/retrieval_evaluations.json"))
@@ -42,8 +42,24 @@ def save_evaluation(query, source, rankings, judgments, metrics, execution_id=No
     return row
 
 
+def _with_current_metrics(row):
+    """Recompute the metrics from the stored rankings and grades.
+
+    Rows saved before a metric was added then get it too, so every mean on the
+    dashboard covers all judged queries.
+    """
+    rankings, judgments = row.get("rankings"), row.get("judgments")
+    if not isinstance(rankings, dict) or not isinstance(judgments, dict):
+        return row
+    try:
+        metrics = evaluate_rankings(rankings, judgments, k=int(_CONFIG.get("dcg_k", 10)))
+    except (TypeError, ValueError):
+        return row
+    return dict(row, metrics=metrics)
+
+
 def dashboard_data():
-    rows = load_evaluations()
+    rows = [_with_current_metrics(row) for row in load_evaluations()]
     return {
         "count": len(rows),
         "metrics": aggregate_evaluations(rows),

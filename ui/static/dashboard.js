@@ -19,46 +19,65 @@ async function request(url, body) {
   return result;
 }
 
-function renderOverview(data) {
-  const metricGrid = $('metric-grid');
-  const metrics = data.metrics || {};
-  const cards = [`<article class="metric-card"><div class="metric-title">Judged queries</div>` +
-    `<div class="metric-value">${data.count || 0}</div><div class="metric-subtitle">Saved relevance assessments</div></article>`];
-  for (const [metric, methods] of Object.entries(metrics)) {
-    const scores = Object.values(methods || {}).map(Number).filter(Number.isFinite);
-    const max = Math.max(0, ...scores);
-    for (const [method, score] of Object.entries(methods || {})) {
-      const width = max > 0 ? Math.round((Number(score) / max) * 100) : 0;
-      cards.push(`<article class="metric-card"><div class="metric-title">${esc(metric)} · ${esc(METHODS[method] || method)}</div>` +
-        `<div class="metric-value">${Number(score).toFixed(3)}</div>` +
-        `<div class="metric-subtitle">Mean across ${data.count} judged queries</div>` +
-        `<progress class="metric-progress" max="100" value="${width}" aria-label="Relative score"></progress></article>`);
-    }
-  }
-  if (data.count === 0) cards.push('<article class="metric-card"><div class="metric-title">DCG@10</div>' +
-    '<div class="metric-value">—</div><div class="metric-subtitle">Ask in chat and grade results</div></article>');
-  metricGrid.innerHTML = cards.join('');
+// What each ranking metric (eval/metrics.py) says, in one line
+const METRIC_INFO = {
+  dcg: ['DCG', 'Graded gain of the list, discounted by position. Not comparable across questions.'],
+  ndcg: ['nDCG', 'DCG divided by the best possible order: 1 is a perfect ranking. Comparable across questions.'],
+  recall: ['Recall', 'Share of the relevant programmes (grade 1 or more) that are in the list.'],
+  precision: ['Precision', 'Share of the list positions that hold a relevant programme.'],
+  hit: ['Hit', 'Whether the list holds at least one relevant programme.'],
+  mrr: ['MRR', '1 / the rank of the first relevant programme. Suits questions for one named title.'],
+};
+const ORDER = ['ndcg', 'mrr', 'recall', 'precision', 'hit', 'dcg'];
+function metricLabel(name) {
+  const [base, k] = name.split('@');
+  const info = METRIC_INFO[base] || [name, ''];
+  return { title: info[0] + (k ? `@${k}` : ''), about: info[1], base };
+}
 
-  renderHistory(data.evaluations || [], Object.keys(metrics));
+function renderOverview(data) {
+  const metrics = data.metrics || {};
+  const names = Object.keys(metrics).sort((a, b) =>
+    (ORDER.indexOf(metricLabel(a).base) + 99) % 99 - (ORDER.indexOf(metricLabel(b).base) + 99) % 99);
+  const methods = Object.keys(METHODS).filter((method) => names.some((name) => metrics[name]?.[method] != null));
+  if (!data.count || !names.length) {
+    $('metric-grid').innerHTML = '<p class="note">No graded questions yet. Ask in the chat, then grade its results below.</p>';
+  } else {
+    const rows = names.map((name) => {
+      const scores = methods.map((method) => metrics[name][method]);
+      const best = Math.max(...scores.filter((v) => v != null));
+      const label = metricLabel(name);
+      return `<tr><th scope="row"><b>${esc(label.title)}</b><small>${esc(label.about)}</small></th>` +
+        scores.map((v) => `<td class="${v === best && scores.filter((x) => x === best).length < scores.length ? 'best' : ''}">` +
+          `${v == null ? '—' : Number(v).toFixed(3)}</td>`).join('') + '</tr>';
+    }).join('');
+    $('metric-grid').innerHTML = `<p class="note">Mean over <b>${data.count}</b> graded question${data.count === 1 ? '' : 's'}. ` +
+      'The best method for each metric is marked.</p>' +
+      `<div class="table-wrap"><table class="compare"><thead><tr><th scope="col">Metric</th>` +
+      methods.map((method) => `<th scope="col">${esc(METHODS[method])}</th>`).join('') +
+      `</tr></thead><tbody>${rows}</tbody></table></div>`;
+  }
+  renderHistory(data.evaluations || [], names);
 }
 
 function renderHistory(evaluations, metricNames) {
   const root = $('history');
   if (!evaluations.length) {
-    root.innerHTML = '<p class="empty-history">No saved judgments yet. Grade the results of a chat search to start the evaluation set.</p>';
+    root.innerHTML = '<p class="empty-history">No graded questions yet. Ask in the chat, then grade the results above.</p>';
     return;
   }
-  const rows = evaluations.map((evaluation) => {
-    const scores = metricNames.flatMap((metric) => Object.keys(METHODS).map((method) => {
-      const value = evaluation.metrics?.[metric]?.[method];
-      return value == null ? '' : `<span class="history-score"><b>${esc(METHODS[method])}</b> ${Number(value).toFixed(3)}</span>`;
-    })).filter(Boolean).join('');
+  // per question: the main metrics of the combined list the chat uses
+  const shown = metricNames.filter((name) => ['ndcg', 'mrr', 'recall'].includes(metricLabel(name).base));
+  root.innerHTML = evaluations.map((evaluation) => {
+    const scores = (shown.length ? shown : metricNames).map((name) => {
+      const value = evaluation.metrics?.[name]?.rrf;
+      return value == null ? '' : `<span class="history-score"><b>${esc(metricLabel(name).title)}</b> ${Number(value).toFixed(3)}</span>`;
+    }).filter(Boolean).join('');
     const date = evaluation.created_at ? new Date(evaluation.created_at).toLocaleDateString() : '';
     return `<article class="history-entry"><strong>${esc(evaluation.query)}</strong>` +
-      `<span class="history-meta">${esc(evaluation.source || 'All catalogues')} · ${esc(date)}</span>` +
+      `<span class="history-meta">${esc(evaluation.source || 'All broadcasters')} · ${esc(date)} · combined list (RRF)</span>` +
       `<div class="history-scores">${scores}</div></article>`;
   }).join('');
-  root.innerHTML = rows;
 }
 
 function renderJudgments(run) {
@@ -89,7 +108,7 @@ function renderJudgments(run) {
   renderMethodRanking(run);
   $('save-evaluation').addEventListener('click', saveJudgments);
   updateDcgPreview(run);
-  $('eval-message').textContent = `Results from “${run.query}”. Switch tabs to inspect each ranking; grades are shared per programme.`;
+  $('eval-message').textContent = `Results for “${run.query}”. Each tab shows one ranking; a programme's grade counts in every tab.`;
 }
 
 function renderMethodRanking(run) {
@@ -130,17 +149,32 @@ function updateGradeStatus() {
   save.textContent = remaining ? `Grade ${remaining} more to save` : 'Save grades and DCG';
 }
 
+// The metrics of eval/metrics.py, so the preview matches what is saved
+function previewMetrics(ranking, grades, k) {
+  const gains = (list) => list.slice(0, k).reduce((sum, grade, i) => sum + (2 ** grade - 1) / Math.log2(i + 2), 0);
+  const ranked = ranking.slice(0, k).map((item) => grades[item.uid] ?? 0);
+  const ideal = gains(Object.values(grades).sort((a, b) => b - a));
+  const relevant = new Set(Object.entries(grades).filter(([, g]) => g >= 1).map(([uid]) => uid));
+  const top = ranking.slice(0, k).map((item) => item.uid);
+  const first = top.findIndex((uid) => relevant.has(uid));
+  return {
+    nDCG: ideal ? gains(ranked) / ideal : 0,
+    MRR: first < 0 ? 0 : 1 / (first + 1),
+    Recall: relevant.size ? top.filter((uid) => relevant.has(uid)).length / relevant.size : 0,
+    DCG: gains(ranked),
+  };
+}
+
 function updateDcgPreview(run) {
-  const values = Object.entries(METHODS).filter(([method]) => run.rankings?.[method]?.length).map(([method, label]) => {
-    const dcg = (run.rankings?.[method] || []).slice(0, run.k).reduce((sum, item, index) => {
-      const grade = currentGrades[item.uid] ?? 0;
-      return sum + (2 ** grade - 1) / Math.log2(index + 2);
-    }, 0);
-    return `<span><b>${esc(label)}</b> ${dcg.toFixed(3)}</span>`;
-  }).join('');
   const preview = $('dcg-preview');
-  if (preview) preview.innerHTML = `<strong>Unsaved DCG@${run.k} preview</strong><div class="preview-values">${values}</div>` +
-    '<small>Changes as you grade. Save judgments to add this query to the dashboard metrics.</small>';
+  if (!preview) return;
+  const methods = Object.entries(METHODS).filter(([method]) => run.rankings?.[method]?.length);
+  const values = methods.map(([method]) => previewMetrics(run.rankings[method], currentGrades, run.k));
+  const names = ['nDCG', 'MRR', 'Recall', 'DCG'];
+  preview.innerHTML = `<strong>Preview at k = ${run.k}</strong> <small>(not saved yet)</small>` +
+    `<table class="compare small"><thead><tr><th></th>${methods.map(([, label]) => `<th>${esc(label)}</th>`).join('')}</tr></thead><tbody>` +
+    names.map((name) => `<tr><th scope="row">${name}</th>${values.map((v) => `<td>${v[name].toFixed(3)}</td>`).join('')}</tr>`).join('') +
+    '</tbody></table>';
 }
 
 async function refreshOverview() {
@@ -160,10 +194,11 @@ async function saveJudgments() {
     activeEvaluation = null;
     currentGrades = {};
     $('judgment-area').innerHTML = '';
-    const dcgName = Object.keys(result.metrics || {}).find((name) => name.startsWith('dcg@'));
-    const dcg = (dcgName && result.metrics[dcgName]) || {};
-    $('eval-message').textContent = `Saved. ${dcgName || 'DCG'} — BM25 ${Number(dcg.bm25 || 0).toFixed(3)}, ` +
-      `BGE-M3 ${Number(dcg.dense || 0).toFixed(3)}, RRF ${Number(dcg.rrf || 0).toFixed(3)}.`;
+    const name = Object.keys(result.metrics || {}).find((key) => key.startsWith('ndcg@'))
+      || Object.keys(result.metrics || {}).find((key) => key.startsWith('dcg@'));
+    const scores = (name && result.metrics[name]) || {};
+    $('eval-message').textContent = `Saved. ${metricLabel(name || 'dcg').title}: BM25 ${Number(scores.bm25 || 0).toFixed(3)}, ` +
+      `BGE-M3 ${Number(scores.dense || 0).toFixed(3)}, RRF ${Number(scores.rrf || 0).toFixed(3)}.`;
     renderOverview(result.dashboard);
     refreshExecutions();
   } catch (error) {
@@ -252,14 +287,15 @@ function trend(rows, min, max, label, css = '') {
 
 function linkedQuality(row) {
   const match = analytics.evaluations?.find((evaluation) => evaluation.execution_id === row.id);
-  const metric = Object.entries(match?.metrics || {}).find(([key]) => key.startsWith('dcg@'));
-  return metric ? { name: metric[0], value: metric[1].rrf } : null;
+  const entries = Object.entries(match?.metrics || {});
+  const metric = entries.find(([key]) => key.startsWith('ndcg@')) || entries.find(([key]) => key.startsWith('dcg@'));
+  return metric ? { name: metricLabel(metric[0]).title, value: metric[1].rrf } : null;
 }
 
 function aggregateOverview() {
   if (!analytics.total) {
     overview.innerHTML = analytics.recording
-      ? '<p class="note">Live aggregates are unavailable in demo mode. Open a replay under Recent executions to inspect its recorded metrics.</p>'
+      ? '<p class="note">Totals across questions are not kept in demo mode. Pick a question below to see what was recorded for it.</p>'
       : '<p class="note">No executions saved. Ask a question to start collecting execution metrics.</p>';
     return;
   }
@@ -294,7 +330,7 @@ function aggregateOverview() {
     `${esc(label)} <small>${executionUI.score(stats[key]?.mean)} mean</small>`, distribution(stats[key]))).join('') + '</section>' +
   '<section class="execution-section"><h3>Quality over recent executions</h3>' +
   '<p class="note">Mean query → result cosine · −1 to 1</p>' + trend(cosine, -1, 1, 'Query-to-result cosine over time') +
-  '<p class="note">RRF DCG · linked graded searches</p>' + trend(dcg, 0, dcgMax, 'RRF DCG over time', 'execution-trend-dcg') + '</section>';
+  '<p class="note">Combined list (RRF) · graded questions</p>' + trend(dcg, 0, dcgMax, 'Graded ranking quality over time', 'execution-trend-dcg') + '</section>';
 }
 
 function individualOverview(id, execution) {
@@ -352,7 +388,7 @@ async function selectExecution(id) {
 function refreshScope() {
   const rows = new Map((analytics.recent || []).map((row) => [row.id, row]));
   for (const [id, row] of localExecutions) if (!rows.has(id)) rows.set(id, row);
-  scope.innerHTML = '<option value="">Across conversations</option>' +
+  scope.innerHTML = '<option value="">All questions</option>' +
     [...rows.values()].map((row) => `<option value="${esc(row.id)}">${esc(row.query)}</option>`).join('');
   scope.value = selectedExecution;
   const history = $('execution-history');
@@ -403,14 +439,86 @@ document.querySelectorAll('[data-dashboard-view]').forEach((button, _i, tabs) =>
     $(tab.dataset.dashboardView).hidden = !active;
   }));
 });
-$('show-dashboard').addEventListener('click', () => {
-  document.body.classList.add('show-dashboard');
-  $('show-chat').focus({ preventScroll: true });
+
+// ---------------------------------------------------------------- Router (finetune/evaluate.py reports)
+const ROUTER_COLUMNS = [['parsed', 'Made a call'], ['tool', 'Tool'], ['exact', 'Exact'],
+  ['precision', 'Precision'], ['recall', 'Recall'], ['f1', 'F1']];
+const percent = (v) => v == null ? '—' : (100 * v).toFixed(1) + '%';
+let routerReports = [];
+
+function routerRow(label, scores, best = {}) {
+  return `<tr><th scope="row">${label}</th>` + ROUTER_COLUMNS.map(([key]) =>
+    `<td class="${scores?.[key] != null && scores[key] === best[key] ? 'best' : ''}">${percent(scores?.[key])}</td>`).join('') +
+    `<td class="n">${scores?.n ?? '—'}</td></tr>`;
+}
+const routerHead = (first) => `<thead><tr><th scope="col">${first}</th>` +
+  ROUTER_COLUMNS.map(([, label]) => `<th scope="col">${label}</th>`).join('') + '<th scope="col">n</th></tr></thead>';
+
+function renderRouter() {
+  if (!routerReports.length) {
+    $('router-compare').innerHTML = '<p class="note">No router evaluation yet. Run <code>python -m finetune.evaluate</code> ' +
+      '(or <code>finetune.benchmark</code>); its report in finetune/output/ shows up here.</p>';
+    $('router-detail').innerHTML = '';
+    $('router-model').innerHTML = '';
+    return;
+  }
+  // the newest report per model and split, compared on all questions
+  const latest = [...new Map(routerReports.map((r) => [`${r.name}|${r.split}`, r])).values()];
+  const best = Object.fromEntries(ROUTER_COLUMNS.map(([key]) =>
+    [key, Math.max(...latest.map((r) => r.scores.all?.[key] ?? -1))]));
+  $('router-compare').innerHTML = `<div class="table-wrap"><table class="compare">${routerHead('Model')}<tbody>` +
+    latest.map((r) => routerRow(`<b>${esc(r.name)}</b><small>${esc(r.split || '')} · ${esc(new Date(r.modified).toLocaleString())}</small>`,
+      r.scores.all, best)).join('') + '</tbody></table></div>';
+  const select = $('router-model');
+  const chosen = select.value;
+  select.innerHTML = latest.map((r, i) => `<option value="${i}">${esc(r.name)} · ${esc(r.split || '')}</option>`).join('');
+  // by default the best model (highest exact share)
+  const best_index = latest.reduce((b, r, i) => ((r.scores.all?.exact ?? -1) > (latest[b].scores.all?.exact ?? -1) ? i : b), 0);
+  select.value = chosen && chosen < latest.length ? chosen : String(best_index);
+  renderRouterDetail(latest[Number(select.value) || 0]);
+}
+
+function confusionTable(rows) {
+  if (!rows?.length) return '<p class="note">This report has no tool matrix; run the evaluation again to add it.</p>';
+  const tools = (key) => [...new Set(rows.map((row) => row[key] ?? 'no call'))];
+  // the same tools in rows and columns, so right answers sit on the diagonal; "no call" last
+  const expected = tools('expected');
+  const got = [...new Set([...expected, ...tools('got')])].sort((a, b) => (a === 'no call') - (b === 'no call'));
+  const count = (e, g) => rows.find((row) => (row.expected ?? 'no call') === e && (row.got ?? 'no call') === g)?.count || 0;
+  return '<h3>Which tool it chose</h3><p class="note">Rows: the right tool. Columns: what the model chose. ' +
+    'The diagonal is right.</p><div class="table-wrap"><table class="compare matrix"><thead><tr><th>Right ↓ · chosen →</th>' +
+    got.map((g) => `<th>${esc(g)}</th>`).join('') + '</tr></thead><tbody>' +
+    expected.map((e) => `<tr><th scope="row">${esc(e)}</th>` + got.map((g) =>
+      `<td class="${e === g ? 'diag' : count(e, g) ? 'off' : ''}">${count(e, g)}</td>`).join('') + '</tr>').join('') +
+    '</tbody></table></div>';
+}
+
+function renderRouterDetail(report) {
+  if (!report) return;
+  const groups = (prefix) => Object.entries(report.scores).filter(([name]) => name.startsWith(prefix))
+    .sort(([, a], [, b]) => (b.n || 0) - (a.n || 0));
+  const table = (title, prefix) => {
+    const rows = groups(prefix);
+    return rows.length ? `<h3>${title}</h3><div class="table-wrap"><table class="compare">${routerHead(title.split(' ')[1] || '')}<tbody>` +
+      rows.map(([name, scores]) => routerRow(esc(name.slice(prefix.length).replace(/_/g, ' ')), scores)).join('') +
+      '</tbody></table></div>' : '';
+  };
+  $('router-detail').innerHTML = confusionTable(report.confusion) + table('By language', 'language:') + table('By question type', 'kind:');
+}
+
+async function refreshRouter() {
+  try {
+    routerReports = (await request('/api/router')).reports || [];
+    renderRouter();
+  } catch (error) {
+    $('router-compare').innerHTML = `<p class="note">${esc(error.message)}</p>`;
+  }
+}
+$('router-model').addEventListener('change', () => {
+  const latest = [...new Map(routerReports.map((r) => [`${r.name}|${r.split}`, r])).values()];
+  renderRouterDetail(latest[Number($('router-model').value) || 0]);
 });
-$('show-chat').addEventListener('click', () => {
-  document.body.classList.remove('show-dashboard');
-  $('show-dashboard').focus({ preventScroll: true });
-});
+refreshRouter();
 
 window.refreshExecutions = refreshExecutions;
 refreshExecutions();
