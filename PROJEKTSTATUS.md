@@ -105,3 +105,27 @@ den syntetiske pipelines datasæt/XML og den oprindelige pipelines traces og
 PSM-kataloger er alle ignoreret. De indgående ændringer omfatter også
 `advanced_rag/` og `requirements.txt`. Den eksisterende lokale commit med
 syntetiske data bevares; historikken omskrives ikke.
+
+## 19. november 2026 – separat lokal filtermetrikprototype
+
+Branch `prototype/filter-metrics`, baseret på senest hentede main `e0bde77`.
+Nyt selvstændigt modul `eval/filter_audit.py` evaluerer anvendte filtre og
+eksplicitte forventede brugerkrav separat. Forventede krav udledes aldrig fra
+routeren. Der skelnes mellem match, brud og ukendt metadata, med særskilte
+statusser for manglende facit, ingen krav og ugyldige filterargumenter.
+
+Prototypen gemmer tabte/ændrede/ekstra filtre, feltbelæg og valgfri recall mod
+kendte snapshot-UID'er. Native source_id erstatter ikke uid. Den understøtter
+kilde, lyd, undertekster og maksimal varighed; øvrige felter markeres ukendte.
+Der er en offline rapportkommando og fem syntetiske demonstrationscases.
+
+28 nye kontroller består. Hele testsamlingen på denne branch: **161 beståede**.
+De tre lokale katalogkontroller gengiver 100 % mod anvendte filtre, men
+25,63 % og 0,15 % mod forventede krav for de to tabte undertekstkrav; med
+korrekte 3Cat-filtre er begge mål 100 %. Det er puljer før ranking/top-k.
+Se `docs/FILTER_AUDIT_PROTOTYPE.md`.
+
+Ingen eksisterende router-, retrieval-, UI-, Jenkins-, Docker- eller modelkode
+er ændret. Prototypen er kun lokal, ikke pushet, merget eller udrullet. De
+tidligere branches for retry-evaluering, varighedsstop og citationslookup er
+ikke indarbejdet i denne branch. Fælles integration afventer review.
