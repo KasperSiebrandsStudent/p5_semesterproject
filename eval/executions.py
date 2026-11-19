@@ -13,7 +13,7 @@ STAGE_STEPS = {
     "Plan": ("Summarize earlier turns", "Resolve follow-up", "Route query",
              "Search database", "Build search plan"),
     "Search": ("BM25 database search", "Print search results"),
-    "Rank": ("Decision model", "Fuse results", "Merge sources"),
+    "Rank": ("Prepare results for fusion", "Fuse results", "Merge sources"),
     "Generate": ("Format LLM context", "Write answer", "LLM rewrite", "Direct answer", "No matching programmes"),
     "Analyze": ("Verify answer", "Check citations", "Semantic faithfulness", "Show summary"),
 }
@@ -23,6 +23,7 @@ STEP_FIELDS = {
     "results_per_source", "mode", "fusion_weights", "merged", "entries_count",
     "context_length", "cited", "invalid", "uncited", "semantic_faithfulness",
     "query_answer_similarity", "semantic_model", "result", "retrieval_seconds", "after_filter",
+    "filter_view", "search_results", "decision_before", "decision_after",
 }
 SIMILARITIES = ("query_result", "answer_result", "query_answer")
 

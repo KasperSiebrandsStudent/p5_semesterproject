@@ -17,7 +17,7 @@ MAX_QUESTION_BYTES = max(65536, 1024 + 6 * (1500 + MAX_HISTORY_SUMMARY_CHARS + H
 STATIC = Path(__file__).parent / 'static'
 FILES = {'/': ('index.html', 'text/html'),
          '/app.js': ('app.js', 'text/javascript'), '/dashboard.js': ('dashboard.js', 'text/javascript'),
-         '/execution.js': ('execution.js', 'text/javascript'),
+         '/execution.js': ('execution.js', 'text/javascript'), '/flowchart.js': ('flowchart.js', 'text/javascript'),
          '/style.css': ('style.css', 'text/css'),
          '/dashboard.css': ('dashboard.css', 'text/css'),
          '/brand/Poppins-Regular.woff2': ('brand/Poppins-Regular.woff2', 'font/woff2'),

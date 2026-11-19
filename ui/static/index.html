@@ -9,6 +9,7 @@
   <link rel="stylesheet" href="/style.css">
   <link rel="stylesheet" href="/dashboard.css">
   <script src="/execution.js" defer></script>
+  <script src="/flowchart.js" defer></script>
   <script src="/app.js" defer></script>
   <script src="/dashboard.js" defer></script>
 </head>
@@ -65,9 +66,18 @@
           <svg><use href="#i-close"/></svg>
         </button>
       </header>
+      <button type="button" class="open-flow" id="open-flow">View pipeline flowchart ↗</button>
       <ol class="timeline" id="timeline"></ol>
     </aside>
 
+  </div>
+
+  <div class="flow" id="flow" hidden>
+    <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="flow-title">
+      <header class="flow-top"><div><h2 id="flow-title">Pipeline</h2><p id="flow-status">Waiting for a question</p></div>
+        <button type="button" class="close" id="close-flow" aria-label="Close the pipeline"><svg><use href="#i-close"/></svg></button></header>
+      <div class="chart"><div class="canvas" id="canvas"></div></div>
+    </section>
   </div>
 
   <div class="overlay" id="overall" hidden>

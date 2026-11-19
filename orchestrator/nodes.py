@@ -40,6 +40,13 @@ HISTORY_SUMMARY_PROMPT = ORCHESTRATOR_CONFIG["history_summary_prompt"].format(
 )
 
 
+def result_lists(per_source):
+    """Capture the ordered candidates actually passed between graph nodes."""
+    return {source: [{"uid": movie.get("uid"), "title": movie.get("title") or "Untitled programme"}
+                     for _score, movie in hits]
+            for source, hits in per_source.items()}
+
+
 class Nodes:
     def __init__(self, bm25_search, decision_model):
         self.bm25_search = bm25_search
@@ -214,6 +221,7 @@ class Nodes:
 
         trace.mark("database_search_done")
         trace.add(
+            search_results=result_lists(per_source),
             mode=mode,
             fusion_weights=mode_weights(mode),
             results_per_source={s: len(h) for s, h in per_source.items()},
@@ -232,14 +240,16 @@ class Nodes:
 
     def decide(self, state: OrchestratorState):
         trace = state["trace"]
-        trace.step("Decision model")
+        trace.step("Prepare results for fusion")
 
         # Hook: filter or transform raw hits before fusion.
+        before = result_lists(state["per_source"])
         per_source = self.decision_model.decide(state["per_source"])
 
         trace.add(
             results_per_source={s: len(h) for s, h in per_source.items()},
             after_filter=sum(map(len, per_source.values())),
+            decision_before=before, decision_after=result_lists(per_source),
         )
 
         return {"per_source": per_source}

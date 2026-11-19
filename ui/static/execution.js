@@ -230,8 +230,8 @@
 
   function filterBody(state, story, filters) {
     const asks = requirements(filters);
-    if (!asks.length) return '<p>You gave no requirements, so nothing was removed.</p>';
-    const view = story?.filter;
+    if (!asks.length) return '<p>You gave no requirements, so nothing was removed.</p>' + sourceLists(recorded(state, 'search_results'));
+    const view = story?.filter || recorded(state, 'filter_view');
     const funnel = state.result?.explanation?.funnel || recorded(state, 'filter_funnel');
     const head = `<div class="pills">${asks.map((a) => pill(safe(a), 'req')).join('')}</div>` +
       (funnel ? `<p class="small">${number(funnel.matched)} of ${number(funnel.total)} ${safe(funnel.label || 'programmes')} meet all of them.</p>` : '');
@@ -246,33 +246,35 @@
     const summary = !removed ? 'Every programme at the top already met them.'
       : !view.after.length ? `None of the top ${view.before.length} met them, so nothing was left.`
         : `${plural(removed, 'programme')} of the top ${view.before.length} did not meet them and ${removed === 1 ? 'was' : 'were'} removed; the next ones moved up.`;
-    return head + `<p class="small">${summary}</p>` +
+    return head + `<p class="small">${summary} This comparison shows the recorded top ${view.before.length} before and ${view.after.length} after; it is not the full catalogue.</p>` +
       `<div class="compare-lists"><div><h4>Before the requirements</h4>${foldList(before, view.before.length)}</div>` +
       `<div><h4>After</h4>${view.after.length ? foldList(after, view.after.length) : '<ol class="rank-list"><li class="empty">Nothing left</li></ol>'}</div></div>` +
       (funnel && !funnel.matched ? funnelHtml(funnel) : '');
   }
 
-  function sortBody(state, story) {
-    const view = story?.sort;
-    if (!view) {
-      const merged = recorded(state, 'merged');
-      return merged ? `<p>Kept the top ${plural(merged.length, 'programme')}.</p>` : '<p>Waiting for the candidates…</p>';
-    }
-    if (!view.rows.length) return '<p>No programme was left to sort.</p>';
-    const change = (row) => {
-      const was = Math.min(row.bm25 || 99, row.dense || 99);
-      if (was === 99 || !row.final) return '';
-      return was > row.final ? `<span class="up">▲ ${was - row.final}</span>` : was < row.final ? `<span class="down">▼ ${row.final - was}</span>` : '<span class="same">=</span>';
-    };
-    const line = (row, dropped) => `<tr class="${dropped ? 'dropped' : ''}"><td class="pos">${row.final ? `#${row.final}` : '–'}</td>` +
-      `<td class="name">${safe(row.title)}${row.cited ? ' <span class="cite">cited</span>' : ''}<small>${safe(src(row.source))}</small></td>` +
-      `<td>${rankCell(row.bm25)}</td><td>${rankCell(row.dense)}</td><td>${change(row)}</td></tr>`;
-    return `<p>Combined the two original rankings into one${view.weights ? ` (keyword ×${view.weights.bm25}, meaning ×${view.weights.dense})` : ''}, then merged the broadcasters.</p>` +
-      '<div class="table-scroll"><table class="rank-table"><thead><tr><th>New</th><th>Programme</th><th>Keyword</th><th>Meaning</th><th></th></tr></thead><tbody>' +
-      view.rows.map((row) => line(row, false)).join('') + view.dropped.map((row) => line(row, true)).join('') +
-      '</tbody></table></div><p class="small">Keyword and meaning ranks are within each broadcaster. ▲ moved up from its best original rank.' +
-      (view.dropped.length ? ' Greyed rows were near the top of one search but did not make the final list.' : '') + '</p>' +
-      '<button type="button" class="link-button" data-action="grade">Grade these results →</button>';
+  function resultList(rows) {
+    if (rows == null) return '<p class="note">This list was not recorded for this run.</p>';
+    if (!rows.length) return '<p class="note">No programmes.</p>';
+    return '<ol class="rank-list">' + rows.map((row, i) =>
+      `<li><span class="pos">${i + 1}</span><span class="name">${safe(row.title || row.uid)}` +
+      `${row.source ? `<small>${safe(src(row.source))}</small>` : ''}</span></li>`).join('') + '</ol>';
+  }
+
+  function sourceLists(lists) {
+    if (lists == null) return '<p class="note">This list was not recorded for this run.</p>';
+    const sources = Object.entries(lists);
+    return sources.length ? sources.map(([source, rows]) =>
+      `<h4>${safe(src(source))}</h4>${resultList(rows)}`).join('') : '<p class="note">No programmes.</p>';
+  }
+
+  function sortBody(state) {
+    const before = recorded(state, 'decision_before');
+    const afterDecision = recorded(state, 'decision_after');
+    const merged = recorded(state, 'merged');
+    return '<p>Candidate order is shown separately for each source before the final merge.</p>' +
+      `<div class="compare-lists"><div><h4>Before preparation</h4>${sourceLists(before)}</div>` +
+      `<div><h4>After preparation</h4>${sourceLists(afterDecision)}</div></div>` +
+      `<h4>After merging · passed to the answer</h4>${resultList(merged)}`;
   }
 
   function writeBody(state) {
@@ -281,7 +283,8 @@
     const answer = state.result?.answer || recorded(state, 'answer');
     if (!read && !answer) return '<p>Waiting…</p>';
     const model = (m?.models || []).find((name) => name.startsWith('gpt')) || 'gpt-oss';
-    return `<p>${safe(model)} wrote the answer only from the programmes it was given.</p><div class="pills">` +
+    return `<p>${safe(model)} wrote the answer from the programmes it was given.</p><h4>Before · programmes given to the writer</h4>${resultList(recorded(state, 'merged'))}` +
+      `<h4>After · answer</h4><p>${safe(answer || 'Writing…')}</p><div class="pills">` +
       (read ? pill(`read <b>${number(read)}</b> characters`) : '') +
       (m?.output_tokens != null ? pill(`<b>${number(m.output_tokens)}</b> tokens written`) : '') +
       (m?.generation_seconds != null ? pill(`<b>${Number(m.generation_seconds).toFixed(1)} s</b>`) : '') + '</div>';
@@ -296,7 +299,11 @@
       ? `<p class="error">${plural(invalid.length, 'cited programme')} ${invalid.length === 1 ? 'was' : 'were'} not in the results.</p>`
       : `<p>Every programme the answer cites was in the search results.</p>`;
     const sim = (v) => v == null ? '—' : Number(v).toFixed(2);
-    return verdict + '<div class="pills">' +
+    const given = recorded(state, 'merged');
+    const citedRows = (given || []).filter((row) => cited.includes(row.uid));
+    return verdict + `<div class="compare-lists"><div><h4>Before · programmes given</h4>${resultList(given)}</div>` +
+      `<div><h4>After · cited in the answer</h4>${resultList(citedRows)}</div></div>` +
+      (invalid.length ? `<p class="error">Unknown citations: ${safe(invalid.join(', '))}</p>` : '') + '<div class="pills">' +
       (m?.citations ? pill(`<b>${share(m.citations.valid)}</b> valid citations`, 'metric') +
         pill(`<b>${share(m.citations.context_coverage)}</b> of the given programmes cited`, 'metric') : '') +
       (m?.requirements?.share != null ? pill(`<b>${share(m.requirements.share)}</b> meet every requirement`, 'metric') : '') +
@@ -315,18 +322,18 @@
     const story = state.result?.story;
     if (step.id === 'understand') {
       if (!route) return '<p>Reading your question…</p>';
-      if (direct) return '<p>Decided that this question needs no programme search.</p>';
+      if (direct) return `<p><b>Before:</b> ${safe(state.question)}</p><p><b>After:</b> Answer directly, without a programme search.</p>`;
       const asks = requirements(filters);
       const where = filters.source ? src(filters.source) : 'all broadcasters';
       const words = route.query || filters.description || filters.keywords || filters.genres;
       const read = filters.title ? `Read it as a search for the title <q>${safe(filters.title)}</q>${words ? ` and <q>${safe(words)}</q>` : ''}`
         : words ? `Read it as a search for <q>${safe(words)}</q>` : 'Read it as a search by requirements only';
-      return `<p>${read} in ${safe(where)}.</p>` +
+      return `<p><b>Before:</b> ${safe(state.question)}</p><p><b>After:</b> ${read} in ${safe(where)}.</p>` +
         (asks.length ? `<div class="pills">${asks.map((a) => pill(safe(a), 'req')).join('')}</div>` : '');
     }
     if (step.id === 'write') return direct ? '<p>Answered directly, without programme data.</p>' : writeBody(state);
     if (direct) return '<p>Not needed for this question.</p>';
-    if (step.id === 'search') return searchBody(state, story);
+    if (step.id === 'search') return searchBody(state, story) + '<h4>Results after search and requirements</h4>' + sourceLists(recorded(state, 'search_results'));
     if (step.id === 'filter') return filterBody(state, story, filters);
     if (step.id === 'sort') return sortBody(state, story);
     if (step.id === 'check') return checkBody(state);
@@ -337,7 +344,7 @@
     const stage = (state.stages || []).find((entry) => entry.name === step.stage);
     const route = recorded(state, 'route');
     if (route && (route.tool || route) === 'llm_answer' && !['understand', 'write'].includes(step.id)) return 'skipped';
-    if (!stage) return state.status === 'running' ? 'pending' : 'done';
+    if (!stage) return state.status === 'running' ? 'pending' : 'skipped';
     return { complete: 'done', running: 'active', failed: 'failed', skipped: 'skipped' }[stage.status] || 'pending';
   }
 
@@ -387,6 +394,7 @@
       : state.status === 'error' ? (state.error || 'The question failed.')
         : `Answered in ${Number(state.result?.total_seconds ?? state.elapsed ?? 0).toFixed(1)} s`;
 
+    window.flowchart?.render(turn);
     const html = STEPS.map((step) => {
       const s = status(step, state);
       const stage = (state.stages || []).find((entry) => entry.name === step.stage);
@@ -399,7 +407,7 @@
         `<span class="dot"><svg><use href="#i-${step.icon}"/></svg></span>` +
         `<div class="step-head"><b>${step.name}</b>${time}</div>` +
         `<p class="step-by">${safe(by)} · <code>${safe(step.code)}</code></p>` +
-        `<div class="step-body">${body(step, state)}` +
+        `<div class="step-body">${body(step, { ...state, question: turn.question })}` +
         (canInspect ? `<details class="tech" data-key="${safe(key)}"${open.has(key) ? ' open' : ''}><summary>Technical details</summary><div class="tech-body"><p class="note">Loading…</p></div></details>` : '') +
         '</div></li>';
     }).join('');
@@ -425,7 +433,7 @@
   function overview() {
     $('timeline').dataset.html = '';
     $('timeline').innerHTML = STEPS.map((step) =>
-      `<li class="step pending ${step.kind || ''}"><span class="dot"><svg><use href="#i-${step.icon}"/></svg></span>` +
+      `<li class="step pending ${step.kind || ''}" data-step="${step.id}"><span class="dot"><svg><use href="#i-${step.icon}"/></svg></span>` +
       `<div class="step-head"><b>${step.name}</b></div>` +
       `<p class="step-by">${safe(step.by)} · <code>${safe(step.code)}</code></p>` +
       `<div class="step-body"><p class="note">${safe(PURPOSE[step.id])}</p></div></li>`).join('');
