@@ -59,7 +59,7 @@ def parse_filled_query(llm_output, template):
 
 
 def to_year(text):
-    found = re.match(r"\d{4}", text or "")
+    found = re.match(r"\d{4}", str(text or ""))
     return int(found.group()) if found else None
 
 
@@ -125,19 +125,45 @@ CLOCK = re.compile(
 
 
 def normalize_live_time(value):
-    """Format compact 24-hour times such as 2100 hours as 21:00."""
-    match = re.fullmatch(r"([01]\d|2[0-3])([0-5]\d)(?:\s*(?:hours?|hrs?))?", value, re.I)
-    return ":".join(match.groups()) if match else value
+    """Normalize clock formats and preserve a relative day attached to a time."""
+    text = " ".join(str(value).casefold().split())
+    day, separator, clock = text.partition(" ")
+    if separator and day in {"today", "tonight", "tomorrow"}:
+        normalized = _clock_time(clock, evening=day == "tonight")
+        if normalized:
+            return f"{day} {normalized}" if day == "tomorrow" else normalized
+    return _clock_time(text) or text
+
+
+def _clock_time(text, *, evening=False):
+    compact = re.fullmatch(
+        r"(?:(?:at|kl\.?|klokken|um|a les|à)\s+)?([01]\d|2[0-3])([0-5]\d)(?:\s*(?:hours?|hrs?))?",
+        text,
+    )
+    if compact:
+        return ":".join(compact.groups())
+    match = CLOCK.fullmatch(text)
+    if not match:
+        return None
+    hour, minute = int(match[1]), int(match[2] or 0)
+    suffix = match[3]
+    if minute > 59 or hour > 23 or (suffix in {"am", "pm"} and not 1 <= hour <= 12):
+        return None
+    if suffix in {"am", "pm"}:
+        hour = hour % 12 + (12 if suffix == "pm" else 0)
+    elif evening and 1 <= hour < 12 and not match[1].startswith("0") and suffix is None:
+        hour += 12
+    return f"{hour:02d}:{minute:02d}"
 
 
 def live_window(when="now", now=None):
     """Turn FunctionGemma's live value into a time window.
 
-    Returns (start, end) in UTC: a programme matches when it is on air at some
+    Returns (start, end) as timezone-aware datetimes: a programme matches when it is on air at some
     moment in [start, end]. start == end is one moment ("now", "20:00").
     "next" gives (now, None): programmes that start after now.
 
-        now, ""          this moment (also for a value it does not know)
+        now, ""          this moment
         next             programmes that start later; the search keeps the first per channel
         today            from now to midnight
         tonight          from 18:00 (or now, if later) to midnight
@@ -150,6 +176,8 @@ def live_window(when="now", now=None):
     midnight = datetime.combine(local_now.date() + timedelta(days=1), time(), LOCAL)
     text = normalize_live_time(re.sub(r"\s+", " ", str(when or "now")).strip().casefold())
 
+    if text == "now":
+        return now, now
     if text == "next":
         return now, None
     if text in ("today", "later", "later today"):
@@ -160,25 +188,28 @@ def live_window(when="now", now=None):
     if text == "tomorrow":
         return midnight, midnight + timedelta(days=1)
 
-    clock = CLOCK.match(text)
-    if clock:
-        hour, minute = int(clock.group(1)), int(clock.group(2) or 0)
-        if clock.group(3) == "pm" and hour < 12:
-            hour += 12
-        if clock.group(3) == "am" and hour == 12:
-            hour = 0
-        if hour < 24 and minute < 60:
-            moment = datetime.combine(local_now.date(), time(hour, minute), LOCAL)
-            return moment, moment
-
-    if re.fullmatch(r"\d{4}-\d{2}-\d{2}", text):
-        day = datetime.combine(datetime.fromisoformat(text).date(), time(), LOCAL)
-        return day, day + timedelta(days=1)
-    moment = to_time(text.upper())
-    if moment is not None:
+    day = local_now.date()
+    if text.startswith("tomorrow "):
+        day += timedelta(days=1)
+        text = text.removeprefix("tomorrow ")
+    if re.fullmatch(r"\d{2}:\d{2}", text) and _clock_time(text):
+        moment = datetime.combine(day, time.fromisoformat(text), LOCAL)
         return moment, moment
 
-    return now, now
+    if re.fullmatch(r"\d{4}-\d{2}-\d{2}", text):
+        date = to_time(text)
+        if date is None:
+            return None
+        start = datetime.combine(date.date(), time(), LOCAL)
+        return start, start + timedelta(days=1)
+    if re.match(r"\d{4}-\d{2}-\d{2}[t ]\d{2}:\d{2}", text):
+        try:
+            moment = datetime.fromisoformat(text.upper().replace("Z", "+00:00"))
+        except ValueError:
+            return None
+        moment = moment if moment.tzinfo else moment.replace(tzinfo=LOCAL)
+        return moment, moment
+    return None
 
 
 def on_air(movie, when="now", now=None):
@@ -193,7 +224,10 @@ def on_air(movie, when="now", now=None):
     if start is None:
         return False
     end = to_time(movie.get("end_time")) or start + UNKNOWN_LENGTH
-    window_start, window_end = live_window(when, now)
+    window = live_window(when, now)
+    if window is None:
+        return False
+    window_start, window_end = window
     if window_end is None:  # next
         return start > window_start
     if window_start == window_end:
@@ -203,7 +237,7 @@ def on_air(movie, when="now", now=None):
 
 def matches(movie, spec, value):
     mode = spec.get("mode")
-    data = movie.get(spec.get("field"), "") or ""
+    data = movie.get(spec.get("field"))
 
     if mode == "live":
         return on_air(movie, value)
@@ -212,6 +246,8 @@ def matches(movie, spec, value):
         return str(data).casefold() == str(value).casefold()
 
     if mode == "contains":
+        if data is None:
+            return False
         if isinstance(value, (list, tuple)):
             return all(
                 any(str(item).casefold() in str(part).casefold() for part in data)
@@ -226,7 +262,7 @@ def matches(movie, spec, value):
     if mode in ("year_min", "year_max"):
         limit, year = to_number(value), to_year(data)
         if limit is None:
-            return True
+            return False
         if year is None:
             return False
         return year >= limit if mode == "year_min" else year <= limit
@@ -237,7 +273,7 @@ def matches(movie, spec, value):
         operator, limit = parse_limit(value, default=">=" if mode == "min" else "<=")
         number = to_number(data)
         if limit is None:
-            return True
+            return False
         if number is None:
             return False
         return compare(number, operator, limit)

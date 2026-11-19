@@ -77,6 +77,20 @@ def resolve_channels(value):
     return found
 
 
+def channel_mentioned(value, question):
+    """Check that a proposed channel resolves and an alias occurs in the question."""
+    text = " ".join(question.casefold().split())
+    return any(
+        re.search(
+            rf"(?<!\w){re.escape(alias)}(?!\w)" if len(alias) > 2
+            else rf"(?<!\w)(?:on|auf|på|sur|en|a|channel|canal)\s+{re.escape(alias)}(?!\w)",
+            text,
+        )
+        for source, name in resolve_channels(value)
+        for alias in _names(name, channels(source)[name])
+    )
+
+
 def channel_in_question(question):
     """Return a single configured channel explicitly named after a preposition."""
     text = re.sub(r"\s+", " ", question).casefold()

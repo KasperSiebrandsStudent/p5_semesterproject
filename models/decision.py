@@ -18,8 +18,8 @@ from xml.etree import ElementTree as ET
 
 from dotenv import load_dotenv
 from models.llm import KEEP_ALIVE, client
-from models.query_builder import load_template, normalize_live_time
-from models.router_rules import ROUTER_SYSTEM_PROMPT, _clean, apply_rules
+from models.query_builder import load_template
+from models.router_rules import ROUTER_SYSTEM_PROMPT, _clean, apply_rules, apply_scope
 from models.tool import FINETUNED_PROMPT, LLM_ANSWER, SEARCH_DB, TOOL_NAMES, TOOLS
 from retrieval.fusion import search_mode
 from config import load_yaml
@@ -171,8 +171,8 @@ class DecisionModel:
           {"tool": "llm_answer"}
           {"tool": "search_db", "query": "<keywords>", "filters": {...}}
 
-        The trained router uses its tool call directly. The baseline applies
-        the catalogue rules for titles, ratings, actors and broadcasters.
+        Both routers validate source, channel and schedule against the question.
+        The baseline also applies the catalogue rules for titles, ratings and actors.
         """
         # Open the step before the model runs, so its time is measured.
         if trace is not None:
@@ -210,15 +210,10 @@ class DecisionModel:
         # The mode decides which retriever counts most in the fusion
         # (mode_weights in config/fusion.yaml).
         if decision["tool"] == SEARCH_DB:
-            filters = decision.get("filters") or {}
-            if filters.get("live"):
-                filters["live"] = normalize_live_time(filters["live"])
-                if not filters.get("channel"):
-                    from data.psm.live import channel_in_question
-
-                    channel = channel_in_question(query)
-                    if channel:
-                        filters["channel"] = channel
+            filters = decision["filters"]
+            for key in filters.keys() - self.template.keys():
+                del filters[key]
+            apply_scope(decision, query, use_guide=not decision.get("include_live") and not watch)
             decision["mode"] = search_mode(decision.get("query"), filters)
 
         if trace is not None:

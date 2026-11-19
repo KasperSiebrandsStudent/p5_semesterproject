@@ -16,7 +16,11 @@ from requests.adapters import HTTPAdapter
 
 from config import load_yaml
 
-PSM = load_yaml("psm.yaml")["sources"]
+_psm_config = load_yaml("psm.yaml")
+PSM = _psm_config["sources"]
+FETCH_WORKERS = _psm_config.get("fetch_workers", 8)
+if type(FETCH_WORKERS) is not int or FETCH_WORKERS < 1:
+    raise ValueError("fetch_workers in config/psm.yaml must be a positive integer")
 
 # only the hosts in config/psm.yaml are asked, also when a response links somewhere else
 HOSTS = {
@@ -140,7 +144,7 @@ def group_3cat(config, group_id, seen, known):
         return
 
     # Fetch media metadata concurrently for the new items in this group
-    with ThreadPoolExecutor(max_workers=min(8, len(candidates))) as pool:
+    with ThreadPoolExecutor(max_workers=min(FETCH_WORKERS, len(candidates))) as pool:
         futures = {pool.submit(media_3cat, config, rec.get("ProgramURL")): (crid, rec) for crid, rec in candidates}
         for future, (crid, record) in futures.items():
             try:
@@ -229,7 +233,7 @@ def fetch_ard(config, known, limit=None):
             if not batch:
                 continue
 
-            with ThreadPoolExecutor(max_workers=min(8, len(batch))) as pool:
+            with ThreadPoolExecutor(max_workers=min(FETCH_WORKERS, len(batch))) as pool:
                 futures = {
                     pool.submit(item_ard, url): (item_id, url, teaser)
                     for item_id, url, teaser in batch

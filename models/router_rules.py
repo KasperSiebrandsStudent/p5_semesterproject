@@ -3,7 +3,7 @@
 import re
 
 from config import load_yaml
-from models.query_builder import NUMBER, parse_limit
+from models.query_builder import NUMBER, live_window, normalize_live_time, parse_limit
 from models.tool import LLM_ANSWER, SEARCH_DB
 
 PSM_SOURCES = load_yaml("psm.yaml")["sources"]
@@ -114,7 +114,7 @@ def _looks_like_catalog_lookup(query):
 
 
 CAST_RE = re.compile(
-    r"\b(?:with|starring|featuring|played by)\s+"
+    r"\b(with|starring|featuring|played by)\s+"
     r"(.+?)(?=\s+\b(?:from|before|after|in|released|made|rated|rating|"
     r"about)\b|[.!?;]|$)",
     re.IGNORECASE,
@@ -126,12 +126,16 @@ def _extract_casts(text):
     match = CAST_RE.search(text or "")
     if not match:
         return []
-    candidates = re.split(r"\s+(?:and|&)\s+|,\s*", match.group(1), flags=re.I)
+    candidates = re.split(r"\s+(?:and|&)\s+|,\s*", match.group(2), flags=re.I)
     values = []
     for candidate in candidates:
         value = re.sub(r"\s+", " ", candidate).strip()
-        if len(re.findall(r"[^\W\d_]+", value)) >= 2:
-            values.append(value)
+        words = re.findall(r"[^\W\d_]+", value)
+        if len(words) < 2 or any(character.isdigit() for character in value):
+            continue
+        if match.group(1).casefold() == "with" and sum(word[0].isupper() for word in words) < 2:
+            continue
+        values.append(value)
     return values
 
 
@@ -185,7 +189,9 @@ def _apply_rating(decision, query):
         return decision
 
     _, rest = _extract_rating(decision["query"])
-    decision["query"] = _clean(rest)
+    rest = _clean(rest)
+    rest = re.sub(r"^i (?:want|would like) to watch (?:a )?(?:movie|film) about ", "", rest)
+    decision["query"] = re.sub(r"\s+with$", "", rest)
     decision["filters"]["rating"] = rating
     return decision
 
@@ -219,19 +225,70 @@ def _apply_cast(decision, query):
     return decision
 
 
-def _apply_source(decision, query):
-    """Convert an explicit configured broadcaster mention into an index constraint."""
-    if decision["tool"] != SEARCH_DB:
-        return decision
+GUIDE_INTENT = re.compile(
+    r"\b(?:live(?![- ]action)|on air|what(?:'s| is) on|(?:what|which) channel|programme guide)\b",
+    re.I,
+)
+GUIDE_PERIOD = re.compile(r"\b(?:tomorrow|tonight|today|next|now)\b", re.I)
+GUIDE_CLOCK = re.compile(
+    r"\b(?:(?:at|klokken|kl\.?|um|a les|à)\s+"
+    r"(?:\d{4}(?:\s*(?:hours?|hrs?))?|\d{1,2}(?:[:.]\d{2})?\s*(?:am|pm|uhr|h)?)"
+    r"|\d{1,2}:\d{2}(?:\s*(?:am|pm))?|\d{1,2}\s*(?:am|pm))"
+    r"(?![\w:]|\.\d|\s*(?:minutes?|mins?)\b)",
+    re.I,
+)
 
-    mentioned = set()
-    for source_name, config in PSM_SOURCES.items():
-        aliases = [source_name, *config.get("query_aliases", [])]
-        if any(re.search(rf"(?<!\w){re.escape(alias)}(?!\w)", query or "", re.I) for alias in aliases):
-            mentioned.add(source_name)
-    if len(mentioned) == 1:
-        decision["filters"]["source"] = mentioned.pop()
-    return decision
+
+def apply_scope(decision, question, *, use_guide=True):
+    """Ground guide time and scope against the question for either router."""
+    from data.psm.live import channel_in_question, channel_mentioned, resolve_channels
+
+    filters = decision["filters"]
+    channel_value = filters.pop("channel", None)
+    filters.pop("source", None)
+    if channel_value and channel_mentioned(channel_value, question):
+        filters["channel"] = channel_value
+    guide_intent = GUIDE_INTENT.search(question)
+
+    sources = {
+        source for source, config in PSM_SOURCES.items()
+        if any(
+            (not guide_intent or alias == source or not resolve_channels(alias))
+            and re.search(rf"(?<!\w){re.escape(alias)}(?!\w)", question, re.I)
+            for alias in (source, *config.get("query_aliases", ()))
+        )
+    }
+    if len(sources) == 1:
+        filters["source"] = sources.pop()
+
+    if not use_guide:
+        return
+
+    proposed = filters.pop("live", None)
+    channel = channel_in_question(question)
+    period = GUIDE_PERIOD.search(question)
+    guide_intent = guide_intent or ((channel or "source" in filters) and proposed)
+    if not guide_intent:
+        return
+
+    date = re.search(r"\b\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}(?:Z|[+-]\d{2}:\d{2})?)?\b", question, re.I)
+    clock = GUIDE_CLOCK.search(question)
+    if date:
+        value = date[0]
+        if len(value) == 10 and clock:
+            value += "T" + normalize_live_time(clock.group().strip())
+    elif clock:
+        value = clock.group().strip()
+        if period and period[0].casefold() in {"tonight", "tomorrow", "today"}:
+            value = f"{period[0]} {value}"
+    elif period:
+        value = period[0]
+    else:
+        value = proposed if proposed and live_window(proposed) is not None else "now"
+
+    filters["live"] = normalize_live_time(value)
+    if channel and "channel" not in filters:
+        filters["channel"] = channel
 
 
 def apply_rules(decision, query):
@@ -270,6 +327,5 @@ def apply_rules(decision, query):
     decision = _apply_rating(decision, query)
     decision = _apply_cast(decision, query)
     decision = _apply_title(decision, query)
-    decision = _apply_source(decision, query)
 
     return decision, parsed_ok, overridden

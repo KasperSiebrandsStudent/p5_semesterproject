@@ -172,3 +172,44 @@ def test_mixed_sports_search_returns_live_sports_and_catalogue_matches(monkeypat
     filled = router.build_filled(route['query'], route['filters'])
     ranked = search.search_rankings(filled, include_live=route['include_live'])
     assert {movie['title'] for _, movie in ranked['3CAT']['rrf']} == {'Sports highlights', 'Futbol sala'}
+
+
+def test_live_question_recovers_exact_time_and_discards_generic_channel(monkeypatch):
+    router = DecisionModel.__new__(DecisionModel)
+    router.template = load_template()
+    router.finetuned = True
+    router._generate = lambda _: 'call:search_db{query:sports,channel:channel,live:tonight}'
+    question = 'I want to watch sports, what channel is it live tonight at 7?'
+    route = router.route(question)
+    assert route['filters'] == {'live': '19:00'}
+
+    search = BM25Search.__new__(BM25Search)
+    search.indexes = {'ARD': BM25([]), '3CAT': BM25([])}
+    now = datetime(2026, 11, 18, 12, tzinfo=timezone.utc)
+    sports = dict(title='Sports', channel='Das Erste', live=True,
+                  start_time='2026-11-18T18:00:00Z', end_time='2026-11-18T19:00:00Z')
+    later = dict(sports, title='Later sports', start_time='2026-11-18T19:00:00Z',
+                 end_time='2026-11-18T20:00:00Z')
+    monkeypatch.setattr(GUIDE, 'records', lambda source: [sports, later] if source == 'ard' else [])
+    hits = search._search_live(router.build_filled(route['query'], route['filters']), 5, set(), now)
+    assert [record['title'] for _, record in hits['ARD']] == ['Sports']
+
+
+def test_schedule_scope_preserves_tomorrow_and_removes_an_unmentioned_source():
+    router = DecisionModel.__new__(DecisionModel)
+    router.template = load_template()
+    router.finetuned = True
+    router._generate = lambda _: 'call:search_db{source:3cat,channel:TV3,live:today}'
+    route = router.route('What is on Das Erste tomorrow at 8pm?')
+    assert route['filters'] == {'channel': 'Das Erste', 'live': 'tomorrow 20:00'}
+
+
+def test_invalid_guide_dates_do_not_match_the_current_airing():
+    from models.query_builder import live_window, on_air
+
+    now = datetime(2026, 11, 18, 18, tzinfo=timezone.utc)
+    record = dict(live=True, start_time='2026-11-18T17:00:00Z', end_time='2026-11-18T19:00:00Z')
+    for value in ('2026-02-30', '25:00', 'unknown'):
+        assert live_window(value, now) is None
+        assert not on_air(record, value, now)
+    assert live_window('tomorrow 20:00', now)[0] == datetime(2026, 11, 19, 19, tzinfo=timezone.utc)

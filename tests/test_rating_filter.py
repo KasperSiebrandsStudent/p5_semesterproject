@@ -70,7 +70,7 @@ def test_source_constraint_is_not_used_as_a_programme_row_filter(monkeypatch):
 
     router = make_router("")
     search = BM25Search.__new__(BM25Search)
-    search.indexes = {"3CAT": object(), "ARD": object()}
+    search.indexes = {"3CAT": FakeIndex([]), "ARD": FakeIndex([])}
     search.dense = False
     called = []
 
@@ -167,14 +167,13 @@ def test_search_plan_fields_are_structured_separately():
     )
     text, filters = split_search(filled)
 
-    # keywords is searched, so it joins the text instead of the filters
-    assert text == "nature documentary nature"
+    # Genres and keywords both join the ranked search text.
+    assert text == "nature documentary documentary nature"
     assert {
         spec.tag: value
         for spec, value in filters
     } == {
         "cast": "David Attenborough",
-        "genres": "documentary",
     }
 
 

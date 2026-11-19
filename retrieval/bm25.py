@@ -553,7 +553,7 @@ class BM25Search:
         channel_values = [value for spec, value in searchable if spec.get("field") == "channel"]
         wanted = resolve_channels(channel_values) if channel_values else None
         search_text = " ".join(value for spec, value in searchable if spec.get("mode") == "search")
-        if topic_only and search_text.casefold() in {"sport", "sports"}:
+        if search_text.casefold() in {"sport", "sports"}:
             search_text += " esport esports deporte deportes futbol fútbol futsal fußball handbol handball bàsquet basketball"
         filters = [
             (spec, value) for spec, value in searchable
@@ -561,7 +561,11 @@ class BM25Search:
             # a known channel is matched by its aliases, an unknown one by its text
             and not (spec.get("field") == "channel" and wanted)
         ]
-        window_start, window_end = live_window(when, now)
+        now = now or datetime.now(timezone.utc)
+        window = live_window(when, now)
+        if window is None:
+            return {name: [] for name in self.indexes}
+        window_start, window_end = window
         moment = window_end is not None and window_start == window_end
 
         results = {name: [] for name in self.indexes}

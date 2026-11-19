@@ -45,6 +45,10 @@ python -m data.psm.build_database --unlimited # fetch the whole catalogues
 python -m data.psm.build_database --fresh   # start over after a change in config/psm.yaml
 ```
 
+Set `fetch_workers` in `config/psm.yaml` to control how many programme-detail
+requests run concurrently during catalogue extraction for 3Cat and ARD.
+It defaults to `8`. A regular database update picks up changes to this setting.
+
 Running it again updates the database: only new catalogue programmes are
 fetched and embedded, and the ones that are gone are deleted. Existing catalogue
 points receive the EBUCorePlus metadata on the next regular update using their
