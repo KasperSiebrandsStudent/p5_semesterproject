@@ -82,10 +82,14 @@ def get(url, params=None, raise_server_errors=False):
 
 
 # 3Cat (DVB-I XML)
+class CatalogueUnavailable(RuntimeError):
+    """A catalogue endpoint did not respond after its retries."""
+
+
 def xml(url, params):
     response = get(url, params)
     if response is None:
-        raise RuntimeError(
+        raise CatalogueUnavailable(
             f"3Cat catalogue request failed after retries: {url} "
             f"(groupId={params.get('groupId', 'root')}). "
             "The catalogue is incomplete; retry the database build."
@@ -162,7 +166,7 @@ def group_3cat(config, group_id, seen, known):
             yield crid, record
 
 
-def fetch_3cat(config, known, limit=None):
+def fetch_3cat(config, known, limit=None, skipped_groups=None):
     """3Cat: categories -> their content groups -> the programmes of each group."""
     url, sid = config["url"], config["sid"]
     seen = set()
@@ -172,13 +176,19 @@ def fetch_3cat(config, known, limit=None):
         page = xml(url, {"groupId": category.get("groupId"), "sid": sid})
         category_title = category.findtext(".//{*}Title")
         for group in members(page, category.get("groupId")):
-            for crid, record in group_3cat(config, group.get("groupId"), seen, known):
-                if record:
-                    record["category"] = category_title
-                yield crid, record
-                yielded += 1
-                if limit is not None and yielded >= limit:
-                    return
+            group_id = group.get("groupId")
+            try:
+                for crid, record in group_3cat(config, group_id, seen, known):
+                    if record:
+                        record["category"] = category_title
+                    yield crid, record
+                    yielded += 1
+                    if limit is not None and yielded >= limit:
+                        return
+            except CatalogueUnavailable as error:
+                if skipped_groups is not None:
+                    skipped_groups.append(group_id)
+                print(f"WARNING: Skipping 3Cat group {group_id}: {error}", flush=True)
 
 
 # ARD Mediathek (JSON page gateway)
@@ -186,8 +196,26 @@ def target(teaser):
     return ((teaser.get("links") or {}).get("target") or {}).get("href", "")
 
 
-def widget_teasers(widget):
-    """All teasers of a list widget, also the ones on later pages."""
+def _ard_skipped(skipped_groups, label, error):
+    """Record a missing ARD page so the build does not delete unseen records."""
+    if skipped_groups is not None:
+        skipped_groups.append(f"ARD {label}")
+    print(f"WARNING: Skipping ARD {label}: {error}", flush=True)
+
+
+def _ard_page(url, skipped_groups, label, params=None):
+    try:
+        response = get(url, params)
+        if response is None:
+            raise CatalogueUnavailable("page unavailable after retries")
+        return response.json()
+    except (requests.RequestException, ValueError, CatalogueUnavailable) as error:
+        _ard_skipped(skipped_groups, label, error)
+        return None
+
+
+def widget_teasers(widget, skipped_groups=None):
+    """All teasers of a list widget, including accessible later pages."""
     yield from widget.get("teasers", [])
     paging = widget.get("pagination") or {}
     size, total = paging.get("pageSize"), paging.get("totalElements") or 0
@@ -196,33 +224,37 @@ def widget_teasers(widget):
     while url and size and (page + 1) * size < total:
         page += 1
         params = {"pageNumber": page, "pageSize": size, "embedded": "true"}
-        response = get(url.split("?")[0], params)
-        yield from response.json().get("teasers", []) if response else []
+        data = _ard_page(url.split("?")[0], skipped_groups, f"list {url} page {page}", params)
+        if data is not None:
+            yield from data.get("teasers", [])
 
 
 def item_ard(url):
     """The player widget of one programme page, or None for live streams and missing pages."""
     response = get(url, raise_server_errors=True)
-    widgets = response.json().get("widgets", []) if response else []
+    if response is None:
+        raise CatalogueUnavailable(f"detail page unavailable: {url}")
+    widgets = response.json().get("widgets", [])
     return next((widget for widget in widgets if widget.get("type") == "player_ondemand"), None)
 
 
-def fetch_ard(config, known, limit=None):
+def fetch_ard(config, known, limit=None, skipped_groups=None):
     """ARD: rubrics -> their list widgets (all pages) -> the page of each programme."""
     seen = set()
-    root_resp = get(config["url"])
-    if not root_resp:
+    root = _ard_page(config["url"], skipped_groups, f"catalogue {config['url']}")
+    if root is None:
         return
-    teasers = root_resp.json().get("widgets", [{}])[0].get("teasers", [])
+    teasers = (root.get("widgets") or [{}])[0].get("teasers", [])
     yielded = 0
     for rubric in teasers:
-        rubric_resp = get(target(rubric))
-        if not rubric_resp:
+        rubric_url = target(rubric)
+        rubric_data = _ard_page(rubric_url, skipped_groups, f"category {rubric_url}")
+        if rubric_data is None:
             continue
         category = rubric.get("longTitle", "").strip()
-        for widget in rubric_resp.json().get("widgets", []):
+        for widget in rubric_data.get("widgets", []):
             batch = []
-            for teaser in widget_teasers(widget):
+            for teaser in widget_teasers(widget, skipped_groups):
                 url = target(teaser)
                 # the last part of the link is the id of the programme
                 item_id = url.split("?")[0].rsplit("/", 1)[-1]
@@ -249,7 +281,7 @@ def fetch_ard(config, known, limit=None):
                     try:
                         record = future.result()
                     except Exception as exc:
-                        print(f"Error fetching ARD item {url}: {exc}", flush=True)
+                        _ard_skipped(skipped_groups, f"item {url}", exc)
                         # A failed detail page can still have useful, source-provided
                         # catalogue metadata in the teaser. Do not invent missing fields.
                         is_server_error = (
@@ -275,13 +307,14 @@ def fetch_ard(config, known, limit=None):
 FETCHERS = {"3cat": fetch_3cat, "ard": fetch_ard}
 
 
-def fetch(source, limit=None, known=()):
+def fetch(source, limit=None, known=(), skipped_groups=None):
     """(id, raw record) of the first limit programmes of one source (None = all).
 
     The programmes with an id in known are not fetched again, their record is None.
     Yields items lazily so progress bars (e.g. tqdm) can track extraction in real time.
     """
     fetcher = FETCHERS[source]
+    signature = None
     try:
         signature = inspect.signature(fetcher)
         accepts_limit = "limit" in signature.parameters or any(
@@ -290,8 +323,8 @@ def fetch(source, limit=None, known=()):
         )
     except (TypeError, ValueError):
         accepts_limit = True
-    if accepts_limit:
-        gen = fetcher(PSM[source], set(known), limit=limit)
-    else:
-        gen = fetcher(PSM[source], set(known))
+    kwargs = {"limit": limit} if accepts_limit else {}
+    if skipped_groups is not None and signature is not None and "skipped_groups" in signature.parameters:
+        kwargs["skipped_groups"] = skipped_groups
+    gen = fetcher(PSM[source], set(known), **kwargs)
     return islice(gen, limit)

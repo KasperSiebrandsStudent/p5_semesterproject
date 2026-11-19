@@ -121,12 +121,12 @@ def check(source):
         raise ValueError(f"{source} maps to fields that are not in config/fields.yaml: {sorted(unknown)}")
 
 
-def records(source, limit=None, known=()):
+def records(source, limit=None, known=(), skipped_groups=None):
     """The ids of the first limit programmes of one source, and our records of the ones not in known."""
     check(source)
     ids, new = [], []
     for programme_id, raw in tqdm(
-        fetch(source, limit, known),
+        fetch(source, limit, known, skipped_groups=skipped_groups),
         total=limit,
         desc=f"Fetching {source}",
         unit="prog",

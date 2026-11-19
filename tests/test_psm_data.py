@@ -464,9 +464,82 @@ def test_fresh_build_preserves_existing_catalogue_when_fetch_fails(monkeypatch):
     client.upsert(database.CONFIG["collection"], [models.PointStruct(id=1, vector=[1, 0], payload={"source": "ard", "id": "old"})])
     monkeypatch.setattr(build_database, "connect", lambda: client)
     monkeypatch.setattr(sys, "argv", ["build_database", "--fresh"])
-    def fail(*args):
+    def fail(*args, **kwargs):
         raise RuntimeError("upstream unavailable")
     monkeypatch.setattr(build_database, "records", fail)
     with pytest.raises(RuntimeError, match="upstream unavailable"):
         build_database.main()
     assert [point.payload["id"] for point in database.read(client)] == ["old"]
+
+
+def test_3cat_skips_unavailable_group_and_continues(monkeypatch):
+    from xml.etree import ElementTree as ET
+    from data.psm import fetch
+
+    groups = ET.fromstring('''<root><GroupInformation groupId="category"><MemberOf crid="root"/></GroupInformation></root>''')
+    page = ET.fromstring('''<root><GroupInformation groupId="bad"><MemberOf crid="category"/></GroupInformation><GroupInformation groupId="good"><MemberOf crid="category"/></GroupInformation></root>''')
+    monkeypatch.setattr(fetch, 'xml', lambda url, params: groups if url.endswith('/categories') else page)
+    def group(config, group_id, seen, known):
+        if group_id == 'bad':
+            raise fetch.CatalogueUnavailable('timeout')
+        yield 'programme', {'Title': 'A programme'}
+    monkeypatch.setattr(fetch, 'group_3cat', group)
+    skipped = []
+    result = list(fetch.fetch_3cat(fetch.PSM['3cat'], set(), skipped_groups=skipped))
+    assert [item[0] for item in result] == ['programme']
+    assert skipped == ['bad']
+
+
+def test_incomplete_fresh_build_keeps_existing_records(monkeypatch, tmp_path):
+    import sys
+    import numpy as np
+    from qdrant_client import QdrantClient, models
+    from data.psm import build_database, database
+
+    client = QdrantClient(':memory:')
+    client.create_collection(database.CONFIG['collection'], vectors_config=models.VectorParams(size=2, distance=models.Distance.COSINE))
+    client.upsert(database.CONFIG['collection'], [models.PointStruct(id=1, vector=[1, 0], payload={'source': '3cat', 'id': 'old', 'title': 'Old'})])
+    monkeypatch.setattr(build_database, 'connect', lambda: client)
+    monkeypatch.setattr(client, 'close', lambda: None)
+    monkeypatch.setattr(build_database, 'project_path', lambda path: tmp_path / path)
+    monkeypatch.setattr(build_database, 'embed', lambda rows: np.asarray([[0, 1] for _ in rows], dtype=np.float32))
+    monkeypatch.setattr(sys, 'argv', ['build_database', '--fresh'])
+    def records(source, limit, known, skipped_groups=None):
+        if source == '3cat':
+            skipped_groups.append('bad')
+            return ['old', 'new'], [{'source': '3cat', 'id': 'old', 'title': 'Old'}, {'source': '3cat', 'id': 'new', 'title': 'New'}]
+        return [], []
+    monkeypatch.setattr(build_database, 'records', records)
+    build_database.main()
+    assert {p.payload['id'] for p in database.read(client)} == {'old', 'new'}
+    assert len(database.read(client)) == 2
+
+
+def test_ard_skips_failed_category_and_continues(monkeypatch):
+    from data.psm import fetch
+    class Response:
+        def __init__(self, data): self.data = data
+        def json(self): return self.data
+    root = fetch.PSM['ard']['url']
+    bad = 'https://api.ardmediathek.de/bad'
+    good = 'https://api.ardmediathek.de/good'
+    item = 'https://api.ardmediathek.de/item/123'
+    teaser = lambda url: {'links': {'target': {'href': url}}}
+    pages = {root: {'widgets': [{'teasers': [teaser(bad), teaser(good)]}]},
+             good: {'widgets': [{'teasers': [teaser(item)]}]}}
+    monkeypatch.setattr(fetch, 'get', lambda url, *args, **kwargs: Response(pages[url]) if url in pages else None)
+    monkeypatch.setattr(fetch, 'item_ard', lambda url: {'id': '123', 'title': 'Programme'})
+    skipped = []
+    results = list(fetch.fetch_ard(fetch.PSM['ard'], set(), skipped_groups=skipped))
+    assert [item_id for item_id, _ in results] == ['123']
+    assert len(skipped) == 1 and bad in skipped[0]
+
+
+def test_ard_skipped_pagination_is_reported(monkeypatch):
+    from data.psm import fetch
+    monkeypatch.setattr(fetch, 'get', lambda *args, **kwargs: None)
+    skipped = []
+    widget = {'teasers': [{'title': 'first'}], 'pagination': {'pageSize': 1, 'totalElements': 2},
+              'links': {'self': {'href': 'https://api.ardmediathek.de/list'}}}
+    assert list(fetch.widget_teasers(widget, skipped)) == [{'title': 'first'}]
+    assert len(skipped) == 1 and 'page 1' in skipped[0]
