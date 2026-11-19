@@ -53,19 +53,36 @@ def follow(value, path):
     return follow(value.get(key), rest)
 
 
+def whole_number(value):
+    """A season or episode number the broadcaster gives as a number, or None."""
+    if isinstance(value, bool) or value is None:
+        return None
+    if isinstance(value, int):
+        return value
+    text = str(value).strip()
+    return int(text) if text.isdigit() else None
+
+
 def map_record(raw, fields):
     record = {field: follow(raw, path) for field, path in fields.items()}
     if "season_number" in record or "episode_number" in record:
+        # a field mapped to the title (3Cat) holds the title, not a number:
+        # keep only real numbers, and read the rest from "T2xC5" in the title
+        season = whole_number(record.get("season_number"))
+        episode = whole_number(record.get("episode_number"))
         for title in normalize.as_list(record.get("title")):
             match = EPISODE_CODE.search(str(title))
             if not match:
                 continue
-            record["season_number"] = record.get("season_number") or int(match.group(1))
-            record["episode_number"] = record.get("episode_number") or int(match.group(2))
+            season = season if season is not None else int(match.group(1))
+            episode = episode if episode is not None else int(match.group(2))
             record["title"] = re.sub(
                 r"(?i)^\s*T\d+\s*[x×]\s*C\d+\s*[-–—:]?\s*", "", str(title)
             ).strip() or str(title)
             break
+        for field, number in (("season_number", season), ("episode_number", episode)):
+            if field in record:
+                record[field] = number
     return record
 
 

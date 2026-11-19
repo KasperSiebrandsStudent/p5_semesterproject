@@ -59,7 +59,9 @@ RAW_ARD = {
 def test_map_3cat():
     record = clean(map_record(RAW_3CAT, PSM["3cat"]["fields"]))
     assert record["id"] == "crid://crid.3cat.cat/id/asset/6004201-1-8205"
-    assert record["title"] == "T1xC1 - Operacio sortida"
+    # the episode code is metadata, not part of the title (data/psm/mapping.py)
+    assert record["title"] == "Operacio sortida"
+    assert (record["season_number"], record["episode_number"]) == (1, 1)
     assert record["description"] == "El Ricard i el Roger son pare i fill."
     assert record["duration"] == 28 * 60 + 12
     assert record["genres"] == ["series"]
@@ -68,6 +70,14 @@ def test_map_3cat():
     assert record["age_rating"] == "CE_TP"
     assert record["programme_url"].startswith("https://www.3cat.cat/")
     assert record["available_until"] == "2099-01-01T00:00:00Z"
+
+
+def test_3cat_title_without_episode_code_gets_no_numbers():
+    raw = dict(RAW_3CAT, Title="Operacio sortida")
+    record = clean(map_record(raw, PSM["3cat"]["fields"]))
+    assert record["title"] == "Operacio sortida"
+    # missing, like any metadata the broadcaster does not give, not the title list
+    assert record["season_number"] is None and record["episode_number"] is None
 
 
 def test_3cat_episode_numbering_is_separate_metadata():
