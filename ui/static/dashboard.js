@@ -392,7 +392,9 @@ $('execution-history').addEventListener('click', (event) => {
   const button = event.target.closest('[data-execution-id]');
   if (!button) return;
   selectExecution(button.dataset.executionId);
-  scope.focus();
+  scope.focus({ preventScroll: true });
+  scope.scrollIntoView({ block: 'nearest',
+    behavior: matchMedia('(prefers-reduced-motion: reduce)').matches ? 'auto' : 'smooth' });
 });
 document.querySelectorAll('[data-dashboard-view]').forEach((button, _i, tabs) => {
   button.addEventListener('click', () => tabs.forEach((tab) => {

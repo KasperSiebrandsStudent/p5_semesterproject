@@ -62,6 +62,8 @@ def year_of(movie):
 
 
 def search_results(event, hits):
+    if "kind" not in event:
+        return
     fields = ("uid", "title", "description", "channel", "start_time", "end_time", "duration",
               "releaseDate", "genres", "director", "castList", "audio_languages",
               "subtitle_languages", "age_rating", "available_until", "metadata_missing")
@@ -69,6 +71,13 @@ def search_results(event, hits):
     event["results"] = [
         {"rank": rank, "score": score, **{key: movie[key] for key in fields if key in movie}}
         for rank, (score, movie) in enumerate(hits, start=1)
+    ]
+
+
+def search_parameters(filters):
+    return [
+        {"field": spec.get("field") or spec.get("mode"), "operation": spec.get("mode"), "value": value}
+        for spec, value in filters
     ]
 
 
@@ -454,7 +463,7 @@ class BM25Search:
         searchable = [(spec, value) for spec, value in filled if spec.get("mode") != "source"]
         search_text = " ".join(value for spec, value in searchable if spec.get("mode") == "search")
         filters = [(spec, value) for spec, value in searchable if spec.get("mode") != "search"]
-        parameters = {spec.get("field") or spec.get("mode"): value for spec, value in filters}
+        parameters = search_parameters(filters)
 
         if programme_title:
             return self._programme_rankings(programme_title, limit_per_source, requested_sources)
@@ -612,8 +621,9 @@ class BM25Search:
                 continue
             with operation(
                 "search", "Programme guide", provider=name, query=search_text, limit=limit_per_source,
-                filters={spec.get("field") or spec.get("mode"): value for spec, value in searchable
-                         if spec.get("mode") != "search"},
+                filters=search_parameters(
+                    (spec, value) for spec, value in searchable if spec.get("mode") != "search"
+                ),
                 window_start=window_start.isoformat(),
                 window_end=window_end.isoformat() if window_end else None,
             ) as event:
