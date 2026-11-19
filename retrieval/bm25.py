@@ -14,6 +14,7 @@ import re
 import unicodedata
 
 from data.psm.normalize import seconds
+from data.psm.mapping import is_promotional_clip
 
 from .bm25_core import BM25, has_method
 from .dense import BGERetriever, DEFAULT_MODEL
@@ -82,6 +83,11 @@ def search_parameters(filters):
         {"field": spec.get("field") or spec.get("mode"), "operation": spec.get("mode"), "value": value}
         for spec, value in filters
     ]
+
+
+def include_promotional_clips(query):
+    """Include trailers and similar clips only when explicitly requested."""
+    return bool(re.search(r"\b(?:trailers?|teasers?|promos?|promotions?)\b", str(query or ""), re.I))
 
 
 def programme_title_variants(title):
@@ -470,9 +476,10 @@ class BM25Search:
         search_text = " ".join(value for spec, value in searchable if spec.get("mode") == "search")
         filters = [(spec, value) for spec, value in searchable if spec.get("mode") != "search"]
         parameters = search_parameters(filters)
+        show_promos = include_promotional_clips(" ".join([search_text, str(programme_title or "")]))
 
         if programme_title:
-            return self._programme_rankings(programme_title, limit_per_source, requested_sources)
+            return self._programme_rankings(programme_title, limit_per_source, requested_sources, show_promos=show_promos)
 
         if any(spec.get("mode") == "live" for spec, _ in searchable):
             live = self._search_live(searchable, limit_per_source, requested_sources)
@@ -493,6 +500,8 @@ class BM25Search:
                            provider=name, query=search_text, filters=parameters,
                            limit=limit_per_source) as event:
                 lexical = run_query(index, searchable, limit=len(index.movies), counts=event)
+                if not show_promos:
+                    lexical = [(score, movie) for score, movie in lexical if not is_promotional_clip(movie)]
                 search_results(event, lexical[:limit_per_source])
             if not self.dense:
                 results[name] = {
@@ -509,7 +518,8 @@ class BM25Search:
                 dense_ranked = dense_index.search(search_text, limit=len(index.movies))
                 dense_hits = [
                     (score, movie) for score, movie in dense_ranked
-                    if all(matches(movie, spec, value) for spec, value in filters)
+                    if (show_promos or not is_promotional_clip(movie))
+                    and all(matches(movie, spec, value) for spec, value in filters)
                 ]
                 event.update(candidates=len(dense_ranked), matched=len(dense_hits))
                 search_results(event, dense_hits[:limit_per_source])
@@ -530,6 +540,9 @@ class BM25Search:
                 # what the filters removed (retrieval/explain.py filter_view)
                 words_only = [(spec, value) for spec, value in searchable if spec.get("mode") == "search"]
                 unfiltered = run_query(index, words_only, limit=len(index.movies))
+                if not show_promos:
+                    unfiltered = [(score, movie) for score, movie in unfiltered if not is_promotional_clip(movie)]
+                    dense_ranked = [(score, movie) for score, movie in dense_ranked if not is_promotional_clip(movie)]
                 results[name]["before"] = reciprocal_rank_fusion(
                     unfiltered, dense_ranked, k=RRF_K, limit=limit_per_source,
                     weights=[weights["bm25"], weights["dense"]], query=search_text,
@@ -575,7 +588,7 @@ class BM25Search:
             result[name] = funnel(records, filters, label)
         return result
 
-    def _programme_rankings(self, title, limit, requested_sources):
+    def _programme_rankings(self, title, limit, requested_sources, *, show_promos=False):
         from data.psm.live import GUIDE
 
         requested = programme_title_variants(title) - {""}
@@ -597,7 +610,8 @@ class BM25Search:
             if not requested_sources or name.casefold() in requested_sources:
                 with operation("search", "Catalogue title lookup", provider=name, query=title,
                                limit=limit) as event:
-                    catalogue = [(1.0, movie) for movie in index.movies if matches_title(movie)]
+                    catalogue = [(1.0, movie) for movie in index.movies
+                                 if matches_title(movie) and (show_promos or not is_promotional_clip(movie))]
                     event.update(candidates=len(index.movies), matched=len(catalogue))
                     search_results(event, catalogue[:limit])
                 psm = SOURCES[name].get("psm")
@@ -638,6 +652,10 @@ class BM25Search:
         football = FOOTBALL_TOPIC.search(search_text)
         if football:
             search_text += " football soccer futbol fútbol fußball fussball fodbold"
+        # Guide metadata is mostly Catalan or German. Expand this common
+        # English topic without turning a mixed search into an unfiltered guide.
+        if re.search(r"\b(?:nature|natural|wildlife)\b", search_text, re.I):
+            search_text += " natura naturalesa natur tierwelt wildtiere wildlife"
         if search_text.casefold() in {"sport", "sports"}:
             search_text += " esport esports deporte deportes futbol fútbol futsal fußball handbol handball bàsquet basketball"
         filters = [

@@ -80,3 +80,20 @@ def test_mode_weights_come_from_fusion_yaml():
         "dense": float(MODE_WEIGHTS["title"]["dense"]),
     }
     assert mode_weights("unknown") == mode_weights("default")
+
+
+def test_search_excludes_cached_trailers_unless_requested():
+    from retrieval.bm25 import BM25Search
+    from retrieval.bm25_core import BM25
+
+    search = BM25Search.__new__(BM25Search)
+    search.dense = False
+    search.indexes = {'ARD': BM25([
+        {'uid': 'ARD:1', 'title': 'Trailer: Tatort', 'description': 'crime'},
+        {'uid': 'ARD:2', 'title': 'Trailer Es geht um Luis', 'description': 'crime'},
+        {'uid': 'ARD:3', 'title': 'Tatort', 'description': 'crime'},
+    ])}
+    normal = search.search_rankings([], limit_per_source=10)['ARD']['rrf']
+    assert [movie['uid'] for _, movie in normal] == ['ARD:3']
+    requested = search.search_rankings([({'mode': 'search'}, 'trailer')], limit_per_source=10)['ARD']['rrf']
+    assert {movie['uid'] for _, movie in requested} == {'ARD:1', 'ARD:2'}

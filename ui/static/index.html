@@ -4,8 +4,8 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
-  <title>Programme finder</title>
-  <link rel="icon" href="data:,">
+  <title>ECHO — Programme finder</title>
+  <link rel="icon" href="/brand/echo.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/style.css">
   <link rel="stylesheet" href="/dashboard.css">
   <script src="/execution.js" defer></script>
@@ -28,16 +28,32 @@
 
   <header class="bar">
     <div class="brand">
-      <span class="logo" aria-hidden="true"></span>
-      <div><b>Programme finder</b><small>3Cat and ARD · a retrieval-augmented assistant</small></div>
+      <button class="history-toggle" id="history-toggle" type="button" aria-controls="chat-history" aria-expanded="false" aria-label="Open chat history">☰</button>
+      <img class="logo" src="/brand/echo-inverse.svg" alt="">
+      <b>ECHO</b><small>Shared Content Discovery</small>
     </div>
-    <button type="button" class="overall-button" id="open-overall">Overall results</button>
+    <div class="bar-actions">
+      <div class="collaboration"><span>In collaboration with</span><img class="ebu-logo" src="https://upload.wikimedia.org/wikipedia/commons/7/75/EBU_2026.svg" alt="European Broadcasting Union"></div>
+      <button type="button" class="overall-button" id="open-overall">Overall results</button>
+    </div>
   </header>
 
   <div class="app" id="workspace">
+    <aside class="chat-sidebar" id="chat-history" aria-label="Chat history">
+      <button class="new-chat" id="new-chat" type="button"><span aria-hidden="true">＋</span> New chat</button>
+      <div class="chat-history-head"><h2>History</h2><button type="button" id="clear-chats">Clear all</button></div>
+      <div class="chat-list" id="chat-list" aria-label="Saved chats"></div>
+      <p class="chat-storage-note" id="chat-storage-note">Chats are saved in this browser.</p>
+    </aside>
     <main class="conversation" id="chat-view" aria-label="Conversation">
       <section class="log" id="log" tabindex="0" aria-live="polite">
         <div class="welcome" id="empty">
+          <div class="welcome-brand" aria-label="ECHO. Shared Content Discovery. Discover more. Share more.">
+            <img class="welcome-mark" src="/brand/echo.svg" alt="">
+            <div class="welcome-brand-name" aria-hidden="true"><span>E</span><span>C</span><span>H</span><span>O</span></div>
+            <div class="welcome-brand-description" aria-hidden="true"><span>Shared</span><span>Content</span><span>Discovery</span></div>
+            <div class="welcome-brand-tagline" aria-hidden="true"><span>Discover more.</span><span>Share more.</span></div>
+          </div>
           <h1>What do you want to watch?</h1>
           <p>Ask for a title, a subject, a language, a length, or what is on TV. Every answer shows how it was found.</p>
           <div class="examples" id="examples">
@@ -67,6 +83,7 @@
         </button>
       </header>
       <button type="button" class="open-flow" id="open-flow">View pipeline flowchart ↗</button>
+      <div class="mini-flow" id="mini-flow" aria-label="Pipeline stages"></div>
       <ol class="timeline" id="timeline"></ol>
     </aside>
 

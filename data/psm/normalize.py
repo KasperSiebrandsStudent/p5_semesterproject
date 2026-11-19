@@ -2,6 +2,7 @@
 
 import html
 import re
+from urllib.parse import unquote, urlsplit
 
 LANGUAGES = {
     "deu": "de", "ger": "de", "cat": "ca", "spa": "es", "eng": "en",
@@ -53,3 +54,23 @@ def languages(values):
         if code and code not in codes:
             codes.append(code)
     return codes
+
+
+def programme_display_title(movie):
+    """Give date-only 3Cat episodes useful context from their public link.
+
+    The URL slug is a hint, not authoritative metadata; only use a non-empty
+    prefix followed by the exact date, and identify its source in the label.
+    """
+    title = str(movie.get("title") or "").strip()
+    if str(movie.get("source") or "").casefold() != "3cat" or not re.fullmatch(r"\d{2}/\d{2}/\d{4}", title):
+        return title
+    url = urlsplit(str(movie.get("programme_url") or ""))
+    parts = url.path.strip("/").split("/")
+    if (url.hostname or "").lower() in {"3cat.cat", "www.3cat.cat"} and len(parts) >= 4 and parts[-2] == "video":
+        slug = unquote(parts[-3])
+        suffix = "-" + title.replace("/", "")
+        if slug.casefold().endswith(suffix) and slug[:-len(suffix)].strip("-"):
+            name = slug[:-len(suffix)].replace("-", " ").strip().title()
+            return f"{name} (name from link) — {title}"
+    return f"Programme name unavailable — {title}"

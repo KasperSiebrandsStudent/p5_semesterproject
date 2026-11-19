@@ -23,7 +23,7 @@ STEP_FIELDS = {
     "results_per_source", "mode", "fusion_weights", "merged", "entries_count",
     "context_length", "cited", "invalid", "uncited", "semantic_faithfulness",
     "query_answer_similarity", "semantic_model", "result", "retrieval_seconds", "after_filter",
-    "filter_view", "search_results", "decision_before", "decision_after",
+    "filter_view", "search_results", "decision_before", "decision_after", "live_guide_results",
 }
 SIMILARITIES = ("query_result", "answer_result", "query_answer")
 

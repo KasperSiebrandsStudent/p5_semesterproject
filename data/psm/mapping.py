@@ -91,7 +91,7 @@ def is_promotional_clip(record):
     if str(record.get("content_type") or "").casefold() in {"trailer", "teaser", "promo", "promotion"}:
         return True
     title = normalize.text(record.get("title")) or ""
-    return bool(re.match(r"(?i)^\s*(?:trailer|teaser|promo)\s*[:–—-]", title))
+    return bool(re.match(r"(?i)^\s*(?:trailer|teaser|promo)(?=\s|[:–—-]|$)", title))
 
 
 def clean(record):

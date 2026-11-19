@@ -113,7 +113,7 @@ function nodeOutputs(question, data) {
   } else if (route) {
     const text = route.query ? `<span class="chip"><em>Search for</em>${esc(route.query)}</span>` : '<span class="chip">Filters only</span>';
     const source = route.filters?.source;
-    out.route = `<div class="chips">${text}</div>` + (source ? `<div class="chips"><span class="chip broadcaster"><em>Only search</em>${esc(broadcaster(source))}</span></div>` : '');
+    out.route = `<div class="chips">${text}${route.include_live ? '<span class="chip">Live and on demand</span>' : ''}</div>` + (source ? `<div class="chips"><span class="chip broadcaster"><em>Only search</em>${esc(broadcaster(source))}</span></div>` : '');
     const metadataFilters = Object.fromEntries(Object.entries(route.filters || {}).filter(([key]) => key !== 'source'));
     out.filter = Object.keys(metadataFilters).length ? chips(metadataFilters) : '<span class="dim">No requirements</span>';
     const funnel = data('BM25 database search').filter_funnel;
@@ -128,6 +128,11 @@ function nodeOutputs(question, data) {
       `<div class="bar"><span>${esc(broadcaster(source))}</span><span data-width="${Math.max(4, (n / most) * 100)}"></span><span>${n}</span></div>`
     ).join('') || '<span class="dim">No hits</span>';
   }
+  const guide = data('BM25 database search').live_guide_results;
+  if (guide) {
+    const count = Object.values(guide).reduce((sum, rows) => sum + rows.length, 0);
+    out.search = (out.search || '') + `<span class="dim">Live guide: ${count} matching ${count === 1 ? 'programme' : 'programmes'} on air now</span>`;
+  } else if (route?.include_live) out.search = (out.search || '') + '<span class="dim">Live guide results not recorded</span>';
   const merged = data('Merge sources').merged;
   if (merged) {
     const titles = merged.slice(0, 3).map((p) => `<li>${esc(p.title)}</li>`).join('');
@@ -209,5 +214,5 @@ $('close-flow').addEventListener('click', close);
 flow.addEventListener('click', (event) => { if (event.target === flow) close(); });
 document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && !flow.hidden) { event.stopImmediatePropagation(); close(); } }, true);
 window.addEventListener('resize', fit);
-window.flowchart = { render };
+window.flowchart = { render, reset() { current = null; flowStatus.textContent = 'Waiting for a question'; flowStatus.classList.remove('running'); } };
 })();

@@ -11,6 +11,7 @@ import re
 from time import perf_counter
 
 from config import load_yaml
+from data.psm.normalize import programme_display_title
 from models.generation import ask_llm, generate_llm_answer
 from models.query_builder import LOCAL, to_time
 from models.tool import LLM_ANSWER
@@ -183,6 +184,14 @@ class Nodes:
             **extra,
         )
         retrieval_seconds = perf_counter() - started
+        # Keep retrieval rankings intact, but make date-only episode titles
+        # understandable wherever candidates are shown or sent to the writer.
+        per_source_rankings = {
+            source: {branch: [(score, dict(movie, title=programme_display_title(movie)))
+                              for score, movie in hits]
+                     for branch, hits in branches.items()}
+            for source, branches in per_source_rankings.items()
+        }
         per_source = {
             source: branches["rrf"]
             for source, branches in per_source_rankings.items()
@@ -220,7 +229,14 @@ class Nodes:
                 trace.add(filter_funnel_error=repr(error))
 
         trace.mark("database_search_done")
+        guide_events = [event for event in trace.record.get("operations", [])
+                        if event.get("kind") == "search" and event.get("name") == "Programme guide"
+                        and event.get("step") == len(trace.record["steps"])]
         trace.add(
+            live_guide_results={event["provider"]: [
+                {"uid": row.get("uid"), "title": row.get("title"), "channel": row.get("channel"),
+                 "start_time": row.get("start_time"), "end_time": row.get("end_time")}
+                for row in event.get("results", [])] for event in guide_events} if guide_events else None,
             search_results=result_lists(per_source),
             mode=mode,
             fusion_weights=mode_weights(mode),

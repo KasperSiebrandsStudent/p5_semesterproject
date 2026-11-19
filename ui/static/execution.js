@@ -257,7 +257,7 @@
     if (!rows.length) return '<p class="note">No programmes.</p>';
     return '<ol class="rank-list">' + rows.map((row, i) =>
       `<li><span class="pos">${i + 1}</span><span class="name">${safe(row.title || row.uid)}` +
-      `${row.source ? `<small>${safe(src(row.source))}</small>` : ''}</span></li>`).join('') + '</ol>';
+      `${row.source || row.channel ? `<small>${safe([src(row.source), row.channel].filter(Boolean).join(' · '))}</small>` : ''}</span></li>`).join('') + '</ol>';
   }
 
   function sourceLists(lists) {
@@ -333,7 +333,12 @@
     }
     if (step.id === 'write') return direct ? '<p>Answered directly, without programme data.</p>' : writeBody(state);
     if (direct) return '<p>Not needed for this question.</p>';
-    if (step.id === 'search') return searchBody(state, story) + '<h4>Results after search and requirements</h4>' + sourceLists(recorded(state, 'search_results'));
+    if (step.id === 'search') {
+      const guide = recorded(state, 'live_guide_results');
+      const live = route?.include_live ? '<h4>Live guide · on air now</h4>' +
+        (guide == null ? '<p class="note">Live guide results were not recorded for this run.</p>' : sourceLists(guide)) : '';
+      return searchBody(state, story) + live + '<h4>Combined results after search and requirements</h4>' + sourceLists(recorded(state, 'search_results'));
+    }
     if (step.id === 'filter') return filterBody(state, story, filters);
     if (step.id === 'sort') return sortBody(state, story);
     if (step.id === 'check') return checkBody(state);
@@ -352,6 +357,16 @@
   const open = new Set();          // technical details the reader opened, kept across redraws
   const snapshots = new Map();     // job id -> recorded execution, once the job is done
   let shown = null;
+
+  function renderMiniFlow(state) {
+    $('mini-flow').innerHTML = '<div class="mini-flow-caption">Pipeline overview <span>Steps may be skipped</span></div>' +
+      '<ol class="mini-flow-steps">' + STEPS.map((step, index) => {
+        const current = state ? status(step, state) : 'pending';
+        const label = `${step.name}: ${current === 'pending' ? 'waiting' : current}`;
+        return `<li class="mini-step ${current}" data-step="${step.id}" aria-label="${label}" title="${label}">` +
+          `<span class="mini-dot">${index + 1}</span><span>${step.name}</span></li>`;
+      }).join('') + '</ol>';
+  }
 
   async function execution(turn) {
     if (!turn.id) throw new Error('This answer has no recorded execution.');
@@ -395,6 +410,7 @@
         : `Answered in ${Number(state.result?.total_seconds ?? state.elapsed ?? 0).toFixed(1)} s`;
 
     window.flowchart?.render(turn);
+    renderMiniFlow(state);
     const html = STEPS.map((step) => {
       const s = status(step, state);
       const stage = (state.stages || []).find((entry) => entry.name === step.stage);
@@ -406,7 +422,7 @@
       return `<li class="step ${s} ${step.kind || ''}" data-step="${step.id}">` +
         `<span class="dot"><svg><use href="#i-${step.icon}"/></svg></span>` +
         `<div class="step-head"><b>${step.name}</b>${time}</div>` +
-        `<p class="step-by">${safe(by)} · <code>${safe(step.code)}</code></p>` +
+        `<p class="step-by">${safe(by)}</p>` +
         `<div class="step-body">${body(step, { ...state, question: turn.question })}` +
         (canInspect ? `<details class="tech" data-key="${safe(key)}"${open.has(key) ? ' open' : ''}><summary>Technical details</summary><div class="tech-body"><p class="note">Loading…</p></div></details>` : '') +
         '</div></li>';
@@ -431,11 +447,16 @@
 
   // Before the first question: the pipeline itself, as an overview of the architecture
   function overview() {
+    shown = null;
+    $('inspector-title').textContent = 'The pipeline';
+    $('inspector-status').textContent = 'Every question goes through these steps. Ask one to watch them run.';
+    $('inspector-status').classList.remove('running');
+    renderMiniFlow();
     $('timeline').dataset.html = '';
     $('timeline').innerHTML = STEPS.map((step) =>
       `<li class="step pending ${step.kind || ''}" data-step="${step.id}"><span class="dot"><svg><use href="#i-${step.icon}"/></svg></span>` +
       `<div class="step-head"><b>${step.name}</b></div>` +
-      `<p class="step-by">${safe(step.by)} · <code>${safe(step.code)}</code></p>` +
+      `<p class="step-by">${safe(step.by)}</p>` +
       `<div class="step-body"><p class="note">${safe(PURPOSE[step.id])}</p></div></li>`).join('');
   }
   const PURPOSE = {
@@ -448,6 +469,6 @@
   };
   overview();
 
-  window.inspector = { render, shown: () => shown };
+  window.inspector = { render, reset: overview, shown: () => shown };
   window.executionUI = { request, safe, sheet, detail, seconds, score, renderStage, wanted, requirements };
 })();

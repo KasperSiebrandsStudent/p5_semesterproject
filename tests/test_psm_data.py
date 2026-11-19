@@ -431,3 +431,14 @@ def test_background_refresh_retries_a_failed_guide_sooner(tmp_path):
     assert wait == timedelta(minutes=10).total_seconds()
     guide.refresh_all(["ard"], now=t0 + timedelta(minutes=10))
     assert guide.records("ard", now=t0 + timedelta(minutes=11))[0]["title"] == "ok"
+
+
+def test_date_only_3cat_episode_title_uses_verified_url_hint():
+    movie = {"source": "3cat", "title": "06/03/1984",
+             "programme_url": "https://www.3cat.cat/3cat/angel-casas-show-06031984/video/5739300/"}
+    assert normalize.programme_display_title(movie) == "Angel Casas Show (name from link) — 06/03/1984"
+    assert movie["title"] == "06/03/1984"
+    assert normalize.programme_display_title(dict(movie, programme_url="https://www.3cat.cat/3cat/06031984/video/1/")) == "Programme name unavailable — 06/03/1984"
+    assert normalize.programme_display_title(dict(movie, programme_url="https://example.com/3cat/fake-06031984/video/1/")) == "Programme name unavailable — 06/03/1984"
+    assert normalize.programme_display_title(dict(movie, source="ard")) == "06/03/1984"
+    assert normalize.programme_display_title(dict(movie, title="Dream Scenario")) == "Dream Scenario"

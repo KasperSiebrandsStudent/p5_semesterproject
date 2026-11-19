@@ -19,7 +19,7 @@ from retrieval.bm25 import BM25Search
 
 # what the flowchart shows from each step of the trace (ui/static/app.js)
 SHOWN = ('route', 'results_per_source', 'merged', 'context_length', 'answer', 'cited', 'invalid', 'filter_funnel',
-         'filter_view', 'search_results', 'decision_before', 'decision_after')
+         'filter_view', 'search_results', 'decision_before', 'decision_after', 'live_guide_results')
 
 
 class Jobs:

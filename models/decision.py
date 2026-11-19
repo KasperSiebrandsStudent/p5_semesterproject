@@ -41,6 +41,8 @@ FINETUNED_MODELS = set(DECISION_CONFIG.get("finetuned_models", [FUNCTIONGEMMA_MO
 CALL_RE = re.compile(r"call:(\w+)\s*\{(.*?)\}", re.DOTALL)
 WATCH_TITLE = re.compile(r"\bwatch\s+(.+?\s/\s.+?)\s*[?!.]*$", re.I)
 MIXED_AVAILABILITY = re.compile(r"\b(?:live\s+or\s+on[ -]demand|on[ -]demand\s+or\s+live)\b", re.I)
+PRONOUN_QUERY = re.compile(r"^(?:him|her|them|he|she|they|it|his|hers|their|theirs|its|this|that)$", re.I)
+FAN_OF = re.compile(r"\bfan\s+of\s+([^,?.!;]+)", re.I)
 LIVE_MATCHDAY = re.compile(r"\blive\s+on\s+j(\d+)\s*\??$", re.I)
 # Matches one key:value pair, with the value as <escape>, quoted, or bare.
 ARG_RE = re.compile(
@@ -224,6 +226,15 @@ class DecisionModel:
             for key in filters.keys() - self.template.keys():
                 del filters[key]
             apply_scope(decision, query, use_guide=not decision.get("include_live") and not watch)
+            # A pronoun alone drops the subject needed for retrieval. Recover a
+            # stated "fan of" subject, or retain the standalone question so the
+            # search has its context instead of guessing an entity.
+            if PRONOUN_QUERY.fullmatch(str(decision.get("query") or "").strip()):
+                subject = FAN_OF.search(query)
+                recovered = subject.group(1).strip() if subject else query.strip()
+                if recovered:
+                    decision["query"] = recovered
+                    overridden = True
             decision["mode"] = search_mode(decision.get("query"), filters)
 
         if trace is not None:

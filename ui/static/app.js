@@ -152,6 +152,80 @@ const turns = [];
 let inspected = null;
 let historyWindow = 0, historySummary = '';
 const conversation = [];
+const welcome = $('empty');
+const STORAGE_KEY = 'echo.chat-history.v1';
+let chats = [];
+let activeChat = null;
+
+function newChatRecord() {
+  return { id: globalThis.crypto?.randomUUID?.() || `${Date.now()}-${Math.random().toString(36).slice(2)}`, title: '', turns: [], conversation: [], historyWindow: 0, historySummary: '' };
+}
+
+function saveChats() {
+  try {
+    localStorage.setItem(STORAGE_KEY, JSON.stringify({ chats, activeId: activeChat?.id }));
+    $('chat-storage-note').textContent = 'Chats are saved in this browser.';
+  } catch (_) {
+    $('chat-storage-note').textContent = 'Unable to save chats in this browser.';
+  }
+}
+
+function syncChat() {
+  if (!activeChat) return;
+  activeChat.turns = turns.map(({ question, id, state }) => ({ question, id, state }));
+  activeChat.conversation = conversation.slice();
+  activeChat.historyWindow = historyWindow;
+  activeChat.historySummary = historySummary;
+  if (activeChat.turns.length && !chats.includes(activeChat)) chats.unshift(activeChat);
+  saveChats();
+  renderChatList();
+}
+
+function renderChatList() {
+  const list = $('chat-list');
+  list.innerHTML = chats.length ? chats.map((chat) =>
+    `<button type="button" class="chat-item${chat.id === activeChat?.id ? ' selected' : ''}" data-chat-id="${esc(chat.id)}"` +
+    `${chat.id === activeChat?.id ? ' aria-current="page"' : ''} title="${esc(chat.title)}">${esc(chat.title)}</button>`).join('')
+    : '<p class="chat-empty">Your chats will appear here.</p>';
+  $('clear-chats').disabled = !chats.length || send.disabled;
+  $('new-chat').disabled = send.disabled;
+  list.querySelectorAll('button').forEach((button) => { button.disabled = send.disabled; });
+}
+
+function showChat(chat) {
+  activeChat = chat;
+  turns.length = 0;
+  conversation.splice(0, conversation.length, ...(chat.conversation || []));
+  historyWindow = chat.historyWindow || 0;
+  historySummary = chat.historySummary || '';
+  inspected = null;
+  log.replaceChildren();
+  window.inspector.reset();
+  window.flowchart?.reset();
+  document.body.classList.remove('inspecting', 'history-open');
+  $('history-toggle').setAttribute('aria-expanded', 'false');
+  if (!chat.turns.length) log.append(welcome);
+  for (const saved of chat.turns) {
+    const element = document.createElement('section');
+    element.className = 'turn';
+    element.innerHTML = `<div class="ask">${esc(saved.question)}</div><div class="reply"></div>`;
+    log.append(element);
+    const state = saved.state.status === 'running'
+      ? { ...saved.state, status: 'error', error: 'This question was interrupted. Please ask again.' } : saved.state;
+    const turn = { key: `${chat.id}:${turns.length}`, question: saved.question, id: saved.id,
+      state, element, reply: element.querySelector('.reply') };
+    turns.push(turn);
+    drawTurn(turn);
+    if (state.replay_of) turn.reply.insertAdjacentHTML('beforebegin',
+      `<p class="replay">Demo: no recording of this question, so this replays <q>${esc(state.replay_of)}</q>.</p>`);
+  }
+  if (turns.length) inspect(turns.at(-1), { open: false });
+  window.clearEvaluationForQuery?.(turns.at(-1)?.question || '');
+  if (turns.at(-1)?.state.evaluation) window.showEvaluationRun?.(turns.at(-1).state.evaluation);
+  renderChatList();
+  saveChats();
+  scrollToLatest();
+}
 
 function inspect(turn, { open = true } = {}) {
   inspected = turn;
@@ -176,6 +250,7 @@ const scrollToLatest = () => { log.scrollTop = log.scrollHeight; };
 async function ask(question) {
   if (send.disabled) return;
   send.disabled = true;
+  renderChatList();
   $('empty')?.remove();
   window.clearEvaluationForQuery?.(question);
 
@@ -183,9 +258,11 @@ async function ask(question) {
   element.className = 'turn';
   element.innerHTML = `<div class="ask">${esc(question)}</div><div class="reply"></div>`;
   log.append(element);
-  const turn = { key: turns.length, question, element, reply: element.querySelector('.reply'),
+  const turn = { key: `${activeChat.id}:${turns.length}`, question, element, reply: element.querySelector('.reply'),
     state: { status: 'running', steps: [] } };
   turns.push(turn);
+  if (!activeChat.title) activeChat.title = question;
+  syncChat();
   drawTurn(turn);
   inspect(turn, { open: false });   // the inspector follows the newest question
   scrollToLatest();
@@ -225,6 +302,7 @@ async function ask(question) {
     drawTurn(turn);
   } finally {
     send.disabled = false;
+    syncChat();
     if (turn.id) window.refreshExecutions?.(turn.id);
   }
 }
@@ -246,7 +324,29 @@ input.addEventListener('keydown', (event) => {
   if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); form.requestSubmit(); }
 });
 input.addEventListener('input', () => { input.style.height = ''; input.style.height = input.scrollHeight + 'px'; });
-$('examples')?.addEventListener('click', (event) => { if (event.target.tagName === 'BUTTON') ask(event.target.textContent); });
+welcome.querySelector('#examples').addEventListener('click', (event) => { if (event.target.tagName === 'BUTTON') ask(event.target.textContent); });
+
+$('new-chat').addEventListener('click', () => { if (!send.disabled) { showChat(newChatRecord()); input.focus(); } });
+$('chat-list').addEventListener('click', (event) => {
+  const button = event.target.closest('[data-chat-id]');
+  const chat = button && chats.find((item) => item.id === button.dataset.chatId);
+  if (chat && !send.disabled) showChat(chat);
+});
+$('clear-chats').addEventListener('click', () => {
+  if (send.disabled || !chats.length || !window.confirm('Clear all saved chats from this browser?')) return;
+  chats = [];
+  showChat(newChatRecord());
+});
+$('history-toggle').addEventListener('click', () => {
+  const open = document.body.classList.toggle('history-open');
+  $('history-toggle').setAttribute('aria-expanded', String(open));
+});
+
+try {
+  const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
+  chats = Array.isArray(saved.chats) ? saved.chats.filter((chat) => chat && Array.isArray(chat.turns)) : [];
+  showChat(chats.find((chat) => chat.id === saved.activeId) || newChatRecord());
+} catch (_) { chats = []; showChat(newChatRecord()); }
 
 // Overall results (gradings, runs, router) open in a window over the chat
 const overall = $('overall');
@@ -277,7 +377,8 @@ document.addEventListener('keydown', (event) => {
 
 // In demo mode the examples are the recorded questions, so each replays its own run
 fetch('/api/status').then((response) => response.json()).then((status) => {
-  if (!status.demo || !status.examples?.length || !$('examples')) return;
-  $('examples').innerHTML = status.examples.map((question) => `<button type="button">${esc(question)}</button>`).join('');
-  $('examples').insertAdjacentHTML('afterend', '<p class="demo-note">Demo mode: these questions replay answers recorded from the real pipeline.</p>');
+  if (!status.demo || !status.examples?.length) return;
+  const examples = welcome.querySelector('#examples');
+  examples.innerHTML = status.examples.map((question) => `<button type="button">${esc(question)}</button>`).join('');
+  examples.insertAdjacentHTML('afterend', '<p class="demo-note">Demo mode: these questions replay answers recorded from the real pipeline.</p>');
 }).catch(() => {});

@@ -20,9 +20,11 @@ FILES = {'/': ('index.html', 'text/html'),
          '/execution.js': ('execution.js', 'text/javascript'), '/flowchart.js': ('flowchart.js', 'text/javascript'),
          '/style.css': ('style.css', 'text/css'),
          '/dashboard.css': ('dashboard.css', 'text/css'),
+         '/brand/echo.svg': ('brand/echo.svg', 'image/svg+xml'),
+         '/brand/echo-inverse.svg': ('brand/echo-inverse.svg', 'image/svg+xml'),
          '/brand/Poppins-Regular.woff2': ('brand/Poppins-Regular.woff2', 'font/woff2'),
          '/brand/Poppins-SemiBold.woff2': ('brand/Poppins-SemiBold.woff2', 'font/woff2')}
-POLICY = ("default-src 'self'; img-src 'self' data:; frame-ancestors 'none'; "
+POLICY = ("default-src 'self'; img-src 'self' data: https://upload.wikimedia.org; frame-ancestors 'none'; "
           "base-uri 'none'; form-action 'self'")
 
 

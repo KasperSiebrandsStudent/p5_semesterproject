@@ -430,3 +430,31 @@ def test_live_football_typo_excludes_general_news_with_sports_mentions(monkeypat
     hits = search._search_live(filled, 5, set(), now)
     assert [record['title'] for _, record in hits['ARD']] == ['Fußball: Team A gegen Team B']
     assert [record['title'] for _, record in hits['3CAT']] == ['Futbol: Equip A - Equip B']
+
+
+def test_mixed_nature_search_matches_catalan_and_german_live_guide(monkeypatch):
+    now = datetime.now(timezone.utc)
+    airing = dict(live=True, start_time=(now - timedelta(minutes=5)).isoformat(),
+                  end_time=(now + timedelta(minutes=30)).isoformat())
+    monkeypatch.setattr(GUIDE, 'records', lambda source: [
+        dict(airing, channel='TV3', title='Natura salvatge'),
+        dict(airing, channel='TV3', title='Un programa de cuina'),
+    ] if source == '3cat' else [dict(airing, channel='Das Erste', title='Natur erleben')])
+    search = BM25Search.__new__(BM25Search)
+    search.dense = False
+    search.indexes = {'3CAT': BM25([]), 'ARD': BM25([])}
+    results = search.search_rankings([({'mode': 'search'}, 'nature')], include_live=True)
+    assert [movie['title'] for _, movie in results['3CAT']['rrf']] == ['Natura salvatge']
+    assert [movie['title'] for _, movie in results['ARD']['rrf']] == ['Natur erleben']
+
+
+def test_pronoun_only_router_query_keeps_named_subject():
+    router = DecisionModel.__new__(DecisionModel)
+    router.template = load_template()
+    router.finetuned = True
+    router._generate = lambda _: 'call:search_db{query:<escape>him<escape>}'
+    route = router.route('i am a big fan of messi, do we have some content about him?')
+    assert route['query'] == 'messi'
+    assert route['filters'] == {}
+    other = router.route('show me programmes about Ada Lovelace and her')
+    assert 'Ada Lovelace' in other['query']
