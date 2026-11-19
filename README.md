@@ -94,15 +94,13 @@ with logarithmic rank discount; no relevance scores are guessed automatically.
 | Build image | Builds `deploy/ui/Dockerfile` on GPU Worker 2 | always |
 | Code test | Runs the unit tests in the container | yes |
 | Load models | Checks Ollama GPU access on GPU Worker 3, recreates a container with broken GPU access, and pulls the three models when selected | runs with Host UI or when selected |
-| Database | Updates within the configured cap; `ALL_PROGRAMMES` fetches everything; `RESET_DATABASE` clears and rebuilds at the configured cap | no |
+| Database | Updates within the configured cap. `RESET_DATABASE` clears and rebuilds at that cap. | no |
 | Host UI | Starts the chat, http://172.24.198.44:8766 | yes |
 | Run test | Asks the chat two questions (`eval/smoke.py`) | yes |
 
 The Jenkins job `general-pipeline` checks GitHub every 5 minutes and runs a new
-commit on `main` with the defaults. It also runs the Database step with the
-configured cap as often as `UPDATE_DATABASE` at the top of the `Jenkinsfile`
-says, now every night at about 4. Select `RESET_DATABASE` under Build with
-Parameters to clear the existing collection and rebuild at the configured cap.
-Select `ALL_PROGRAMMES` to fetch the whole catalogue. If there is no database yet, Host UI
+commit on `main` with the defaults. Select `DATABASE` under Build with Parameters
+to update the catalogue, and also select `RESET_DATABASE` to clear the existing
+collection and rebuild at the configured cap. If there is no database yet, Host UI
 builds a small one first. The database and the search indexes are kept in the
 Docker volumes `ebu-chat-qdrant` and `ebu-chat-indexes`.

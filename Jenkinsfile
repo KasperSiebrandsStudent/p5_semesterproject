@@ -1,24 +1,17 @@
 // The whole pipeline in Docker, one stage per step. Tick the steps to run under "Build with Parameters".
 // A new commit on main (checked every 5 minutes) runs with the defaults: code test, host UI and run test.
-// Scheduled database updates use the configured cap. Build parameters can rebuild that capped set or fetch all.
 // The chat is on http://172.24.198.44:8766
-
-// How often the database is updated from 3Cat and ARD (Jenkins cron, Danish time).
-// 'H 4 * * *' is every night at about 4, 'H 4 * * 1' every Monday, '' never (only the Database step).
-def UPDATE_DATABASE = 'H 4 * * *'
 
 pipeline {
     agent none
     triggers {
         pollSCM('H/5 * * * *')
-        cron(UPDATE_DATABASE ? "TZ=Europe/Copenhagen\n${UPDATE_DATABASE}" : '')
     }
     parameters {
         booleanParam(name: 'CODE_TEST', defaultValue: true, description: 'Run the unit tests in the container')
         booleanParam(name: 'LOAD_MODELS', defaultValue: false, description: 'Start Ollama on GPU Worker 3 and pull the models')
         booleanParam(name: 'DATABASE', defaultValue: false, description: 'Update the database with the new programmes of 3Cat and ARD')
-        booleanParam(name: 'ALL_PROGRAMMES', defaultValue: false, description: 'With DATABASE: fetch the whole catalogues (can take hours)')
-        booleanParam(name: 'RESET_DATABASE', defaultValue: false, description: 'With DATABASE: clear the current catalogue and rebuild using config/psm.yaml limits; overrides ALL_PROGRAMMES')
+        booleanParam(name: 'RESET_DATABASE', defaultValue: false, description: 'With DATABASE: clear the current catalogue and rebuild using config/psm.yaml limits')
         booleanParam(name: 'HOST_UI', defaultValue: true, description: 'Start the chat with this commit')
         booleanParam(name: 'RUN_TEST', defaultValue: true, description: 'Ask the running chat two questions')
     }
@@ -81,14 +74,13 @@ pipeline {
             }
         }
         stage('Database') {
-            when { anyOf { expression { params.DATABASE }; triggeredBy 'TimerTrigger' } }
+            when { expression { params.DATABASE } }
             agent { label 'GPU Worker 2' }
             steps {
                 script {
-                    env.SIZE = params.ALL_PROGRAMMES && !params.RESET_DATABASE ? '--unlimited' : ''
                     env.RESET = params.RESET_DATABASE ? '--fresh' : ''
                 }
-                sh 'docker run --rm --network host $VOLUMES $IMAGE python -m data.psm.build_database $SIZE $RESET'
+                sh 'docker run --rm --network host $VOLUMES $IMAGE python -m data.psm.build_database $RESET'
                 // the chat loads the new records and their vectors when it starts again
                 sh 'docker restart ebu-chat-ui 2>/dev/null || true'
             }
