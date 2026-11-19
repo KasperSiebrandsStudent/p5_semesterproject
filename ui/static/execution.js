@@ -1,5 +1,70 @@
 (() => {
   const names = ['Plan', 'Search', 'Rank', 'Generate', 'Analyze'];
+  // what each stage is called on the page; the data keeps the names above
+  const LABELS = { Plan: 'Understand', Search: 'Search', Rank: 'Sort', Generate: 'Write', Analyze: 'Check' };
+  const label = (name) => LABELS[name] || name;
+  // the same words as the "How I found this" box (retrieval/explain.py wanted())
+  const LANGUAGE = { de: 'German', ca: 'Catalan', en: 'English', da: 'Danish', es: 'Spanish', fr: 'French' };
+  const BROADCASTER = { ard: 'ARD', '3cat': '3Cat' };
+  const WHEN = { now: 'on air now', next: 'on next', today: 'on today', tonight: 'on tonight', tomorrow: 'on tomorrow' };
+  const wanted = (key, v) => {
+    const text = value(v);
+    if (key === 'source') return BROADCASTER[text.toLowerCase()] || text;
+    if (key === 'max_duration_minutes') return `at most ${text} min`;
+    if (key === 'audio_language') return `${LANGUAGE[text.toLowerCase()] || text} audio`;
+    if (key === 'subtitle_language') return `${LANGUAGE[text.toLowerCase()] || text} subtitles`;
+    if (key === 'releaseDate') return `from ${text} on`;
+    if (key === 'live') return WHEN[text.toLowerCase()] || `on air at ${text}`;
+    if (key === 'channel') return `on ${text}`;
+    return `${key.replace(/_/g, ' ')} ${text}`;
+  };
+  const requirements = (filters) => Object.entries(filters || {})
+    .filter(([key]) => !['query', 'keywords', 'description', 'title', 'genres'].includes(key))
+    .map(([key, v]) => wanted(key, v));
+  const plural = (n, word) => `${n} ${word}${n === 1 ? '' : 's'}`;
+
+  // One sentence per stage about what happened, from the recorded execution
+  function plainSummary(execution, name) {
+    const stage = execution.stages.find((entry) => entry.name === name);
+    if (!stage || stage.status === 'pending') return 'Not started yet.';
+    if (stage.status === 'running') return 'Working on it…';
+    const stepData = (label) => stage.steps.find((step) => step.label === label)?.data || {};
+    const route = (execution.stages.find((entry) => entry.name === 'Plan')?.steps || [])
+      .find((step) => step.label === 'Route query')?.data?.route;
+    const tool = route?.tool || route;
+    if (name === 'Plan') {
+      if (tool === 'llm_answer') return 'Decided that no programme search was needed, and answered directly.';
+      const query = execution.plan?.query || route?.query;
+      const asked = requirements(execution.plan?.filters || route?.filters);
+      return (query ? `Understood your question as a search for “${query}”` : 'Understood your question as a search by requirements only') +
+        (asked.length ? ` with these requirements: ${asked.join(', ')}.` : '.');
+    }
+    if (name === 'Search') {
+      const counts = Object.values(stepData('BM25 database search').results_per_source || {});
+      const found = counts.reduce((a, b) => a + b, 0);
+      const where = execution.plan?.providers?.join(' and ') || 'the catalogues';
+      const how = execution.plan?.methods?.length ? ` with ${execution.plan.methods.join(' and ')}` : '';
+      return `Searched ${where}${how}` + (counts.length ? ` and kept ${plural(found, 'candidate')}.` : '.');
+    }
+    if (name === 'Rank') {
+      const kept = execution.selected?.length || 0;
+      return kept ? `Combined the searches into one list and passed the ${plural(kept, 'best programme')} to the answer.`
+        : 'No programme was left to put in order.';
+    }
+    if (name === 'Generate') {
+      const kept = execution.selected?.length || 0;
+      return tool === 'llm_answer' ? 'Wrote the answer without programme data.'
+        : `Wrote the answer using only the ${plural(kept, 'programme')} it was given.`;
+    }
+    if (name === 'Analyze') {
+      const cited = execution.cited?.length || 0;
+      const invalid = stage.steps.flatMap((step) => step.data?.invalid || []).length;
+      if (tool === 'llm_answer') return 'Nothing to check: the answer cites no programmes.';
+      return invalid ? `${plural(invalid, 'cited programme')} were not in the search results.`
+        : `Checked the ${plural(cited, 'programme')} the answer cites: all of them were in the search results.`;
+    }
+    return '';
+  }
   const safe = (s) => String(s ?? '').replace(/[&<>"']/g, (c) =>
     ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
   const value = (v) => Array.isArray(v) ? v.map(value).join(', ') || '—' :
@@ -104,8 +169,8 @@
       'Executed searches': execution.metrics.search_types,
     }) : '';
     const outcome = (name === 'Search' || name === 'Rank') && execution.selected.length
-      ? detail('selected', 'Selected for generation', '<ol>' + execution.selected.map((hit) =>
-        `<li>${safe(hit.title)} <small>RRF ${score(hit.rrf)}${execution.cited.includes(hit.uid) ? ' · cited' : ''}</small></li>`).join('') + '</ol>') : '';
+      ? detail('selected', 'Programmes passed to the answer', '<ol>' + execution.selected.map((hit) =>
+        `<li>${safe(hit.title)}${execution.cited.includes(hit.uid) ? ' <small>· cited in the answer</small>' : ''} <small>· combined score ${score(hit.rrf)}</small></li>`).join('') + '</ol>') : '';
     const analyzing = name === 'Analyze' && execution.semantic_scores.length ? sheet({
       Model: execution.semantic_model, Scale: 'Cosine, −1 to 1',
       'Query → answer': score(execution.metrics.similarity.query_answer[0]),
@@ -132,12 +197,14 @@
     const open = new Set([...root.querySelectorAll('details[open]')].map(path));
     const focused = path(document.activeElement);
     const usage = execution.metrics.token_stages?.[name];
-    root.innerHTML = (execution.error && stage?.status === 'failed' ? `<p role="alert">${safe(execution.error)}</p>` : '') +
-      (usage ? sheet({ 'Stage input tokens': usage.input_tokens, 'Stage output tokens': usage.output_tokens }) : '') +
+    const technical = (usage ? sheet({ 'Stage input tokens': usage.input_tokens, 'Stage output tokens': usage.output_tokens }) : '') +
       plan + decisions + (events.length ? '<div class="execution-operations"></div>' : '') +
-      outcome + analyzing + callsTable(calls) +
+      analyzing + callsTable(calls) +
       (stepRows ? detail('steps', 'Recorded steps', stepRows) : '<p class="note">No activity recorded for this stage yet.</p>') +
       (execution.recording ? '<p class="note">This replay contains only the metrics captured in its recording.</p>' : '');
+    root.innerHTML = (execution.error && stage?.status === 'failed' ? `<p role="alert">${safe(execution.error)}</p>` : '') +
+      `<p class="stage-plain">${safe(plainSummary(execution, name))}</p>` + outcome +
+      detail('technical', 'Technical details', technical);
     const operations = root.querySelector('.execution-operations');
     if (operations) renderOperations(operations, events, execution);
     function restore(parent) {
@@ -162,7 +229,7 @@
     const panelId = 'execution-stage-' + ++flowId;
     root.innerHTML = `<div class="execution-strip" role="group" aria-label="Execution stages">${names.map((name) =>
       `<button type="button" aria-expanded="false" aria-controls="${panelId}" data-stage="${name}">` +
-      `<span class="execution-dot" aria-hidden="true"></span>${name}<small></small></button>`).join('')}</div>` +
+      `<span class="execution-dot" aria-hidden="true"></span>${label(name)}<small></small></button>`).join('')}</div>` +
       `<div id="${panelId}" class="execution-stage-panel" hidden></div>`;
     const panel = root.lastElementChild;
     let id, selected, pending, queued, latest, signature, terminal;
@@ -213,7 +280,7 @@
         for (const stage of stages) {
           const button = root.querySelector(`[data-stage="${stage.name}"]`);
           button.dataset.status = stage.status;
-          button.title = `${stage.name} · ${stage.status}${stage.seconds == null ? '' : ' · ' + seconds(stage.seconds)}`;
+          button.title = `${label(stage.name)} · ${stage.status}${stage.seconds == null ? '' : ' · ' + seconds(stage.seconds)}`;
           button.setAttribute('aria-label', button.title);
           button.querySelector('small').textContent = stage.seconds == null ? '' : seconds(stage.seconds);
         }

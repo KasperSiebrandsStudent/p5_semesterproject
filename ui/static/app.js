@@ -8,12 +8,12 @@ const W = 1260, H = 560, TOP = 90, MID = 290;
 
 const NODES = [
   { id: 'input', name: 'Your question', by: '', icon: 'chat', x: 85, y: MID },
-  { id: 'route', name: 'Route', by: 'FunctionGemma', icon: 'gemma', model: true, decision: true, x: 260, y: MID },
-  { id: 'search', name: 'Search', by: 'BM25 + BGE-M3', icon: 'search', x: 440, y: TOP },
-  { id: 'filter', name: 'Filter', by: 'Metadata constraints', icon: 'filter', x: 620, y: TOP },
-  { id: 'rank', name: 'RRF', by: 'Hybrid + sources', icon: 'rank', x: 800, y: TOP },
-  { id: 'answer', name: 'Answer', by: 'gpt-oss:20b', icon: 'openai', model: true, x: 990, y: MID },
-  { id: 'check', name: 'Check sources', by: 'Code', icon: 'check', x: 1170, y: MID },
+  { id: 'route', name: 'Understand', by: 'FunctionGemma', icon: 'gemma', model: true, decision: true, x: 260, y: MID },
+  { id: 'search', name: 'Search', by: 'Words + meaning (BM25, BGE-M3)', icon: 'search', x: 440, y: TOP },
+  { id: 'filter', name: 'Filter', by: 'Your requirements', icon: 'filter', x: 620, y: TOP },
+  { id: 'rank', name: 'Sort', by: 'Combine the lists (RRF)', icon: 'rank', x: 800, y: TOP },
+  { id: 'answer', name: 'Write', by: 'gpt-oss:20b', icon: 'openai', model: true, x: 990, y: MID },
+  { id: 'check', name: 'Check', by: 'Cited = found?', icon: 'check', x: 1170, y: MID },
 ];
 
 const EDGES = [
@@ -158,7 +158,11 @@ function nodeOutputs(question, data) {
     const source = route.filters?.source;
     out.route = `<div class="chips">${text}</div>` + (source ? `<div class="chips"><span class="chip broadcaster"><em>Only search</em>${esc(broadcaster(source))}</span></div>` : '');
     const metadataFilters = Object.fromEntries(Object.entries(route.filters || {}).filter(([key]) => key !== 'source'));
-    out.filter = Object.keys(metadataFilters).length ? chips(metadataFilters) : '<span class="dim">No metadata constraints</span>';
+    out.filter = Object.keys(metadataFilters).length ? chips(metadataFilters) : '<span class="dim">No requirements</span>';
+    const funnel = data('BM25 database search').filter_funnel;
+    if (funnel?.steps?.length) {
+      out.filter += `<span class="dim">${number(funnel.total)} programmes → ${number(funnel.matched)} meet all</span>`;
+    }
   }
   const counts = data('BM25 database search').results_per_source;
   if (counts) {
@@ -170,7 +174,7 @@ function nodeOutputs(question, data) {
   const merged = data('Merge sources').merged;
   if (merged) {
     const titles = merged.slice(0, 3).map((p) => `<li>${esc(p.title)}</li>`).join('');
-    out.rank = '<span class="dim">RRF first combines BM25 + BGE-M3 per source, then fuses source lists</span>' +
+    out.rank = '<span class="dim">Combines the word and meaning lists, then the broadcasters</span>' +
       (titles ? `<ol class="list">${titles}</ol>` : '<span class="dim">No candidates left</span>');
   }
   const read = data('Format LLM context').context_length;
@@ -250,6 +254,88 @@ function message(kind, html) {
   return el;
 }
 
+// ---------------------------------------------------------------------------
+// How the answer was found, in plain words (data from retrieval/explain.py)
+// ---------------------------------------------------------------------------
+
+const number = (n) => Number(n).toLocaleString('en');
+
+// An ISO time as the viewer's local time: "Wed 19 Nov, 20:15", or only "21:00"
+function when(iso, timeOnly = false) {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return String(iso);
+  const time = date.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
+  return timeOnly ? time : date.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) + ', ' + time;
+}
+const listWords = (items) => items.length < 2 ? items.join('') : items.slice(0, -1).join(', ') + ' and ' + items.at(-1);
+
+// One sentence for where and how it searched
+function searchedSentence(ex) {
+  const where = ex.source ? broadcaster(ex.source) : listWords((ex.searched || []).map(broadcaster)) || 'the catalogues';
+  if (ex.title_lookup) return `Looked up the title <q>${esc(ex.text)}</q> in ${esc(where)}.`;
+  if (ex.live) return `Searched the TV guide of ${esc(where)}` + (ex.text ? ` for <q>${esc(ex.text)}</q>.` : '.');
+  return ex.text ? `Searched ${esc(where)} for <q>${esc(ex.text)}</q>.` : `Searched ${esc(where)} by your requirements only.`;
+}
+
+// The funnel: how many programmes each requirement left, and what dropping one would give
+function funnelHtml(funnel) {
+  if (!funnel?.steps?.length) return '';
+  const rows = [`<li><span>All ${esc(funnel.label || 'programmes searched')}</span><b>${number(funnel.total)}</b></li>`]
+    .concat(funnel.steps.map((step) =>
+      `<li class="${step.remaining ? '' : 'zero'}"><span>${esc(step.wanted)}</span><b>${number(step.remaining)}</b></li>`));
+  const relax = funnel.matched ? [] : funnel.relax.filter((item) => item.would_match).sort((a, b) => b.would_match - a.would_match);
+  const hint = relax.length
+    ? `<p class="how-hint">Without <q>${esc(relax[0].wanted)}</q>, ${number(relax[0].would_match)} programme${relax[0].would_match === 1 ? '' : 's'} would match.</p>` : '';
+  return `<details class="how-funnel"><summary>How your requirements narrowed it down</summary><ol class="funnel">${rows.join('')}</ol>${hint}</details>`;
+}
+
+function explainHtml(ex, programmes) {
+  if (!ex) return '';
+  if (ex.tool === 'llm_answer') {
+    return '<aside class="how"><p class="how-line">Answered directly. This question did not need a programme search.</p></aside>';
+  }
+  const asked = (ex.constraints || []).map((item) => `<span class="req">${esc(item.wanted)}</span>`).join('');
+  const unmet = programmes.some((p) => (p.checks || []).some((check) => !check.ok));
+  const matched = ex.funnel ? ex.funnel.matched : null;
+  let outcome;
+  if (!ex.found) {
+    outcome = ex.constraints?.length
+      ? '<p class="how-line warn">No programme met all of your requirements.</p>'
+      : '<p class="how-line warn">No programme matched.</p>';
+  } else if (unmet) {
+    outcome = '<p class="how-line warn">Some programmes below do not meet every requirement. See the ✗ on each card.</p>';
+  } else if (ex.constraints?.length) {
+    outcome = `<p class="how-line ok">${matched != null ? number(matched) + ' programme' + (matched === 1 ? '' : 's') + ' met' : 'The programmes below meet'} all of your requirements.</p>`;
+  } else {
+    outcome = '';
+  }
+  return `<aside class="how" aria-label="How I found this"><p class="how-title">How I found this</p>` +
+    `<p class="how-line">${searchedSentence(ex)}</p>` +
+    (asked ? `<p class="how-line">Your requirements: <span class="reqs">${asked}</span></p>` : '') +
+    outcome + funnelHtml(ex.funnel) + '</aside>';
+}
+
+// Why one programme is here: its requirements and where each search ranked it
+function cardChecks(p) {
+  const checks = p.checks || [];
+  if (!checks.length) return '';
+  return '<span class="checks">' + checks.map((check) =>
+    `<span class="check ${check.ok ? 'ok' : 'no'}" title="${check.ok ? 'Meets' : 'Does not meet'}: ${esc(check.wanted)}">` +
+    `${check.ok ? '✓' : '✗'} ${esc(check.wanted)}${!check.ok && check.actual ? ` <em>(${esc(check.actual)})</em>` : ''}</span>`).join('') + '</span>';
+}
+
+function cardWhy(p) {
+  const why = p.why || {};
+  const parts = [];
+  if (why.title_match) parts.push('its title is in your question');
+  if (why.guide) parts.push('it is in the TV guide for the time you asked');
+  if (why.bm25 && why.dense) parts.push(`matched your words (#${why.bm25} in keyword search) and your meaning (#${why.dense} in meaning search)`);
+  else if (why.bm25) parts.push(`matched your words (#${why.bm25} in keyword search)`);
+  else if (why.dense) parts.push(`matched your meaning (#${why.dense} in meaning search)`);
+  if (why.requirements_only && !why.guide) parts.push('it meets your requirements (there were no search words, so the list is in catalogue order)');
+  return parts.length ? `<span class="why">Why here: ${esc(listWords(parts))}.</span>` : '';
+}
+
 // The answer with **bold**, lists, citations as small numbers and one card per cited programme
 function answerHtml(result) {
   const programmes = result.programmes || [];
@@ -278,17 +364,17 @@ function answerHtml(result) {
     const facts = [p.channel, p.year, p.duration && Math.round(p.duration / 60) + ' min',
       audio && audio + ' audio', subtitles && subtitles + ' subtitles',
       p.age_rating && 'Age rating: ' + p.age_rating,
-      p.running_state && p.running_state + (p.start_time ? ' · ' + p.start_time : ''),
-      p.end_time && 'Until ' + p.end_time,
-      p.available_until && 'Available until ' + p.available_until,
-      p.metadata_missing?.length && 'Unavailable metadata: ' + p.metadata_missing.join(', ')].filter(Boolean);
+      p.start_time && 'On air ' + when(p.start_time) + (p.end_time ? '–' + when(p.end_time, true) : ''),
+      p.available_until && 'Available until ' + when(p.available_until),
+      p.metadata_missing?.length && 'Not given by the broadcaster: ' + p.metadata_missing.join(', ')].filter(Boolean);
     const url = p.url || p.live_url || '';
     const link = /^https?:\/\//.test(url) ? `<a href="${esc(url)}" target="_blank" rel="noopener">${p.url ? 'Watch' : 'Live channel'}</a>` : '';
     const about = p.description ? `<span class="about">${esc(p.description)}</span>` : '';
     return `<div class="card"><span class="n">${i + 1}</span><span class="t">${esc(p.title)}</span>` +
-      `<span class="meta"><span class="badge">${esc(broadcaster(p.source))}</span>${esc(facts.join(' \u00b7 '))}${link}</span>${about}</div>`;
+      `<span class="meta"><span class="badge">${esc(broadcaster(p.source))}</span>${esc(facts.join(' \u00b7 '))}${link}</span>` +
+      cardChecks(p) + about + cardWhy(p) + '</div>';
   }).join('');
-  return blocks + (cards ? `<div class="cards">${cards}</div>` : '');
+  return explainHtml(result.explanation, programmes) + blocks + (cards ? `<div class="cards">${cards}</div>` : '');
 }
 
 const nearLatest = () => log.scrollHeight - log.scrollTop - log.clientHeight < 64;
@@ -306,7 +392,7 @@ async function ask(question) {
   const diagram = document.createElement('button');
   diagram.type = 'button';
   diagram.className = 'execution-diagram';
-  diagram.textContent = 'Diagram';
+  diagram.textContent = 'Show the whole pipeline';
   execution.root.firstElementChild.append(diagram);
   let state = { status: 'running', steps: [] };
   execution.update(state);
@@ -344,6 +430,9 @@ async function ask(question) {
       if (follow) scrollToLatest();
     }
     if (state.status !== 'complete') throw new Error(state.error || 'The request failed.');
+    if (state.replay_of) {
+      bot.insertAdjacentHTML('beforebegin', `<p class="replay-note">Demo: no recording of this question, so this replays “${esc(state.replay_of)}”.</p>`);
+    }
     if (!state.evaluation) window.showEvaluationUnavailable?.();
     if (!state.result.answer) bot.innerHTML = answerHtml(state.result);
     if (state.result.answer) {
@@ -393,6 +482,12 @@ input.addEventListener('keydown', (event) => {
 });
 input.addEventListener('input', () => { input.style.height = ''; input.style.height = input.scrollHeight + 'px'; });
 $('examples')?.addEventListener('click', (event) => { if (event.target.tagName === 'BUTTON') ask(event.target.textContent); });
+// In demo mode the examples are the recorded questions, so each one replays its own run
+fetch('/api/status').then((response) => response.json()).then((status) => {
+  if (!status.demo || !status.examples?.length || !$('examples')) return;
+  $('examples').innerHTML = status.examples.map((question) => `<button type="button">${esc(question)}</button>`).join('');
+  $('examples').insertAdjacentHTML('afterend', '<p class="replay-note">Demo mode: these questions replay recorded answers.</p>');
+}).catch(() => {});
 $('close').addEventListener('click', closeChart);
 flow.addEventListener('click', (event) => { if (event.target === flow) closeChart(); });
 document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && !flow.hidden) closeChart(); });

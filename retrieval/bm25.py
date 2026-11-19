@@ -379,7 +379,10 @@ class BM25Search:
                 field: details["weight"]
                 for field, details in index.fields.items()
             }
-            if actual == expected:
+            # an index from before live TV left the catalogue still holds old
+            # guide slots, which the chat would show as on air; build it again
+            stale_live = any(movie.get("live") for movie in index.movies)
+            if actual == expected and not stale_live:
                 return index
 
         # Build a new index.
@@ -533,6 +536,32 @@ class BM25Search:
                         results[name]["rrf"], hits, k=RRF_K, limit=limit_per_source,
                     )
         return results
+
+    def filter_funnel(self, filters, source_constraints=None):
+        """Per broadcaster: how the router's constraints narrowed its catalogue or guide.
+
+        Only counts; the search itself is unchanged (retrieval/explain.py).
+        """
+        from retrieval.explain import constraints, funnel
+
+        filters = {key: value for key, value in (filters or {}).items() if key != "source"}
+        if not constraints(filters):
+            return {}
+        requested = source_constraints or []
+        requested = {str(s).casefold() for s in ([requested] if isinstance(requested, str) else requested)}
+        result = {}
+        for name, index in self.indexes.items():
+            if requested and name.casefold() not in requested:
+                continue
+            if "live" in filters:
+                from data.psm.live import GUIDE
+
+                psm = SOURCES[name].get("psm")
+                records, label = (GUIDE.records(psm) if psm else []), "programmes in the guide"
+            else:
+                records, label = index.movies, "programmes in the catalogue"
+            result[name] = funnel(records, filters, label)
+        return result
 
     def _programme_rankings(self, title, limit, requested_sources):
         from data.psm.live import GUIDE

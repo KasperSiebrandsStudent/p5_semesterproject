@@ -12,6 +12,7 @@ from time import perf_counter
 from config import load_yaml
 from models.generation import ask_llm, generate_llm_answer
 from models.tool import LLM_ANSWER
+from retrieval.explain import branch_ranks, merge_funnels, no_results_message
 from retrieval.fusion import DEFAULT_MODE, mode_weights, reciprocal_rank_fusion
 from retrieval.bm25 import (
     RRF_K,
@@ -199,6 +200,16 @@ class Nodes:
                 for _score, movie in merged
             ]
 
+        # for the page: how the constraints narrowed each broadcaster, and where
+        # each programme ranked in keyword and meaning search (retrieval/explain.py)
+        funnel = None
+        if hasattr(self.bm25_search, "filter_funnel") and not route.get("programme_title"):
+            try:
+                funnel = merge_funnels(self.bm25_search.filter_funnel(
+                    state["filters"], state["filters"].get("source")))
+            except Exception as error:  # an explanation must never stop the answer
+                trace.add(filter_funnel_error=repr(error))
+
         trace.mark("database_search_done")
         trace.add(
             mode=mode,
@@ -206,13 +217,15 @@ class Nodes:
             results_per_source={s: len(h) for s, h in per_source.items()},
             retrieval_rankings=retrieval_rankings,
             retrieval_seconds=round(retrieval_seconds, 4),
+            filter_funnel=funnel,
+            branch_ranks=branch_ranks(per_source_rankings),
         )
 
         if PRINT_SEARCH:
             trace.step("Print search results")
             print_search_results(per_source)
 
-        return {"per_source": per_source}
+        return {"per_source": per_source, "filter_funnel": funnel}
 
     def decide(self, state: OrchestratorState):
         trace = state["trace"]
@@ -253,10 +266,8 @@ class Nodes:
 
     def no_results(self, state: OrchestratorState):
         state["trace"].step("No matching programmes")
-        answer = (
-            "I couldn't find any programmes that match your request. "
-            "Let me know if there's anything else I can help you find."
-        )
+        # say which requirement removed everything, and what dropping one would give
+        answer = no_results_message(state.get("filter_funnel"), state.get("keywords"))
         print(f"\n{answer}")
         state["trace"].add(route="search_db", answer=answer, result="no hits")
         return {"answer": answer}

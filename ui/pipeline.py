@@ -18,7 +18,7 @@ from orchestrator.graph import build_graph
 from retrieval.bm25 import BM25Search
 
 # what the flowchart shows from each step of the trace (ui/static/app.js)
-SHOWN = ('route', 'results_per_source', 'merged', 'context_length', 'answer', 'cited', 'invalid')
+SHOWN = ('route', 'results_per_source', 'merged', 'context_length', 'answer', 'cited', 'invalid', 'filter_funnel')
 
 
 class Jobs:
@@ -187,10 +187,43 @@ def steps(record, fields=SHOWN):
     return rows
 
 
+def explanation(route, programmes_found, funnel=None, searched=None):
+    """How the answer was found, in data the page turns into sentences (retrieval/explain.py)."""
+    from retrieval.explain import constraints
+
+    route = route or {}
+    filters = route.get('filters') or {}
+    if route.get('tool') == 'llm_answer':
+        return {'tool': 'llm_answer'}
+    return {
+        'tool': 'search_db',
+        'text': route.get('programme_title') or route.get('query') or '',
+        'title_lookup': bool(route.get('programme_title')),
+        'searched': searched or [],
+        'source': filters.get('source'),
+        'constraints': [item for item in constraints(filters) if item['field'] != 'source'],
+        'live': 'live' in filters,
+        'mode': route.get('mode'),
+        'funnel': funnel,
+        'found': programmes_found,
+    }
+
+
+def trace_data(record, key):
+    """The first value a trace step recorded for this key."""
+    return next((step['data'][key] for step in record['steps'] if key in step['data']), None)
+
+
 def result(state, record):
     """The answer and the programmes it cites, for the chat message."""
     from data.psm.live import live_watch_url
+    from retrieval.explain import checks, why
+    from retrieval.fusion import title_matches_query
 
+    route = state.get('route') or {}
+    filters = route.get('filters') or {}
+    ranks = trace_data(record, 'branch_ranks') or {}
+    query = state.get('keywords') or state.get('query')
     cited = (state.get('report') or {}).get('cited', [])
     programmes = []
     for entry in state.get('entries') or []:
@@ -201,12 +234,19 @@ def result(state, record):
                                'audio_languages': movie.get('audio_languages'),
                                'year': (movie.get('releaseDate') or '')[:4], 'url': movie.get('programme_url'),
                                'channel': movie.get('channel'), 'live_url': live_watch_url(movie),
+                               'live': bool(movie.get('live')),
                                'age_rating': movie.get('age_rating'),
                                'subtitle_languages': movie.get('subtitle_languages'),
                                'available_until': movie.get('available_until'),
                                'start_time': movie.get('start_time'), 'end_time': movie.get('end_time'),
                                'running_state': movie.get('running_state'),
-                               'metadata_missing': movie.get('metadata_missing', [])})
+                               'metadata_missing': movie.get('metadata_missing', []),
+                               'checks': [item for item in checks(movie, filters) if item['field'] != 'source'],
+                               'why': why(movie['uid'], ranks, title_matches_query(movie, query), movie.get('live'),
+                                          searched_words=bool(route.get('query') or route.get('programme_title')))})
+    plan = trace_data(record, 'plan') or {}
     return {'answer': state.get('answer'), 'programmes': programmes,
+            'explanation': explanation(route, len(state.get('entries') or []),
+                                       state.get('filter_funnel'), plan.get('providers')),
             'history_summary': state.get('history_summary', ''),
             'total_seconds': record['timing']['total_seconds']}

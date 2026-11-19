@@ -1,0 +1,425 @@
+{
+ "steps": [
+  {
+   "label": "Route query",
+   "seconds": 0.11,
+   "data": {
+    "route": {
+     "tool": "search_db",
+     "query": "",
+     "filters": {
+      "max_duration_minutes": "100",
+      "source": "ard"
+     },
+     "mode": "default"
+    }
+   }
+  },
+  {
+   "label": "Search database",
+   "seconds": 0.0,
+   "data": {}
+  },
+  {
+   "label": "Build search plan",
+   "seconds": 0.0,
+   "data": {}
+  },
+  {
+   "label": "BM25 database search",
+   "seconds": 0.0,
+   "data": {
+    "results_per_source": {
+     "3CAT": 0,
+     "ARD": 10
+    },
+    "filter_funnel": {
+     "total": 50,
+     "matched": 42,
+     "steps": [
+      {
+       "field": "max_duration_minutes",
+       "value": "100",
+       "label": "length",
+       "wanted": "at most 100 min",
+       "remaining": 42
+      }
+     ],
+     "relax": [
+      {
+       "field": "max_duration_minutes",
+       "value": "100",
+       "label": "length",
+       "wanted": "at most 100 min",
+       "would_match": 8
+      }
+     ],
+     "sources": {
+      "ARD": {
+       "total": 50,
+       "matched": 42
+      }
+     }
+    }
+   }
+  },
+  {
+   "label": "Print search results",
+   "seconds": 0.0,
+   "data": {}
+  },
+  {
+   "label": "Decision model",
+   "seconds": 0.0,
+   "data": {
+    "results_per_source": {
+     "3CAT": 0,
+     "ARD": 10
+    }
+   }
+  },
+  {
+   "label": "Fuse results",
+   "seconds": 0.0,
+   "data": {}
+  },
+  {
+   "label": "Merge sources",
+   "seconds": 0.0,
+   "data": {
+    "merged": [
+     {
+      "uid": "ARD:51",
+      "title": "Narrentanz (2026)",
+      "rrf": 0.01639
+     },
+     {
+      "uid": "ARD:52",
+      "title": "Dream Scenario",
+      "rrf": 0.01613
+     },
+     {
+      "uid": "ARD:53",
+      "title": "Schlaflos in Bochum",
+      "rrf": 0.01587
+     },
+     {
+      "uid": "ARD:54",
+      "title": "Novemberliebe – Eine St. Martins Geschichte",
+      "rrf": 0.01562
+     },
+     {
+      "uid": "ARD:55",
+      "title": "Drei Haselnüsse für Aschenbrödel",
+      "rrf": 0.01538
+     }
+    ]
+   }
+  },
+  {
+   "label": "Format LLM context",
+   "seconds": 0.0,
+   "data": {
+    "context_length": 5583
+   }
+  },
+  {
+   "label": "Write answer",
+   "seconds": 5.15,
+   "data": {
+    "answer": "Here are the German ARD films that run 100 minutes or less:\n\n1. **Narrentanz** [ARD:51] – 89 min  \n   A thriller about a Münster carnival dance troupe, featuring Jan Josef Liefers and Axel Prahl.\n\n2. **Dream Scenario** [ARD:52] – 94 min  \n   An American‑Canadian drama starring Nicolas Cage, where a biology professor’s dreams become a nightmare.\n\n3. **Schlaflos in Bochum** [ARD:53] – 89 min  \n   A coming‑of‑age story about a high‑schooler who dreams of acting, starring Leela Scherbaum.\n\n4. **Novemberliebe – Eine St. Martins Geschichte** [ARD:54] – 88 min  \n   A romantic tale set on a dating platform, featuring Tobias van Dieken and Bettina Zimmermann.\n\n5. **Drei Haselnüsse für Aschenbrödel** [ARD:55] – 82 min  \n   A classic Christmas film from 1973, now a staple of holiday programming.\n\nLet me know if you’d like more details or help finding another film!"
+   }
+  },
+  {
+   "label": "Verify answer",
+   "seconds": 0.0,
+   "data": {}
+  },
+  {
+   "label": "Check citations",
+   "seconds": 0.0,
+   "data": {
+    "cited": [
+     "ARD:51",
+     "ARD:52",
+     "ARD:53",
+     "ARD:54",
+     "ARD:55"
+    ],
+    "invalid": []
+   }
+  },
+  {
+   "label": "Semantic faithfulness",
+   "seconds": 0.32,
+   "data": {}
+  },
+  {
+   "label": "Show summary",
+   "seconds": 0.0,
+   "data": {}
+  }
+ ],
+ "result": {
+  "answer": "Here are the German ARD films that run 100 minutes or less:\n\n1. **Narrentanz** [ARD:51] – 89 min  \n   A thriller about a Münster carnival dance troupe, featuring Jan Josef Liefers and Axel Prahl.\n\n2. **Dream Scenario** [ARD:52] – 94 min  \n   An American‑Canadian drama starring Nicolas Cage, where a biology professor’s dreams become a nightmare.\n\n3. **Schlaflos in Bochum** [ARD:53] – 89 min  \n   A coming‑of‑age story about a high‑schooler who dreams of acting, starring Leela Scherbaum.\n\n4. **Novemberliebe – Eine St. Martins Geschichte** [ARD:54] – 88 min  \n   A romantic tale set on a dating platform, featuring Tobias van Dieken and Bettina Zimmermann.\n\n5. **Drei Haselnüsse für Aschenbrödel** [ARD:55] – 82 min  \n   A classic Christmas film from 1973, now a staple of holiday programming.\n\nLet me know if you’d like more details or help finding another film!",
+  "programmes": [
+   {
+    "uid": "ARD:51",
+    "title": "Narrentanz (2026)",
+    "source": "ARD",
+    "description": "Fernsehfilm Deutschland 2026 +++ Mitten in der Probe mit den Gardetänzerinnen eines Münsteraner Karnevalsvereins redet deren Leiter Martin Herrmann plötzlich Unsinn und bricht auf der Straße zusammen. Da Mord nicht auszuschließen ist, nimmt sich Hauptkommissar Thiel auf der Suche nach Motiven zunächst die Gardetänzerinnen und die Präsidentin des Karnevalsvereins, Charlotte Kamphus, und ihren Mann Ingo nebst der Assistentin Kleo Heinzmann vor. Doch Martin war beliebt und lebte für seine Aufgabe. Inzwischen vermeldet Professor Boerne die Todesursache: Der Mann wurde mit Atropin vergiftet, dem Gift der Tollkirsche – versteckt in den beliebten Karnevalsbonbons! +++ Mit Jan Josef Liefers und Axel Prahl | Regie: Nils Willbrandt",
+    "duration": 5357,
+    "audio_languages": [
+     "de"
+    ],
+    "year": "",
+    "url": null,
+    "channel": null,
+    "live_url": null,
+    "live": false,
+    "age_rating": "FSK12",
+    "subtitle_languages": [
+     "de"
+    ],
+    "available_until": "2027-11-15T19:15:00Z",
+    "start_time": null,
+    "end_time": null,
+    "running_state": null,
+    "metadata_missing": [],
+    "checks": [
+     {
+      "field": "max_duration_minutes",
+      "value": "100",
+      "label": "length",
+      "wanted": "at most 100 min",
+      "ok": true,
+      "actual": "89 min"
+     }
+    ],
+    "why": {
+     "bm25": null,
+     "dense": null,
+     "title_match": false,
+     "guide": false,
+     "requirements_only": true
+    }
+   },
+   {
+    "uid": "ARD:52",
+    "title": "Dream Scenario",
+    "source": "ARD",
+    "description": "Spielfilm USA/Kanada 2023 Paul Matthews (Nicolas Cage), College-Professor für Evolutionsbiologie und Familienvater, führt ein unspektakuläres Leben. Ihn schmerzt es, weder im Hörsaal noch zu Hause bei seiner Frau Janet (Julianne Nicholson) und den beiden Töchtern die heimlich ersehnte Bewunderung zu bekommen. Wie durch ein Wunder erfährt er ungeahnte Aufmerksamkeit: Paul erscheint in den Träumen anderer Menschen – zwar nur als passiver Anwesender, aber immerhin! Als die Medien über dieses Phänomen berichten, genießt Paul das unverhoffte Scheinwerferlicht. Der Vermarktungsprofi Trent (Michael Cera) und dessen Team wenden sich an ihn, um Kapital aus dem Hype zu schlagen. Doch dann kippt Pauls Rolle in den Träumen: Aus dem harmlosen Beobachter wird ein angsteinflößendes Monster. Nun schlagen ihm Ablehnung und Hass entgegen – obwohl Paul nichts tut, was mit den Albträumen der Menschen um ihn herum in Verbindung gebracht werden kann. Nach Protesten der Studierenden muss der Unidekan (Tim Meadows), eigentlich Pauls Freund, handeln. Selbst der Rückhalt in der eigenen Familie bröckelt. Während ihm immer mehr sein zuweilen langweiliges, aber wohlgefügtes Leben entgleitet, stemmt sich Paul verzweifelt gegen etwas, wofür er nichts kann … Mit Nicolas Cage, Julianne Nicholson, Michael Cera, Tim Meadows, Dylan Gelula u.a. | Buch und Regie: Kristoffer Borgli",
+    "duration": 5639,
+    "audio_languages": [
+     "de",
+     "en"
+    ],
+    "year": "",
+    "url": null,
+    "channel": null,
+    "live_url": null,
+    "live": false,
+    "age_rating": "FSK12",
+    "subtitle_languages": [
+     "de"
+    ],
+    "available_until": "2026-12-13T04:30:00Z",
+    "start_time": null,
+    "end_time": null,
+    "running_state": null,
+    "metadata_missing": [],
+    "checks": [
+     {
+      "field": "max_duration_minutes",
+      "value": "100",
+      "label": "length",
+      "wanted": "at most 100 min",
+      "ok": true,
+      "actual": "94 min"
+     }
+    ],
+    "why": {
+     "bm25": null,
+     "dense": null,
+     "title_match": false,
+     "guide": false,
+     "requirements_only": true
+    }
+   },
+   {
+    "uid": "ARD:53",
+    "title": "Schlaflos in Bochum",
+    "source": "ARD",
+    "description": "Spielfilm Deutschland 2025 Die Abiturientin Charlie (Leela Scherbaum) hat große Träume: Sie will Schauspielerin werden! Mit ihren 1,30 Metern fällt sie zwar auf, doch die Körpergröße spielt bei ihren Ambitionen keine Rolle. Unterstützt wird die 19-Jährige von ihrer alleinerziehenden Mutter Silke (Christina Große), die eine Änderungsschneiderei betreibt. Als bei einer Theaterpremiere eine der Hauptdarstellerinnen einen Bühnenunfall erleidet und ausfällt, nutzt Charlie die Gelegenheit und bietet sich selbstbewusst für die Rolle an. Mit Leela Scherbaum, Christina Große, Jonathan Berlin, Nina Vorbrodt, Yuri Völsch u.a. | Buch: Madeleine Hartung und Julia Schubeius | Regie: Julia Schubeius",
+    "duration": 5343,
+    "audio_languages": [
+     "de"
+    ],
+    "year": "",
+    "url": null,
+    "channel": null,
+    "live_url": null,
+    "live": false,
+    "age_rating": "FSK6",
+    "subtitle_languages": [
+     "de"
+    ],
+    "available_until": "2027-11-14T19:14:00Z",
+    "start_time": null,
+    "end_time": null,
+    "running_state": null,
+    "metadata_missing": [],
+    "checks": [
+     {
+      "field": "max_duration_minutes",
+      "value": "100",
+      "label": "length",
+      "wanted": "at most 100 min",
+      "ok": true,
+      "actual": "89 min"
+     }
+    ],
+    "why": {
+     "bm25": null,
+     "dense": null,
+     "title_match": false,
+     "guide": false,
+     "requirements_only": true
+    }
+   },
+   {
+    "uid": "ARD:54",
+    "title": "Novemberliebe – Eine St. Martins Geschichte",
+    "source": "ARD",
+    "description": "Spielfilm Deutschland 2026 Auf einer Dating-Plattform würden sich der Bundeswehroffizier Henrik (Tobias van Dieken) und die Therapeutin Anja (Bettina Zimmermann) wohl kaum matchen! Sie, Mutter von drei Kindern und mitten in der Trennung von ihrem einstigen Traummann Gregor (Janek Rieke), hat im Moment anderes im Sinn, als sich neu zu verlieben. Er, diszipliniert und hart gegen sich selbst, kämpft mit Kriegstraumata und Beziehungsproblemen. Mit Bettina Zimmermann, Tobias van Dieken, Janek Rieke, Cora Trube u.a. | Buch: Tim Gondi und Edda Leesch | Regie: Tomy Wigand",
+    "duration": 5284,
+    "audio_languages": [
+     "de"
+    ],
+    "year": "",
+    "url": null,
+    "channel": null,
+    "live_url": null,
+    "live": false,
+    "age_rating": "FSK6",
+    "subtitle_languages": [
+     "de"
+    ],
+    "available_until": "2027-11-15T19:14:00Z",
+    "start_time": null,
+    "end_time": null,
+    "running_state": null,
+    "metadata_missing": [],
+    "checks": [
+     {
+      "field": "max_duration_minutes",
+      "value": "100",
+      "label": "length",
+      "wanted": "at most 100 min",
+      "ok": true,
+      "actual": "88 min"
+     }
+    ],
+    "why": {
+     "bm25": null,
+     "dense": null,
+     "title_match": false,
+     "guide": false,
+     "requirements_only": true
+    }
+   },
+   {
+    "uid": "ARD:55",
+    "title": "Drei Haselnüsse für Aschenbrödel",
+    "source": "ARD",
+    "description": "Spielfilm Tschechoslowakei/DDR 1973 +++ \"Drei Haselnüsse für Aschenbrödel\" gehört inzwischen zu den Klassikern im Weihnachtsprogramm. Die Handlung des Märchens ist bekannt: Der König will, dass sein Sohn endlich heiratet und lädt viele junge Frauen von nah und fern zu einem Fest in sein Schloss ein. Der Prinz will aber gar nicht heiraten. Der König findet es an der Zeit, dass sein Sohn heiratet. Viele junge Damen von nah und fern werden zu einem Ball eingeladen, damit sich der Prinz entscheiden soll. Zu den geladenen Gästen gehören auch Aschenbrödels Stiefmutter und deren Tochter Dora. Sie hofft, den Prinzen für sich zu gewinnen.",
+    "duration": 4925,
+    "audio_languages": [
+     "de"
+    ],
+    "year": "",
+    "url": null,
+    "channel": null,
+    "live_url": null,
+    "live": false,
+    "age_rating": "FSK0",
+    "subtitle_languages": [
+     "de"
+    ],
+    "available_until": "2027-01-13T10:15:00Z",
+    "start_time": null,
+    "end_time": null,
+    "running_state": null,
+    "metadata_missing": [],
+    "checks": [
+     {
+      "field": "max_duration_minutes",
+      "value": "100",
+      "label": "length",
+      "wanted": "at most 100 min",
+      "ok": true,
+      "actual": "82 min"
+     }
+    ],
+    "why": {
+     "bm25": null,
+     "dense": null,
+     "title_match": false,
+     "guide": false,
+     "requirements_only": true
+    }
+   }
+  ],
+  "explanation": {
+   "tool": "search_db",
+   "text": "",
+   "title_lookup": false,
+   "searched": [
+    "ARD"
+   ],
+   "source": "ard",
+   "constraints": [
+    {
+     "field": "max_duration_minutes",
+     "value": "100",
+     "label": "length",
+     "wanted": "at most 100 min"
+    }
+   ],
+   "live": false,
+   "mode": "default",
+   "funnel": {
+    "total": 50,
+    "matched": 42,
+    "steps": [
+     {
+      "field": "max_duration_minutes",
+      "value": "100",
+      "label": "length",
+      "wanted": "at most 100 min",
+      "remaining": 42
+     }
+    ],
+    "relax": [
+     {
+      "field": "max_duration_minutes",
+      "value": "100",
+      "label": "length",
+      "wanted": "at most 100 min",
+      "would_match": 8
+     }
+    ],
+    "sources": {
+     "ARD": {
+      "total": 50,
+      "matched": 42
+     }
+    }
+   },
+   "found": 5
+  },
+  "history_summary": "",
+  "total_seconds": 5.5964
+ },
+ "question": "German films from ARD that are at most 100 minutes long"
+}

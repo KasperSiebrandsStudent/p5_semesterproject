@@ -52,7 +52,9 @@ class Handler(BaseHTTPRequestHandler):
             charset = '' if kind.startswith('font') else '; charset=utf-8'
             return self.send(200, (STATIC / name).read_bytes(), kind + charset)
         if path == '/api/status':
-            return self.send(200, {'demo': self.server.demo})
+            from ui.demo import QUESTIONS
+
+            return self.send(200, {'demo': self.server.demo, 'examples': QUESTIONS if self.server.demo else []})
         if path == '/api/executions':
             from eval.executions import dashboard
             from eval.dashboard import dashboard_data

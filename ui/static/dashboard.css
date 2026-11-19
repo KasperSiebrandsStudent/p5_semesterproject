@@ -101,7 +101,8 @@
 .execution-strip [data-status="failed"] .execution-dot { background: #b64e3b; }
 .execution-strip [data-status="skipped"] { opacity: .62; }
 .execution-strip [aria-expanded="true"], .execution-strip button:hover { border-color: var(--signal); color: var(--text); }
-.execution-strip .execution-diagram { border-color: transparent; background: transparent; }
+.execution-strip .execution-diagram { border-color: transparent; background: transparent; color: var(--signal); font-weight: 600; text-decoration: underline; text-underline-offset: 2px; }
+.stage-plain { margin: 0 0 6px; font-size: 13px; color: var(--text); line-height: 1.45; }
 .execution-stage-panel { margin-top: 6px; padding: 8px 10px; background: var(--surface); border: 1px solid var(--line); border-radius: 10px; font-size: 12px; }
 .execution-detail { margin: 4px 0; border: 1px solid var(--line); border-radius: 8px; background: var(--soft); padding: 0 7px; }
 .execution-detail > summary { padding: 6px 0; cursor: pointer; overflow-wrap: anywhere; }

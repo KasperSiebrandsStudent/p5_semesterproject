@@ -125,9 +125,12 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 .icon.gemma { background: var(--gemma); color: #fff; }
 .icon.openai { background: #0d0d0d; color: #fff; }
 .icon.chat { background: var(--soft); color: var(--text); }
+/* the page's main area is also .chat; keep its layout off the diagram icon */
+.node .icon.chat { display: grid; width: 32px; max-width: none; height: 32px; margin: 0; padding: 0; flex-direction: initial; }
 .text { display: grid; line-height: 1.2; min-width: 0; }
-.text b { font-weight: 600; font-size: 14px; }
-.by { color: var(--muted); font-size: 11px; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+/* names and subtitles wrap onto two lines instead of being cut off; the box keeps its height */
+.text b { font-weight: 600; font-size: 13px; line-height: 1.15; }
+.by { color: var(--muted); font-size: 10.5px; line-height: 1.15; display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden; }
 .time { position: absolute; right: 2px; top: -20px; color: var(--muted); font-size: 12px; font-weight: 600; font-variant-numeric: tabular-nums; white-space: nowrap; }
 
 /* Routing is drawn as the decision diamond of a flowchart */
@@ -196,3 +199,34 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
   *, *::before, *::after { animation: none !important; transition: none !important; }
   .dots { display: none; }
 }
+
+/* How I found this: a plain summary above the answer (app.js explainHtml) */
+.how { margin: 0 0 12px; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--soft); font-size: 14px; }
+.how-title { margin: 0 0 4px !important; font-size: 12px; font-weight: 600; letter-spacing: .02em; text-transform: uppercase; color: var(--muted); }
+.how-line { margin: 0 0 4px !important; }
+.how-line q { font-weight: 600; }
+.how-line.ok::before { content: "✓ "; color: var(--signal); font-weight: 600; }
+.how-line.warn { color: #8a4b00; }
+.how-line.warn::before { content: "⚠ "; }
+.reqs { display: inline-flex; flex-wrap: wrap; gap: 4px; vertical-align: middle; }
+.req { padding: 1px 7px; border-radius: 6px; background: var(--surface); border: 1px solid var(--line); font-size: 13px; }
+.how-funnel { margin-top: 6px; }
+.how-funnel summary { cursor: pointer; color: var(--signal); font-weight: 600; font-size: 13px; }
+.funnel { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 2px; max-width: 360px; }
+.funnel li { display: flex; justify-content: space-between; gap: 12px; padding: 3px 8px; border-left: 3px solid var(--signal); background: var(--surface); }
+.funnel li + li span::before { content: "→ "; color: var(--muted); }
+.funnel li b { font-variant-numeric: tabular-nums; }
+.funnel li.zero { border-left-color: #c26a00; }
+.funnel li.zero b { color: #8a4b00; }
+.how-hint { margin: 6px 0 0 !important; }
+
+/* On each programme card: its requirements and why it is here */
+.checks { grid-column: 2; display: flex; flex-wrap: wrap; gap: 4px; margin-top: 4px; }
+.check { padding: 1px 7px; border-radius: 6px; font-size: 12px; font-weight: 600; }
+.check.ok { background: #e3f6f8; color: #075f6c; }
+.check.no { background: #fdeee0; color: #8a4b00; }
+.check em { font-style: normal; font-weight: 400; }
+.card .why { grid-column: 2; margin-top: 4px; color: var(--muted); font-size: 13px; }
+
+.replay-note { margin: 4px 0 8px 38px; color: var(--muted); font-size: 12px; font-style: italic; }
+.empty .replay-note { margin-left: 0; }

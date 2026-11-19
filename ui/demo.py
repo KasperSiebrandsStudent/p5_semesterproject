@@ -21,9 +21,23 @@ def words(text):
     return set(re.findall(r'\w+', text.casefold()))
 
 
+QUESTIONS = [run['question'] for run in RUNS]
+
+
 def pick(question):
     """The recorded run whose question shares the most words with this one."""
     return max(RUNS, key=lambda run: len(words(run['question']) & words(question)))
+
+
+def with_explanation(run):
+    """Older recordings have no explanation; build the part the recorded route gives."""
+    result = dict(run['result'])
+    if 'explanation' not in result:
+        from ui.pipeline import explanation
+
+        route = next((step['data'].get('route') for step in run['steps'] if step['data'].get('route')), None)
+        result['explanation'] = explanation(route, len(result.get('programmes') or []))
+    return result
 
 
 class DemoJobs:
@@ -55,8 +69,12 @@ class DemoJobs:
         if elapsed < at:
             return {'status': 'running', 'elapsed': round(elapsed, 2),
                     'stages': stage_badges(steps, 'running', active_seconds), 'steps': steps}
-        return {'status': 'complete', 'elapsed': round(at, 2), 'steps': steps,
-                'stages': stage_badges(steps, 'complete'), 'result': run['result']}
+        state = {'status': 'complete', 'elapsed': round(at, 2), 'steps': steps,
+                 'stages': stage_badges(steps, 'complete'), 'result': with_explanation(run)}
+        if run['question'].casefold() != _question.casefold():
+            # say which recorded question is shown, so the answer is not mistaken for this one
+            state['replay_of'] = run['question']
+        return state
 
     def execution(self, identifier):
         state = self.get(identifier)

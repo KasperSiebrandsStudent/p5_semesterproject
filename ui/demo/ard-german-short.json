@@ -1,0 +1,199 @@
+{
+ "question": "Programmes from ARD with German audio, at most 30 minutes",
+ "steps": [
+  {
+   "label": "Route query",
+   "seconds": 0.14,
+   "data": {
+    "route": {
+     "tool": "search_db",
+     "query": "",
+     "filters": {
+      "audio_language": "de",
+      "max_duration_minutes": "30",
+      "source": "ard"
+     },
+     "mode": "default"
+    }
+   }
+  },
+  {
+   "label": "Search database",
+   "seconds": 0.0,
+   "data": {}
+  },
+  {
+   "label": "Build search plan",
+   "seconds": 0.0,
+   "data": {}
+  },
+  {
+   "label": "BM25 database search",
+   "seconds": 0.0,
+   "data": {
+    "results_per_source": {
+     "3CAT": 0,
+     "ARD": 0
+    },
+    "filter_funnel": {
+     "total": 50,
+     "matched": 0,
+     "steps": [
+      {
+       "field": "audio_language",
+       "value": "de",
+       "label": "audio",
+       "wanted": "German audio",
+       "remaining": 45
+      },
+      {
+       "field": "max_duration_minutes",
+       "value": "30",
+       "label": "length",
+       "wanted": "at most 30 min",
+       "remaining": 0
+      }
+     ],
+     "relax": [
+      {
+       "field": "audio_language",
+       "value": "de",
+       "label": "audio",
+       "wanted": "German audio",
+       "would_match": 0
+      },
+      {
+       "field": "max_duration_minutes",
+       "value": "30",
+       "label": "length",
+       "wanted": "at most 30 min",
+       "would_match": 45
+      }
+     ],
+     "sources": {
+      "ARD": {
+       "total": 50,
+       "matched": 0
+      }
+     }
+    }
+   }
+  },
+  {
+   "label": "Print search results",
+   "seconds": 0.0,
+   "data": {}
+  },
+  {
+   "label": "Decision model",
+   "seconds": 0.0,
+   "data": {
+    "results_per_source": {
+     "3CAT": 0,
+     "ARD": 0
+    }
+   }
+  },
+  {
+   "label": "Fuse results",
+   "seconds": 0.0,
+   "data": {}
+  },
+  {
+   "label": "Merge sources",
+   "seconds": 0.0,
+   "data": {
+    "merged": []
+   }
+  },
+  {
+   "label": "Format LLM context",
+   "seconds": 0.0,
+   "data": {
+    "context_length": 106
+   }
+  },
+  {
+   "label": "No matching programmes",
+   "seconds": 0.0,
+   "data": {
+    "route": "search_db",
+    "answer": "No programme met all of your requirements (German audio, at most 30 min). Of 50 programmes searched, none were left after \"at most 30 min\". Without \"at most 30 min\", 45 programmes would match. Ask again without it if that is fine."
+   }
+  }
+ ],
+ "result": {
+  "answer": "No programme met all of your requirements (German audio, at most 30 min). Of 50 programmes searched, none were left after \"at most 30 min\". Without \"at most 30 min\", 45 programmes would match. Ask again without it if that is fine.",
+  "programmes": [],
+  "explanation": {
+   "tool": "search_db",
+   "text": "",
+   "title_lookup": false,
+   "searched": [
+    "ARD"
+   ],
+   "source": "ard",
+   "constraints": [
+    {
+     "field": "audio_language",
+     "value": "de",
+     "label": "audio",
+     "wanted": "German audio"
+    },
+    {
+     "field": "max_duration_minutes",
+     "value": "30",
+     "label": "length",
+     "wanted": "at most 30 min"
+    }
+   ],
+   "live": false,
+   "mode": "default",
+   "funnel": {
+    "total": 50,
+    "matched": 0,
+    "steps": [
+     {
+      "field": "audio_language",
+      "value": "de",
+      "label": "audio",
+      "wanted": "German audio",
+      "remaining": 45
+     },
+     {
+      "field": "max_duration_minutes",
+      "value": "30",
+      "label": "length",
+      "wanted": "at most 30 min",
+      "remaining": 0
+     }
+    ],
+    "relax": [
+     {
+      "field": "audio_language",
+      "value": "de",
+      "label": "audio",
+      "wanted": "German audio",
+      "would_match": 0
+     },
+     {
+      "field": "max_duration_minutes",
+      "value": "30",
+      "label": "length",
+      "wanted": "at most 30 min",
+      "would_match": 45
+     }
+    ],
+    "sources": {
+     "ARD": {
+      "total": 50,
+      "matched": 0
+     }
+    }
+   },
+   "found": 0
+  },
+  "history_summary": "",
+  "total_seconds": 0.1509
+ }
+}

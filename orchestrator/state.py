@@ -30,6 +30,7 @@ class OrchestratorState(TypedDict, total=False):
     # Search pipeline
     filled: list          # (spec, value) pairs from decision_model.build_filled
     per_source: dict      # {source: [(score, movie), ...]}
+    filter_funnel: dict   # how the constraints narrowed the programmes (retrieval/explain.py)
     entries: list         # fused results
     context: str          # text handed to the LLM
 
