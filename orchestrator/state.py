@@ -33,6 +33,8 @@ class OrchestratorState(TypedDict, total=False):
     filter_funnel: dict   # how the constraints narrowed the programmes (retrieval/explain.py)
     entries: list         # fused results
     context: str          # text handed to the LLM
+    attempt: int          # how many times the database has been searched
+    searched: list        # the search words of every attempt
 
     # Output
     answer: str

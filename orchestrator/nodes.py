@@ -34,6 +34,8 @@ ORCHESTRATOR_CONFIG = load_yaml("orchestrator.yaml")
 INDEX_METHOD_CONFIG = load_yaml("index_method_settings.yaml")
 
 PRINT_SEARCH = ORCHESTRATOR_CONFIG["print_search"]
+MAX_SEARCH_ATTEMPTS = ORCHESTRATOR_CONFIG["max_search_attempts"]
+SEARCH_AGAIN_PROMPT = ORCHESTRATOR_CONFIG["search_again_prompt"]
 DIRECT_PROMPT = ORCHESTRATOR_CONFIG["direct_prompt"]
 FOLLOW_UP_PROMPT = ORCHESTRATOR_CONFIG["follow_up_prompt"]
 HISTORY_SUMMARY_PROMPT = ORCHESTRATOR_CONFIG["history_summary_prompt"].format(
@@ -101,6 +103,8 @@ class Nodes:
             "history_summary": history_summary,
             "keywords": route.get("query"),
             "filters": route.get("filters") or {},
+            "attempt": 0,
+            "searched": [],
         }
 
     # Direct answer branch
@@ -132,6 +136,7 @@ class Nodes:
         filters = state["filters"]
 
         trace.step("Search database")
+        attempt = state.get("attempt", 0) + 1
         print(
             f"Searching: {keywords}"
             + (f" | filters: {filters}" if filters else "")
@@ -159,9 +164,12 @@ class Nodes:
             "methods": methods,
             "limit_per_provider": INDEX_METHOD_CONFIG["limit_per_source"],
             "ranking_mode": route.get("mode"),
+            "attempt": attempt,
+            "max_attempts": MAX_SEARCH_ATTEMPTS,
         })
 
-        return {"filled": filled}
+        return {"filled": filled, "attempt": attempt,
+                "searched": state.get("searched", []) + [keywords or ""]}
 
     def search_plan(self, state: OrchestratorState):
         state["trace"].step("Build search plan")
@@ -300,6 +308,27 @@ class Nodes:
         print(f"\n{answer}")
         state["trace"].add(route="search_db", answer=answer, result="no hits")
         return {"answer": answer}
+
+    def search_again(self, state: OrchestratorState):
+        """New search words from the LLM when the search found nothing the answer could use."""
+        trace = state["trace"]
+        trace.step("Search again")
+        reason = "no programmes found" if not state.get("entries") else "the answer used none of the programmes"
+        earlier = "\n".join(f"- {words or '(no words, only the requirements)'}" for words in state["searched"])
+        keywords = ask_llm(
+            system_prompt=SEARCH_AGAIN_PROMPT,
+            user_input=f"{state['resolved_query']}\n\nEarlier searches:\n{earlier}\n\nResult: {reason}",
+            quiet=True,
+        ).strip().splitlines()
+        keywords = keywords[0].strip() if keywords else ""
+        print(f"Searching again ({reason}): {keywords}")
+        trace.add(search_again={"attempt": state["attempt"] + 1, "max_attempts": MAX_SEARCH_ATTEMPTS,
+                                "reason": reason, "before": state.get("keywords"), "after": keywords})
+
+        # a title that was not found is searched as words now
+        route = {key: value for key, value in state["route"].items() if key != "programme_title"}
+        route["query"] = keywords
+        return {"route": route, "keywords": keywords, "entries": [], "answer": None}
 
     def llm_rewrite(self, state: OrchestratorState):
         """Written from the database results only; streamed by ask_llm."""

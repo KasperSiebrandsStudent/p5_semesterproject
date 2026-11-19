@@ -19,7 +19,8 @@ from retrieval.bm25 import BM25Search
 
 # what the flowchart shows from each step of the trace (ui/static/app.js)
 SHOWN = ('route', 'results_per_source', 'merged', 'context_length', 'answer', 'cited', 'invalid', 'filter_funnel',
-         'filter_view', 'search_results', 'decision_before', 'decision_after', 'live_guide_results')
+         'filter_view', 'search_results', 'decision_before', 'decision_after', 'live_guide_results',
+         'search_again', 'plan')
 
 
 class Jobs:
@@ -222,8 +223,8 @@ def explanation(route, programmes_found, funnel=None, searched=None):
 
 
 def trace_data(record, key):
-    """The first value a trace step recorded for this key."""
-    return next((step['data'][key] for step in record['steps'] if key in step['data']), None)
+    """The last value a trace step recorded for this key, so the last search when it searched again."""
+    return next((step['data'][key] for step in reversed(record['steps']) if key in step['data']), None)
 
 
 def result(state, record):
@@ -301,7 +302,7 @@ def story(state, record, route, ranks, plan):
     searches = [event for event in record.get('operations', []) if event.get('kind') == 'search']
     return {
         'search': {
-            'text': next((event.get('query') for event in searches if event.get('query')), '') or route.get('query') or '',
+            'text': next((event.get('query') for event in reversed(searches) if event.get('query')), '') or route.get('query') or '',
             'sources': plan.get('providers') or sorted({event.get('provider') for event in searches if event.get('provider')}),
             # meaning search without words finds nothing, so it is not shown as a method
             'methods': list(dict.fromkeys(event['name'] for event in searches

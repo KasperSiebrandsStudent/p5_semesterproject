@@ -10,11 +10,11 @@ from config import load_yaml, project_path
 
 DATABASE = project_path(load_yaml("eval.yaml")["results_dir"]) / "executions.sqlite3"
 STAGE_STEPS = {
-    "Plan": ("Summarize earlier turns", "Resolve follow-up", "Route query",
+    "Plan": ("Summarize earlier turns", "Resolve follow-up", "Route query", "Understand intent",
              "Search database", "Build search plan"),
-    "Search": ("BM25 database search", "Print search results"),
-    "Rank": ("Prepare results for fusion", "Fuse results", "Merge sources"),
-    "Generate": ("Format LLM context", "Write answer", "LLM rewrite", "Direct answer", "No matching programmes"),
+    "Search": ("BM25 database search", "Print search results", "Search again"),
+    "Rank": ("Prepare results for fusion", "Fuse results", "Merge sources", "Format LLM context"),
+    "Generate": ("Write answer", "LLM rewrite", "Direct answer", "No matching programmes"),
     "Analyze": ("Verify answer", "Check citations", "Semantic faithfulness", "Show summary"),
 }
 STAGE_FOR_STEP = {label: stage for stage, labels in STAGE_STEPS.items() for label in labels}
@@ -24,6 +24,7 @@ STEP_FIELDS = {
     "context_length", "cited", "invalid", "uncited", "semantic_faithfulness",
     "query_answer_similarity", "semantic_model", "result", "retrieval_seconds", "after_filter",
     "filter_view", "search_results", "decision_before", "decision_after", "live_guide_results",
+    "search_again",
 }
 SIMILARITIES = ("query_result", "answer_result", "query_answer")
 

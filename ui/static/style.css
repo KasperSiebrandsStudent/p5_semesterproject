@@ -345,9 +345,9 @@ q { quotes: "“" "”"; }
 #flow .close { background: none; border: 0; color: var(--muted); cursor: pointer; padding: 6px; border-radius: 8px; }
 #flow .close:hover { color: var(--text); background: #e5eaf0; }
 #flow .chart { overflow-x: auto; border-radius: 16px; background: #f3f6f8; }
-#flow .canvas { position: relative; width: 1260px; height: 560px;
+#flow .canvas { position: relative; width: 1260px; height: 580px;
   background-image: radial-gradient(#dce4e9 1.2px, transparent 1.2px); background-size: 22px 22px; }
-#flow .edges { position: absolute; inset: 0; width: 1260px; height: 560px; }
+#flow .edges { position: absolute; inset: 0; width: 1260px; height: 580px; }
 #flow .edge { fill: none; stroke: #a9bac6; stroke-width: 3; transition: stroke .4s, opacity .4s; }
 #flow .edge.done { stroke: #173b5a; filter: drop-shadow(0 0 3px rgba(23, 59, 90, .45)); }
 #flow .edge.live { stroke: #173b5a; filter: drop-shadow(0 0 6px rgba(23, 59, 90, .7)); }
@@ -432,7 +432,7 @@ q { quotes: "“" "”"; }
 
 /* One color per stage, shared by the overview, timeline, and full flowchart. */
 [data-step="understand"], #node-route { --stage-color: #7548c3; }
-[data-step="search"], #node-search { --stage-color: #007da0; }
+[data-step="search"], #node-search, #node-again { --stage-color: #007da0; }
 [data-step="filter"], #node-filter { --stage-color: #9a6a00; }
 [data-step="sort"], #node-rank { --stage-color: #bd5215; }
 [data-step="write"], #node-answer { --stage-color: #bf3863; }

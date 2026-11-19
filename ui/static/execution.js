@@ -159,10 +159,10 @@
   const STEPS = [
     { id: 'understand', name: 'Understand', icon: 'understand', stage: 'Plan', kind: 'gemma',
       by: 'FunctionGemma (fine-tuned) and routing rules', code: 'models/decision.py' },
-    { id: 'search', name: 'Search', icon: 'search', stage: 'Search',
-      by: 'Keyword search (BM25) and meaning search (BGE-M3)', code: 'retrieval/bm25.py' },
     { id: 'filter', name: 'Filter', icon: 'filter', stage: 'Search', shared: true,
       by: 'Your requirements, checked on every programme', code: 'models/query_builder.py' },
+    { id: 'search', name: 'Search', icon: 'search', stage: 'Search',
+      by: 'Keyword search (BM25) and meaning search (BGE-M3)', code: 'retrieval/bm25.py' },
     { id: 'sort', name: 'Sort', icon: 'sort', stage: 'Rank',
       by: 'Reciprocal rank fusion, then the broadcasters', code: 'retrieval/fusion.py' },
     { id: 'write', name: 'Write', icon: 'write', stage: 'Generate', kind: 'model',
@@ -171,8 +171,12 @@
       by: 'Every cited programme must be in the results', code: 'retrieval/bm25.py · verify' },
   ];
 
-  // the first value any trace step recorded for this key
-  const recorded = (state, key) => (state.steps || []).map((step) => step.data?.[key]).find((v) => v !== undefined);
+  // the last value any trace step recorded for this key, so the last search when it searched again
+  // (the route is the first one: no_results records the branch name under the same key)
+  const recorded = (state, key, first = false) => {
+    const values = (state.steps || []).map((step) => step.data?.[key]).filter((v) => v !== undefined);
+    return first ? values[0] : values.at(-1);
+  };
 
   function funnelHtml(funnel) {
     if (!funnel?.steps?.length) return '';
@@ -218,6 +222,15 @@
     return `<p>${asked}${where.length ? ` in ${safe(listOf(where))}` : ''}.</p>` +
       `<div class="pills">${(s.methods || []).map((m) => pill(safe(METHOD[m] || m), 'method')).join('')}</div>` +
       weighting + (found ? `<div class="pills">${found}</div><p class="small">Results per broadcaster after your requirements (see Filter).</p>` : '');
+  }
+
+  // when nothing useful was found, the LLM gave new search words (orchestrator/nodes.py search_again)
+  function againHtml(state) {
+    const tries = (state.steps || []).map((step) => step.data?.search_again).filter(Boolean);
+    if (!tries.length) return '';
+    const words = (text) => text ? `<q>${safe(text)}</q>` : 'your requirements only';
+    return `<h4>Searched ${tries.length + 1} times</h4>` + tries.map((t) =>
+      `<p class="small">Search for ${words(t.before)}: ${safe(t.reason)}, so it searched again for ${words(t.after)} (search ${t.attempt} of ${t.max_attempts}).</p>`).join('');
   }
 
   // the first five rows, the rest one click away
@@ -316,7 +329,7 @@
 
   // One plain body per step, from the live job state and, once done, the result's story
   function body(step, state) {
-    const route = recorded(state, 'route');
+    const route = recorded(state, 'route', true);
     const direct = route && (route.tool || route) === 'llm_answer';
     const filters = route?.filters || {};
     const story = state.result?.story;
@@ -337,7 +350,7 @@
       const guide = recorded(state, 'live_guide_results');
       const live = route?.include_live ? '<h4>Live guide · on air now</h4>' +
         (guide == null ? '<p class="note">Live guide results were not recorded for this run.</p>' : sourceLists(guide)) : '';
-      return searchBody(state, story) + live + '<h4>Combined results after search and requirements</h4>' + sourceLists(recorded(state, 'search_results'));
+      return searchBody(state, story) + againHtml(state) + live + '<h4>Combined results after search and requirements</h4>' + sourceLists(recorded(state, 'search_results'));
     }
     if (step.id === 'filter') return filterBody(state, story, filters);
     if (step.id === 'sort') return sortBody(state, story);
@@ -347,7 +360,7 @@
 
   function status(step, state) {
     const stage = (state.stages || []).find((entry) => entry.name === step.stage);
-    const route = recorded(state, 'route');
+    const route = recorded(state, 'route', true);
     if (route && (route.tool || route) === 'llm_answer' && !['understand', 'write'].includes(step.id)) return 'skipped';
     if (!stage) return state.status === 'running' ? 'pending' : 'skipped';
     return { complete: 'done', running: 'active', failed: 'failed', skipped: 'skipped' }[stage.status] || 'pending';
@@ -415,7 +428,7 @@
       const s = status(step, state);
       const stage = (state.stages || []).find((entry) => entry.name === step.stage);
       const time = !step.shared && stage?.seconds != null && s !== 'skipped' ? `<time>${seconds(stage.seconds)}</time>` : '';
-      const by = step.id === 'search' && recorded(state, 'route')?.filters?.live
+      const by = step.id === 'search' && recorded(state, 'route', true)?.filters?.live
         ? 'The TV guide of each broadcaster' : step.by;
       const key = `${turn.key}:${step.id}`;
       const canInspect = turn.id && s !== 'pending' && s !== 'skipped';
@@ -461,7 +474,7 @@
   }
   const PURPOSE = {
     understand: 'Decides whether the question needs a programme search, and turns it into search words and requirements.',
-    search: 'Finds candidates in the 3Cat and ARD catalogues, or in the TV guide for live questions.',
+    search: 'Finds candidates in the 3Cat and ARD catalogues, or in the TV guide for live questions. If it finds nothing the answer can use, it searches again with new words, at most three times.',
     filter: 'Keeps only programmes that meet every requirement, such as language, length or broadcaster.',
     sort: 'Combines the keyword and meaning rankings into one list, then merges the broadcasters.',
     write: 'Writes the answer from the found programmes only, citing each one.',

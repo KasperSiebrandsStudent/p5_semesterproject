@@ -1,5 +1,7 @@
 print_search: true
 recent_chat_turns: 4
+# 1 turns the search again loop off (orchestrator/graph.py)
+max_search_attempts: 3
 max_history_summary_chars: 3000
 follow_up_prompt: >-
   Rewrite the latest user message as a standalone request only if it depends on
@@ -26,3 +28,9 @@ direct_prompt: >-
   You are ECHO, a friendly programme assistant. Answer in one or two plain sentences.
   Use only information explicitly provided by the user; do not invent programme
   details, live schedules, or channel status. Never output XML.
+search_again_prompt: >-
+  The search for the user's question found no programmes, or the answer could
+  not use any of them. Write new search words that may find programmes for the
+  same question. Use other words than the earlier searches, for example
+  synonyms, a broader topic or the words in German and Catalan, since the
+  catalogues are in those languages. Return only the search words, on one line.
