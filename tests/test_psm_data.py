@@ -442,3 +442,31 @@ def test_date_only_3cat_episode_title_uses_verified_url_hint():
     assert normalize.programme_display_title(dict(movie, programme_url="https://example.com/3cat/fake-06031984/video/1/")) == "Programme name unavailable — 06/03/1984"
     assert normalize.programme_display_title(dict(movie, source="ard")) == "06/03/1984"
     assert normalize.programme_display_title(dict(movie, title="Dream Scenario")) == "Dream Scenario"
+
+
+def test_3cat_missing_xml_response_explains_failure(monkeypatch):
+    from data.psm import fetch
+    import pytest
+
+    monkeypatch.setattr(fetch, "get", lambda *_args, **_kwargs: None)
+    with pytest.raises(RuntimeError, match="catalogue is incomplete"):
+        fetch.xml("https://dvbi-api.3cat.cat/group_info/contents", {"groupId": "example"})
+
+
+def test_fresh_build_preserves_existing_catalogue_when_fetch_fails(monkeypatch):
+    import sys
+    import pytest
+    from qdrant_client import QdrantClient, models
+    from data.psm import build_database, database
+
+    client = QdrantClient(":memory:")
+    client.create_collection(database.CONFIG["collection"], vectors_config=models.VectorParams(size=2, distance=models.Distance.COSINE))
+    client.upsert(database.CONFIG["collection"], [models.PointStruct(id=1, vector=[1, 0], payload={"source": "ard", "id": "old"})])
+    monkeypatch.setattr(build_database, "connect", lambda: client)
+    monkeypatch.setattr(sys, "argv", ["build_database", "--fresh"])
+    def fail(*args):
+        raise RuntimeError("upstream unavailable")
+    monkeypatch.setattr(build_database, "records", fail)
+    with pytest.raises(RuntimeError, match="upstream unavailable"):
+        build_database.main()
+    assert [point.payload["id"] for point in database.read(client)] == ["old"]

@@ -83,7 +83,14 @@ def get(url, params=None, raise_server_errors=False):
 
 # 3Cat (DVB-I XML)
 def xml(url, params):
-    return ET.fromstring(get(url, params).content)
+    response = get(url, params)
+    if response is None:
+        raise RuntimeError(
+            f"3Cat catalogue request failed after retries: {url} "
+            f"(groupId={params.get('groupId', 'root')}). "
+            "The catalogue is incomplete; retry the database build."
+        )
+    return ET.fromstring(response.content)
 
 
 def flatten(*nodes):

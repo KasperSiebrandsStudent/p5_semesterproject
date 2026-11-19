@@ -61,9 +61,11 @@ def main():
         limit = CONFIG.get("limit_per_source")
 
     client = connect()
-    if args.fresh and client.collection_exists(CONFIG["collection"]):
-        client.delete_collection(CONFIG["collection"])
     stored_points = read(client)
+    # A fresh build fetches and embeds everything before replacing the old data.
+    # Keep the previous catalogue if an upstream request or embedding fails.
+    if args.fresh:
+        stored_points = []
     stored = {
         (point.payload["source"], point.payload["id"]): point.id
         for point in stored_points if not point.payload.get("live")
@@ -83,7 +85,10 @@ def main():
     gone = [point_id for key, point_id in stored.items() if key not in in_catalogue] if limit is None else []
     gone.extend(old_live)
     print(f"Embedding {len(new)} new programmes and deleting {len(gone)} that are gone...", flush=True)
-    update(client, new, embed(new) if new else [], gone)
+    vectors = embed(new) if new else []
+    if args.fresh and client.collection_exists(CONFIG["collection"]):
+        client.delete_collection(CONFIG["collection"])
+    update(client, new, vectors, gone)
     print(f"{len(read(client))} programmes in {CONFIG['database']}.")
     write_indexes(client)
     client.close()

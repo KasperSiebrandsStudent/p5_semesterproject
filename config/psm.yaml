@@ -8,7 +8,7 @@ database: data/qdrant
 collection: programmes
 limit: null                  # total limit across all sources (e.g. 100 = 50 per source); null for whole catalogue
 limit_per_source: null          # alternatively, explicit limit per source
-fetch_workers: 16                # max concurrent programme-detail requests during catalogue extraction
+fetch_workers: 12                # max concurrent programme-detail requests during catalogue extraction
 # Live TV is read from each broadcaster's programme guide (EPG), not stored in
 # the database: data/psm/live.py keeps the guides in a cache, and the chat
 # fetches them again in the background every epg_refresh_hours.
