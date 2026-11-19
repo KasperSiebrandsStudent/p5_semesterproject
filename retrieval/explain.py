@@ -178,13 +178,83 @@ def why(uid, ranks, title_match=False, live=False, searched_words=True):
 
 
 def branch_ranks(per_source_rankings):
-    """{uid: {"bm25": rank, "dense": rank}} from each broadcaster's own lists."""
+    """{uid: {"bm25": rank, "dense": rank, "rrf": rank, "title", "source"}} from each broadcaster's own lists.
+
+    The ranks are the ones the fusion used: within one broadcaster.
+    """
     ranks = {}
-    for branches in (per_source_rankings or {}).values():
-        for method in ("bm25", "dense"):
+    for source, branches in (per_source_rankings or {}).items():
+        for method in ("bm25", "dense", "rrf"):
             for rank, (_score, movie) in enumerate(branches.get(method) or [], start=1):
-                ranks.setdefault(movie["uid"], {}).setdefault(method, rank)
+                row = ranks.setdefault(movie["uid"], {"title": movie.get("title"), "source": source})
+                row.setdefault(method, rank)
     return ranks
+
+
+def _interleave(per_source, key, limit):
+    """One list over the broadcasters: first places first, then second places, ..."""
+    rows = [(rank, order, source, movie)
+            for order, (source, branches) in enumerate((per_source or {}).items())
+            for rank, (_score, movie) in enumerate(branches.get(key) or [], start=1)]
+    return [(source, rank, movie) for rank, _order, source, movie in sorted(rows, key=lambda r: r[:2])][:limit]
+
+
+def filter_view(per_source_rankings, filters, limit=10):
+    """Before and after the requirements, for the Filter step of the page.
+
+    before: the best programmes of the same search without requirements, each
+            kept or removed, and for a removed one the requirements it fails
+    after:  the best programmes that meet every requirement; one that was not
+            in the list before moved up because others were removed
+    """
+    items = [item for item in constraints(filters) if item["field"] != "source"]
+    if not items or not any("before" in branches for branches in (per_source_rankings or {}).values()):
+        return None
+    wanted_filters = {item["field"]: item["value"] for item in items}
+    before = _interleave(per_source_rankings, "before", limit)
+    after = _interleave(per_source_rankings, "rrf", limit)
+    before_ids = {movie["uid"]: i for i, (_s, _r, movie) in enumerate(before, start=1)}
+    after_ids = {movie["uid"] for _s, _r, movie in after}
+    return {
+        "requirements": [item["wanted"] for item in items],
+        "before": [{
+            "uid": movie["uid"], "title": movie.get("title"), "source": source,
+            "kept": movie["uid"] in after_ids or all(c["ok"] for c in checks(movie, wanted_filters)),
+            "fails": [{"wanted": c["wanted"], "actual": c["actual"]} for c in checks(movie, wanted_filters) if not c["ok"]],
+        } for source, _rank, movie in before],
+        "after": [{
+            "uid": movie["uid"], "title": movie.get("title"), "source": source,
+            "was": before_ids.get(movie["uid"]),
+        } for source, _rank, movie in after],
+    }
+
+
+def sort_view(entries, ranks, cited=(), weights=None, mode=None):
+    """The original rankings against the new one, for the Sort step of the page.
+
+    rows:    the programmes passed to the answer, in their final order, with
+             their rank in keyword search, meaning search and the combined list
+             of their broadcaster
+    dropped: programmes in the top of keyword or meaning search that did not
+             make the final list
+    """
+    final = [entry["movie"] for entry in entries or []]
+    cited = set(cited or [])
+    shown = {movie["uid"] for movie in final}
+
+    def row(uid, title, source, final_rank):
+        own = (ranks or {}).get(uid, {})
+        return {"uid": uid, "title": title, "source": source or own.get("source"), "bm25": own.get("bm25"),
+                "dense": own.get("dense"), "rrf": own.get("rrf"), "final": final_rank, "cited": uid in cited}
+
+    rows = [row(movie["uid"], movie.get("title"), movie.get("source"), i) for i, movie in enumerate(final, start=1)]
+    cut = max(len(final), 1)
+    dropped = sorted(
+        (row(uid, own.get("title"), own.get("source"), None) for uid, own in (ranks or {}).items()
+         if uid not in shown and min(own.get("bm25") or 99, own.get("dense") or 99) <= cut),
+        key=lambda r: min(r["bm25"] or 99, r["dense"] or 99),
+    )[:3]  # the closest misses only
+    return {"rows": rows, "dropped": dropped, "weights": weights, "mode": mode}
 
 
 # The router's filters as the rules of eval/metrics.satisfies(); "live" is a
@@ -230,5 +300,5 @@ def answer_metrics(answer, passed, filters):
     }
 
 
-__all__ = ["LABELS", "answer_metrics", "constraint_rules", "branch_ranks", "checks", "constraints", "funnel", "merge_funnels",
+__all__ = ["LABELS", "answer_metrics", "constraint_rules", "filter_view", "sort_view", "branch_ranks", "checks", "constraints", "funnel", "merge_funnels",
            "no_results_message", "wanted", "why"]

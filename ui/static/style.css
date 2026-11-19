@@ -27,7 +27,7 @@
   --radius: 14px;
   --font: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
   --display: "Poppins", var(--font);
-  --inspector: 400px;
+  --inspector: 440px;
   color-scheme: light;
 }
 @media (prefers-color-scheme: dark) {
@@ -68,8 +68,6 @@ q { quotes: "“" "”"; }
 
 /* ---------------------------------------------------------------- layout */
 .app { flex: 1; min-height: 0; display: grid; grid-template-columns: minmax(0, 1fr) var(--inspector); }
-body[data-view="evaluation"] .app { grid-template-columns: minmax(0, 1fr); }
-body[data-view="evaluation"] .conversation, body[data-view="evaluation"] .inspector { display: none; }
 
 .conversation { min-width: 0; min-height: 0; display: flex; flex-direction: column; }
 .log { flex: 1; overflow-y: auto; padding: 28px max(20px, calc((100% - 780px) / 2)) 12px; scroll-behavior: smooth; }
@@ -225,3 +223,73 @@ body[data-view="evaluation"] .conversation, body[data-view="evaluation"] .inspec
 
 .fact.metric { border-color: var(--accent); background: var(--accent-soft); }
 .fact.metric b { color: var(--accent); }
+
+/* ---------------------------------------------------------------- top bar button */
+.overall-button { border: 1px solid var(--line); background: var(--surface); border-radius: 9px; padding: 6px 12px;
+  font-size: 14px; font-weight: 600; color: var(--text); }
+.overall-button:hover { border-color: var(--accent); color: var(--accent); }
+
+/* ---------------------------------------------------------------- the numbers under an answer */
+.metric-strip { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 6px; margin: 10px 0 0; }
+.metric-strip div { padding: 6px 9px; border-radius: 9px; background: var(--sunken); border: 1px solid var(--line); cursor: help; }
+.metric-strip dt { color: var(--muted); font-size: 11px; }
+.metric-strip dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.answer-actions { display: flex; justify-content: flex-end; margin-top: 10px; }
+.answer-actions .inspect { margin-left: 0; }
+.sim { margin-left: 6px; padding: 0 6px; border-radius: 5px; background: var(--accent-soft); color: var(--accent); font-size: 11.5px; white-space: nowrap; }
+
+/* ---------------------------------------------------------------- inspector: pills, lists, tables */
+.pills { display: flex; flex-wrap: wrap; gap: 4px; margin: 4px 0 8px; }
+.pill { padding: 1px 8px; border-radius: 6px; background: var(--sunken); border: 1px solid var(--line); font-size: 12px; white-space: nowrap; }
+.pill b { font-weight: 600; }
+.pill.method { background: var(--surface); }
+.pill.req { background: var(--model-soft); border-color: transparent; color: var(--model); font-weight: 600; }
+.pill.ok { background: var(--ok-soft); border-color: transparent; color: var(--ok); font-weight: 600; }
+.pill.bad { background: var(--warn-soft); border-color: transparent; color: var(--warn); font-weight: 600; }
+.pill.new { background: var(--accent); border-color: transparent; color: #fff; font-weight: 600; }
+.pill.metric { border-color: var(--accent); background: var(--accent-soft); }
+.pill.metric b { color: var(--accent); }
+.step-body .small, .small { margin: 2px 0 8px; color: var(--muted); font-size: 12px; }
+.faint { color: var(--faint); }
+
+.compare-lists { display: grid; gap: 10px; margin: 6px 0; }
+.compare-lists h4 { margin: 0 0 4px; font-size: 11px; font-weight: 600; letter-spacing: .05em; text-transform: uppercase; color: var(--muted); }
+.rank-list { list-style: none; margin: 0; padding: 0; display: grid; gap: 3px; }
+.rank-list li { display: grid; grid-template-columns: 22px 1fr auto; align-items: center; gap: 8px; padding: 5px 8px;
+  border-radius: 8px; background: var(--sunken); font-size: 12.5px; }
+.rank-list li.removed { background: transparent; border: 1px dashed var(--line-strong); }
+.rank-list li.removed .name { color: var(--muted); }
+.rank-list li.removed .name .t { text-decoration: line-through; text-decoration-color: var(--faint); }
+.rank-list li.removed .name small { display: block; color: var(--warn); }
+.rank-list li.empty { grid-template-columns: 1fr; color: var(--muted); }
+.rank-list .pos { color: var(--faint); font-variant-numeric: tabular-nums; text-align: right; }
+.rank-list .name { min-width: 0; overflow-wrap: anywhere; }
+.rank-list .name small { display: block; font-size: 11.5px; }
+
+.table-scroll { overflow-x: auto; margin: 6px 0; }
+.rank-table { width: 100%; border-collapse: collapse; font-size: 12.5px; font-variant-numeric: tabular-nums; }
+.rank-table th { color: var(--muted); font-size: 11px; font-weight: 600; text-align: right; padding: 4px 6px; border-bottom: 1px solid var(--line); }
+.rank-table th:nth-child(2) { text-align: left; }
+.rank-table td { padding: 5px 6px; border-bottom: 1px solid var(--line); text-align: right; white-space: nowrap; }
+.rank-table td.name { text-align: left; white-space: normal; min-width: 120px; }
+.rank-table td.name small { display: block; color: var(--faint); font-size: 11px; }
+.rank-table td.pos { font-weight: 600; color: var(--accent); }
+.rank-table tr.dropped td { color: var(--faint); }
+.rank-table tr.dropped td.pos { color: var(--faint); font-weight: 400; }
+.rank-table .cite { padding: 0 5px; border-radius: 4px; background: var(--accent-soft); color: var(--accent); font-size: 10.5px; font-weight: 600; }
+.rank-table .up { color: var(--ok); font-weight: 600; }
+.rank-table .down { color: var(--warn); font-weight: 600; }
+.rank-table .same { color: var(--faint); }
+
+/* ---------------------------------------------------------------- overall results window */
+.overlay { position: fixed; inset: 0; z-index: 30; display: grid; place-items: start center; overflow-y: auto;
+  padding: 4vh 16px; background: rgba(10, 16, 24, .45); backdrop-filter: blur(2px); }
+.overlay .evaluation { width: min(1100px, 100%); padding: 22px 24px 28px; border-radius: 18px; background: var(--bg);
+  box-shadow: 0 20px 60px rgba(0, 0, 0, .3); overflow: visible; }
+.overlay .evaluation-head { align-items: flex-start; }
+.overlay .tabs { width: fit-content; margin: 0 0 14px; }
+.more { margin-top: 3px; }
+.more > summary { cursor: pointer; color: var(--accent); font-size: 12px; font-weight: 600; padding: 2px 0; }
+.more .rank-list { margin-top: 3px; }
+.link-button { border: 0; background: none; padding: 2px 0; color: var(--accent); font-weight: 600; font-size: 12.5px; }
+.link-button:hover { text-decoration: underline; }

@@ -56,9 +56,12 @@ def test_no_constraints_or_empty_catalogue_keep_the_plain_message():
 
 
 def test_branch_ranks_keep_each_programmes_own_rank_per_search():
-    rankings = {"ARD": {"bm25": [(3.0, {"uid": "ARD:1"}), (2.0, {"uid": "ARD:2"})],
-                        "dense": [(0.9, {"uid": "ARD:2"})], "rrf": []}}
-    assert branch_ranks(rankings) == {"ARD:1": {"bm25": 1}, "ARD:2": {"bm25": 2, "dense": 1}}
+    rankings = {"ARD": {"bm25": [(3.0, {"uid": "ARD:1", "title": "A"}), (2.0, {"uid": "ARD:2", "title": "B"})],
+                        "dense": [(0.9, {"uid": "ARD:2", "title": "B"})], "rrf": [(0.03, {"uid": "ARD:2", "title": "B"})]}}
+    assert branch_ranks(rankings) == {
+        "ARD:1": {"title": "A", "source": "ARD", "bm25": 1},
+        "ARD:2": {"title": "B", "source": "ARD", "bm25": 2, "dense": 1, "rrf": 1},
+    }
 
 
 def test_demo_lists_its_recordings_and_marks_a_replay_of_another_question():
@@ -149,3 +152,31 @@ def test_router_evaluation_counts_the_tool_matrix_over_every_question():
     report = evaluate(lambda question: answers[question], "fake", rows)
     matrix = {(row["expected"], row["got"]): row["count"] for row in report["confusion"]}
     assert matrix == {("llm_answer", None): 1, ("search_db", "search_db"): 1, ("search_db", "llm_answer"): 1}
+
+
+def test_filter_view_shows_what_the_requirements_removed_and_what_moved_up():
+    from retrieval.explain import filter_view
+
+    a, b, c, d = CATALOGUE  # a meets both; b too long; c wrong audio; d fails both
+    rankings = {"ARD": {"before": [(1, b), (1, a), (1, c)], "rrf": [(1, a), (1, {"uid": "ARD:9", "title": "New"})]}}
+    view = filter_view(rankings, {"audio_language": "de", "max_duration_minutes": 30, "query": "x"})
+    assert view["requirements"] == ["German audio", "at most 30 min"]
+    rows = {row["uid"]: row for row in view["before"]}
+    assert rows["ARD:1"]["kept"] and rows["ARD:1"]["fails"] == []
+    assert not rows["ARD:2"]["kept"] and rows["ARD:2"]["fails"] == [{"wanted": "at most 30 min", "actual": "90 min"}]
+    assert [(r["uid"], r["was"]) for r in view["after"]] == [("ARD:1", 2), ("ARD:9", None)]
+    assert filter_view(rankings, {"query": "x"}) is None
+
+
+def test_sort_view_compares_the_original_rankings_with_the_final_order():
+    from retrieval.explain import sort_view
+
+    ranks = {"ARD:1": {"title": "A", "source": "ARD", "bm25": 2, "dense": 1, "rrf": 1},
+             "ARD:2": {"title": "B", "source": "ARD", "bm25": 1, "rrf": 2},
+             "ARD:3": {"title": "C", "source": "ARD", "dense": 2}}
+    entries = [{"movie": {"uid": "ARD:1", "title": "A", "source": "ard"}},
+               {"movie": {"uid": "ARD:2", "title": "B", "source": "ard"}}]
+    view = sort_view(entries, ranks, cited=["ARD:1"])
+    assert [(r["uid"], r["bm25"], r["dense"], r["final"], r["cited"]) for r in view["rows"]] == [
+        ("ARD:1", 2, 1, 1, True), ("ARD:2", 1, None, 2, False)]
+    assert [r["uid"] for r in view["dropped"]] == ["ARD:3"]

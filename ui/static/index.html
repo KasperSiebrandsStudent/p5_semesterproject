@@ -30,10 +30,7 @@
       <span class="logo" aria-hidden="true"></span>
       <div><b>Programme finder</b><small>3Cat and ARD · a retrieval-augmented assistant</small></div>
     </div>
-    <nav class="views" aria-label="Views">
-      <button type="button" data-view="chat" aria-pressed="true">Chat</button>
-      <button type="button" data-view="evaluation" aria-pressed="false">Evaluation</button>
-    </nav>
+    <button type="button" class="overall-button" id="open-overall">Overall results</button>
   </header>
 
   <div class="app" id="workspace">
@@ -71,20 +68,24 @@
       <ol class="timeline" id="timeline"></ol>
     </aside>
 
-    <section class="evaluation" id="dashboard" aria-label="Evaluation" hidden>
+  </div>
+
+  <div class="overlay" id="overall" hidden>
+    <section class="evaluation" id="dashboard" role="dialog" aria-modal="true" aria-labelledby="overall-title">
       <header class="evaluation-head">
         <div>
-          <h1>Evaluation</h1>
-          <p>What the system did across questions, and how good its rankings are.</p>
+          <h1 id="overall-title">Overall results</h1>
+          <p>Across all questions: the graded rankings, every run, and how well the router routes.</p>
         </div>
-        <nav class="tabs" aria-label="Evaluation views">
-          <button type="button" aria-pressed="true" data-dashboard-view="analytics-panel">Runs</button>
-          <button type="button" aria-pressed="false" data-dashboard-view="relevance-panel">Ranking quality</button>
-          <button type="button" aria-pressed="false" data-dashboard-view="router-panel">Router</button>
-        </nav>
+        <button type="button" class="icon-button" id="close-overall" aria-label="Close"><svg><use href="#i-close"/></svg></button>
       </header>
+      <nav class="tabs" aria-label="Overall results">
+        <button type="button" aria-pressed="true" data-dashboard-view="relevance-panel">Graded rankings</button>
+        <button type="button" aria-pressed="false" data-dashboard-view="analytics-panel">Runs and traces</button>
+        <button type="button" aria-pressed="false" data-dashboard-view="router-panel">Router</button>
+      </nav>
 
-      <div id="analytics-panel" class="evaluation-body">
+      <div id="analytics-panel" class="evaluation-body" hidden>
         <section class="panel">
           <div class="panel-head">
             <h2>Runs</h2>
@@ -118,14 +119,14 @@
         </section>
       </div>
 
-      <div id="relevance-panel" class="evaluation-body" hidden>
+      <div id="relevance-panel" class="evaluation-body">
         <section class="panel">
           <h2>Ranking quality</h2>
           <p class="note">You grade each programme a search returned, from 0 (not relevant) to 3 (exactly right).
-            DCG@10 then scores how high the good programmes stand in each ranking: keyword search (BM25),
-            meaning search (BGE-M3) and the combined list the chat uses (RRF). A full title named in the question
-            is put first in the combined list.</p>
-          <div class="metric-grid" id="metric-grid" aria-live="polite"></div>
+            nDCG, MRR, recall and DCG (eval/metrics.py) then score how high the good programmes stand in each ranking:
+            keyword search (BM25), meaning search (BGE-M3) and the combined list the chat uses (RRF).
+            A full title named in the question is put first in the combined list.</p>
+          <div class="metric-table" id="metric-grid" aria-live="polite"></div>
         </section>
         <section class="panel">
           <h2>Grade the latest search</h2>

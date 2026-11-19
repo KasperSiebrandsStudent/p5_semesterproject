@@ -134,7 +134,7 @@ class Jobs:
         status = ('error' if job['error'] and timing else 'complete' if timing else 'running')
         elapsed = timing['total_seconds'] if timing else job['trace'].elapsed()
         return snapshot(record['query'], steps(record, fields=STEP_FIELDS), status, elapsed,
-                        operations=[dict(event) for event in record['operations']],
+                        operations=[dict(event) for event in record.get('operations', [])],
                         error=job['error'], recorded=True)
 
     def get(self, identifier):
@@ -187,6 +187,17 @@ def steps(record, fields=SHOWN):
     return rows
 
 
+def search_words(route):
+    """The words the search used: the free text and the searched fields (title, description, ...)."""
+    from retrieval.explain import SEARCH_FIELDS
+
+    filters = (route or {}).get('filters') or {}
+    parts = [(route or {}).get('programme_title'), (route or {}).get('query')]
+    parts += [filters[field] for field in ('title', 'description', 'keywords', 'genres')
+              if field in SEARCH_FIELDS and filters.get(field)]
+    return ' '.join(dict.fromkeys(str(part).strip() for part in parts if part and str(part).strip()))
+
+
 def explanation(route, programmes_found, funnel=None, searched=None):
     """How the answer was found, in data the page turns into sentences (retrieval/explain.py)."""
     from retrieval.explain import constraints
@@ -197,7 +208,7 @@ def explanation(route, programmes_found, funnel=None, searched=None):
         return {'tool': 'llm_answer'}
     return {
         'tool': 'search_db',
-        'text': route.get('programme_title') or route.get('query') or '',
+        'text': search_words(route),
         'title_lookup': bool(route.get('programme_title')),
         'searched': searched or [],
         'source': filters.get('source'),
@@ -217,7 +228,7 @@ def trace_data(record, key):
 def result(state, record):
     """The answer and the programmes it cites, for the chat message."""
     from data.psm.live import live_watch_url
-    from retrieval.explain import answer_metrics, checks, why
+    from retrieval.explain import checks, why
     from retrieval.fusion import title_matches_query
 
     route = state.get('route') or {}
@@ -243,13 +254,61 @@ def result(state, record):
                                'metadata_missing': movie.get('metadata_missing', []),
                                'checks': [item for item in checks(movie, filters) if item['field'] != 'source'],
                                'why': why(movie['uid'], ranks, title_matches_query(movie, query), movie.get('live'),
-                                          searched_words=bool(route.get('query') or route.get('programme_title')))})
+                                          searched_words=bool(search_words(route)))})
     plan = trace_data(record, 'plan') or {}
+    similarity = {hit['uid']: hit['score'] for hit in state.get('semantic_scores') or [] if 'uid' in hit}
+    for programme in programmes:
+        programme['similarity'] = similarity.get(programme['uid'])
     return {'answer': state.get('answer'), 'programmes': programmes,
             'explanation': explanation(route, len(state.get('entries') or []),
                                        state.get('filter_funnel'), plan.get('providers')),
-            'metrics': answer_metrics(state.get('answer') or '',
-                                      [entry['movie'] for entry in state.get('entries') or []], filters)
-                       if route.get('tool') != 'llm_answer' else None,
+            'metrics': run_metrics(state, record, route, filters),
+            'story': story(state, record, route, ranks, plan),
             'history_summary': state.get('history_summary', ''),
             'total_seconds': record['timing']['total_seconds']}
+
+
+def run_metrics(state, record, route, filters):
+    """The numbers shown with an answer: time, tokens, model calls, similarity and the answer checks."""
+    from eval.executions import STEP_FIELDS, snapshot
+    from eval.metrics import mean
+    from retrieval.explain import answer_metrics
+
+    m = snapshot(record['query'], steps(record, fields=STEP_FIELDS), 'complete', record['timing']['total_seconds'],
+                 operations=[dict(event) for event in record.get('operations', [])], recorded=True)['metrics']
+    calls = [event for event in record.get('operations', []) if event.get('kind') == 'call']
+    result = {
+        'seconds': m.get('seconds'), 'search_seconds': m.get('search_seconds'),
+        'generation_seconds': m.get('generation_seconds'),
+        'input_tokens': m.get('input_tokens'), 'output_tokens': m.get('output_tokens'),
+        'calls': len(calls), 'models': sorted({event.get('model') for event in calls if event.get('model')}),
+        'question_answer': mean(m['similarity']['query_answer']) if m.get('similarity') else None,
+        'answer_programmes': mean(m['similarity']['answer_result']) if m.get('similarity') else None,
+    }
+    if route.get('tool') != 'llm_answer':
+        result.update(answer_metrics(state.get('answer') or '',
+                                     [entry['movie'] for entry in state.get('entries') or []], filters))
+    return result
+
+
+def story(state, record, route, ranks, plan):
+    """What each step of the inspector shows: what was searched, filtered and sorted."""
+    from retrieval.explain import sort_view
+
+    if route.get('tool') == 'llm_answer':
+        return None
+    searches = [event for event in record.get('operations', []) if event.get('kind') == 'search']
+    return {
+        'search': {
+            'text': next((event.get('query') for event in searches if event.get('query')), '') or route.get('query') or '',
+            'sources': plan.get('providers') or sorted({event.get('provider') for event in searches if event.get('provider')}),
+            # meaning search without words finds nothing, so it is not shown as a method
+            'methods': list(dict.fromkeys(event['name'] for event in searches
+                                          if event.get('query') or event['name'] != 'Dense retrieval')),
+            'live': (route.get('filters') or {}).get('live'),
+            'title': route.get('programme_title'),
+        },
+        'filter': trace_data(record, 'filter_view'),
+        'sort': sort_view(state.get('entries'), ranks, (state.get('report') or {}).get('cited'),
+                          trace_data(record, 'fusion_weights'), trace_data(record, 'mode')),
+    }

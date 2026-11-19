@@ -3,7 +3,7 @@
  "steps": [
   {
    "label": "Route query",
-   "seconds": 6.02,
+   "seconds": 0.11,
    "data": {
     "route": {
      "tool": "search_db",
@@ -25,7 +25,7 @@
   },
   {
    "label": "BM25 database search",
-   "seconds": 5.94,
+   "seconds": 0.05,
    "data": {
     "results_per_source": {
      "3CAT": 10,
@@ -96,9 +96,9 @@
   },
   {
    "label": "Write answer",
-   "seconds": 4.17,
+   "seconds": 3.74,
    "data": {
-    "answer": "I couldn’t find a crime film from Usedom in the database. If you’d like help looking for something else, just let me know!"
+    "answer": "I’m sorry, but none of the records in the database refer to a crime film set on or produced in Usedom.  \n\nIf you’d like help searching for other crime films or anything else, just let me know!"
    }
   },
   {
@@ -126,7 +126,7 @@
   }
  ],
  "result": {
-  "answer": "I couldn’t find a crime film from Usedom in the database. If you’d like help looking for something else, just let me know!",
+  "answer": "I’m sorry, but none of the records in the database refer to a crime film set on or produced in Usedom.  \n\nIf you’d like help searching for other crime films or anything else, just let me know!",
   "programmes": [],
   "explanation": {
    "tool": "search_db",
@@ -144,6 +144,19 @@
    "found": 5
   },
   "metrics": {
+   "seconds": 3.9045,
+   "search_seconds": 0.049,
+   "generation_seconds": 3.74,
+   "input_tokens": 2647,
+   "output_tokens": 309,
+   "calls": 4,
+   "models": [
+    "bge-m3",
+    "functiongemma-p5:latest",
+    "gpt-oss:20b"
+   ],
+   "question_answer": null,
+   "answer_programmes": null,
    "requirements": {
     "rules": 0,
     "checked": 5,
@@ -155,7 +168,114 @@
     "context_coverage": 0.0
    }
   },
+  "story": {
+   "search": {
+    "text": "crime film",
+    "sources": [
+     "3CAT",
+     "ARD"
+    ],
+    "methods": [
+     "BM25",
+     "Dense retrieval"
+    ],
+    "live": null,
+    "title": null
+   },
+   "filter": null,
+   "sort": {
+    "rows": [
+     {
+      "uid": "3CAT:33",
+      "title": "T1xC8",
+      "source": "3cat",
+      "bm25": null,
+      "dense": 1,
+      "rrf": 1,
+      "final": 1,
+      "cited": false
+     },
+     {
+      "uid": "ARD:62",
+      "title": "Führer und Verführer",
+      "source": "ard",
+      "bm25": 1,
+      "dense": null,
+      "rrf": 1,
+      "final": 2,
+      "cited": false
+     },
+     {
+      "uid": "3CAT:36",
+      "title": "T1xC11",
+      "source": "3cat",
+      "bm25": null,
+      "dense": 2,
+      "rrf": 2,
+      "final": 3,
+      "cited": false
+     },
+     {
+      "uid": "ARD:96",
+      "title": "Nikita",
+      "source": "ard",
+      "bm25": null,
+      "dense": 1,
+      "rrf": 2,
+      "final": 4,
+      "cited": false
+     },
+     {
+      "uid": "3CAT:11",
+      "title": "Ronda 3 - Elefantana, Marc Lebowski, Beans McPèrnils i Borja Calvo",
+      "source": "3cat",
+      "bm25": null,
+      "dense": 3,
+      "rrf": 3,
+      "final": 5,
+      "cited": false
+     }
+    ],
+    "dropped": [
+     {
+      "uid": "ARD:77",
+      "title": "Frau ohne Namen",
+      "source": "ARD",
+      "bm25": null,
+      "dense": 2,
+      "rrf": 3,
+      "final": null,
+      "cited": false
+     },
+     {
+      "uid": "ARD:69",
+      "title": "Mörder unter uns (29) – Der Usedom-Krimi",
+      "source": "ARD",
+      "bm25": null,
+      "dense": 3,
+      "rrf": 4,
+      "final": null,
+      "cited": false
+     },
+     {
+      "uid": "3CAT:37",
+      "title": "T1xC12",
+      "source": "3CAT",
+      "bm25": null,
+      "dense": 4,
+      "rrf": 4,
+      "final": null,
+      "cited": false
+     }
+    ],
+    "weights": {
+     "bm25": 0.5,
+     "dense": 1.0
+    },
+    "mode": "query"
+   }
+  },
   "history_summary": "",
-  "total_seconds": 16.139
+  "total_seconds": 3.9045
  }
 }

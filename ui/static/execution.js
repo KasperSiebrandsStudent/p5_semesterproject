@@ -186,80 +186,150 @@
       ? `<p class="hint">Without <q>${safe(relax[0].wanted)}</q>, ${plural(relax[0].would_match, 'programme')} would match.</p>` : '');
   }
 
-  // The per-answer metrics of eval/metrics.py (computed in ui/pipeline.py), as facts
   const share = (v) => v == null ? '—' : `${Math.round(100 * v)}%`;
-  function metricLine(requirements) {
-    if (!requirements || requirements.share == null) return '';
-    const met = Math.round(requirements.share * requirements.checked);
-    return `<div class="facts"><span class="fact metric" title="constraint_satisfaction() in eval/metrics.py">` +
-      `<b>${share(requirements.share)}</b> of the ${plural(requirements.checked, 'programme')} given to the answer meet every requirement` +
-      ` (${met} of ${requirements.checked})</span></div>`;
-  }
-  function citationFacts(c) {
-    if (!c) return '';
-    return '<div class="facts">' +
-      `<span class="fact metric" title="citation_metrics() in eval/metrics.py: share of citations that point to a given programme"><b>${share(c.valid)}</b> valid citations</span>` +
-      `<span class="fact metric" title="citation_metrics() in eval/metrics.py: share of the given programmes that are cited"><b>${share(c.context_coverage)}</b> of the given programmes cited</span>` +
-      '</div>';
+
+  // ------------------------------------------------------------------ what each step shows
+  const METHOD = { 'BM25': 'Keyword search (BM25)', 'Dense retrieval': 'Meaning search (BGE-M3)',
+    'Catalogue filters': 'Requirements only, no search words', 'Programme guide': 'TV guide',
+    'Catalogue title lookup': 'Title lookup in the catalogue', 'Guide title lookup': 'Title lookup in the TV guide' };
+  const MODE = { title: 'it names a title, so exact words count most', description: 'it describes a plot, so meaning counts most',
+    keywords: 'it names a theme, so meaning counts most', query: 'it is free text, so meaning counts most',
+    live: 'it asks about live TV', default: 'both count the same' };
+  const rankCell = (n) => n ? `#${n}` : '<span class="faint">–</span>';
+  const pill = (text, kind = '') => `<span class="pill ${kind}">${text}</span>`;
+  const src = (s) => BROADCASTER[String(s || '').toLowerCase()] || s || '';
+
+  function searchBody(state, story) {
+    const counts = recorded(state, 'results_per_source');
+    if (!story) {
+      if (!counts) return '<p>Searching…</p>';
+      return `<p>Searched ${Object.keys(counts).map(src).join(' and ')}.</p>`;
+    }
+    const s = story.search;
+    const asked = s.title ? `Looked up the title <q>${safe(s.title)}</q>`
+      : s.live ? `Searched the TV guide for what is ${safe(WHEN[String(s.live).toLowerCase()] || `on air at ${s.live}`)}`
+        : s.text ? `Searched for <q>${safe(s.text)}</q>` : 'Searched by your requirements only (no search words)';
+    const where = (s.sources || []).map(src);
+    const found = counts ? Object.entries(counts).filter(([name]) => !where.length || where.includes(src(name)))
+      .map(([name, n]) => pill(`<b>${safe(src(name))}</b> ${number(n)} ${n === 1 ? 'result' : 'results'}`)).join('') : '';
+    const weights = story.sort?.weights;
+    const weighting = weights && s.text && !s.live && !s.title
+      ? `<p class="small">Keyword search counts ×${weights.bm25}, meaning search ×${weights.dense}: ${safe(MODE[story.sort.mode] || MODE.default)}.</p>` : '';
+    return `<p>${asked}${where.length ? ` in ${safe(listOf(where))}` : ''}.</p>` +
+      `<div class="pills">${(s.methods || []).map((m) => pill(safe(METHOD[m] || m), 'method')).join('')}</div>` +
+      weighting + (found ? `<div class="pills">${found}</div><p class="small">Results per broadcaster after your requirements (see Filter).</p>` : '');
   }
 
-  // One plain body per step, from the live job state and, once done, the result
+  // the first five rows, the rest one click away
+  function foldList(itemsHtml, count) {
+    const items = itemsHtml.split('</li>').filter(Boolean).map((item) => item + '</li>');
+    if (count <= 5) return `<ol class="rank-list">${items.join('')}</ol>`;
+    return `<ol class="rank-list">${items.slice(0, 5).join('')}</ol>` +
+      `<details class="more"><summary>Show ${count - 5} more</summary><ol class="rank-list" start="6">${items.slice(5).join('')}</ol></details>`;
+  }
+
+  function filterBody(state, story, filters) {
+    const asks = requirements(filters);
+    if (!asks.length) return '<p>You gave no requirements, so nothing was removed.</p>';
+    const view = story?.filter;
+    const funnel = state.result?.explanation?.funnel || recorded(state, 'filter_funnel');
+    const head = `<div class="pills">${asks.map((a) => pill(safe(a), 'req')).join('')}</div>` +
+      (funnel ? `<p class="small">${number(funnel.matched)} of ${number(funnel.total)} ${safe(funnel.label || 'programmes')} meet all of them.</p>` : '');
+    if (!view) return head + (funnel ? funnelHtml(funnel) : '');
+    const before = view.before.map((row, i) => `<li class="${row.kept ? 'kept' : 'removed'}">` +
+      `<span class="pos">${i + 1}</span><span class="name"><span class="t">${safe(row.title)}</span>` +
+      (row.kept ? '' : `<small>${row.fails.map((f) => `✗ ${safe(f.wanted)}${f.actual ? ` (${safe(f.actual)})` : ''}`).join(' · ')}</small>`) +
+      `</span>${row.kept ? pill('kept', 'ok') : pill('removed', 'bad')}</li>`).join('');
+    const after = view.after.map((row, i) => `<li><span class="pos">${i + 1}</span><span class="name">${safe(row.title)}</span>` +
+      (row.was ? (row.was === i + 1 ? '' : pill(`was #${row.was}`)) : pill('new', 'new')) + '</li>').join('');
+    const removed = view.before.filter((row) => !row.kept).length;
+    const summary = !removed ? 'Every programme at the top already met them.'
+      : !view.after.length ? `None of the top ${view.before.length} met them, so nothing was left.`
+        : `${plural(removed, 'programme')} of the top ${view.before.length} did not meet them and ${removed === 1 ? 'was' : 'were'} removed; the next ones moved up.`;
+    return head + `<p class="small">${summary}</p>` +
+      `<div class="compare-lists"><div><h4>Before the requirements</h4>${foldList(before, view.before.length)}</div>` +
+      `<div><h4>After</h4>${view.after.length ? foldList(after, view.after.length) : '<ol class="rank-list"><li class="empty">Nothing left</li></ol>'}</div></div>` +
+      (funnel && !funnel.matched ? funnelHtml(funnel) : '');
+  }
+
+  function sortBody(state, story) {
+    const view = story?.sort;
+    if (!view) {
+      const merged = recorded(state, 'merged');
+      return merged ? `<p>Kept the top ${plural(merged.length, 'programme')}.</p>` : '<p>Waiting for the candidates…</p>';
+    }
+    if (!view.rows.length) return '<p>No programme was left to sort.</p>';
+    const change = (row) => {
+      const was = Math.min(row.bm25 || 99, row.dense || 99);
+      if (was === 99 || !row.final) return '';
+      return was > row.final ? `<span class="up">▲ ${was - row.final}</span>` : was < row.final ? `<span class="down">▼ ${row.final - was}</span>` : '<span class="same">=</span>';
+    };
+    const line = (row, dropped) => `<tr class="${dropped ? 'dropped' : ''}"><td class="pos">${row.final ? `#${row.final}` : '–'}</td>` +
+      `<td class="name">${safe(row.title)}${row.cited ? ' <span class="cite">cited</span>' : ''}<small>${safe(src(row.source))}</small></td>` +
+      `<td>${rankCell(row.bm25)}</td><td>${rankCell(row.dense)}</td><td>${change(row)}</td></tr>`;
+    return `<p>Combined the two original rankings into one${view.weights ? ` (keyword ×${view.weights.bm25}, meaning ×${view.weights.dense})` : ''}, then merged the broadcasters.</p>` +
+      '<div class="table-scroll"><table class="rank-table"><thead><tr><th>New</th><th>Programme</th><th>Keyword</th><th>Meaning</th><th></th></tr></thead><tbody>' +
+      view.rows.map((row) => line(row, false)).join('') + view.dropped.map((row) => line(row, true)).join('') +
+      '</tbody></table></div><p class="small">Keyword and meaning ranks are within each broadcaster. ▲ moved up from its best original rank.' +
+      (view.dropped.length ? ' Greyed rows were near the top of one search but did not make the final list.' : '') + '</p>' +
+      '<button type="button" class="link-button" data-action="grade">Grade these results →</button>';
+  }
+
+  function writeBody(state) {
+    const m = state.result?.metrics;
+    const read = recorded(state, 'context_length');
+    const answer = state.result?.answer || recorded(state, 'answer');
+    if (!read && !answer) return '<p>Waiting…</p>';
+    const model = (m?.models || []).find((name) => name.startsWith('gpt')) || 'gpt-oss';
+    return `<p>${safe(model)} wrote the answer only from the programmes it was given.</p><div class="pills">` +
+      (read ? pill(`read <b>${number(read)}</b> characters`) : '') +
+      (m?.output_tokens != null ? pill(`<b>${number(m.output_tokens)}</b> tokens written`) : '') +
+      (m?.generation_seconds != null ? pill(`<b>${Number(m.generation_seconds).toFixed(1)} s</b>`) : '') + '</div>';
+  }
+
+  function checkBody(state) {
+    const cited = recorded(state, 'cited');
+    const invalid = recorded(state, 'invalid') || [];
+    const m = state.result?.metrics;
+    if (!cited) return state.status === 'complete' ? '<p>Nothing to check: no programme was cited.</p>' : '<p>Waiting for the answer…</p>';
+    const verdict = invalid.length
+      ? `<p class="error">${plural(invalid.length, 'cited programme')} ${invalid.length === 1 ? 'was' : 'were'} not in the results.</p>`
+      : `<p>Every programme the answer cites was in the search results.</p>`;
+    const sim = (v) => v == null ? '—' : Number(v).toFixed(2);
+    return verdict + '<div class="pills">' +
+      (m?.citations ? pill(`<b>${share(m.citations.valid)}</b> valid citations`, 'metric') +
+        pill(`<b>${share(m.citations.context_coverage)}</b> of the given programmes cited`, 'metric') : '') +
+      (m?.requirements?.share != null ? pill(`<b>${share(m.requirements.share)}</b> meet every requirement`, 'metric') : '') +
+      (m?.question_answer != null ? pill(`question ↔ answer <b>${sim(m.question_answer)}</b>`, 'metric') : '') +
+      (m?.answer_programmes != null ? pill(`answer ↔ programmes <b>${sim(m.answer_programmes)}</b>`, 'metric') : '') +
+      '</div><p class="small">Similarities are BGE-M3 cosines from −1 to 1: how close the answer is to the question, and each cited sentence to its programme.</p>';
+  }
+
+  const listOf = (items) => items.length < 2 ? items.join('') : items.slice(0, -1).join(', ') + ' and ' + items.at(-1);
+
+  // One plain body per step, from the live job state and, once done, the result's story
   function body(step, state) {
     const route = recorded(state, 'route');
     const direct = route && (route.tool || route) === 'llm_answer';
-    const ex = state.result?.explanation;
     const filters = route?.filters || {};
+    const story = state.result?.story;
     if (step.id === 'understand') {
       if (!route) return '<p>Reading your question…</p>';
       if (direct) return '<p>Decided that this question needs no programme search.</p>';
       const asks = requirements(filters);
-      const where = filters.source ? (BROADCASTER[String(filters.source).toLowerCase()] || filters.source) : 'all broadcasters';
-      return `<p>${route.query ? `Read it as a search for <q>${safe(route.query)}</q>` : 'Read it as a search by requirements only'} in ${safe(where)}.</p>` +
-        (asks.length ? `<div class="facts">${asks.map((a) => `<span class="fact">${safe(a)}</span>`).join('')}</div>` : '');
+      const where = filters.source ? src(filters.source) : 'all broadcasters';
+      const words = route.query || filters.description || filters.keywords || filters.genres;
+      const read = filters.title ? `Read it as a search for the title <q>${safe(filters.title)}</q>${words ? ` and <q>${safe(words)}</q>` : ''}`
+        : words ? `Read it as a search for <q>${safe(words)}</q>` : 'Read it as a search by requirements only';
+      return `<p>${read} in ${safe(where)}.</p>` +
+        (asks.length ? `<div class="pills">${asks.map((a) => pill(safe(a), 'req')).join('')}</div>` : '');
     }
+    if (step.id === 'write') return direct ? '<p>Answered directly, without programme data.</p>' : writeBody(state);
     if (direct) return '<p>Not needed for this question.</p>';
-    if (step.id === 'search') {
-      const counts = recorded(state, 'results_per_source');
-      if (!counts) return '<p>Searching…</p>';
-      // only the broadcasters that were searched
-      const only = filters.source ? String(filters.source).toLowerCase() : null;
-      const where = Object.entries(counts).filter(([s]) => !only || s.toLowerCase() === only).map(([s, n]) => `<span class="fact"><b>${safe(BROADCASTER[s.toLowerCase()] || s)}</b> ${number(n)}</span>`).join('');
-      return `<p>${filters.live ? 'Searched the TV guide' : 'Searched the catalogues'} and kept the best candidates from each broadcaster.</p><div class="facts">${where}</div>`;
-    }
-    if (step.id === 'filter') {
-      const funnel = ex?.funnel || recorded(state, 'filter_funnel');
-      const asks = requirements(filters);
-      if (!asks.length) return '<p>You gave no requirements, so nothing was filtered out.</p>';
-      const met = metricLine(state.result?.metrics?.requirements);
-      if (!funnel) return `<p>Kept only programmes that meet: ${safe(asks.join(', '))}.</p>` + met;
-      return `<p>${funnel.matched ? `${plural(funnel.matched, 'programme')} of ${number(funnel.total)} met all of your requirements.`
-        : 'No programme met all of your requirements.'}</p>` + funnelHtml(funnel) + met;
-    }
-    if (step.id === 'sort') {
-      const merged = recorded(state, 'merged');
-      if (!merged) return '<p>Waiting for the candidates…</p>';
-      if (!merged.length) return '<p>No programme was left to sort.</p>';
-      const cited = new Set(recorded(state, 'cited') || []);
-      return `<p>Combined the keyword and meaning rankings into one list and passed the top ${plural(merged.length, 'programme')} to the answer.</p>` +
-        `<ol class="mini-list">${merged.map((p) => `<li>${safe(p.title)}${cited.has(p.uid) ? ' <small>· cited</small>' : ''}</li>`).join('')}</ol>`;
-    }
-    if (step.id === 'write') {
-      const read = recorded(state, 'context_length');
-      const answer = state.result?.answer || recorded(state, 'answer');
-      if (!read && !answer) return '<p>Waiting…</p>';
-      return `<p>Wrote the answer only from the programmes it was given.</p><div class="facts">` +
-        (read ? `<span class="fact">read <b>${number(read)}</b> characters</span>` : '') +
-        (answer ? `<span class="fact">wrote <b>${number(answer.length)}</b></span>` : '') + '</div>';
-    }
-    if (step.id === 'check') {
-      const cited = recorded(state, 'cited');
-      const invalid = recorded(state, 'invalid') || [];
-      if (!cited) return state.status === 'complete' ? '<p>Nothing to check: no programme was cited.</p>' : '<p>Waiting for the answer…</p>';
-      return (invalid.length
-        ? `<p class="error">${plural(invalid.length, 'cited programme')} ${invalid.length === 1 ? 'was' : 'were'} not in the results.</p>`
-        : `<p>All ${plural(cited.length, 'programme')} the answer cites ${cited.length === 1 ? 'was' : 'were'} in the search results.</p>`) +
-        citationFacts(state.result?.metrics?.citations);
-    }
+    if (step.id === 'search') return searchBody(state, story);
+    if (step.id === 'filter') return filterBody(state, story, filters);
+    if (step.id === 'sort') return sortBody(state, story);
+    if (step.id === 'check') return checkBody(state);
     return '';
   }
 
@@ -340,6 +410,7 @@
     timeline.innerHTML = html;
     // widths are set here, not in the markup: the page's CSP allows no inline styles
     timeline.querySelectorAll('[data-width]').forEach((bar) => { bar.style.width = bar.dataset.width + '%'; });
+    timeline.querySelector('[data-action="grade"]')?.addEventListener('click', () => window.openOverall?.('relevance-panel'));
     timeline.querySelectorAll('details.tech').forEach((element) => {
       const item = element.closest('.step');
       element.addEventListener('toggle', () => {

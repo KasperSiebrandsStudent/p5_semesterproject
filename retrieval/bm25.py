@@ -522,6 +522,15 @@ class BM25Search:
                 "dense": dense_hits[:limit_per_source],
                 "rrf": hybrid,
             }
+            if filters:
+                # the same search without the requirements, so the page can show
+                # what the filters removed (retrieval/explain.py filter_view)
+                words_only = [(spec, value) for spec, value in searchable if spec.get("mode") == "search"]
+                unfiltered = run_query(index, words_only, limit=len(index.movies))
+                results[name]["before"] = reciprocal_rank_fusion(
+                    unfiltered, dense_ranked, k=RRF_K, limit=limit_per_source,
+                    weights=[weights["bm25"], weights["dense"]], query=search_text,
+                ) if dense_ranked else unfiltered[:limit_per_source]
         if include_live:
             guide = self._search_live(
                 [({"mode": "live"}, "now"), *searchable],

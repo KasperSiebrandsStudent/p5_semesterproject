@@ -3,7 +3,7 @@
  "steps": [
   {
    "label": "Route query",
-   "seconds": 0.09,
+   "seconds": 0.08,
    "data": {
     "route": {
      "tool": "search_db",
@@ -27,7 +27,7 @@
   },
   {
    "label": "BM25 database search",
-   "seconds": 5.88,
+   "seconds": 0.07,
    "data": {
     "results_per_source": {
      "3CAT": 10,
@@ -98,9 +98,9 @@
   },
   {
    "label": "Write answer",
-   "seconds": 4.45,
+   "seconds": 9.15,
    "data": {
-    "answer": "**Dream Scenario** [ARD:52] is a 94‑minute film about Paul Matthews, a college professor of evolutionary biology, who unexpectedly finds himself appearing in the dreams of others. Initially a passive observer, Paul’s presence turns into a terrifying nightmare, sparking media frenzy and backlash. As the situation spirals, he must confront the consequences of his involuntary role in people’s subconscious while his personal and professional life begins to unravel. The film stars Nicolas Cage, Julianne Nicholson, Michael Cera, Tim Meadows, and Dylan Gelula, and is rated FSK12.  \n\nLet me know if you’d like to find out where you can watch it or anything else!"
+    "answer": "Dream Scenario [ARD:52] is a 94‑minute film about a biology professor, Paul Matthews (played by Nicolas Cage), who unexpectedly appears in the dreams of other people. Initially a passive observer, he becomes a terrifying monster in those dreams, drawing media attention and turning the hype into a nightmare. The story follows Paul as he struggles with the backlash, the loss of support from his family and colleagues, and his desperate attempt to regain control over the frightening visions that now haunt everyone around him.  \n\nLet me know if you’d like more details or help finding something else!"
    }
   },
   {
@@ -120,7 +120,7 @@
   },
   {
    "label": "Semantic faithfulness",
-   "seconds": 0.15,
+   "seconds": 0.07,
    "data": {}
   },
   {
@@ -130,7 +130,7 @@
   }
  ],
  "result": {
-  "answer": "**Dream Scenario** [ARD:52] is a 94‑minute film about Paul Matthews, a college professor of evolutionary biology, who unexpectedly finds himself appearing in the dreams of others. Initially a passive observer, Paul’s presence turns into a terrifying nightmare, sparking media frenzy and backlash. As the situation spirals, he must confront the consequences of his involuntary role in people’s subconscious while his personal and professional life begins to unravel. The film stars Nicolas Cage, Julianne Nicholson, Michael Cera, Tim Meadows, and Dylan Gelula, and is rated FSK12.  \n\nLet me know if you’d like to find out where you can watch it or anything else!",
+  "answer": "Dream Scenario [ARD:52] is a 94‑minute film about a biology professor, Paul Matthews (played by Nicolas Cage), who unexpectedly appears in the dreams of other people. Initially a passive observer, he becomes a terrifying monster in those dreams, drawing media attention and turning the hype into a nightmare. The story follows Paul as he struggles with the backlash, the loss of support from his family and colleagues, and his desperate attempt to regain control over the frightening visions that now haunt everyone around him.  \n\nLet me know if you’d like more details or help finding something else!",
   "programmes": [
    {
     "uid": "ARD:52",
@@ -158,17 +158,18 @@
     "metadata_missing": [],
     "checks": [],
     "why": {
-     "bm25": null,
-     "dense": null,
+     "bm25": 1,
+     "dense": 1,
      "title_match": true,
      "guide": false,
-     "requirements_only": true
-    }
+     "requirements_only": false
+    },
+    "similarity": 0.811822
    }
   ],
   "explanation": {
    "tool": "search_db",
-   "text": "",
+   "text": "Dream Scenario",
    "title_lookup": false,
    "searched": [
     "3CAT",
@@ -182,6 +183,19 @@
    "found": 5
   },
   "metrics": {
+   "seconds": 9.3844,
+   "search_seconds": 0.07,
+   "generation_seconds": 9.15,
+   "input_tokens": 3220,
+   "output_tokens": 709,
+   "calls": 5,
+   "models": [
+    "bge-m3",
+    "functiongemma-p5:latest",
+    "gpt-oss:20b"
+   ],
+   "question_answer": 0.642088,
+   "answer_programmes": 0.811822,
    "requirements": {
     "rules": 0,
     "checked": 5,
@@ -193,7 +207,114 @@
     "context_coverage": 0.2
    }
   },
+  "story": {
+   "search": {
+    "text": "Dream Scenario",
+    "sources": [
+     "3CAT",
+     "ARD"
+    ],
+    "methods": [
+     "BM25",
+     "Dense retrieval"
+    ],
+    "live": null,
+    "title": null
+   },
+   "filter": null,
+   "sort": {
+    "rows": [
+     {
+      "uid": "ARD:52",
+      "title": "Dream Scenario",
+      "source": "ard",
+      "bm25": 1,
+      "dense": 1,
+      "rrf": 1,
+      "final": 1,
+      "cited": true
+     },
+     {
+      "uid": "3CAT:39",
+      "title": "T2xC1 - Passatgers",
+      "source": "3cat",
+      "bm25": null,
+      "dense": 1,
+      "rrf": 1,
+      "final": 2,
+      "cited": false
+     },
+     {
+      "uid": "3CAT:28",
+      "title": "T1xC3",
+      "source": "3cat",
+      "bm25": null,
+      "dense": 2,
+      "rrf": 2,
+      "final": 3,
+      "cited": false
+     },
+     {
+      "uid": "ARD:78",
+      "title": "Rosenkrieg – Einspruch, Schatz! (S01/E09)",
+      "source": "ard",
+      "bm25": null,
+      "dense": 2,
+      "rrf": 2,
+      "final": 4,
+      "cited": false
+     },
+     {
+      "uid": "3CAT:27",
+      "title": "T1xC2",
+      "source": "3cat",
+      "bm25": null,
+      "dense": 3,
+      "rrf": 3,
+      "final": 5,
+      "cited": false
+     }
+    ],
+    "dropped": [
+     {
+      "uid": "ARD:76",
+      "title": "Bad Tales · Es war einmal ein Traum",
+      "source": "ARD",
+      "bm25": null,
+      "dense": 3,
+      "rrf": 3,
+      "final": null,
+      "cited": false
+     },
+     {
+      "uid": "3CAT:31",
+      "title": "T1xC6",
+      "source": "3CAT",
+      "bm25": null,
+      "dense": 4,
+      "rrf": 4,
+      "final": null,
+      "cited": false
+     },
+     {
+      "uid": "ARD:67",
+      "title": "Wilma will mehr",
+      "source": "ARD",
+      "bm25": null,
+      "dense": 4,
+      "rrf": 4,
+      "final": null,
+      "cited": false
+     }
+    ],
+    "weights": {
+     "bm25": 1.0,
+     "dense": 0.5
+    },
+    "mode": "title"
+   }
+  },
   "history_summary": "",
-  "total_seconds": 10.5779
+  "total_seconds": 9.3844
  }
 }

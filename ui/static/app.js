@@ -69,7 +69,8 @@ function cardWhy(p) {
   else if (why.bm25) parts.push(`it matched your words (<b>#${why.bm25}</b> in keyword search)`);
   else if (why.dense) parts.push(`it matched your meaning (<b>#${why.dense}</b> in meaning search)`);
   if (why.requirements_only && !why.guide) parts.push('it meets your requirements (with no search words, the list is in catalogue order)');
-  return parts.length ? `<span class="why">Why here: ${listWords(parts)}.</span>` : '';
+  const sim = p.similarity != null ? ` <span class="sim" title="BGE-M3 cosine of the sentence that cites it and the programme">answer ↔ programme ${Number(p.similarity).toFixed(2)}</span>` : '';
+  return parts.length || sim ? `<span class="why">${parts.length ? `Why here: ${listWords(parts)}.` : ''}${sim}</span>` : '';
 }
 
 function card(p, i) {
@@ -105,8 +106,30 @@ function foundLine(result) {
     else if (ex.constraints?.length) verdict = '<span class="verdict ok">✓ All requirements met</span>';
   }
   const asks = (ex.constraints || []).map((c) => `<span class="req">${esc(c.wanted)}</span>`).join('');
-  return `<div class="found"><span>${what}</span>${asks ? `<span class="reqs">${asks}</span>` : ''}${verdict}` +
-    '<button type="button" class="inspect">How was this made?</button></div>';
+  return `<div class="found"><span>${what}</span>${asks ? `<span class="reqs">${asks}</span>` : ''}${verdict}</div>` +
+    metricStrip(result.metrics) +
+    '<div class="answer-actions"><button type="button" class="inspect">How was this made? →</button></div>';
+}
+
+// The numbers of one answer (ui/pipeline.py run_metrics), each with what it means on hover
+function metricStrip(m) {
+  if (!m) return '';
+  const pct = (v) => `${Math.round(100 * v)}%`;
+  const items = [
+    m.seconds != null && ['Time', `${Number(m.seconds).toFixed(1)} s`, 'From question to checked answer'],
+    m.input_tokens != null && ['Tokens', number((m.input_tokens || 0) + (m.output_tokens || 0)),
+      `${number(m.input_tokens || 0)} read and ${number(m.output_tokens || 0)} written by the models`],
+    m.calls != null && ['Model calls', number(m.calls), (m.models || []).join(', ')],
+    m.question_answer != null && ['Question ↔ answer', Number(m.question_answer).toFixed(2),
+      'BGE-M3 cosine similarity of the question and the answer, −1 to 1'],
+    m.answer_programmes != null && ['Answer ↔ programmes', Number(m.answer_programmes).toFixed(2),
+      'Mean cosine of each cited sentence and its programme, −1 to 1'],
+    m.citations?.valid != null && ['Valid citations', pct(m.citations.valid), 'Share of citations that point to a programme the answer was given'],
+    m.requirements?.share != null && ['Requirements met', pct(m.requirements.share),
+      `Share of the ${m.requirements.checked} programmes given to the answer that meet every requirement`],
+  ].filter(Boolean);
+  return '<dl class="metric-strip">' + items.map(([label, value, about]) =>
+    `<div title="${esc(about)}"><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`).join('') + '</dl>';
 }
 
 function replyHtml(state) {
@@ -225,19 +248,31 @@ input.addEventListener('keydown', (event) => {
 input.addEventListener('input', () => { input.style.height = ''; input.style.height = input.scrollHeight + 'px'; });
 $('examples')?.addEventListener('click', (event) => { if (event.target.tagName === 'BUTTON') ask(event.target.textContent); });
 
-// Chat or Evaluation
-document.querySelectorAll('.views [data-view]').forEach((button, _i, buttons) => {
-  button.addEventListener('click', () => {
-    document.body.dataset.view = button.dataset.view;
-    buttons.forEach((b) => b.setAttribute('aria-pressed', String(b === button)));
-    $('dashboard').hidden = button.dataset.view !== 'evaluation';
-  });
-});
+// Overall results (gradings, runs, router) open in a window over the chat
+const overall = $('overall');
+function openOverall(panel) {
+  if (typeof panel === 'string') document.querySelector(`[data-dashboard-view="${panel}"]`)?.click();
+  overall.hidden = false;
+  $('workspace').inert = true;
+  window.refreshExecutions?.();
+  $('close-overall').focus({ preventScroll: true });
+}
+function closeOverall() {
+  overall.hidden = true;
+  $('workspace').inert = false;
+  $('open-overall').focus({ preventScroll: true });
+}
+$('open-overall').addEventListener('click', () => openOverall());
+window.openOverall = openOverall;
+$('close-overall').addEventListener('click', closeOverall);
+overall.addEventListener('click', (event) => { if (event.target === overall) closeOverall(); });
 
 // On narrow screens the inspector is a sheet that slides up
 $('close-inspector').addEventListener('click', () => document.body.classList.remove('inspecting'));
 document.addEventListener('keydown', (event) => {
-  if (event.key === 'Escape') document.body.classList.remove('inspecting');
+  if (event.key !== 'Escape') return;
+  if (!overall.hidden) closeOverall();
+  else document.body.classList.remove('inspecting');
 });
 
 // In demo mode the examples are the recorded questions, so each replays its own run

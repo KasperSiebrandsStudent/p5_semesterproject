@@ -3,7 +3,7 @@
  "steps": [
   {
    "label": "Route query",
-   "seconds": 0.09,
+   "seconds": 0.08,
    "data": {
     "route": {
      "tool": "llm_answer"
@@ -12,21 +12,35 @@
   },
   {
    "label": "Direct answer",
-   "seconds": 2.18,
+   "seconds": 1.89,
    "data": {
     "route": "llm_answer",
-    "answer": "I can help answer questions, provide information, and assist with a wide range of tasks. Just let me know what you need!"
+    "answer": "I can help answer questions, explain concepts, or assist with tasks you need. Just let me know what you’d like to work on!"
    }
   }
  ],
  "result": {
-  "answer": "I can help answer questions, provide information, and assist with a wide range of tasks. Just let me know what you need!",
+  "answer": "I can help answer questions, explain concepts, or assist with tasks you need. Just let me know what you’d like to work on!",
   "programmes": [],
   "explanation": {
    "tool": "llm_answer"
   },
-  "metrics": null,
+  "metrics": {
+   "seconds": 1.973,
+   "search_seconds": null,
+   "generation_seconds": 1.89,
+   "input_tokens": 992,
+   "output_tokens": 152,
+   "calls": 2,
+   "models": [
+    "functiongemma-p5:latest",
+    "gpt-oss:20b"
+   ],
+   "question_answer": null,
+   "answer_programmes": null
+  },
+  "story": null,
   "history_summary": "",
-  "total_seconds": 2.2768
+  "total_seconds": 1.973
  }
 }

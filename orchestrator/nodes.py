@@ -12,7 +12,7 @@ from time import perf_counter
 from config import load_yaml
 from models.generation import ask_llm, generate_llm_answer
 from models.tool import LLM_ANSWER
-from retrieval.explain import branch_ranks, merge_funnels, no_results_message
+from retrieval.explain import branch_ranks, filter_view, merge_funnels, no_results_message
 from retrieval.fusion import DEFAULT_MODE, mode_weights, reciprocal_rank_fusion
 from retrieval.bm25 import (
     RRF_K,
@@ -219,6 +219,7 @@ class Nodes:
             retrieval_seconds=round(retrieval_seconds, 4),
             filter_funnel=funnel,
             branch_ranks=branch_ranks(per_source_rankings),
+            filter_view=filter_view(per_source_rankings, state["filters"]),
         )
 
         if PRINT_SEARCH:

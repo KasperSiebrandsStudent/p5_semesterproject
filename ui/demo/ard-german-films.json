@@ -3,7 +3,7 @@
  "steps": [
   {
    "label": "Route query",
-   "seconds": 0.12,
+   "seconds": 0.11,
    "data": {
     "route": {
      "tool": "search_db",
@@ -127,9 +127,9 @@
   },
   {
    "label": "Write answer",
-   "seconds": 15.71,
+   "seconds": 5.8,
    "data": {
-    "answer": "Here are the German ARD films that run 100 minutes or less:\n\n  \n\n1. **Narrentanz** [ARD:51] – 89 min.  \n   A crime‑drama set in a Münster carnival, starring Jan Josef Liefers and Axel Prahl, directed by Nils Willbrandt. FSK 12, available until 2027‑11‑15.\n\n2. **Dream Scenario** [ARD:52] – 94 min.  \n   An American/Canadian film featuring Nicolas Cage, Julianne Nicholson, Michael Cera, directed by Kristoffer Borgli. FSK 12, available until 2026‑12‑13.\n\n3. **Schlaflos in Bochum** [ARD:53] – 89 min.  \n   A German coming‑of‑age story about a high‑school girl, starring Leela Scherbaum and Christina Große, directed by Julia Schubeius. FSK 6, available until 2027‑11‑14.\n\n4. **Novemberliebe – Eine St. Martins Geschichte** [ARD:54] – 88 min.  \n   A German romance set on a dating platform, starring Bettina Zimmermann and Tobias van Dieken, directed by Tomy Wigand. FSK 6, available until 2027‑11‑15.\n\n5. **Drei Haselnüsse für Aschenbrödel** [ARD:55] – 82 min.  \n   A 1973 Czechoslovak/DDR fairy‑tale classic, FSK 0, available until 2027‑01‑13.\n\nFeel free to let me know if you’d like more details or help finding another film!"
+    "answer": "Here are the German ARD films that run 100 minutes or less:\n\n1. **Narrentanz** [ARD:51] – A 89‑minute German crime‑drama featuring Jan Josef Liefers and Axel Prahl, directed by Nils Willbrandt.  \n2. **Dream Scenario** [ARD:52] – A 94‑minute German‑language film starring Nicolas Cage, Julianne Nicholson, and Michael Cera, directed by Kristoffer Borgli.  \n3. **Schlaflos in Bochum** [ARD:53] – An 89‑minute German coming‑of‑age story with Leela Scherbaum and Christina Große, directed by Julia Schubeius.  \n4. **Novemberliebe – Eine St. Martins Geschichte** [ARD:54] – An 88‑minute German romance featuring Bettina Zimmermann and Tobias van Dieken, directed by Tomy Wigand.  \n5. **Drei Haselnüsse für Aschenbrödel** [ARD:55] – An 82‑minute classic German‑Czech fairy‑tale film, suitable for all ages.\n\nLet me know if you’d like more details or help finding another film!"
    }
   },
   {
@@ -153,7 +153,7 @@
   },
   {
    "label": "Semantic faithfulness",
-   "seconds": 6.05,
+   "seconds": 0.17,
    "data": {}
   },
   {
@@ -163,7 +163,7 @@
   }
  ],
  "result": {
-  "answer": "Here are the German ARD films that run 100 minutes or less:\n\n  \n\n1. **Narrentanz** [ARD:51] – 89 min.  \n   A crime‑drama set in a Münster carnival, starring Jan Josef Liefers and Axel Prahl, directed by Nils Willbrandt. FSK 12, available until 2027‑11‑15.\n\n2. **Dream Scenario** [ARD:52] – 94 min.  \n   An American/Canadian film featuring Nicolas Cage, Julianne Nicholson, Michael Cera, directed by Kristoffer Borgli. FSK 12, available until 2026‑12‑13.\n\n3. **Schlaflos in Bochum** [ARD:53] – 89 min.  \n   A German coming‑of‑age story about a high‑school girl, starring Leela Scherbaum and Christina Große, directed by Julia Schubeius. FSK 6, available until 2027‑11‑14.\n\n4. **Novemberliebe – Eine St. Martins Geschichte** [ARD:54] – 88 min.  \n   A German romance set on a dating platform, starring Bettina Zimmermann and Tobias van Dieken, directed by Tomy Wigand. FSK 6, available until 2027‑11‑15.\n\n5. **Drei Haselnüsse für Aschenbrödel** [ARD:55] – 82 min.  \n   A 1973 Czechoslovak/DDR fairy‑tale classic, FSK 0, available until 2027‑01‑13.\n\nFeel free to let me know if you’d like more details or help finding another film!",
+  "answer": "Here are the German ARD films that run 100 minutes or less:\n\n1. **Narrentanz** [ARD:51] – A 89‑minute German crime‑drama featuring Jan Josef Liefers and Axel Prahl, directed by Nils Willbrandt.  \n2. **Dream Scenario** [ARD:52] – A 94‑minute German‑language film starring Nicolas Cage, Julianne Nicholson, and Michael Cera, directed by Kristoffer Borgli.  \n3. **Schlaflos in Bochum** [ARD:53] – An 89‑minute German coming‑of‑age story with Leela Scherbaum and Christina Große, directed by Julia Schubeius.  \n4. **Novemberliebe – Eine St. Martins Geschichte** [ARD:54] – An 88‑minute German romance featuring Bettina Zimmermann and Tobias van Dieken, directed by Tomy Wigand.  \n5. **Drei Haselnüsse für Aschenbrödel** [ARD:55] – An 82‑minute classic German‑Czech fairy‑tale film, suitable for all ages.\n\nLet me know if you’d like more details or help finding another film!",
   "programmes": [
    {
     "uid": "ARD:51",
@@ -204,7 +204,8 @@
      "title_match": false,
      "guide": false,
      "requirements_only": true
-    }
+    },
+    "similarity": 0.620654
    },
    {
     "uid": "ARD:52",
@@ -246,7 +247,8 @@
      "title_match": false,
      "guide": false,
      "requirements_only": true
-    }
+    },
+    "similarity": 0.617775
    },
    {
     "uid": "ARD:53",
@@ -287,7 +289,8 @@
      "title_match": false,
      "guide": false,
      "requirements_only": true
-    }
+    },
+    "similarity": 0.679177
    },
    {
     "uid": "ARD:54",
@@ -328,7 +331,8 @@
      "title_match": false,
      "guide": false,
      "requirements_only": true
-    }
+    },
+    "similarity": 0.609705
    },
    {
     "uid": "ARD:55",
@@ -369,7 +373,8 @@
      "title_match": false,
      "guide": false,
      "requirements_only": true
-    }
+    },
+    "similarity": 0.700679
    }
   ],
   "explanation": {
@@ -422,6 +427,19 @@
    "found": 5
   },
   "metrics": {
+   "seconds": 6.0826,
+   "search_seconds": 0.0008,
+   "generation_seconds": 5.8,
+   "input_tokens": 4305,
+   "output_tokens": 462,
+   "calls": 3,
+   "models": [
+    "bge-m3",
+    "functiongemma-p5:latest",
+    "gpt-oss:20b"
+   ],
+   "question_answer": 0.762012,
+   "answer_programmes": 0.645598,
    "requirements": {
     "rules": 2,
     "checked": 5,
@@ -433,7 +451,219 @@
     "context_coverage": 1.0
    }
   },
+  "story": {
+   "search": {
+    "text": "",
+    "sources": [
+     "ARD"
+    ],
+    "methods": [
+     "Catalogue filters"
+    ],
+    "live": null,
+    "title": null
+   },
+   "filter": {
+    "requirements": [
+     "at most 100 min"
+    ],
+    "before": [
+     {
+      "uid": "ARD:51",
+      "title": "Narrentanz (2026)",
+      "source": "ARD",
+      "kept": true,
+      "fails": []
+     },
+     {
+      "uid": "ARD:52",
+      "title": "Dream Scenario",
+      "source": "ARD",
+      "kept": true,
+      "fails": []
+     },
+     {
+      "uid": "ARD:53",
+      "title": "Schlaflos in Bochum",
+      "source": "ARD",
+      "kept": true,
+      "fails": []
+     },
+     {
+      "uid": "ARD:54",
+      "title": "Novemberliebe – Eine St. Martins Geschichte",
+      "source": "ARD",
+      "kept": true,
+      "fails": []
+     },
+     {
+      "uid": "ARD:55",
+      "title": "Drei Haselnüsse für Aschenbrödel",
+      "source": "ARD",
+      "kept": true,
+      "fails": []
+     },
+     {
+      "uid": "ARD:56",
+      "title": "Es geht um Luis",
+      "source": "ARD",
+      "kept": true,
+      "fails": []
+     },
+     {
+      "uid": "ARD:57",
+      "title": "Das Lied der Tochter | Wolfsland",
+      "source": "ARD",
+      "kept": true,
+      "fails": []
+     },
+     {
+      "uid": "ARD:58",
+      "title": "Muttermord | Wolfsland",
+      "source": "ARD",
+      "kept": true,
+      "fails": []
+     },
+     {
+      "uid": "ARD:59",
+      "title": "Wunschkind (30) – Der Usedom-Krimi",
+      "source": "ARD",
+      "kept": true,
+      "fails": []
+     },
+     {
+      "uid": "ARD:60",
+      "title": "Benko – Size Does Matter",
+      "source": "ARD",
+      "kept": true,
+      "fails": []
+     }
+    ],
+    "after": [
+     {
+      "uid": "ARD:51",
+      "title": "Narrentanz (2026)",
+      "source": "ARD",
+      "was": 1
+     },
+     {
+      "uid": "ARD:52",
+      "title": "Dream Scenario",
+      "source": "ARD",
+      "was": 2
+     },
+     {
+      "uid": "ARD:53",
+      "title": "Schlaflos in Bochum",
+      "source": "ARD",
+      "was": 3
+     },
+     {
+      "uid": "ARD:54",
+      "title": "Novemberliebe – Eine St. Martins Geschichte",
+      "source": "ARD",
+      "was": 4
+     },
+     {
+      "uid": "ARD:55",
+      "title": "Drei Haselnüsse für Aschenbrödel",
+      "source": "ARD",
+      "was": 5
+     },
+     {
+      "uid": "ARD:56",
+      "title": "Es geht um Luis",
+      "source": "ARD",
+      "was": 6
+     },
+     {
+      "uid": "ARD:57",
+      "title": "Das Lied der Tochter | Wolfsland",
+      "source": "ARD",
+      "was": 7
+     },
+     {
+      "uid": "ARD:58",
+      "title": "Muttermord | Wolfsland",
+      "source": "ARD",
+      "was": 8
+     },
+     {
+      "uid": "ARD:59",
+      "title": "Wunschkind (30) – Der Usedom-Krimi",
+      "source": "ARD",
+      "was": 9
+     },
+     {
+      "uid": "ARD:60",
+      "title": "Benko – Size Does Matter",
+      "source": "ARD",
+      "was": 10
+     }
+    ]
+   },
+   "sort": {
+    "rows": [
+     {
+      "uid": "ARD:51",
+      "title": "Narrentanz (2026)",
+      "source": "ard",
+      "bm25": 1,
+      "dense": null,
+      "rrf": 1,
+      "final": 1,
+      "cited": true
+     },
+     {
+      "uid": "ARD:52",
+      "title": "Dream Scenario",
+      "source": "ard",
+      "bm25": 2,
+      "dense": null,
+      "rrf": 2,
+      "final": 2,
+      "cited": true
+     },
+     {
+      "uid": "ARD:53",
+      "title": "Schlaflos in Bochum",
+      "source": "ard",
+      "bm25": 3,
+      "dense": null,
+      "rrf": 3,
+      "final": 3,
+      "cited": true
+     },
+     {
+      "uid": "ARD:54",
+      "title": "Novemberliebe – Eine St. Martins Geschichte",
+      "source": "ard",
+      "bm25": 4,
+      "dense": null,
+      "rrf": 4,
+      "final": 4,
+      "cited": true
+     },
+     {
+      "uid": "ARD:55",
+      "title": "Drei Haselnüsse für Aschenbrödel",
+      "source": "ard",
+      "bm25": 5,
+      "dense": null,
+      "rrf": 5,
+      "final": 5,
+      "cited": true
+     }
+    ],
+    "dropped": [],
+    "weights": {
+     "bm25": 1.0,
+     "dense": 1.0
+    },
+    "mode": "default"
+   }
+  },
   "history_summary": "",
-  "total_seconds": 21.8847
+  "total_seconds": 6.0826
  }
 }
