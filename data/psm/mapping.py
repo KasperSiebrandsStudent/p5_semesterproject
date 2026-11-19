@@ -17,6 +17,8 @@ except ImportError:
             elif not total and count % 50 == 0:
                 print(f"{desc}: {count} {unit}", flush=True)
 
+import re
+
 from config import load_yaml
 from data.psm import normalize
 from data.psm.fetch import PSM, fetch
@@ -32,9 +34,10 @@ CLEAN = {
 
 OPTIONAL_METADATA = (
     "description", "duration", "genres", "audio_languages", "subtitle_languages",
-    "age_rating", "programme_url", "available_until",
+    "age_rating", "programme_url", "available_until", "season_number", "episode_number",
 )
 LIST_METADATA = {"genres", "audio_languages", "subtitle_languages"}
+EPISODE_CODE = re.compile(r"(?i)(?:^|\b)T(\d+)\s*[x×]\s*C(\d+)\b")
 
 
 def follow(value, path):
@@ -51,7 +54,27 @@ def follow(value, path):
 
 
 def map_record(raw, fields):
-    return {field: follow(raw, path) for field, path in fields.items()}
+    record = {field: follow(raw, path) for field, path in fields.items()}
+    if "season_number" in record or "episode_number" in record:
+        for title in normalize.as_list(record.get("title")):
+            match = EPISODE_CODE.search(str(title))
+            if not match:
+                continue
+            record["season_number"] = record.get("season_number") or int(match.group(1))
+            record["episode_number"] = record.get("episode_number") or int(match.group(2))
+            record["title"] = re.sub(
+                r"(?i)^\s*T\d+\s*[x×]\s*C\d+\s*[-–—:]?\s*", "", str(title)
+            ).strip() or str(title)
+            break
+    return record
+
+
+def is_promotional_clip(record):
+    """Recognize ARD promo clips from explicit type metadata or promo labels."""
+    if str(record.get("content_type") or "").casefold() in {"trailer", "teaser", "promo", "promotion"}:
+        return True
+    title = normalize.text(record.get("title")) or ""
+    return bool(re.match(r"(?i)^\s*(?:trailer|teaser|promo)\s*[:–—-]", title))
 
 
 def clean(record):
@@ -95,6 +118,8 @@ def records(source, limit=None, known=()):
         ids.append(programme_id)
         if raw is not None:
             record = mark_missing(clean(map_record(raw, PSM[source]["fields"])))
+            if source == "ard" and is_promotional_clip(record):
+                continue
             record["uid"] = f"{source}:{record['id']}"
             record["source"] = source
             new.append(record)

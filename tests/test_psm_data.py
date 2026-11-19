@@ -70,6 +70,14 @@ def test_map_3cat():
     assert record["available_until"] == "2099-01-01T00:00:00Z"
 
 
+def test_3cat_episode_numbering_is_separate_metadata():
+    raw = dict(RAW_3CAT, Title=["T2xC5 – Plaer sense etiquetes", "Episodi 5"])
+    record = clean(map_record(raw, PSM["3cat"]["fields"]))
+    assert record["title"] == "Plaer sense etiquetes"
+    assert record["season_number"] == 2
+    assert record["episode_number"] == 5
+
+
 def test_map_ard():
     record = clean(map_record(RAW_ARD, PSM["ard"]["fields"]))
     assert record["title"] == "Dream Scenario"
@@ -80,6 +88,18 @@ def test_map_ard():
     assert record["subtitle_languages"] == ["de"]
     assert record["age_rating"] == "FSK12"
     assert "programme_url" not in record
+
+
+def test_ard_trailers_are_excluded_and_identified():
+    from data.psm.mapping import is_promotional_clip
+
+    teaser = clean(map_record({"title": "Trailer: Tatort - Narrentanz", "type": "trailer"},
+                              PSM["ard"]["fields"]))
+    programme = clean(map_record({"title": "Tatort - Narrentanz", "type": "ondemand"},
+                                 PSM["ard"]["fields"]))
+    assert teaser["content_type"] == "trailer"
+    assert is_promotional_clip(teaser)
+    assert not is_promotional_clip(programme)
 
 
 def test_ebucoreplus_represents_catalogue_metadata():
