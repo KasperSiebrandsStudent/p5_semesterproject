@@ -119,13 +119,18 @@ def build_graph(bm25_search, decision_model):
 # ---------------------------------------------------------------------------
 
 # Run one query through the graph.
-def answer_query(graph, query):
+def answer_query(graph, query, history=None, history_summary=""):
     """Run one query through the graph. Returns the finished trace."""
 
     # Create the trace first so total timing includes routing.
     trace = Trace(query)
 
-    graph.invoke({"query": query, "trace": trace})
+    state = graph.invoke({
+        "query": query, "trace": trace, "history": history or [],
+        "history_summary": history_summary,
+    })
+    trace.record["answer"] = state.get("answer")
+    trace.history_summary = state.get("history_summary", "")
 
     trace.finish()
     return trace

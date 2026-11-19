@@ -6,10 +6,20 @@ changes. LangGraph merges that dict into the state.
 
 from typing import Any, TypedDict
 
+from config import load_yaml
+
+
+_ORCHESTRATOR_CONFIG = load_yaml("orchestrator.yaml")
+RECENT_CHAT_TURNS = max(1, int(_ORCHESTRATOR_CONFIG.get("recent_chat_turns", 4)))
+MAX_HISTORY_SUMMARY_CHARS = max(500, int(_ORCHESTRATOR_CONFIG.get("max_history_summary_chars", 3000)))
+
 
 class OrchestratorState(TypedDict, total=False):
     # Input
     query: str
+    history: list[tuple[str, str]]
+    history_summary: str
+    resolved_query: str
     trace: Any            # eval.tracing.Trace for this query
 
     # Routing (FunctionGemma / benchmark LLM)

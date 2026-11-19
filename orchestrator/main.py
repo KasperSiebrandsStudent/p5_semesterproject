@@ -14,6 +14,7 @@ from retrieval.bm25 import BM25Search
 
 from orchestrator.graph import answer_query, build_graph
 from orchestrator.nodes import DIRECT_PROMPT
+from orchestrator.state import RECENT_CHAT_TURNS
 
 EXIT_COMMANDS = {"exit", "quit"}
 
@@ -125,6 +126,8 @@ def main():
         print("Benchmark mode: every question runs with the LLM and with the decision model.")
 
     print("Ready. Type 'exit' to quit.")
+    history = []
+    history_summary = ""
 
     while True:
         query = input("\nYou: ").strip()
@@ -138,7 +141,12 @@ def main():
             run_benchmark(query, llm_graph, decision_graph)
             continue
 
-        trace = answer_query(decision_graph, query)
+        recent = [(question[:1500], reply[:3000])
+                  for question, reply in history[-(RECENT_CHAT_TURNS + 1):]]
+        trace = answer_query(decision_graph, query, recent, history_summary)
+        if response := trace.record["answer"]:
+            history.append((query, response))
+            history_summary = trace.history_summary
         trace.save()
         trace.print_timing_summary()
 

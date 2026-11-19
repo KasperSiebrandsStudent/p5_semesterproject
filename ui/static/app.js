@@ -1,6 +1,5 @@
-// Chat with a live flowchart of the pipeline. The page sends the question to
-// /api/questions and then reads /api/jobs/<id>: the steps of the orchestrator graph
-// with their data (ui/pipeline.py), or a recorded run (ui/demo.py).
+// Chat polls the lightweight job status. Inline drill-downs load the execution
+// snapshot on demand, and the expanded diagram uses the same recorded steps.
 
 // The flowchart is drawn in a fixed space of 1260 x 560 and zoomed to fit.
 // Routing is a decision: the search path goes up through search, filter and
@@ -30,10 +29,11 @@ const EDGES = [
 // The Trace step names in orchestrator/nodes.py and retrieval/bm25.py, and the box each belongs to.
 // Filters are applied inside the database search, so the filter box follows the search box.
 const STEP_NODE = {
-  'Route query': 'route',
+  'Summarize earlier turns': 'route', 'Resolve follow-up': 'route', 'Route query': 'route',
   'Search database': 'search', 'Build search plan': 'search', 'BM25 database search': 'search', 'Print search results': 'search',
   'Decision model': 'rank', 'Fuse results': 'rank', 'Merge sources': 'rank',
   'Format LLM context': 'answer', 'LLM rewrite': 'answer', 'Write answer': 'answer', 'Direct answer': 'answer',
+  'No matching programmes': 'answer',
   'Check citations': 'check', 'Verify answer': 'check', 'Critique answer': 'check', 'Fact-check': 'check', 'Semantic faithfulness': 'check', 'Show summary': 'check',
 };
 
@@ -46,8 +46,12 @@ const broadcaster = (name) => BROADCASTERS[String(name).toLowerCase()] || name;
 
 const $ = (id) => document.getElementById(id);
 const log = $('log'), form = $('composer'), input = $('question'), send = $('send');
-const invite = $('invite'), inviteText = $('invite-text'), flow = $('flow'), canvas = $('canvas'), flowStatus = $('flow-status');
+const flow = $('flow'), canvas = $('canvas'), flowStatus = $('flow-status');
 let started = {};  // when each box became active, for the live timer
+let chartTrigger;
+const conversation = [];
+let historyWindow = 0;
+let historySummary = '';
 
 
 // ---------------------------------------------------------------------------
@@ -120,8 +124,7 @@ function drawChart() {
 function fit() {
   const width = canvas.parentElement.clientWidth;
   if (!width) return;
-  // below 0.6 the text gets too small, then the chart scrolls sideways instead
-  canvas.style.zoom = Math.max(0.6, Math.min(1, width / W));
+  canvas.style.zoom = Math.min(1, width / W);
 }
 
 // The status of every box: waiting, active, done or skipped
@@ -227,7 +230,8 @@ function drawState(question, state) {
   const active = NODES.find((node) => status[node.id] === 'active');
   const doing = active ? active.name + (active.model ? ' with ' + active.by : '') : 'Starting';
   flowStatus.textContent = state.status === 'complete'
-    ? `Answered in ${(state.result?.total_seconds ?? state.elapsed ?? 0).toFixed(1)} s` : doing;
+    ? `Answered in ${(state.result?.total_seconds ?? state.elapsed ?? 0).toFixed(1)} s`
+    : state.status === 'error' ? state.error || 'Execution failed' : doing;
   flowStatus.classList.toggle('running', state.status === 'running');
   return doing;
 }
@@ -243,7 +247,6 @@ function message(kind, html) {
   el.className = 'msg ' + kind;
   el.innerHTML = html;
   log.appendChild(el);
-  log.scrollTop = log.scrollHeight;
   return el;
 }
 
@@ -259,6 +262,11 @@ function answerHtml(result) {
     .replace(/\[([^\]\s]+)\]/g, (_, uid) => number(uid));
   const blocks = text.split(/\n{2,}/).map((block) => {
     const lines = block.split('\n').map((line) => line.trim()).filter(Boolean);
+    if (lines.length && lines.every((line) => /^\d+[.)] /.test(line))) {
+      const start = Number.parseInt(lines[0], 10);
+      return `<ol start="${start}">` + lines.map((line) =>
+        `<li>${line.replace(/^\d+[.)] /, '')}</li>`).join('') + '</ol>';
+    }
     if (lines.length > 1 && lines.every((line) => /^[-*] /.test(line))) {
       return '<ul>' + lines.map((line) => `<li>${line.slice(2)}</li>`).join('') + '</ul>';
     }
@@ -283,46 +291,93 @@ function answerHtml(result) {
   return blocks + (cards ? `<div class="cards">${cards}</div>` : '');
 }
 
+const nearLatest = () => log.scrollHeight - log.scrollTop - log.clientHeight < 64;
+const scrollToLatest = () => { log.scrollTop = log.scrollHeight; };
+
 async function ask(question) {
+  if (send.disabled) return;
   window.clearEvaluationForQuery?.(question);
   send.disabled = true;
   message('user', esc(question));
+  const execution = window.executionUI.inline();
+  log.append(execution.root);
   const bot = message('bot', '<div class="thinking">Reading your question</div>');
-  drawChart();
-  $('flow-title').textContent = question;
-  invite.hidden = !flow.hidden;
-  invite.classList.remove('done');
-  inviteText.textContent = 'Watch the pipeline live';
+  bot.setAttribute('aria-live', 'polite');
+  const diagram = document.createElement('button');
+  diagram.type = 'button';
+  diagram.className = 'execution-diagram';
+  diagram.textContent = 'Diagram';
+  execution.root.firstElementChild.append(diagram);
+  let state = { status: 'running', steps: [] };
+  execution.update(state);
+  diagram.addEventListener('click', () => openChart(diagram, question, state));
+  scrollToLatest();
+  let job;
+  let previousAnswer;
   try {
+    const history = historyWindow
+      ? conversation.slice(-historyWindow).map(([query, reply]) => [query, reply.slice(0, 3000)])
+      : [];
     const response = await fetch('/api/questions', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ question }) });
-    const job = await response.json();
+      body: JSON.stringify({ question, history, history_summary: historySummary }) });
+    job = await response.json();
     if (!response.ok) throw new Error(job.error || 'The question could not be sent.');
-    let state = { status: 'running' };
+    historyWindow = job.history_window || 0;
+    execution.identify(job.id);
     while (state.status === 'running') {
       await new Promise((resolve) => setTimeout(resolve, 400));
-      state = await (await fetch('/api/jobs/' + job.id)).json();
+      const poll = await fetch('/api/jobs/' + job.id);
+      state = await poll.json();
+      if (!poll.ok) throw new Error(state.error || 'The execution status is unavailable.');
       if (state.evaluation) window.showEvaluationRun?.(state.evaluation);
-      const doing = drawState(question, state);
-      bot.innerHTML = state.result?.answer ? answerHtml(state.result) : `<div class="thinking">${esc(doing)}</div>`;
+      const follow = nearLatest();
+      execution.update(state);
+      if (chartTrigger === diagram) drawState(question, state);
+      const answer = state.result?.answer;
+      if (answer && (answer !== previousAnswer || state.status === 'complete')) {
+        bot.innerHTML = answerHtml(state.result);
+        previousAnswer = answer;
+      } else if (!answer && state.status === 'running') {
+        const label = state.steps?.at(-1)?.label;
+        if (label && bot.firstElementChild.textContent !== label) bot.firstElementChild.textContent = label;
+      }
+      if (follow) scrollToLatest();
     }
     if (state.status !== 'complete') throw new Error(state.error || 'The request failed.');
     if (!state.evaluation) window.showEvaluationUnavailable?.();
-    bot.innerHTML = answerHtml(state.result);
-    invite.classList.add('done');
-    inviteText.textContent = 'See how it was answered';
+    if (!state.result.answer) bot.innerHTML = answerHtml(state.result);
+    if (state.result.answer) {
+      conversation.push([question, state.result.answer]);
+      historySummary = state.result.history_summary || '';
+    }
   } catch (error) {
+    const follow = nearLatest();
+    state = { ...state, status: 'error', error: error.message };
+    execution.update(state);
     bot.innerHTML = `<p class="note">${esc(error.message)}</p>`;
-    flowStatus.textContent = error.message;
+    if (chartTrigger === diagram) flowStatus.textContent = error.message;
+    if (follow) scrollToLatest();
   } finally {
     send.disabled = false;
-    log.scrollTop = log.scrollHeight;
-    input.focus();
+    if (job?.id) window.refreshExecutions?.(job.id);
   }
 }
 
-function openChart() { flow.hidden = false; invite.hidden = true; fit(); $('close').focus(); }
-function closeChart() { flow.hidden = true; invite.hidden = false; }
+function openChart(button, question, state) {
+  chartTrigger = button;
+  flow.hidden = false;
+  $('workspace').inert = true;
+  $('flow-title').textContent = question;
+  drawChart();
+  drawState(question, state);
+  $('close').focus({ preventScroll: true });
+}
+function closeChart() {
+  flow.hidden = true;
+  $('workspace').inert = false;
+  chartTrigger?.focus({ preventScroll: true });
+  chartTrigger = null;
+}
 
 form.addEventListener('submit', (event) => {
   event.preventDefault();
@@ -338,9 +393,7 @@ input.addEventListener('keydown', (event) => {
 });
 input.addEventListener('input', () => { input.style.height = ''; input.style.height = input.scrollHeight + 'px'; });
 $('examples')?.addEventListener('click', (event) => { if (event.target.tagName === 'BUTTON') ask(event.target.textContent); });
-invite.addEventListener('click', openChart);
 $('close').addEventListener('click', closeChart);
 flow.addEventListener('click', (event) => { if (event.target === flow) closeChart(); });
 document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && !flow.hidden) closeChart(); });
 window.addEventListener('resize', fit);
-drawChart();

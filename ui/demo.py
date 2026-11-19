@@ -12,6 +12,8 @@ import re
 import time
 from uuid import uuid4
 
+from eval.executions import snapshot, stage_badges
+
 RUNS = [json.loads(path.read_text()) for path in sorted((Path(__file__).parent / 'demo').glob('*.json'))]
 
 
@@ -31,21 +33,32 @@ class DemoJobs:
 
     def start(self, question):
         identifier = uuid4().hex
-        self.jobs[identifier] = (pick(question), time.time())
+        self.jobs[identifier] = (pick(question), time.monotonic(), question)
         return identifier
 
     def get(self, identifier):
         if identifier not in self.jobs:
             return None
-        run, started = self.jobs[identifier]
-        elapsed = (time.time() - started) * self.speed
-        steps, at = [], 0.0
+        run, started, _question = self.jobs[identifier]
+        elapsed = (time.monotonic() - started) * self.speed
+        steps, at, active_seconds = [], 0.0, 0.0
         for step in run['steps']:
             if elapsed < at:
                 break
             # a step that is still running has no time and no data yet
-            steps.append(step if elapsed >= at + step['seconds'] else dict(step, seconds=None, data={}))
+            if elapsed >= at + step['seconds']:
+                steps.append(step)
+            else:
+                active_seconds = elapsed - at
+                steps.append(dict(step, seconds=None, data={}))
             at += step['seconds']
         if elapsed < at:
-            return {'status': 'running', 'elapsed': round(elapsed, 2), 'steps': steps}
-        return {'status': 'complete', 'elapsed': round(at, 2), 'steps': steps, 'result': run['result']}
+            return {'status': 'running', 'elapsed': round(elapsed, 2),
+                    'stages': stage_badges(steps, 'running', active_seconds), 'steps': steps}
+        return {'status': 'complete', 'elapsed': round(at, 2), 'steps': steps,
+                'stages': stage_badges(steps, 'complete'), 'result': run['result']}
+
+    def execution(self, identifier):
+        state = self.get(identifier)
+        if state:
+            return snapshot(self.jobs[identifier][2], state['steps'], state['status'], state['elapsed'])

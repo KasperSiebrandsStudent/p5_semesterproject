@@ -1,10 +1,41 @@
 import json
 import time
+from contextlib import contextmanager
+from contextvars import ContextVar
 from pathlib import Path
 
 from config import project_path, load_yaml
 
 TRACE_DIR = project_path(load_yaml("eval.yaml")["trace_dir"])
+_CURRENT_TRACE = ContextVar("execution_trace", default=None)
+
+
+@contextmanager
+def operation(kind, name, **details):
+    """Record work in the active execution without coupling tools to the UI."""
+    trace = _CURRENT_TRACE.get()
+    if trace is None:
+        yield {}
+        return
+    start = trace.elapsed()
+    event = {"kind": kind, "name": name, "step": len(trace.record["steps"]),
+             "start": round(start, 4), "status": "running", **details}
+    trace.record["operations"].append(event)
+    try:
+        yield event
+    except Exception as error:
+        event.update(status="failed", error=type(error).__name__,
+                     seconds=round(trace.elapsed() - start, 4))
+        raise
+    else:
+        event.update(status="complete", seconds=round(trace.elapsed() - start, 4))
+
+
+def record_usage(event, response):
+    for key, field in (("input_tokens", "prompt_eval_count"), ("output_tokens", "eval_count")):
+        value = response.get(field) if isinstance(response, dict) else getattr(response, field, None)
+        if isinstance(value, int):
+            event[key] = value
 
 
 class Trace:
@@ -15,10 +46,19 @@ class Trace:
             "started": time.strftime("%Y-%m-%d %H:%M:%S"),
             "steps": [],
             "marks": {},
+            "operations": [],
             "timing": None,
         }
 
-    def _elapsed(self):
+    @contextmanager
+    def capture(self):
+        token = _CURRENT_TRACE.set(self)
+        try:
+            yield
+        finally:
+            _CURRENT_TRACE.reset(token)
+
+    def elapsed(self):
         """Seconds since this trace was created."""
         return time.perf_counter() - self._t0
 
@@ -28,7 +68,7 @@ class Trace:
         self.record["steps"].append({
             "step": number,
             "title": title,
-            "start": round(self._elapsed(), 4),
+            "start": round(self.elapsed(), 4),
             "data": {},
         })
 
@@ -37,7 +77,7 @@ class Trace:
 
     def mark(self, name):
         """Record a named timestamp (seconds since the trace started)."""
-        t = round(self._elapsed(), 4)
+        t = round(self.elapsed(), 4)
         self.record["marks"][name] = t
         return t
 
@@ -46,7 +86,7 @@ class Trace:
 
         Call this once, before save(), so the timing is included in the JSON.
         """
-        total = round(self._elapsed(), 4)
+        total = round(self.elapsed(), 4)
         steps = self.record["steps"]
 
         step_timings = []

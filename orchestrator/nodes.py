@@ -7,8 +7,10 @@ The heavy objects (BM25 indexes, decision model) are held by the Nodes
 instance, not by the state, so the state stays small and easy to inspect.
 """
 
+from time import perf_counter
+
 from config import load_yaml
-from models.generation import generate_llm_answer
+from models.generation import ask_llm, generate_llm_answer
 from models.tool import LLM_ANSWER
 from retrieval.fusion import DEFAULT_MODE, mode_weights, reciprocal_rank_fusion
 from retrieval.bm25 import (
@@ -22,13 +24,17 @@ from retrieval.bm25 import (
 )
 
 from orchestrator.printing import print_search_plan, print_search_results
-from orchestrator.state import OrchestratorState
+from orchestrator.state import MAX_HISTORY_SUMMARY_CHARS, RECENT_CHAT_TURNS, OrchestratorState
 
 ORCHESTRATOR_CONFIG = load_yaml("orchestrator.yaml")
 INDEX_METHOD_CONFIG = load_yaml("index_method_settings.yaml")
 
 PRINT_SEARCH = ORCHESTRATOR_CONFIG["print_search"]
 DIRECT_PROMPT = ORCHESTRATOR_CONFIG["direct_prompt"]
+FOLLOW_UP_PROMPT = ORCHESTRATOR_CONFIG["follow_up_prompt"]
+HISTORY_SUMMARY_PROMPT = ORCHESTRATOR_CONFIG["history_summary_prompt"].format(
+    max_history_summary_chars=MAX_HISTORY_SUMMARY_CHARS,
+)
 
 
 class Nodes:
@@ -39,13 +45,49 @@ class Nodes:
     # Routing
     def route(self, state: OrchestratorState):
         trace = state["trace"]
+        query = state["query"]
+        history = state.get("history") or []
+        history_summary = state.get("history_summary") or ""
+        older_turns = history[:-RECENT_CHAT_TURNS]
+        if older_turns:
+            trace.step("Summarize earlier turns")
+            updated_summary = ask_llm(
+                system_prompt=HISTORY_SUMMARY_PROMPT,
+                user_input="Update the running conversation summary.",
+                history=older_turns,
+                history_summary=history_summary,
+                quiet=True,
+            ).strip()
+            if not updated_summary:
+                older_text = "\n".join(
+                    f"User: {question}\nAssistant: {reply}" for question, reply in older_turns
+                )
+                updated_summary = f"{history_summary}\n{older_text}".strip()[-MAX_HISTORY_SUMMARY_CHARS:]
+            history_summary = updated_summary[:MAX_HISTORY_SUMMARY_CHARS]
+            history = history[-RECENT_CHAT_TURNS:]
+
+        if history or history_summary:
+            trace.step("Resolve follow-up")
+            rewritten = ask_llm(
+                system_prompt=FOLLOW_UP_PROMPT,
+                user_input=query,
+                history=history,
+                history_summary=history_summary,
+                quiet=True,
+            ).strip()
+            if rewritten:
+                query = rewritten
+            trace.add(resolved_query=query)
 
         # decision_model.route() opens the "Route query" step itself.
-        route = self.decision_model.route(state["query"], trace)
+        route = self.decision_model.route(query, trace)
         trace.add(route=route)
 
         return {
             "route": route,
+            "resolved_query": query,
+            "history": history,
+            "history_summary": history_summary,
             "keywords": route.get("query"),
             "filters": route.get("filters") or {},
         }
@@ -63,6 +105,8 @@ class Nodes:
             system_prompt=DIRECT_PROMPT,
             user_input=state["query"],
             trace=trace,
+            history=state.get("history") or (),
+            history_summary=state.get("history_summary") or "",
         )
 
         trace.mark("llm_answer_done")
@@ -83,7 +127,28 @@ class Nodes:
         )
 
         filled = self.decision_model.build_filled(keywords, filters)
-        trace.add(keywords=keywords, filters=filters, filled=filled)
+        route = state["route"]
+        if route.get("programme_title"):
+            methods = ["Catalogue title lookup", "Guide title lookup"]
+        elif filters.get("live"):
+            methods = ["Programme guide"]
+        else:
+            text_search = any(spec.get("mode") == "search" for spec, _ in filled)
+            methods = ["BM25" if text_search else "Catalogue filters"]
+            if getattr(self.bm25_search, "dense", False):
+                methods.append("Dense retrieval")
+            if route.get("include_live"):
+                methods.append("Programme guide")
+        sources = [source for source in self.bm25_search.indexes
+                   if not filters.get("source") or source.casefold() == str(filters["source"]).casefold()]
+        trace.add(keywords=keywords, filters=filters, filled=filled, plan={
+            "query": route.get("programme_title") or keywords,
+            "filters": filters,
+            "providers": sources,
+            "methods": methods,
+            "limit_per_provider": INDEX_METHOD_CONFIG["limit_per_source"],
+            "ranking_mode": route.get("mode"),
+        })
 
         return {"filled": filled}
 
@@ -99,6 +164,7 @@ class Nodes:
         route = state.get("route") or {}
         mode = route.get("mode") or DEFAULT_MODE
         extra = {key: route[key] for key in ("programme_title", "include_live") if key in route}
+        started = perf_counter()
         per_source_rankings = self.bm25_search.search_rankings(
             state["filled"],
             limit_per_source=INDEX_METHOD_CONFIG["limit_per_source"],
@@ -106,6 +172,7 @@ class Nodes:
             mode=mode,
             **extra,
         )
+        retrieval_seconds = perf_counter() - started
         per_source = {
             source: branches["rrf"]
             for source, branches in per_source_rankings.items()
@@ -138,6 +205,7 @@ class Nodes:
             fusion_weights=mode_weights(mode),
             results_per_source={s: len(h) for s, h in per_source.items()},
             retrieval_rankings=retrieval_rankings,
+            retrieval_seconds=round(retrieval_seconds, 4),
         )
 
         if PRINT_SEARCH:
@@ -154,7 +222,8 @@ class Nodes:
         per_source = self.decision_model.decide(state["per_source"])
 
         trace.add(
-            results_per_source={s: len(h) for s, h in per_source.items()}
+            results_per_source={s: len(h) for s, h in per_source.items()},
+            after_filter=sum(map(len, per_source.values())),
         )
 
         return {"per_source": per_source}
@@ -183,7 +252,11 @@ class Nodes:
         return {"context": context}
 
     def no_results(self, state: OrchestratorState):
-        answer = "I couldn't find any programmes that match your request."
+        state["trace"].step("No matching programmes")
+        answer = (
+            "I couldn't find any programmes that match your request. "
+            "Let me know if there's anything else I can help you find."
+        )
         print(f"\n{answer}")
         state["trace"].add(route="search_db", answer=answer, result="no hits")
         return {"answer": answer}
@@ -193,10 +266,12 @@ class Nodes:
         trace = state["trace"]
 
         answer = write_answer(
-            state["query"],
+            state["resolved_query"],
             state["context"],
             trace,
             feedback="",
+            history=state.get("history") or (),
+            history_summary=state.get("history_summary") or "",
         )
 
         trace.mark("llm_answer_done")
@@ -213,11 +288,7 @@ class Nodes:
 
     def semantic_faithfulness(self, state: OrchestratorState):
         trace = state["trace"]
-        scores = semantic_faithfulness(
-            state["answer"],
-            state["entries"],
-            trace,
-        )
+        scores = semantic_faithfulness(state["answer"], state["entries"], trace, state["query"])
         return {"semantic_scores": scores}
 
     def summary(self, state: OrchestratorState):

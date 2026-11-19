@@ -57,7 +57,7 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 .msg.bot p { margin: 0 0 10px; }
 .msg.bot strong { font-weight: 600; }
 .msg.bot sup { color: var(--signal); font-size: 11px; font-weight: 600; margin-left: 2px; }
-.msg.bot ul { margin: 0 0 10px; padding-left: 20px; }
+.msg.bot ul, .msg.bot ol { margin: 0 0 10px; padding-left: 20px; }
 .msg.bot li { margin: 0 0 6px; }
 .msg.bot li::marker { color: var(--signal); }
 .thinking { display: flex; align-items: center; gap: 10px; color: var(--muted); }
@@ -84,14 +84,6 @@ svg { width: 20px; height: 20px; fill: none; stroke: currentColor; stroke-width:
 #send { flex: none; width: 40px; height: 40px; border-radius: 50%; border: 0; cursor: pointer; display: grid; place-items: center;
   color: #fff; background: linear-gradient(135deg, var(--signal-2), var(--signal)); }
 #send:disabled { opacity: .35; cursor: default; }
-
-/* The invitation that slides in from the side */
-.invite { position: fixed; right: 0; top: 96px; display: flex; align-items: center; gap: 10px; padding: 13px 20px 13px 16px;
-  color: #fff; background: var(--text); border: 0; border-radius: 16px 0 0 16px; cursor: pointer;
-  font-weight: 600; box-shadow: 0 12px 32px rgba(19, 36, 58, .3); animation: arrive .45s cubic-bezier(.2, .8, .2, 1); }
-.invite:hover { background: #1d3452; }
-.beacon { width: 10px; height: 10px; border-radius: 50%; background: var(--model); box-shadow: 0 0 0 0 rgba(214, 132, 0, .6); animation: beacon 1.6s infinite; }
-.invite.done .beacon { background: var(--signal-2); animation: none; }
 
 /* The flowchart */
 .flow { position: fixed; inset: 0; z-index: 2; display: grid; place-items: center; padding: 24px;

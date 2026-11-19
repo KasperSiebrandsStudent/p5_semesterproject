@@ -226,10 +226,22 @@ def _apply_cast(decision, query):
 
 
 GUIDE_INTENT = re.compile(
-    r"\b(?:live(?![- ]action)|on air|what(?:'s| is) on|(?:what|which) channel|programme guide)\b",
+    r"\b(?:live(?![- ]action)|on air|what(?:'s| is) on|(?:what|which) channel|programme guide|"
+    r"was läuft|was kommt auf|hvad sender de|hvad er der på|què fan)\b",
     re.I,
 )
-GUIDE_PERIOD = re.compile(r"\b(?:tomorrow|tonight|today|next|now)\b", re.I)
+GUIDE_PERIODS = {
+    "tomorrow": "tomorrow", "tonight": "tonight", "today": "today", "next": "next", "now": "now",
+    "this evening": "tonight", "morgen": "tomorrow", "heute abend": "tonight", "jetzt": "now",
+    "i morgen": "tomorrow", "i aften": "tonight", "lige nu": "now",
+    "demà": "tomorrow", "aquesta nit": "tonight", "ara mateix": "now",
+}
+GUIDE_PERIOD = re.compile(
+    r"\b(?:" + "|".join(GUIDE_PERIODS) + r")\b", re.I,
+)
+ON_DEMAND = re.compile(r"\bon[ -]demand\b", re.I)
+FOOTBALL_TOPIC = re.compile(r"\b(?:footbal|football|soccer|futbol|fútbol|fußball|fussball|fodbold)\b", re.I)
+GUIDE_DATE = re.compile(r"\b\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}(?:Z|[+-]\d{2}:\d{2})?)?\b", re.I)
 GUIDE_CLOCK = re.compile(
     r"\b(?:(?:at|klokken|kl\.?|um|a les|à)\s+"
     r"(?:\d{4}(?:\s*(?:hours?|hrs?))?|\d{1,2}(?:[:.]\d{2})?\s*(?:am|pm|uhr|h)?)"
@@ -237,6 +249,24 @@ GUIDE_CLOCK = re.compile(
     r"(?![\w:]|\.\d|\s*(?:minutes?|mins?)\b)",
     re.I,
 )
+
+
+def _guide_intent(question):
+    return GUIDE_INTENT.search(question) or (
+        FOOTBALL_TOPIC.search(question) and GUIDE_PERIOD.search(question)
+    )
+
+
+def has_explicit_schedule(question):
+    """Recognize a schedule request strongly enough to override a direct answer."""
+    from data.psm.live import channel_in_question
+
+    return bool(
+        _guide_intent(question)
+        and not ON_DEMAND.search(question)
+        and (GUIDE_PERIOD.search(question) or GUIDE_CLOCK.search(question)
+             or GUIDE_DATE.search(question) or channel_in_question(question))
+    )
 
 
 def apply_scope(decision, question, *, use_guide=True):
@@ -248,7 +278,7 @@ def apply_scope(decision, question, *, use_guide=True):
     filters.pop("source", None)
     if channel_value and channel_mentioned(channel_value, question):
         filters["channel"] = channel_value
-    guide_intent = GUIDE_INTENT.search(question)
+    guide_intent = _guide_intent(question) and not ON_DEMAND.search(question)
 
     sources = {
         source for source, config in PSM_SOURCES.items()
@@ -261,32 +291,42 @@ def apply_scope(decision, question, *, use_guide=True):
     if len(sources) == 1:
         filters["source"] = sources.pop()
 
-    if not use_guide:
-        return
-
     proposed = filters.pop("live", None)
-    channel = channel_in_question(question)
-    period = GUIDE_PERIOD.search(question)
-    guide_intent = guide_intent or ((channel or "source" in filters) and proposed)
-    if not guide_intent:
+    if not use_guide or ON_DEMAND.search(question):
         return
 
-    date = re.search(r"\b\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}(?:Z|[+-]\d{2}:\d{2})?)?\b", question, re.I)
+    channel = channel_in_question(question) or filters.get("channel")
+    period_match = GUIDE_PERIOD.search(question)
+    period = GUIDE_PERIODS[period_match[0].casefold()] if period_match else None
+    date = GUIDE_DATE.search(question)
     clock = GUIDE_CLOCK.search(question)
+    if not guide_intent and not (
+        (channel and (period or clock or date or proposed)) or ("source" in filters and proposed)
+    ):
+        return
+
     if date:
         value = date[0]
         if len(value) == 10 and clock:
             value += "T" + normalize_live_time(clock.group().strip())
     elif clock:
         value = clock.group().strip()
-        if period and period[0].casefold() in {"tonight", "tomorrow", "today"}:
-            value = f"{period[0]} {value}"
+        if period in {"tonight", "tomorrow", "today"}:
+            value = f"{period} {value}"
     elif period:
-        value = period[0]
+        value = period
     else:
         value = proposed if proposed and live_window(proposed) is not None else "now"
 
     filters["live"] = normalize_live_time(value)
+    if FOOTBALL_TOPIC.search(question):
+        # Keep the explicit topic even if the router dropped it or copied the typo.
+        decision["query"] = FOOTBALL_TOPIC.sub("football", decision.get("query", ""))
+        if not any(
+            FOOTBALL_TOPIC.search(str(text))
+            for text in (decision["query"], filters.get("title", ""), filters.get("keywords", ""))
+        ):
+            decision["query"] = f"{decision['query']} football".strip()
     if channel and "channel" not in filters:
         filters["channel"] = channel
 

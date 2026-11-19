@@ -11,13 +11,15 @@ from datetime import datetime, timezone
 from pathlib import Path
 import pickle
 import re
-import json
 import unicodedata
+
+from data.psm.normalize import seconds
 
 from .bm25_core import BM25, has_method
 from .dense import BGERetriever, DEFAULT_MODEL
 from .fusion import DEFAULT_MODE, mode_weights, reciprocal_rank_fusion, title_matches_query
 from eval.sources import SOURCES, load_metadata_mapping, load_source
+from eval.tracing import operation
 from models.query_builder import LOCAL, matches, on_air, parse_filled_query, run_query, to_time
 from models.generation import ask_llm
 from eval.semantics import score_answer
@@ -32,18 +34,24 @@ FINAL_RESULTS = FUSION_CONFIG["final_results"]
 
 ANSWER_PROMPT = (
     "Answer the user's question using ONLY the database records provided. "
-    "Answer naturally in at most three short sentences or three bullet points; "
-    "do not show reasoning or discuss the search process. "
+    "Open with a friendly sentence that answers the question directly. "
+    "For multiple viewing options, use a numbered list with one programme per item. "
+    "Put a blank line before and after the list. "
+    "Close with a brief offer to help with anything else. "
+    "Do not show reasoning or discuss the search process. "
     "Synthesize the supplied facts into fluent prose; do not copy the metadata "
     "fields as a checklist or repeat the same fact in several formats. "
     "For recommendations, explain briefly why each programme fits using only its "
     "title, description, cast, director, genres, or other supplied metadata. "
     "For detail questions, answer directly from the matching record, including "
     "duration, broadcaster, languages, age rating, availability, or programme URL "
-    "when those fields are supplied. Never invent missing fields, live status, "
+    "when those fields are supplied. Express runtimes in minutes. "
+    "Never invent missing fields, live status, "
     "broadcast schedules, or facts from memory. "
     "For viewing questions, distinguish a guide airing from an on-demand listing. "
     "Report the channel and local times from the guide. Confirm replay availability only from catalogue evidence. "
+    "For a live match request, only cite a programme as a match when its metadata identifies a match broadcast. "
+    "If the guide results do not confirm a match, say that without listing unrelated programmes or claiming the full schedule has none. "
     "Cite every programme with its supplied uid in square brackets, for example "
     "**Title** [ARD:123] - details. "
     "If the records do not answer the question, say that clearly."
@@ -51,6 +59,17 @@ ANSWER_PROMPT = (
 
 def year_of(movie):
     return (movie.get("releaseDate") or "")[:4] or "?"
+
+
+def search_results(event, hits):
+    fields = ("uid", "title", "description", "channel", "start_time", "end_time", "duration",
+              "releaseDate", "genres", "director", "castList", "audio_languages",
+              "subtitle_languages", "age_rating", "available_until", "metadata_missing")
+    event["returned"] = len(hits)
+    event["results"] = [
+        {"rank": rank, "score": score, **{key: movie[key] for key in fields if key in movie}}
+        for rank, (score, movie) in enumerate(hits, start=1)
+    ]
 
 
 def programme_title_variants(title):
@@ -164,6 +183,11 @@ def format_for_llm(entries, search_query=None, filters=None):
 
     for entry in entries:
         movie = entry["movie"]
+        duration_seconds = seconds(movie.get("duration") or movie.get("duration_s"))
+        duration = (
+            f"{(duration_seconds + 30) // 60} minutes"
+            if duration_seconds else "unknown"
+        )
 
         lines.append(
             f"- [{movie['uid']}] {movie['title']} ({year_of(movie)})\n"
@@ -171,7 +195,7 @@ def format_for_llm(entries, search_query=None, filters=None):
             f"  Director: {movie.get('director') or 'unknown'}; "
             f"Cast: {', '.join(movie.get('castList', [])[:8]) or 'unknown'}\n"
             f"  Genres: {movie.get('genres') or 'unknown'}; "
-            f"Duration: {movie.get('duration') or movie.get('duration_s') or 'unknown'}\n"
+            f"Duration: {duration}\n"
             f"  Audio languages: {movie.get('audio_languages') or 'unknown'}; "
             f"Subtitles: {movie.get('subtitle_languages') or 'unknown'}\n"
             f"  Age rating: {movie.get('age_rating') or 'unknown'}; "
@@ -208,25 +232,16 @@ def format_for_llm(entries, search_query=None, filters=None):
     return "\n".join(lines)
 
 
-def write_answer(query, context, trace, feedback=""):
+def write_answer(query, context, trace, feedback="", history=(), history_summary=""):
     trace.step("Write answer")
-    full_trace = json.dumps(
-        trace.record,
-        indent=2,
-        default=str,
-        ensure_ascii=False,
-    )
-    context_with_trace = (
-        f"{context}\n\nFull execution trace:\n{full_trace}"
-        if context
-        else f"Full execution trace:\n{full_trace}"
-    )
 
     answer = ask_llm(
         system_prompt=ANSWER_PROMPT + feedback,
         user_input=query,
-        db_output=context_with_trace,
+        db_output=context,
         trace=trace,
+        history=history,
+        history_summary=history_summary,
     )
 
     trace.add(answer=answer)
@@ -268,10 +283,16 @@ def verify(answer, entries, trace):
     return report
 
 
-def semantic_faithfulness(answer, entries, trace):
+def semantic_faithfulness(answer, entries, trace, query=None):
     trace.step("Semantic faithfulness")
-    scores = score_answer(answer, entries)
-    trace.add(semantic_faithfulness=scores)
+    query_answer = {}
+    with operation("tool", "Cited answer similarity"):
+        if query:
+            scores = score_answer(answer, entries, query=query, query_answer=query_answer)
+        else:
+            scores = score_answer(answer, entries)
+    trace.add(semantic_faithfulness=scores, query_answer_similarity=query_answer.get("score"),
+              semantic_model=DEFAULT_MODEL if scores else None)
     return scores
 
 
@@ -431,6 +452,9 @@ class BM25Search:
         requested_sources = {str(source).casefold() for source in requested_sources}
         source_scoped = bool(requested_sources)
         searchable = [(spec, value) for spec, value in filled if spec.get("mode") != "source"]
+        search_text = " ".join(value for spec, value in searchable if spec.get("mode") == "search")
+        filters = [(spec, value) for spec, value in searchable if spec.get("mode") != "search"]
+        parameters = {spec.get("field") or spec.get("mode"): value for spec, value in filters}
 
         if programme_title:
             return self._programme_rankings(programme_title, limit_per_source, requested_sources)
@@ -450,7 +474,11 @@ class BM25Search:
             if source_scoped and name.casefold() not in requested_sources:
                 continue
 
-            lexical = run_query(index, searchable, limit=len(index.movies))
+            with operation("search", "BM25" if search_text else "Catalogue filters",
+                           provider=name, query=search_text, filters=parameters,
+                           limit=limit_per_source) as event:
+                lexical = run_query(index, searchable, limit=len(index.movies), counts=event)
+                search_results(event, lexical[:limit_per_source])
             if not self.dense:
                 results[name] = {
                     "bm25": lexical[:limit_per_source],
@@ -459,32 +487,24 @@ class BM25Search:
                 }
                 continue
 
-            search_text = " ".join(
-                value for spec, value in searchable
-                if spec.get("mode") == "search"
-            )
-            filters = [
-                (spec, value)
-                for spec, value in searchable
-                if spec.get("mode") not in ("search", "source")
-            ]
             dense_index = self.dense_indexes[name]
-            dense_hits = [
-                (score, movie)
-                for score, movie in dense_index.search(
-                    search_text,
-                    limit=len(index.movies),
+            with operation("search", "Dense retrieval", provider=name, query=search_text,
+                           filters=parameters, limit=limit_per_source, model=dense_index.model_name,
+                           similarity="cosine") as event:
+                dense_ranked = dense_index.search(search_text, limit=len(index.movies))
+                dense_hits = [
+                    (score, movie) for score, movie in dense_ranked
+                    if all(matches(movie, spec, value) for spec, value in filters)
+                ]
+                event.update(candidates=len(dense_ranked), matched=len(dense_hits))
+                search_results(event, dense_hits[:limit_per_source])
+            with operation("rank", "Reciprocal rank fusion", provider=name, query=search_text,
+                           limit=limit_per_source, weights=weights, k=RRF_K) as event:
+                hybrid = reciprocal_rank_fusion(
+                    lexical, dense_hits, k=RRF_K, limit=limit_per_source,
+                    weights=[weights["bm25"], weights["dense"]], query=search_text,
                 )
-                if all(matches(movie, spec, value) for spec, value in filters)
-            ]
-            hybrid = reciprocal_rank_fusion(
-                lexical,
-                dense_hits,
-                k=RRF_K,
-                limit=limit_per_source,
-                weights=[weights["bm25"], weights["dense"]],
-                query=search_text,
-            )
+                search_results(event, hybrid)
             results[name] = {
                 "bm25": lexical[:limit_per_source],
                 "dense": dense_hits[:limit_per_source],
@@ -525,14 +545,25 @@ class BM25Search:
         for name, index in self.indexes.items():
             hits = []
             if not requested_sources or name.casefold() in requested_sources:
-                catalogue = [(1.0, movie) for movie in index.movies if matches_title(movie)]
+                with operation("search", "Catalogue title lookup", provider=name, query=title,
+                               limit=limit) as event:
+                    catalogue = [(1.0, movie) for movie in index.movies if matches_title(movie)]
+                    event.update(candidates=len(index.movies), matched=len(catalogue))
+                    search_results(event, catalogue[:limit])
                 psm = SOURCES[name].get("psm")
-                airings = [
-                    (1.0, dict(movie, uid=f"{name}:live-{number}"))
-                    for number, movie in enumerate(GUIDE.records(psm) if psm else [], start=1)
-                    if matches_title(movie)
-                ]
-                hits = catalogue + sorted(airings, key=airing_order)
+                airings = []
+                if psm:
+                    with operation("search", "Guide title lookup", provider=name, query=title,
+                                   limit=limit) as event:
+                        guide = GUIDE.records(psm)
+                        airings = [
+                            (1.0, dict(movie, uid=f"{name}:live-{number}"))
+                            for number, movie in enumerate(guide, start=1) if matches_title(movie)
+                        ]
+                        airings.sort(key=airing_order)
+                        event.update(candidates=len(guide), matched=len(airings))
+                        search_results(event, airings[:limit])
+                hits = catalogue + airings
             results[name] = {"bm25": hits[:limit], "dense": [], "rrf": hits[:limit]}
         return results
 
@@ -548,11 +579,15 @@ class BM25Search:
         """
         from data.psm.live import GUIDE, channels, resolve_channels
         from models.query_builder import live_window
+        from models.router_rules import FOOTBALL_TOPIC
 
         when = next(value for spec, value in searchable if spec.get("mode") == "live")
         channel_values = [value for spec, value in searchable if spec.get("field") == "channel"]
         wanted = resolve_channels(channel_values) if channel_values else None
         search_text = " ".join(value for spec, value in searchable if spec.get("mode") == "search")
+        football = FOOTBALL_TOPIC.search(search_text)
+        if football:
+            search_text += " football soccer futbol fútbol fußball fussball fodbold"
         if search_text.casefold() in {"sport", "sports"}:
             search_text += " esport esports deporte deportes futbol fútbol futsal fußball handbol handball bàsquet basketball"
         filters = [
@@ -575,33 +610,44 @@ class BM25Search:
             psm = SOURCES[name].get("psm")
             if not psm:
                 continue
-            order = {channel: i for i, channel in enumerate(channels(psm))}
-            hits = [
-                dict(record, uid=f"{name}:live-{number}")
-                for number, record in enumerate(GUIDE.records(psm), start=1)
-                if (not wanted or (psm, record["channel"]) in wanted)
-                and on_air(record, when, now)
-                and all(matches(record, spec, value) for spec, value in filters)
-            ]
-            if window_end is None:  # next: the first programme to start on each channel
-                first = {}
-                for record in sorted(hits, key=lambda r: r["start_time"]):
-                    first.setdefault(record["channel"], record)
-                hits = list(first.values())
+            with operation(
+                "search", "Programme guide", provider=name, query=search_text, limit=limit_per_source,
+                filters={spec.get("field") or spec.get("mode"): value for spec, value in searchable
+                         if spec.get("mode") != "search"},
+                window_start=window_start.isoformat(),
+                window_end=window_end.isoformat() if window_end else None,
+            ) as event:
+                order = {channel: i for i, channel in enumerate(channels(psm))}
+                guide = GUIDE.records(psm)
+                hits = [
+                    dict(record, uid=f"{name}:live-{number}")
+                    for number, record in enumerate(guide, start=1)
+                    if (not wanted or (psm, record["channel"]) in wanted)
+                    and on_air(record, when, now)
+                    and all(matches(record, spec, value) for spec, value in filters)
+                    and (not football or FOOTBALL_TOPIC.search(record.get("title") or ""))
+                ]
+                if window_end is None:  # next: the first programme to start on each channel
+                    first = {}
+                    for record in sorted(hits, key=lambda r: r["start_time"]):
+                        first.setdefault(record["channel"], record)
+                    hits = list(first.values())
 
-            key = (
-                (lambda r: (order.get(r["channel"], len(order)), r["start_time"]))
-                if moment or window_end is None
-                else (lambda r: (r["start_time"], order.get(r["channel"], len(order))))
-            )
-            ranked = [(0.0, record) for record in sorted(hits, key=key)]
-            if search_text:
-                # the text ranks what is on air; it does not remove the rest, so
-                # "something on ARD at 20:00" still lists ARD at 20:00
-                matched = BM25(hits, field_config=load_metadata_mapping()).search(search_text, limit=len(hits))
-                first = {id(record) for _, record in matched}
-                ranked = matched if topic_only else matched + [pair for pair in ranked if id(pair[1]) not in first]
-            results[name] = ranked[:limit_per_source]
+                key = (
+                    (lambda r: (order.get(r["channel"], len(order)), r["start_time"]))
+                    if moment or window_end is None
+                    else (lambda r: (r["start_time"], order.get(r["channel"], len(order))))
+                )
+                ranked = [(0.0, record) for record in sorted(hits, key=key)]
+                if search_text:
+                    # the text ranks what is on air; it does not remove the rest, so
+                    # "something on ARD at 20:00" still lists ARD at 20:00
+                    matched = BM25(hits, field_config=load_metadata_mapping()).search(search_text, limit=len(hits))
+                    first = {id(record) for _, record in matched}
+                    ranked = matched if topic_only else matched + [pair for pair in ranked if id(pair[1]) not in first]
+                results[name] = ranked[:limit_per_source]
+                event.update(candidates=len(guide), matched=len(ranked))
+                search_results(event, results[name])
         return results
 
 

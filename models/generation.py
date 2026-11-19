@@ -9,7 +9,8 @@ changes in the low‑level ``bm25.llm`` module.
 from models.llm import ask_llm, start_llm
 
 
-def generate_llm_answer(system_prompt, user_input, db_output=None, trace=None):
+def generate_llm_answer(system_prompt, user_input, db_output=None, trace=None, history=(),
+                        history_summary=""):
     """Return an LLM answer.
 
     Parameters
@@ -27,6 +28,8 @@ def generate_llm_answer(system_prompt, user_input, db_output=None, trace=None):
         user_input=user_input,
         db_output=db_output,
         trace=trace,
+        history=history,
+        history_summary=history_summary,
     )
 
 

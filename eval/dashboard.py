@@ -22,7 +22,7 @@ def load_evaluations():
         return []
 
 
-def save_evaluation(query, source, rankings, judgments, metrics):
+def save_evaluation(query, source, rankings, judgments, metrics, execution_id=None):
     row = {
         "query": query,
         "source": source,
@@ -30,6 +30,7 @@ def save_evaluation(query, source, rankings, judgments, metrics):
         "rankings": rankings,
         "judgments": judgments,
         "metrics": metrics,
+        "execution_id": execution_id,
     }
     with _LOCK:
         rows = load_evaluations()
@@ -48,7 +49,8 @@ def dashboard_data():
         "metrics": aggregate_evaluations(rows),
         "evaluations": [
             {"query": row.get("query", ""), "source": row.get("source"),
-             "created_at": row.get("created_at"), "metrics": row.get("metrics", {})}
+             "created_at": row.get("created_at"), "metrics": row.get("metrics", {}),
+             "execution_id": row.get("execution_id")}
             for row in reversed(rows)
         ],
     }

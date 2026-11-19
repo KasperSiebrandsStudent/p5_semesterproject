@@ -7,6 +7,7 @@
   <link rel="icon" href="data:,">
   <link rel="stylesheet" href="/style.css">
   <link rel="stylesheet" href="/dashboard.css">
+  <script src="/execution.js" defer></script>
   <script src="/app.js" defer></script>
   <script src="/dashboard.js" defer></script>
 </head>
@@ -21,14 +22,33 @@
     <symbol id="icon-check" viewBox="0 0 24 24"><path d="M12 3l7 3v6c0 4-3 7-7 9-4-2-7-5-7-9V6z"/><path d="M9 12l2 2 4-4"/></symbol>
   </svg>
 
-  <div class="workspace">
-  <aside class="dashboard eval-sidebar" aria-label="Retrieval evaluation dashboard">
+  <div class="workspace" id="workspace">
+  <aside id="dashboard" class="dashboard eval-sidebar" aria-label="Execution dashboard">
     <header class="dashboard-header">
-      <div><h1>Retrieval evaluation</h1><p>BM25, BGE-M3, and production RRF</p></div>
+      <div><h1>Dashboard</h1><p>Executions and retrieval quality</p></div>
       <span class="eval-mark" aria-hidden="true"></span>
+      <button type="button" class="panel-switch" id="show-chat">Back to chat</button>
     </header>
+    <nav class="dashboard-tabs" aria-label="Dashboard views">
+      <button type="button" aria-pressed="true" data-dashboard-view="analytics-panel">Executions</button>
+      <button type="button" aria-pressed="false" data-dashboard-view="relevance-panel">Relevance &amp; DCG</button>
+    </nav>
+    <div id="analytics-panel">
+      <section class="overview" aria-labelledby="execution-overview-title">
+        <h2 id="execution-overview-title">Execution analytics</h2>
+        <label class="execution-scope">Scope
+          <select id="execution-scope"><option value="">Across conversations</option></select>
+        </label>
+        <div id="execution-overview" aria-live="polite"><p class="note">Loading execution data…</p></div>
+      </section>
+      <details class="history-panel" id="execution-history-panel">
+        <summary>Recent executions</summary>
+        <div id="execution-history"></div>
+      </details>
+    </div>
+    <div id="relevance-panel" hidden>
     <section class="overview" aria-labelledby="overview-title">
-      <h2 id="overview-title">Overview</h2>
+      <h2 id="overview-title">Ranking quality</h2>
       <div class="metric-grid" id="metric-grid" aria-live="polite"></div>
       <p class="note">DCG@10 uses relevance grades from 0 (not relevant) to 3 (highly relevant). Scores are separate for BM25, BGE-M3, and RRF. An exact title named in the query is prioritized in the combined ranking.</p>
     </section>
@@ -41,15 +61,17 @@
       <summary id="history-title">Evaluated queries</summary>
       <div id="history" class="history-wrap"></div>
     </details>
+    </div>
   </aside>
   <main class="chat">
     <header class="top">
       <span class="mark" aria-hidden="true"></span>
       <span class="name">Programme finder</span>
       <span class="sources">3Cat and ARD</span>
+      <button type="button" class="panel-switch" id="show-dashboard">Dashboard</button>
     </header>
 
-    <section class="log" id="log" aria-live="polite">
+    <section class="log" id="log" aria-label="Conversation" tabindex="0">
       <div class="empty" id="empty">
         <h1>What do you want to watch?</h1>
         <p>Ask for a title, a subject, a language or a length.</p>
@@ -70,11 +92,6 @@
     </form>
   </main>
   </div>
-
-  <button type="button" class="invite" id="invite" hidden>
-    <span class="beacon" aria-hidden="true"></span>
-    <span id="invite-text">Watch the pipeline live</span>
-  </button>
 
   <div class="flow" id="flow" hidden>
     <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="flow-title">

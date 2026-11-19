@@ -17,9 +17,10 @@ import re
 from xml.etree import ElementTree as ET
 
 from dotenv import load_dotenv
+from eval.tracing import operation, record_usage
 from models.llm import KEEP_ALIVE, client
 from models.query_builder import load_template
-from models.router_rules import ROUTER_SYSTEM_PROMPT, _clean, apply_rules, apply_scope
+from models.router_rules import ROUTER_SYSTEM_PROMPT, _clean, apply_rules, apply_scope, has_explicit_schedule
 from models.tool import FINETUNED_PROMPT, LLM_ANSWER, SEARCH_DB, TOOL_NAMES, TOOLS
 from retrieval.fusion import search_mode
 from config import load_yaml
@@ -96,14 +97,16 @@ class DecisionModel:
             {"role": "developer" if self.finetuned else "system", "content": self.system_prompt},
             {"role": "user", "content": query},
         ]
-        response = client.chat(
-            model=self.model,
-            messages=messages,
-            tools=TOOLS,
-            think=self.think,
-            keep_alive=KEEP_ALIVE,
-            options={"temperature": 0, "num_predict": self.num_predict},
-        )
+        with operation("call", "Ollama chat", model=self.model) as event:
+            response = client.chat(
+                model=self.model,
+                messages=messages,
+                tools=TOOLS,
+                think=self.think,
+                keep_alive=KEEP_ALIVE,
+                options={"temperature": 0, "num_predict": self.num_predict},
+            )
+            record_usage(event, response)
 
         calls = response.message.tool_calls or []
         if not calls:
@@ -203,9 +206,16 @@ class DecisionModel:
                     "answer": f"J{round_number} means matchday {int(round_number)} in that sports title. "
                               "Which channel or match would you like to look up?",
                 }
-        elif decision["tool"] == SEARCH_DB and MIXED_AVAILABILITY.search(query):
+        elif MIXED_AVAILABILITY.search(query) and decision["tool"] == SEARCH_DB:
             decision["filters"].pop("live", None)
             decision["include_live"] = True
+
+        if (
+            decision["tool"] == LLM_ANSWER and "answer" not in decision
+            and has_explicit_schedule(query)
+        ):
+            decision = {"tool": SEARCH_DB, "query": query.strip(), "filters": {}}
+            overridden = True
 
         # The mode decides which retriever counts most in the fusion
         # (mode_weights in config/fusion.yaml).

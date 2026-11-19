@@ -290,7 +290,7 @@ def matches(movie, spec, value):
     return True
 
 
-def run_query(index, filled, limit=5):
+def run_query(index, filled, limit=5, *, counts=None):
     search_text = " ".join(value for spec, value in filled if spec.get("mode") == "search")
     filters = [(spec, value) for spec, value in filled if spec.get("mode") != "search"]
 
@@ -308,4 +308,6 @@ def run_query(index, filled, limit=5):
         for score, movie in ranked
         if all(matches(movie, spec, value) for spec, value in filters)
     ]
+    if counts is not None:
+        counts.update(candidates=len(ranked), matched=len(hits))
     return hits[:limit]

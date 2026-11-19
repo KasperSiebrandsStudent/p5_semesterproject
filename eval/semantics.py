@@ -31,7 +31,7 @@ def _answer_text_for_uid(answer, uid):
     return " ".join(sentences)
 
 
-def score_answer(answer, entries, encoder=None):
+def score_answer(answer, entries, encoder=None, *, query=None, query_answer=None):
     """Score each cited answer against its matching database record.
 
     The encoder is injectable so the matching and cosine calculation can be
@@ -61,14 +61,14 @@ def score_answer(answer, entries, encoder=None):
     if not pairs:
         return []
 
-    vectors = np.asarray(
-        encoder.encode(
-            [text for _, claim, evidence in pairs for text in (claim, evidence)]
-        ),
-        dtype=np.float32,
-    )
-    if len(vectors) != len(pairs) * 2:
+    texts = [text for _, claim, evidence in pairs for text in (claim, evidence)]
+    if query and query_answer is not None:
+        texts.extend((query, answer))
+    vectors = np.asarray(encoder.encode(texts), dtype=np.float32)
+    if len(vectors) != len(texts):
         raise ValueError("Embedding encoder returned an unexpected number of vectors")
+    if len(texts) > len(pairs) * 2:
+        query_answer["score"] = round(_cosine(vectors[-2], vectors[-1]), 6)
 
     scores = []
     for pair_index, (uid, claim, _evidence) in enumerate(pairs):

@@ -74,7 +74,7 @@ def test_source_constraint_is_not_used_as_a_programme_row_filter(monkeypatch):
     search.dense = False
     called = []
 
-    def run_query(index, filled, limit):
+    def run_query(index, filled, limit, *, counts=None):
         called.append((index, filled))
         return []
 

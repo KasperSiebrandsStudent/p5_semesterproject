@@ -9,9 +9,15 @@ import json
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from orchestrator.state import MAX_HISTORY_SUMMARY_CHARS, RECENT_CHAT_TURNS
+
+HISTORY_WINDOW = RECENT_CHAT_TURNS + 1
+MAX_QUESTION_BYTES = max(65536, 1024 + 6 * (1500 + MAX_HISTORY_SUMMARY_CHARS + HISTORY_WINDOW * 4500))
+
 STATIC = Path(__file__).parent / 'static'
 FILES = {'/': ('index.html', 'text/html'),
          '/app.js': ('app.js', 'text/javascript'), '/dashboard.js': ('dashboard.js', 'text/javascript'),
+         '/execution.js': ('execution.js', 'text/javascript'),
          '/style.css': ('style.css', 'text/css'),
          '/dashboard.css': ('dashboard.css', 'text/css'),
          '/brand/Poppins-Regular.woff2': ('brand/Poppins-Regular.woff2', 'font/woff2'),
@@ -47,6 +53,21 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, (STATIC / name).read_bytes(), kind + charset)
         if path == '/api/status':
             return self.send(200, {'demo': self.server.demo})
+        if path == '/api/executions':
+            from eval.executions import dashboard
+            from eval.dashboard import dashboard_data
+
+            data = dashboard() if not self.server.demo else {"total": 0, "recent": [], "recording": True}
+            data["evaluations"] = [] if self.server.demo else dashboard_data()["evaluations"]
+            return self.send(200, data)
+        if path.startswith('/api/executions/'):
+            from eval.executions import load_execution
+
+            identifier = path.rsplit('/', 1)[-1]
+            execution = self.server.jobs.execution(identifier)
+            if execution is None and not self.server.demo:
+                execution = load_execution(identifier)
+            return self.send(200, execution) if execution else self.send(404, {'error': 'Execution unavailable.'})
         if path.startswith('/api/jobs/'):
             state = self.server.jobs.get(path.rsplit('/', 1)[-1])
             return self.send(200, state) if state else self.send(404, {'error': 'Unknown question'})
@@ -61,7 +82,8 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(403, {'error': 'Questions must come from this page'})
         try:
             length = int(self.headers.get('Content-Length', '0'))
-            if not 0 < length <= 65536:
+            limit = MAX_QUESTION_BYTES if self.path == '/api/questions' else 65536
+            if not 0 < length <= limit:
                 raise ValueError
             payload = json.loads(self.rfile.read(length))
             if not isinstance(payload, dict):
@@ -72,10 +94,26 @@ class Handler(BaseHTTPRequestHandler):
             question = payload.get('question')
             if not isinstance(question, str) or not 0 < len(question.strip()) <= 1500:
                 return self.send(400, {'error': 'Write a question of 1 to 1500 characters.'})
-            identifier = self.server.jobs.start(question.strip())
+            history = payload.get('history', [])
+            if not isinstance(history, list) or len(history) > HISTORY_WINDOW or any(
+                not isinstance(turn, list) or len(turn) != 2
+                or not isinstance(turn[0], str) or len(turn[0]) > 1500
+                or not isinstance(turn[1], str) or len(turn[1]) > 3000
+                for turn in history
+            ):
+                return self.send(400, {'error': 'Invalid conversation history.'})
+            history_summary = payload.get('history_summary', '')
+            if not isinstance(history_summary, str) or len(history_summary) > MAX_HISTORY_SUMMARY_CHARS:
+                return self.send(400, {'error': 'Invalid conversation summary.'})
+            identifier = (
+                self.server.jobs.start(question.strip())
+                if self.server.demo else self.server.jobs.start(
+                    question.strip(), history=history, history_summary=history_summary,
+                )
+            )
             if identifier is None:
                 return self.send(409, {'error': 'Another question is running. Please wait.'})
-            return self.send(202, {'id': identifier})
+            return self.send(202, {'id': identifier, 'history_window': 0 if self.server.demo else HISTORY_WINDOW})
         if self.path == '/api/evaluation/save':
             if not hasattr(self.server.jobs, 'evaluation_save'):
                 return self.send(503, {'error': 'Retrieval evaluation is unavailable in demo mode.'})

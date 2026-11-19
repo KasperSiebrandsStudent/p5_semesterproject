@@ -3,6 +3,7 @@ import os
 
 from ollama import Client
 from config import load_yaml
+from eval.tracing import operation, record_usage
 
 LLM_CONFIG = load_yaml("llm.yaml")
 
@@ -43,7 +44,7 @@ def ensure_model():
 
 
 def ask_llm(system_prompt, user_input, llm_rewrite=None, db_output=None, think_effort=False,
-            quiet=False, show_thinking=False, trace=None):
+            quiet=False, show_thinking=False, trace=None, history=(), history_summary=""):
     # quiet=True: do not print, only return the text (used for internal steps)
     # show_thinking=True: also print the model's reasoning
 
@@ -55,55 +56,69 @@ def ask_llm(system_prompt, user_input, llm_rewrite=None, db_output=None, think_e
     if db_output:
         prompt_parts.append(f"Database results:\n{db_output}")
 
+    if history_summary:
+        prompt_parts.append(f"Summary of earlier chat turns (for context):\n{history_summary}")
+
     prompt = "\n\n".join(prompt_parts)
 
     if trace is not None:
         trace.mark("llm_called")
-    stream = client.chat(
-        model=MODEL,
-        messages=[
-            {
-                "role": "system",
-                "content": system_prompt,
-            },
-            {
-                "role": "user",
-                "content": prompt,
-            },
-        ],
-        think=think_effort,
-        stream=True,
-        keep_alive=KEEP_ALIVE,
-        options=LLM_CONFIG["request"],
-    )
+    with operation("call", "Ollama chat", model=MODEL) as event:
+        stream = client.chat(
+            model=MODEL,
+            messages=[
+                {
+                    "role": "system",
+                    "content": system_prompt,
+                },
+                *[
+                    message
+                    for question, answer in history
+                    for message in (
+                        {"role": "user", "content": question},
+                        {"role": "assistant", "content": answer},
+                    )
+                ],
+                {
+                    "role": "user",
+                    "content": prompt,
+                },
+            ],
+            think=think_effort,
+            stream=True,
+            keep_alive=KEEP_ALIVE,
+            options=LLM_CONFIG["request"],
+        )
 
-    thinking_started = False
-    answer_started = False
+        thinking_started = False
+        answer_started = False
 
-    llm_response = ""
+        llm_response = ""
 
-    for chunk in stream:
-        thinking = chunk["message"].get("thinking", "")
-        content = chunk["message"].get("content", "")
+        for chunk in stream:
+            if chunk.get("done"):
+                record_usage(event, chunk)
+            thinking = chunk["message"].get("thinking", "")
+            content = chunk["message"].get("content", "")
 
-        if thinking and show_thinking and not quiet:
-            if not thinking_started:
-                print("\n[THINKING]")
-                thinking_started = True
-            print(thinking, end="", flush=True)
+            if thinking and show_thinking and not quiet:
+                if not thinking_started:
+                    print("\n[THINKING]")
+                    thinking_started = True
+                print(thinking, end="", flush=True)
 
-        if content:
-            if not answer_started:
-                if trace is not None:
-                    trace.mark("llm_start_writing")
+            if content:
+                if not answer_started:
+                    if trace is not None:
+                        trace.mark("llm_start_writing")
+                    if not quiet:
+                        print()
+                    answer_started = True
                 if not quiet:
-                    print()
-                answer_started = True
-            if not quiet:
-                print(content, end="", flush=True)
-            llm_response += content
-            if trace is not None:
-                trace.record["streamed_answer"] = llm_response
+                    print(content, end="", flush=True)
+                llm_response += content
+                if trace is not None:
+                    trace.record["streamed_answer"] = llm_response
 
     if not quiet:
         print()

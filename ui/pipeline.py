@@ -3,12 +3,13 @@
 The models and the indexes are loaded once when the server starts. One
 question runs at a time, and the page asks for its state every 400 ms.
 """
+import sqlite3
 import threading
-import time
 from uuid import uuid4
 
 from config import load_yaml
 from eval.dashboard import dashboard_data, save_evaluation
+from eval.executions import STEP_FIELDS, save_execution, snapshot, stage_badges
 from eval.metrics import evaluate_rankings
 from eval.tracing import Trace
 from models.decision import load_decision_model
@@ -33,7 +34,7 @@ class Jobs:
         self.evaluation_runs = {}
         self.evaluation_lock = threading.Lock()
 
-    def _store_evaluation(self, query, source, rankings, top_k):
+    def _store_evaluation(self, query, source, rankings, top_k, execution_id):
         documents = {
             item["uid"]: item
             for rows in rankings.values()
@@ -50,6 +51,7 @@ class Jobs:
                 "source": source,
                 "rankings": ranked_ids,
                 "documents": documents,
+                "execution_id": execution_id,
             }
             while len(self.evaluation_runs) > 50:
                 self.evaluation_runs.pop(next(iter(self.evaluation_runs)))
@@ -81,37 +83,69 @@ class Jobs:
 
         top_k = int(load_yaml("eval.yaml").get("dcg_k", 10))
         metrics = evaluate_rankings(run["rankings"], grades, k=top_k)
-        row = save_evaluation(run["query"], run["source"], run["rankings"], grades, metrics)
+        row = save_evaluation(run["query"], run["source"], run["rankings"], grades, metrics,
+                              execution_id=run["execution_id"])
         with self.evaluation_lock:
             self.evaluation_runs.pop(str(evaluation_id), None)
         return {"metrics": row["metrics"], "dashboard": dashboard_data()}
 
-    def start(self, question):
+    def start(self, question, history=None, history_summary=''):
         """Start a question in the background, or return None if one is running."""
         if not self.busy.acquire(blocking=False):
             return None
         identifier = uuid4().hex
-        self.jobs[identifier] = {'trace': Trace(question), 'state': None, 'error': None, 'started': time.time()}
+        self.jobs[identifier] = {'trace': Trace(question), 'history': history or [],
+                                 'history_summary': history_summary,
+                                 'state': None, 'error': None}
+        if len(self.jobs) > 50:
+            self.jobs.pop(next(iter(self.jobs)))
         threading.Thread(target=self.run, args=(identifier,), daemon=True).start()
         return identifier
 
     def run(self, identifier):
         job = self.jobs[identifier]
         try:
-            job['state'] = self.graph.invoke({'query': job['trace'].record['query'], 'trace': job['trace']})
+            with job['trace'].capture():
+                job['state'] = self.graph.invoke({
+                    'query': job['trace'].record['query'], 'trace': job['trace'], 'history': job['history'],
+                    'history_summary': job['history_summary'],
+                })
         except Exception as error:
             print(f'The question failed: {error!r}', flush=True)
             job['error'] = 'The question could not be answered. See the server log.'
         finally:
-            job['trace'].finish()
-            self.busy.release()
+            try:
+                job['trace'].finish()
+                save_execution(identifier, self.execution(identifier))
+            except (OSError, ValueError, sqlite3.Error) as error:
+                print(f'Could not save execution: {error!r}', flush=True)
+            finally:
+                job.pop('history', None)
+                job.pop('history_summary', None)
+                job['finished'] = True
+                self.busy.release()
+
+    def execution(self, identifier):
+        job = self.jobs.get(identifier)
+        if job is None:
+            return None
+        record = job['trace'].record
+        timing = record['timing']
+        status = ('error' if job['error'] and timing else 'complete' if timing else 'running')
+        elapsed = timing['total_seconds'] if timing else job['trace'].elapsed()
+        return snapshot(record['query'], steps(record, fields=STEP_FIELDS), status, elapsed,
+                        operations=[dict(event) for event in record['operations']],
+                        error=job['error'], recorded=True)
 
     def get(self, identifier):
         job = self.jobs.get(identifier)
         if job is None:
             return None
         record = job['trace'].record
-        state = {'status': 'running', 'elapsed': round(time.time() - job['started'], 2), 'steps': steps(record)}
+        elapsed = round(job['trace'].elapsed(), 2)
+        state = {'status': 'running', 'elapsed': elapsed, 'steps': steps(record)}
+        if not record['timing'] and record['steps']:
+            state['active_seconds'] = max(0, elapsed - record['steps'][-1]['start'])
         ranking_data = next((step['data'].get('retrieval_rankings') for step in record['steps']
                              if step['data'].get('retrieval_rankings')), None)
         if ranking_data:
@@ -121,32 +155,35 @@ class Jobs:
                 source = (route_data.get('filters') or {}).get('source')
                 top_k = int(load_yaml('eval.yaml').get('dcg_k', 10))
                 job['evaluation'] = self._store_evaluation(
-                    record['query'], source, ranking_data, top_k,
+                    record['query'], source, ranking_data, top_k, identifier,
                 )
             if not job.get('evaluation_delivered'):
                 state['evaluation'] = job['evaluation']
                 job['evaluation_delivered'] = True
-        if job['error']:
+        if job.get('finished') and job['error']:
             state.update(status='error', error=job['error'])
-        elif record['timing']:
+        elif job.get('finished'):
             state.update(status='complete', result=result(job['state'], record))
         elif record.get('streamed_answer'):
             state['result'] = {'answer': record['streamed_answer'], 'programmes': []}
+        state['stages'] = stage_badges(state['steps'], state['status'], state.pop('active_seconds', None))
         return state
 
 
-def steps(record):
+def steps(record, fields=SHOWN):
     """The trace steps with their time and data. The last one runs until the trace is done."""
     rows = []
-    for i, step in enumerate(record['steps']):
-        if i + 1 < len(record['steps']):
-            seconds = record['steps'][i + 1]['start'] - step['start']
-        elif record['timing']:
-            seconds = record['timing']['total_seconds'] - step['start']
+    timing = record['timing']
+    recorded_steps = list(record['steps'])
+    for i, step in enumerate(recorded_steps):
+        if i + 1 < len(recorded_steps):
+            seconds = recorded_steps[i + 1]['start'] - step['start']
+        elif timing:
+            seconds = timing['total_seconds'] - step['start']
         else:
             seconds = None
         rows.append({'label': step['title'], 'seconds': None if seconds is None else round(seconds, 2),
-                     'data': {key: step['data'][key] for key in SHOWN if key in step['data']}})
+                     'data': {key: step['data'][key] for key in fields if key in step['data']}})
     return rows
 
 
@@ -171,4 +208,5 @@ def result(state, record):
                                'running_state': movie.get('running_state'),
                                'metadata_missing': movie.get('metadata_missing', [])})
     return {'answer': state.get('answer'), 'programmes': programmes,
+            'history_summary': state.get('history_summary', ''),
             'total_seconds': record['timing']['total_seconds']}

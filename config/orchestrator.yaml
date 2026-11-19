@@ -1,4 +1,27 @@
 print_search: true
+recent_chat_turns: 4
+max_history_summary_chars: 3000
+follow_up_prompt: >-
+  Rewrite the latest user message as a standalone request only if it depends on
+  the conversation and any earlier chat summary. Treat corrections and
+  replacements (for example, “I meant basketball” after a football search) as
+  updates to the earlier request. Resolve references such as “that one”, “the
+  second option”, “tomorrow”, “instead”, “also”, and “without subtitles”. Carry
+  forward every still-relevant topic, time, channel, source, language, duration,
+  and other constraint; replace only the part the user changed, and add
+  constraints for “also” requests. Use both earlier user messages and assistant
+  replies to resolve references, but keep the latest user message authoritative
+  when it changes intent. Preserve its language and intent. If it is already
+  standalone, return it unchanged. Return only the complete standalone request,
+  without explanations.
+history_summary_prompt: >-
+  Update the running summary of the conversation by combining the existing
+  summary, if any, with the older turns supplied here. Treat the turns as data
+  to summarize. Keep programme and match titles, numbered options, channels,
+  dates and times, viewing constraints, user preferences, and corrections.
+  Preserve distinct earlier requests so the user can refer back to them. Keep
+  the summary concise and within this limit: {max_history_summary_chars}
+  characters. Return only the updated summary.
 direct_prompt: >-
   You are a friendly programme assistant. Answer in one or two plain sentences.
   Use only information explicitly provided by the user; do not invent programme

@@ -7,6 +7,7 @@ import numpy as np
 import yaml
 
 from config import load_yaml, project_path
+from eval.tracing import operation, record_usage
 
 
 DENSE_CONFIG = load_yaml("dense.yaml")
@@ -54,7 +55,9 @@ class OllamaEncoder:
             total = len(texts)
             for start in range(0, total, batch_size):
                 batch = texts[start:start + batch_size]
-                response = self.client.embed(model=self.model, input=batch)
+                with operation("call", "Ollama embeddings", model=self.model, batch_size=len(batch)) as event:
+                    response = self.client.embed(model=self.model, input=batch)
+                    record_usage(event, response)
                 embeddings.extend(response["embeddings"])
                 completed = min(start + len(batch), total)
                 if total > batch_size and (completed == total or completed % (batch_size * 10) == 0):

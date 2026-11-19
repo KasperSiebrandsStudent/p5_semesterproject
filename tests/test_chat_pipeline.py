@@ -7,7 +7,8 @@ from eval.tracing import Trace
 from models.decision import DecisionModel
 from models.query_builder import load_template, run_query
 from orchestrator.graph import build_graph
-from retrieval.bm25 import BM25Search
+from orchestrator.state import RECENT_CHAT_TURNS
+from retrieval.bm25 import BM25Search, format_for_llm
 from retrieval.bm25_core import BM25
 from ui.pipeline import result, steps
 
@@ -45,6 +46,93 @@ def test_only_the_cited_programmes_become_cards():
     assert [p['uid'] for p in out['programmes']] == ['ARD:18']
     assert out['programmes'][0]['source'] == 'ARD' and out['programmes'][0]['duration'] == 5346
     assert out['total_seconds'] == 4.0
+
+
+def test_answer_context_formats_programme_durations_in_minutes():
+    entries = [
+        {'movie': {'uid': 'ARD:1', 'title': 'Film', 'duration': 5600}},
+        {'movie': {'uid': 'ARD:2', 'title': 'Short', 'duration_s': 90}},
+        {'movie': {'uid': 'ARD:3', 'title': 'Unknown Runtime'}},
+    ]
+    context = format_for_llm(entries)
+    assert 'Duration: 93 minutes' in context
+    assert 'Duration: 2 minutes' in context
+    assert 'Duration: unknown' in context
+    assert '5600' not in context
+
+
+def test_follow_up_routes_with_previous_programme_context(monkeypatch):
+    history = [('I want to watch football tonight', 'There is football on Esport3.')]
+    question = 'What about tomorrow?'
+    resolved = 'What football can I watch tomorrow?'
+
+    def resolve_follow_up(**kwargs):
+        assert kwargs['history'] == history
+        assert kwargs['user_input'] == question
+        assert kwargs['quiet']
+        return resolved
+
+    router = DecisionModel.__new__(DecisionModel)
+    router.template = load_template()
+    router.finetuned = True
+
+    def generate(query):
+        assert query == resolved
+        return 'call:search_db{query:football,live:tomorrow}'
+
+    router._generate = generate
+    monkeypatch.setattr('orchestrator.nodes.ask_llm', resolve_follow_up)
+    monkeypatch.setattr(GUIDE, 'records', lambda _: [])
+    search = BM25Search.__new__(BM25Search)
+    search.dense = False
+    search.indexes = {'ARD': BM25([])}
+    state = build_graph(search, router).invoke({
+        'query': question, 'trace': Trace(question), 'history': history,
+    })
+    assert state['query'] == question
+    assert state['route']['filters']['live'] == 'tomorrow'
+    assert 'football' in state['keywords']
+
+
+def test_follow_up_resolver_gets_full_recent_history_for_corrections_and_constraints(monkeypatch):
+    history = [
+        ('Find sports programmes on ARD tonight, in German, under 30 minutes',
+         'Here are football programmes from ARD.'),
+        ('I meant basketball', 'I will look for basketball programmes.'),
+        ('also include documentaries', 'I will include documentaries too.'),
+        ('and subtitles, please', 'Understood.'),
+    ]
+    question = 'but no age-restricted programmes'
+    resolved = (
+        'Find basketball sports programmes and documentaries on ARD tonight, '
+        'in German, with subtitles, under 30 minutes, and without age restrictions'
+    )
+
+    def resolve_follow_up(**kwargs):
+        assert kwargs['history'] == history
+        assert kwargs['user_input'] == question
+        return resolved
+
+    router = DecisionModel.__new__(DecisionModel)
+    router.template = load_template()
+    router.finetuned = True
+    router._generate = lambda query: (
+        'call:search_db{query:<escape>basketball documentaries<escape>,'
+        'source:ard,live:tonight,audio_language:de,subtitle_language:de,'
+        'max_duration_minutes:30}'
+    )
+    monkeypatch.setattr('orchestrator.nodes.ask_llm', resolve_follow_up)
+    search = BM25Search.__new__(BM25Search)
+    search.dense = False
+    search.indexes = {'ARD': BM25([])}
+    state = build_graph(search, router).invoke({
+        'query': question, 'trace': Trace(question), 'history': history,
+    })
+
+    assert state['resolved_query'] == resolved
+    assert state['route']['filters']['source'] == 'ard'
+    assert state['route']['filters']['live'] == 'tonight'
+    assert state['route']['filters']['max_duration_minutes'] == '30'
 
 
 def test_catalogue_filter_search_accepts_programmes_without_ratings():
@@ -85,8 +173,79 @@ def test_empty_catalogue_search_returns_an_answer():
     state = build_graph(search, router).invoke({'query': question, 'trace': trace})
     trace.finish()
     response = result(state, trace.record)
-    assert response['answer'] == "I couldn't find any programmes that match your request."
+    assert response['answer'].startswith("I couldn't find any programmes that match your request.")
     assert response['programmes'] == []
+
+
+def test_older_turns_are_summarized_once_and_stay_available_to_followups(monkeypatch):
+    from orchestrator import nodes
+
+    class DirectRouter:
+        def route(self, question, trace):
+            trace.step('Route query')
+            return {'tool': 'llm_answer'}
+
+    original = ('Find the Barça–Còrdova match', 'Option 1 is on Esport3.')
+    newer = [(f'Question {i}', f'Answer {i}') for i in range(RECENT_CHAT_TURNS + 1)]
+    compactions = []
+    followups = []
+
+    def fake_llm(**kwargs):
+        if kwargs['system_prompt'] == nodes.HISTORY_SUMMARY_PROMPT:
+            compactions.append(kwargs)
+            return 'Earlier topic: Barça–Còrdova on Esport3.'
+        followups.append(kwargs)
+        return kwargs['user_input']
+
+    monkeypatch.setattr(nodes, 'ask_llm', fake_llm)
+    monkeypatch.setattr(nodes, 'generate_llm_answer', lambda **kwargs: kwargs['history_summary'])
+    graph = build_graph(None, DirectRouter())
+
+    def ask(history, summary=''):
+        question = 'Remind me about that match.'
+        trace = Trace(question)
+        state = graph.invoke({
+            'query': question, 'trace': trace, 'history': history, 'history_summary': summary,
+        })
+        trace.finish()
+        return result(state, trace.record)
+
+    ask(newer[:RECENT_CHAT_TURNS])
+    assert compactions == []
+    assert followups[-1]['history'] == newer[:RECENT_CHAT_TURNS]
+
+    first = ask([original, *newer[:RECENT_CHAT_TURNS]])
+    assert compactions[0]['history'] == [original]
+    assert followups[-1]['history'] == newer[:RECENT_CHAT_TURNS]
+    assert first['history_summary'] == followups[-1]['history_summary'] == first['answer']
+
+    second = ask(newer, first['history_summary'])
+    assert compactions[1]['history'] == newer[:1]
+    assert compactions[1]['history_summary'] == first['history_summary']
+    assert followups[-1]['history'] == newer[1:]
+    assert 'Barça–Còrdova' in second['history_summary']
+
+
+def test_search_answer_receives_conversation_history(monkeypatch):
+    from eval.tracing import Trace
+    from retrieval import bm25 as retrieval_bm25
+
+    history = [('I want to see sports', 'Here are football programmes.')]
+    captured = {}
+
+    def fake_ask_llm(**kwargs):
+        captured.update(kwargs)
+        return 'Here are basketball programmes.'
+
+    monkeypatch.setattr(retrieval_bm25, 'ask_llm', fake_ask_llm)
+    answer = retrieval_bm25.write_answer(
+        'I meant basketball', 'Basketball programme records', Trace('I meant basketball'),
+        history=history, history_summary='The user previously asked about Esport3.',
+    )
+
+    assert answer == 'Here are basketball programmes.'
+    assert captured['history'] == history
+    assert captured['history_summary'] == 'The user previously asked about Esport3.'
 
 
 def test_live_answer_survives_summary_and_uses_the_requested_channel_and_time(monkeypatch):
@@ -109,7 +268,7 @@ def test_live_answer_survives_summary_and_uses_the_requested_channel_and_time(mo
     monkeypatch.setattr(GUIDE, 'records', lambda source: guide[source])
     answer = 'Evening programme [ARD:live-2] is on Das Erste at 21:00.'
 
-    def write_answer(query, context, trace, feedback):
+    def write_answer(query, context, trace, feedback, history=(), history_summary=''):
         assert 'starts 2026-11-18T21:00+01:00' in context
         assert '[ARD:live-2]' in context
         assert 'Earlier programme' not in context and 'Broadcast on ONE' not in context
@@ -118,7 +277,7 @@ def test_live_answer_survives_summary_and_uses_the_requested_channel_and_time(mo
         return answer
 
     monkeypatch.setattr('orchestrator.nodes.write_answer', write_answer)
-    monkeypatch.setattr('retrieval.bm25.score_answer', lambda *_: [])
+    monkeypatch.setattr('retrieval.bm25.score_answer', lambda *_, **__: [])
     question = 'what is live on das erste at 2100 hours?'
     trace = Trace(question)
     state = build_graph(search, router).invoke({'query': question, 'trace': trace})
@@ -213,3 +372,61 @@ def test_invalid_guide_dates_do_not_match_the_current_airing():
         assert live_window(value, now) is None
         assert not on_air(record, value, now)
     assert live_window('tomorrow 20:00', now)[0] == datetime(2026, 11, 19, 19, tzinfo=timezone.utc)
+
+
+def test_schedule_and_catalogue_question_variations():
+    router = DecisionModel.__new__(DecisionModel)
+    router.template = load_template()
+    cases = [
+        ('What is on ARD right now?', 'call:llm_answer{}',
+         'search_db', {'source': 'ard', 'live': 'now'}),
+        ('What is on TV3 on 2026-11-20 at 20:15?', 'invalid output',
+         'search_db', {'channel': 'TV3', 'live': '2026-11-20t20:15'}),
+        ('Was läuft auf Das Erste morgen um 20 Uhr?', 'call:search_db{live:today}',
+         'search_db', {'channel': 'Das Erste', 'live': 'tomorrow 20:00'}),
+        ('Hvad sender de på TV3 i aften kl. 19?', 'call:search_db{live:now}',
+         'search_db', {'channel': 'TV3', 'live': '19:00'}),
+        ('What is on ARD on-demand with German audio?',
+         'call:search_db{source:3cat,live:now,audio_language:de}',
+         'search_db', {'source': 'ard', 'audio_language': 'de'}),
+        ('Find live-action films with German audio',
+         'call:search_db{query:films,channel:TV3,live:now,audio_language:de}',
+         'search_db', {'audio_language': 'de'}),
+        ('Què fan a TV3 demà a les 20h?', 'call:llm_answer{}',
+         'search_db', {'channel': 'TV3', 'live': 'tomorrow 20:00'}),
+        ('What is on the moon?', 'call:llm_answer{}', 'llm_answer', {}),
+    ]
+    router.finetuned = True
+    for question, raw, tool, filters in cases:
+        router._generate = lambda _, output=raw: output
+        route = router.route(question)
+        assert (route['tool'], route.get('filters', {})) == (tool, filters), (question, route)
+
+
+def test_live_football_typo_excludes_general_news_with_sports_mentions(monkeypatch):
+    router = DecisionModel.__new__(DecisionModel)
+    router.template = load_template()
+    router.finetuned = True
+    router._generate = lambda _: 'call:search_db{query:sports,live:tonight}'
+    route = router.route('I want to see footbal tonight')
+    assert route['query'] == 'sports football'
+    assert route['filters'] == {'live': 'tonight'}
+
+    search = BM25Search.__new__(BM25Search)
+    search.indexes = {'ARD': BM25([]), '3CAT': BM25([])}
+    now = datetime(2026, 11, 19, 16, tzinfo=timezone.utc)
+    airing = dict(live=True, start_time='2026-11-19T18:00:00Z', end_time='2026-11-19T20:00:00Z')
+    guide = {
+        'ard': [dict(airing, title='Tagesschau-Nachrichten', channel='tagesschau24',
+                     description='Nachrichten über Sport und Fußball')],
+        '3cat': [dict(airing, title='Esport Club', channel='Esport3', description='Notícies de futbol')],
+    }
+    monkeypatch.setattr(GUIDE, 'records', lambda source: guide[source])
+    filled = router.build_filled(route['query'], route['filters'])
+    assert search._search_live(filled, 5, set(), now) == {'ARD': [], '3CAT': []}
+
+    guide['ard'].append(dict(airing, title='Fußball: Team A gegen Team B', channel='Das Erste'))
+    guide['3cat'].append(dict(airing, title='Futbol: Equip A - Equip B', channel='Esport3'))
+    hits = search._search_live(filled, 5, set(), now)
+    assert [record['title'] for _, record in hits['ARD']] == ['Fußball: Team A gegen Team B']
+    assert [record['title'] for _, record in hits['3CAT']] == ['Futbol: Equip A - Equip B']
