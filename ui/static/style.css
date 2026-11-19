@@ -262,9 +262,14 @@ q { quotes: "“" "”"; }
 
 /* ---------------------------------------------------------------- the numbers under an answer */
 .metric-strip { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 6px; margin: 10px 0 0; }
-.metric-strip div { padding: 6px 9px; border-radius: 9px; background: var(--sunken); border: 1px solid var(--line); cursor: help; }
+.metric-strip > div { position: relative; padding: 6px 9px; border-radius: 9px; background: var(--sunken); border: 1px solid var(--line); cursor: help; }
 .metric-strip dt { color: var(--muted); font-size: 11px; }
 .metric-strip dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
+.metric-tooltip { display: none; position: absolute; z-index: 10; left: 0; bottom: calc(100% + 8px); width: 240px; max-width: min(240px, 70vw); padding: 10px 12px; border-radius: 9px; background: #173b5a; color: #fff; box-shadow: 0 5px 18px rgba(23, 59, 90, .25); font-size: 12px; line-height: 1.4; }
+.metric-tooltip strong, .metric-tooltip span { display: block; }
+.metric-tooltip strong { margin-bottom: 4px; color: #ffd0a2; }
+.metric-strip > div:hover .metric-tooltip, .metric-strip > div:focus .metric-tooltip { display: block; }
+.metric-strip > div:last-child .metric-tooltip, .metric-strip > div:nth-last-child(2) .metric-tooltip { left: auto; right: 0; }
 .answer-actions { display: flex; justify-content: flex-end; margin-top: 10px; }
 .answer-actions .inspect { margin-left: 0; }
 .sim { margin-left: 6px; padding: 0 6px; border-radius: 5px; background: var(--accent-soft); color: var(--accent); font-size: 11.5px; white-space: nowrap; }

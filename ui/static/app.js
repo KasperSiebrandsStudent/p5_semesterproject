@@ -116,20 +116,21 @@ function metricStrip(m) {
   if (!m) return '';
   const pct = (v) => `${Math.round(100 * v)}%`;
   const items = [
-    m.seconds != null && ['Time', `${Number(m.seconds).toFixed(1)} s`, 'From question to checked answer'],
+    m.seconds != null && ['Time', `${Number(m.seconds).toFixed(1)} s`, 'Response time', 'Time from submitting the question to the checked answer.'],
     m.input_tokens != null && ['Tokens', number((m.input_tokens || 0) + (m.output_tokens || 0)),
-      `${number(m.input_tokens || 0)} read and ${number(m.output_tokens || 0)} written by the models`],
-    m.calls != null && ['Model calls', number(m.calls), (m.models || []).join(', ')],
+      'Tokens used', `Text processed by the models: ${number(m.input_tokens || 0)} input and ${number(m.output_tokens || 0)} output tokens.`],
+    m.calls != null && ['Model calls', number(m.calls), 'Model calls', `Number of requests made to language models${m.models?.length ? ': ' + m.models.join(', ') : ''}.`],
     m.question_answer != null && ['Question ↔ answer', Number(m.question_answer).toFixed(2),
-      'BGE-M3 cosine similarity of the question and the answer, −1 to 1'],
+      'Question–answer semantic similarity', 'How closely the question and answer relate in meaning, measured with BGE-M3 cosine similarity (−1 to 1). A higher score does not guarantee correctness.'],
     m.answer_programmes != null && ['Answer ↔ programmes', Number(m.answer_programmes).toFixed(2),
-      'Mean cosine of each cited sentence and its programme, −1 to 1'],
-    m.citations?.valid != null && ['Valid citations', pct(m.citations.valid), 'Share of citations that point to a programme the answer was given'],
+      'Answer–programme semantic similarity', 'Average BGE-M3 cosine similarity between each cited sentence and its programme (−1 to 1). A higher score does not guarantee factual accuracy.'],
+    m.citations?.valid != null && ['Valid citations', pct(m.citations.valid), 'Valid citation rate', 'Share of citations that point to a programme provided to the answer model.'],
     m.requirements?.share != null && ['Requirements met', pct(m.requirements.share),
-      `Share of the ${m.requirements.checked} programmes given to the answer that meet every requirement`],
+      'Requirements met', `Share of the ${m.requirements.checked} programmes given to the answer that meet every requirement.`],
   ].filter(Boolean);
-  return '<dl class="metric-strip">' + items.map(([label, value, about]) =>
-    `<div title="${esc(about)}"><dt>${esc(label)}</dt><dd>${esc(value)}</dd></div>`).join('') + '</dl>';
+  return '<dl class="metric-strip">' + items.map(([label, value, name, about]) =>
+    `<div tabindex="0" aria-label="${esc(name)}: ${esc(value)}. ${esc(about)}"><dt>${esc(label)}</dt><dd>${esc(value)}</dd>` +
+    `<span class="metric-tooltip" aria-hidden="true"><strong>${esc(name)}</strong><span>${esc(about)}</span></span></div>`).join('') + '</dl>';
 }
 
 function replyHtml(state) {
