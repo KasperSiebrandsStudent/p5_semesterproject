@@ -7,10 +7,12 @@ The heavy objects (BM25 indexes, decision model) are held by the Nodes
 instance, not by the state, so the state stays small and easy to inspect.
 """
 
+import re
 from time import perf_counter
 
 from config import load_yaml
 from models.generation import ask_llm, generate_llm_answer
+from models.query_builder import LOCAL, to_time
 from models.tool import LLM_ANSWER
 from retrieval.explain import branch_ranks, filter_view, merge_funnels, no_results_message
 from retrieval.fusion import DEFAULT_MODE, mode_weights, reciprocal_rank_fusion
@@ -294,9 +296,31 @@ class Nodes:
     def verify_answer(self, state: OrchestratorState):
         trace = state["trace"]
         trace.step("Verify answer")
+        answer = state["answer"]
+        entries = state["entries"]
+        cited = set(re.findall(r"\[([^\]\s]+)\]", answer))
+        missing_airings = [
+            entry["movie"] for entry in entries
+            if entry["movie"].get("live") and entry["movie"].get("uid") not in cited
+        ]
+        if missing_airings:
+            def local_time(value):
+                moment = to_time(value)
+                return moment.astimezone(LOCAL).strftime("%H:%M") if moment else "unknown time"
 
-        report = verify(state["answer"], state["entries"], trace)
-        return {"report": report}
+            lines = ["", "Additional live channel listings:"]
+            for movie in missing_airings:
+                lines.append(
+                    f"- **{movie.get('title') or 'Untitled programme'}** on "
+                    f"{movie.get('channel') or 'an unknown channel'}, "
+                    f"{local_time(movie.get('start_time'))}–{local_time(movie.get('end_time'))} "
+                    f"local time [{movie['uid']}]"
+                )
+            answer = answer.rstrip() + "\n" + "\n".join(lines)
+            trace.add(answer=answer, completed_live_airings=len(missing_airings))
+
+        report = verify(answer, entries, trace)
+        return {"answer": answer, "report": report}
 
     def semantic_faithfulness(self, state: OrchestratorState):
         trace = state["trace"]
