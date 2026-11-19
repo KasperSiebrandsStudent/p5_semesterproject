@@ -24,6 +24,10 @@ def editorial_object(programme):
         }
     if programme.get("title"):
         metadata["ec:title"] = programme["title"]
+    if programme.get("season_number") is not None:
+        metadata["ec:seasonNumber"] = programme["season_number"]
+    if programme.get("episode_number") is not None:
+        metadata["ec:episodeNumber"] = programme["episode_number"]
     if programme.get("description"):
         metadata["ec:contentDescription"] = programme["description"]
     if programme.get("duration") is not None:

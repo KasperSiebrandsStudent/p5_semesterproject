@@ -37,6 +37,8 @@ sources:
     fields:
       id: programId
       title: Title
+      season_number: Title
+      episode_number: Title
       description: media.informacio.descripcio
       duration: PublishedDuration
       genres: category
@@ -72,6 +74,9 @@ sources:
     fields:
       id: id
       title: title
+      content_type: type
+      season_number: seasonNumber
+      episode_number: episodeNumber
       description: synopsis
       duration: mediaCollection.embedded.meta.durationSeconds
       genres: category

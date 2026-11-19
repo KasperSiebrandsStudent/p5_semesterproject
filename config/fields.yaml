@@ -9,6 +9,8 @@ ebucoreplus:
     time: "http://www.w3.org/2006/time#"
     xsd: "http://www.w3.org/2001/XMLSchema#"
     "ec:equivalentTime": {"@type": "xsd:float"}
+    "ec:seasonNumber": {"@type": "xsd:integer"}
+    "ec:episodeNumber": {"@type": "xsd:integer"}
     "time:inXSDDateTimeStamp": {"@type": "xsd:dateTimeStamp"}
 
 fields:
@@ -20,6 +22,18 @@ fields:
     type: text
     description: Title of the programme or the episode
     example: Dream Scenario
+  content_type:
+    type: text
+    description: Broadcaster-provided editorial type, used to distinguish programmes from promotional clips
+    example: trailer
+  season_number:
+    type: integer
+    description: Season number when supplied by the broadcaster or encoded in the 3Cat episode title
+    example: 2
+  episode_number:
+    type: integer
+    description: Episode number when supplied by the broadcaster or encoded in the 3Cat episode title
+    example: 5
   description:
     type: text
     description: Longest description the broadcaster gives, without HTML
