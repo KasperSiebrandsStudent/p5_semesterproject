@@ -469,47 +469,28 @@ def test_every_trace_step_has_a_box_in_the_flowchart_and_a_stage():
                    for path in Path(folder).glob('*.py'))
     labels = set(re.findall(r'\.step\("([^"]+)"\)', code))
     flowchart = Path('ui/static/flowchart.js').read_text()
-    assert 'Search again' in labels
     assert [label for label in labels if f"'{label}':" not in flowchart] == []
     assert [label for label in labels if label not in STAGE_FOR_STEP] == []
 
 
-def search_again_graph(monkeypatch, programmes, new_words):
+def one_pass_graph(monkeypatch, programmes):
     router = DecisionModel.__new__(DecisionModel)
     router.template = load_template()
     router.finetuned = True
     router._generate = lambda query: 'call:search_db{query:<escape>xyzzy<escape>}'
-    asked = []
-
-    def ask_llm(**kwargs):
-        asked.append(kwargs['user_input'])
-        return new_words.pop(0)
-
-    monkeypatch.setattr('orchestrator.nodes.ask_llm', ask_llm)
     monkeypatch.setattr('retrieval.bm25.ask_llm', lambda **kwargs: 'Watch **Usedom** [ARD:1].')
     monkeypatch.setattr('orchestrator.nodes.semantic_faithfulness', lambda *args: [])
     search = BM25Search.__new__(BM25Search)
     search.dense = False
     search.indexes = {'ARD': BM25(programmes)}
-    return build_graph(search, router), asked
+    return build_graph(search, router)
 
 
-def test_no_programmes_makes_the_llm_search_again_with_new_words(monkeypatch):
-    graph, asked = search_again_graph(monkeypatch, [{'uid': 'ARD:1', 'title': 'Usedom'}], ['usedom'])
+def test_a_question_is_searched_once_without_a_loop(monkeypatch):
+    # no programme matches "xyzzy": the graph says so and ends, it does not search again
+    graph = one_pass_graph(monkeypatch, [{'uid': 'ARD:1', 'title': 'Usedom'}])
     trace = Trace('a crime film from the island')
-    state = graph.invoke({'query': 'a crime film from the island', 'trace': trace})
-
-    assert state['attempt'] == 2 and state['searched'] == ['xyzzy', 'usedom']
-    assert 'xyzzy' in asked[0] and 'no programmes found' in asked[0]
-    assert state['report']['cited'] == ['ARD:1']
+    graph.invoke({'query': 'a crime film from the island', 'trace': trace})
     titles = [step['title'] for step in trace.record['steps']]
-    assert titles.count('Search database') == 2 and titles.index('Search again') < titles.index('Write answer')
-
-
-def test_the_database_is_searched_at_most_three_times(monkeypatch):
-    graph, asked = search_again_graph(monkeypatch, [{'uid': 'ARD:1', 'title': 'Usedom'}], ['nothing', 'still nothing'])
-    trace = Trace('a crime film from the island')
-    state = graph.invoke({'query': 'a crime film from the island', 'trace': trace})
-
-    assert state['attempt'] == 3 and len(asked) == 2
-    assert [step['title'] for step in trace.record['steps']][-1] == 'No matching programmes'
+    assert titles.count('Search database') == 1
+    assert titles[-1] == 'No matching programmes'

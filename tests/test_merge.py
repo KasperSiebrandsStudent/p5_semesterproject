@@ -1,4 +1,4 @@
-"""Merging the broadcasters, searching again, and live questions phrased as 'on tv'."""
+"""Merging the broadcasters, and live questions phrased as 'on tv'."""
 
 from models.router_rules import apply_scope
 from retrieval.bm25 import fuse
@@ -53,18 +53,3 @@ def test_on_tv_tonight_searches_the_tv_guide():
     plain = {"tool": "search_db", "query": "night", "filters": {"live": "tonight"}}
     apply_scope(plain, "documentaries about the night")
     assert "live" not in plain["filters"]  # no time named: the proposal is not grounded
-
-
-def test_search_again_replaces_every_search_word_and_recomputes_the_mode(monkeypatch):
-    from orchestrator import nodes
-
-    monkeypatch.setattr(nodes, "ask_llm", lambda **kwargs: " ".join(f"w{i}" for i in range(20)))
-    state = {"trace": Trace(), "entries": [], "searched": ["Tatort"], "resolved_query": "Tatort tonight",
-             "attempt": 1, "keywords": "", "route": {"tool": "search_db", "query": "", "mode": "title",
-             "programme_title": "Tatort", "filters": {"title": "Tatort", "live": "tonight"}},
-             "filters": {"title": "Tatort", "live": "tonight"}}
-    update = nodes.Nodes(None, None).search_again(state)
-    assert update["filters"] == {"live": "tonight"}            # the old title is gone, the time stays
-    assert "programme_title" not in update["route"]
-    assert len(update["keywords"].split()) == nodes.MAX_SEARCH_WORDS
-    assert update["route"]["mode"] == "live"                   # recomputed, not the old "title"

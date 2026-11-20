@@ -34,8 +34,6 @@ class OrchestratorState(TypedDict, total=False):
     relevance: dict       # {uid: {cosine, keyword}} for merging the broadcasters (retrieval/bm25.py fuse)
     entries: list         # fused results
     context: str          # text handed to the LLM
-    attempt: int          # how many times the database has been searched
-    searched: list        # the search words of every attempt
 
     # Output
     answer: str

@@ -490,14 +490,8 @@ class BM25Search:
         }
 
     def search_rankings(self, filled, limit_per_source=10, source_constraints=None, mode=None,
-                        *, programme_title=None, include_live=False, words_must_match=False):
-        """Return independent BM25, dense, and hybrid RRF rankings for evaluation.
-
-        words_must_match: in the TV guide, keep only airings that match the search
-        words, so a search with no matching airing finds nothing and the chat can
-        search again with other words. Without it (the last search), the airings
-        that match come first and the rest of what is on air follows.
-        """
+                        *, programme_title=None, include_live=False):
+        """Return independent BM25, dense, and hybrid RRF rankings for evaluation."""
         weights = mode_weights(mode or DEFAULT_MODE)
 
         embedded_sources = [
@@ -523,7 +517,7 @@ class BM25Search:
             return self._programme_rankings(programme_title, limit_per_source, requested_sources, show_promos=show_promos)
 
         if any(spec.get("mode") == "live" for spec, _ in searchable):
-            live = self._search_live(searchable, limit_per_source, requested_sources, topic_only=words_must_match)
+            live = self._search_live(searchable, limit_per_source, requested_sources)
             return {
                 source: {"bm25": hits, "dense": [], "rrf": hits}
                 for source, hits in live.items()

@@ -166,12 +166,12 @@
     { id: 'sort', name: 'Sort', icon: 'sort', stage: 'Rank',
       by: 'Reciprocal rank fusion, then the broadcasters', code: 'retrieval/fusion.py' },
     { id: 'write', name: 'Write', icon: 'write', stage: 'Generate', kind: 'model',
-      by: 'gpt-oss:20b: the answer, or new search words when nothing was usable', code: 'models/generation.py' },
+      by: 'gpt-oss:20b, from the found programmes only', code: 'models/generation.py' },
     { id: 'check', name: 'Check', icon: 'check', stage: 'Analyze',
       by: 'Every cited programme must be in the results', code: 'retrieval/bm25.py · verify' },
   ];
 
-  // the last value any trace step recorded for this key, so the last search when it searched again
+  // the last value any trace step recorded for this key
   // (the route is the first one: no_results records the branch name under the same key)
   const recorded = (state, key, first = false) => {
     const values = (state.steps || []).map((step) => step.data?.[key]).filter((v) => v !== undefined);
@@ -203,19 +203,9 @@
   const pill = (text, kind = '') => `<span class="pill ${kind}">${text}</span>`;
   const src = (s) => BROADCASTER[String(s || '').toLowerCase()] || s || '';
 
-  // every search the answer was built from: the first from Understand, later ones from Write (search again)
-  function attempts(state) {
-    const route = recorded(state, 'route', true);
-    const tries = (state.steps || []).map((step) => step.data?.search_again).filter(Boolean);
-    const first = route?.query || route?.filters?.title || '';
-    return [{ words: first, from: 'Understand' }, ...tries.map((t) => ({ words: t.after, from: 'Write', reason: t.reason }))];
-  }
-
   function searchBody(state, story) {
     const counts = recorded(state, 'results_per_source');
     const s = story?.search;
-    const searches = attempts(state);
-    const words = (text) => text ? `<q>${safe(text)}</q>` : 'requirements only';
     const asked = !s ? (counts ? `Searched ${listOf(Object.keys(counts).map(src))}.` : 'Searching…')
       : (s.title ? `Looked up the title <q>${safe(s.title)}</q>`
         : s.live ? `Searched the TV guide for what is ${safe(WHEN[String(s.live).toLowerCase()] || `on air at ${s.live}`)}${s.text ? ` and <q>${safe(s.text)}</q>` : ''}`
@@ -226,12 +216,9 @@
       ? `<p class="small">Keyword search counts ×${weights.bm25}, meaning search ×${weights.dense}: ${safe(MODE[story.sort.mode] || MODE.default)}.</p>` : '';
     const found = counts ? `<div class="pills">${Object.entries(counts).filter(([, n]) => n != null)
       .map(([name, n]) => pill(`<b>${safe(src(name))}</b> ${number(n)} ${n === 1 ? 'result' : 'results'}`)).join('')}</div>` : '';
-    const history = searches.length > 1 ? '<ol class="attempts">' + searches.map((a, i) =>
-      `<li class="${i === searches.length - 1 ? 'current' : ''}"><span class="pos">${i + 1}</span>` +
-      `<span>${words(a.words)}<small>${i ? `new words from Write: ${safe(a.reason)}` : 'from Understand'}</small></span></li>`).join('') + '</ol>' : '';
     return `<p>${asked}</p>` +
       (s?.methods?.length ? `<div class="pills">${s.methods.map((m) => pill(safe(METHOD[m] || m), 'method')).join('')}</div>` : '') +
-      weighting + found + (history ? `<h4>${searches.length} searches</h4>${history}` : '');
+      weighting + found;
   }
 
   function filterBody(state, story, filters) {
@@ -302,9 +289,7 @@
     const answer = state.result?.answer || recorded(state, 'answer');
     if (!read && !answer) return '<p>Waiting…</p>';
     const model = (m?.models || []).find((name) => name.startsWith('gpt')) || 'gpt-oss';
-    const tries = (state.steps || []).map((step) => step.data?.search_again).filter(Boolean).length;
     return `<p>${safe(model)} wrote the answer only from the programmes in Sort.</p>` +
-      (tries ? `<p class="small">Before that, it found nothing usable ${tries === 1 ? 'once' : `${tries} times`} and picked new search words (see Search).</p>` : '') +
       '<div class="pills">' +
       (read ? pill(`read <b>${number(read)}</b> characters`) : '') +
       (m?.output_tokens != null ? pill(`<b>${number(m.output_tokens)}</b> tokens written`) : '') +
@@ -366,17 +351,6 @@
     return '';
   }
 
-  // the arrow from Write back to Search, drawn when it searched again
-  function loopHtml(state) {
-    const tries = (state.steps || []).map((step) => step.data?.search_again).filter(Boolean);
-    if (!tries.length) return '';
-    const last = tries.at(-1);
-    return `<li class="loop" aria-label="Write went back to Search">` +
-      `<span class="loop-arrow" aria-hidden="true">↺</span><div><b>Back to Search ${tries.length === 1 ? 'once' : `${tries.length} times`}</b>` +
-      `<p class="small">Write found nothing usable (${safe(last.reason)}), so gpt-oss picked new search words: <q>${safe(last.after || 'requirements only')}</q>. ` +
-      `At most ${last.max_attempts} searches.</p></div></li>`;
-  }
-
   function status(step, state) {
     const stage = (state.stages || []).find((entry) => entry.name === step.stage);
     const route = recorded(state, 'route', true);
@@ -395,10 +369,8 @@
       '<ol class="mini-flow-steps">' + STEPS.map((step, index) => {
         const current = state ? status(step, state) : 'pending';
         const label = `${step.name}: ${current === 'pending' ? 'waiting' : current}`;
-        const looped = state && step.id === 'write' && (state.steps || []).some((s) => s.data?.search_again);
         return `<li class="mini-step ${current}" data-step="${step.id}" aria-label="${label}" title="${label}">` +
-          `<span class="mini-dot">${index + 1}</span><span>${step.name}</span>` +
-          (looped ? '<span class="mini-loop" title="Write went back to Search with new words">↺ Search</span>' : '') + '</li>';
+          `<span class="mini-dot">${index + 1}</span><span>${step.name}</span></li>`;
       }).join('') + '</ol>';
   }
 
@@ -459,7 +431,7 @@
         `<p class="step-by">${safe(by)}</p>` +
         `<div class="step-body">${body(step, { ...state, question: turn.question })}` +
         (canInspect ? `<details class="tech" data-key="${safe(key)}"${open.has(key) ? ' open' : ''}><summary>Technical details</summary><div class="tech-body"><p class="note">Loading…</p></div></details>` : '') +
-        '</div></li>' + (step.id === 'write' ? loopHtml(state) : '');
+        '</div></li>';
     }).join('');
 
     const timeline = $('timeline');
@@ -498,7 +470,7 @@
     search: 'Finds candidates in the 3Cat and ARD catalogues, or in the TV guide for live questions.',
     filter: 'Keeps only programmes that meet every requirement, such as language, length or broadcaster.',
     sort: 'Combines the keyword and meaning rankings into one list, then merges the broadcasters.',
-    write: 'Writes the answer from the found programmes only. If none of them is usable, it picks new search words and goes back to Search, at most three times.',
+    write: 'Writes the answer from the found programmes only, citing each one.',
     check: 'Verifies that every programme the answer cites was really found.',
   };
   overview();

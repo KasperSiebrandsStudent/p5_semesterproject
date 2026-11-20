@@ -4,32 +4,30 @@
                         |
                       route
                   /            \\
-         direct_answer       prepare_search <------------------+
-              |                    |                           |
-             END       (PRINT_SEARCH?) -> search_plan          |
-                                   \\       /                   |
-                                   bm25_search                 |
-                                        |                      |
-                                     decide                    |
-                                        |                      |
-                                  fuse_results                 |
-                                        |                      |
-                                 format_context                |
-                                /       |       \\             |
-                      (no entries)  (entries)  (no entries,    |
-                            |           |       tries left) -> search_again
-                       no_results   llm_rewrite                ^
-                            |           |                      |
-                           END     verify_answer --------------+
-                                        |       (nothing cited, tries left)
-                              semantic_faithfulness
+         direct_answer       prepare_search
+              |                    |
+             END       (PRINT_SEARCH?) -> search_plan
+                                   \\       /
+                                   bm25_search
                                         |
-                                     summary
+                                     decide
                                         |
-                                       END
+                                  fuse_results
+                                        |
+                                 format_context
+                                  /           \\
+                          (no entries)      llm_rewrite
+                               |                |
+                          no_results       verify_answer
+                               |                |
+                              END             semantic_faithfulness
+                                                |
+                                             summary
+                                                |
+                                               END
 
-search_again asks the LLM for new search words. The database is searched at
-most max_search_attempts times (config/orchestrator.yaml).
+The graph runs once from top to bottom: a question is searched one time, and
+there is no loop back to the search.
 """
 
 from langgraph.graph import END, START, StateGraph
@@ -37,7 +35,7 @@ from langgraph.graph import END, START, StateGraph
 from eval.tracing import Trace
 from models.tool import LLM_ANSWER
 
-from orchestrator.nodes import MAX_SEARCH_ATTEMPTS, Nodes, PRINT_SEARCH
+from orchestrator.nodes import Nodes, PRINT_SEARCH
 from orchestrator.state import OrchestratorState
 
 
@@ -53,26 +51,9 @@ def after_route(state: OrchestratorState) -> str:
 def after_prepare(state: OrchestratorState) -> str:
     return "search_plan" if PRINT_SEARCH else "bm25_search"
 
-# can_search_again() is true when new search words could still help.
-# When the requirements alone leave no programmes, other words find nothing either.
-def can_search_again(state: OrchestratorState) -> bool:
-    funnel = state.get("filter_funnel") or {}
-    only_requirements = funnel.get("steps") and not funnel.get("matched")
-    return state.get("attempt", 1) < MAX_SEARCH_ATTEMPTS and not only_requirements
-
-
-# after_context() decides whether to write the answer, search again or say nothing was found.
+# after_context() decides whether to write the answer or say nothing was found.
 def after_context(state: OrchestratorState) -> str:
-    if state["entries"]:
-        return "llm_rewrite"
-    return "search_again" if can_search_again(state) else "no_results"
-
-
-# after_verify() searches again when the answer could use none of the programmes.
-def after_verify(state: OrchestratorState) -> str:
-    if not state["report"]["cited"] and can_search_again(state):
-        return "search_again"
-    return "semantic_faithfulness"
+    return "llm_rewrite" if state["entries"] else "no_results"
 
 
 
@@ -97,7 +78,6 @@ def build_graph(bm25_search, decision_model):
     graph.add_node("fuse_results", nodes.fuse_results)
     graph.add_node("format_context", nodes.format_context)
     graph.add_node("no_results", nodes.no_results)
-    graph.add_node("search_again", nodes.search_again)
     graph.add_node("llm_rewrite", nodes.llm_rewrite)
     graph.add_node("verify_answer", nodes.verify_answer)
     graph.add_node("semantic_faithfulness", nodes.semantic_faithfulness)
@@ -125,17 +105,12 @@ def build_graph(bm25_search, decision_model):
     graph.add_conditional_edges(
         "format_context",
         after_context,
-        ["llm_rewrite", "search_again", "no_results"],
+        ["llm_rewrite", "no_results"],
     )
     graph.add_edge("no_results", END)
-    graph.add_edge("search_again", "prepare_search")
 
     graph.add_edge("llm_rewrite", "verify_answer")
-    graph.add_conditional_edges(
-        "verify_answer",
-        after_verify,
-        ["search_again", "semantic_faithfulness"],
-    )
+    graph.add_edge("verify_answer", "semantic_faithfulness")
     graph.add_edge("semantic_faithfulness", "summary")
     graph.add_edge("summary", END)
 

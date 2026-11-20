@@ -3,7 +3,7 @@
  "steps": [
   {
    "label": "Route query",
-   "seconds": 0.14,
+   "seconds": 0.24,
    "data": {
     "route": {
      "tool": "search_db",
@@ -32,9 +32,7 @@
       "Programme guide"
      ],
      "limit_per_provider": 10,
-     "ranking_mode": "live",
-     "attempt": 1,
-     "max_attempts": 3
+     "ranking_mode": "live"
     }
    }
   },
@@ -45,147 +43,11 @@
   },
   {
    "label": "BM25 database search",
-   "seconds": 0.15,
+   "seconds": 0.16,
    "data": {
     "results_per_source": {
-     "3CAT": 0,
-     "ARD": 0
-    },
-    "filter_funnel": {
-     "total": 5775,
-     "label": "programmes in the guide",
-     "matched": 228,
-     "steps": [
-      {
-       "field": "live",
-       "value": "tonight",
-       "label": "on air",
-       "wanted": "on tonight",
-       "remaining": 228
-      }
-     ],
-     "relax": [
-      {
-       "field": "live",
-       "value": "tonight",
-       "label": "on air",
-       "wanted": "on tonight",
-       "would_match": 5547
-      }
-     ],
-     "sources": {
-      "3CAT": {
-       "total": 679,
-       "matched": 35
-      },
-      "ARD": {
-       "total": 5096,
-       "matched": 193
-      }
-     }
-    },
-    "filter_view": null,
-    "search_results": {
-     "3CAT": [],
-     "ARD": []
-    },
-    "live_guide_results": {
-     "3CAT": [],
-     "ARD": []
-    }
-   }
-  },
-  {
-   "label": "Print search results",
-   "seconds": 0.0,
-   "data": {}
-  },
-  {
-   "label": "Prepare results for fusion",
-   "seconds": 0.0,
-   "data": {
-    "results_per_source": {
-     "3CAT": 0,
-     "ARD": 0
-    },
-    "decision_before": {
-     "3CAT": [],
-     "ARD": []
-    },
-    "decision_after": {
-     "3CAT": [],
-     "ARD": []
-    }
-   }
-  },
-  {
-   "label": "Fuse results",
-   "seconds": 0.0,
-   "data": {}
-  },
-  {
-   "label": "Merge sources",
-   "seconds": 0.0,
-   "data": {
-    "merged": [],
-    "below_relevance": []
-   }
-  },
-  {
-   "label": "Format LLM context",
-   "seconds": 0.0,
-   "data": {
-    "context_length": 66
-   }
-  },
-  {
-   "label": "Search again",
-   "seconds": 10.41,
-   "data": {
-    "search_again": {
-     "attempt": 2,
-     "max_attempts": 3,
-     "reason": "no programmes found",
-     "before": "messi",
-     "after": "football live tonight soccer broadcast heute Abend futbol"
-    }
-   }
-  },
-  {
-   "label": "Search database",
-   "seconds": 0.0,
-   "data": {
-    "plan": {
-     "query": "football live tonight soccer broadcast heute Abend futbol",
-     "filters": {
-      "live": "tonight"
-     },
-     "providers": [
-      "3CAT",
-      "ARD"
-     ],
-     "methods": [
-      "Programme guide"
-     ],
-     "limit_per_provider": 10,
-     "ranking_mode": "live",
-     "attempt": 2,
-     "max_attempts": 3
-    }
-   }
-  },
-  {
-   "label": "Build search plan",
-   "seconds": 0.0,
-   "data": {}
-  },
-  {
-   "label": "BM25 database search",
-   "seconds": 0.08,
-   "data": {
-    "results_per_source": {
-     "3CAT": 1,
-     "ARD": 0
+     "3CAT": 10,
+     "ARD": 10
     },
     "filter_funnel": {
      "total": 5775,
@@ -224,23 +86,234 @@
     "search_results": {
      "3CAT": [
       {
-       "uid": "3CAT:live-308",
-       "title": "Futbol - Vila-real B - Gimnàstic de Tarragona / Primera Federació / J13"
+       "uid": "3CAT:live-283",
+       "title": "Notícies 3CatInfo"
+      },
+      {
+       "uid": "3CAT:live-288",
+       "title": "La Selva"
+      },
+      {
+       "uid": "3CAT:live-291",
+       "title": "Els barrufets (3D) - Alto el foc!"
+      },
+      {
+       "uid": "3CAT:live-292",
+       "title": "Esport Club"
+      },
+      {
+       "uid": "3CAT:live-293",
+       "title": "Els barrufets (3D) - Mirallet, mirallet de l'armariet"
+      },
+      {
+       "uid": "3CAT:live-294",
+       "title": "Els barrufets (3D) - Interbarrufar-se el lloc"
+      },
+      {
+       "uid": "3CAT:live-295",
+       "title": "Prodigiosa: Les aventures de Ladybug i Gat Noir - El patinador"
+      },
+      {
+       "uid": "3CAT:live-296",
+       "title": "Notícies 3CatInfo"
+      },
+      {
+       "uid": "3CAT:live-297",
+       "title": "Prodigiosa: Les aventures de Ladybug i Gat Noir - Style Queen - El combat de..."
+      },
+      {
+       "uid": "3CAT:live-298",
+       "title": "Tot Costa"
       }
      ],
-     "ARD": []
+     "ARD": [
+      {
+       "uid": "ARD:live-919",
+       "title": "Tagesschau-Nachrichten"
+      },
+      {
+       "uid": "ARD:live-1006",
+       "title": "Österreichs Landleben"
+      },
+      {
+       "uid": "ARD:live-1005",
+       "title": "Blitze - Himmel unter Strom"
+      },
+      {
+       "uid": "ARD:live-1010",
+       "title": "MDR aktuell"
+      },
+      {
+       "uid": "ARD:live-1012",
+       "title": "Rote Rosen (2018)"
+      },
+      {
+       "uid": "ARD:live-1011",
+       "title": "Muh! Die Geschichte des Hornviehs (3/4)"
+      },
+      {
+       "uid": "ARD:live-1017",
+       "title": "Wer weiß denn sowas?"
+      },
+      {
+       "uid": "ARD:live-1016",
+       "title": "Abendschau"
+      },
+      {
+       "uid": "ARD:live-1018",
+       "title": "maintower"
+      },
+      {
+       "uid": "ARD:live-1020",
+       "title": "Nordmagazin - Land und Leute"
+      }
+     ]
     },
     "live_guide_results": {
      "3CAT": [
       {
-       "uid": "3CAT:live-308",
-       "title": "Futbol - Vila-real B - Gimnàstic de Tarragona / Primera Federació / J13",
+       "uid": "3CAT:live-283",
+       "title": "Notícies 3CatInfo",
+       "channel": "3CatInfo",
+       "start_time": "2026-11-20T16:00:00Z",
+       "end_time": "2026-11-20T17:30:00Z"
+      },
+      {
+       "uid": "3CAT:live-288",
+       "title": "La Selva",
+       "channel": "TV3",
+       "start_time": "2026-11-20T16:34:25Z",
+       "end_time": "2026-11-20T18:07:31Z"
+      },
+      {
+       "uid": "3CAT:live-291",
+       "title": "Els barrufets (3D) - Alto el foc!",
+       "channel": "SX3",
+       "start_time": "2026-11-20T16:54:07Z",
+       "end_time": "2026-11-20T17:05:34Z"
+      },
+      {
+       "uid": "3CAT:live-292",
+       "title": "Esport Club",
        "channel": "Esport3",
-       "start_time": "2026-11-20T19:55:00Z",
-       "end_time": "2026-11-20T22:00:00Z"
+       "start_time": "2026-11-20T16:58:55Z",
+       "end_time": "2026-11-20T18:00:00Z"
+      },
+      {
+       "uid": "3CAT:live-293",
+       "title": "Els barrufets (3D) - Mirallet, mirallet de l'armariet",
+       "channel": "SX3",
+       "start_time": "2026-11-20T17:05:34Z",
+       "end_time": "2026-11-20T17:16:34Z"
+      },
+      {
+       "uid": "3CAT:live-294",
+       "title": "Els barrufets (3D) - Interbarrufar-se el lloc",
+       "channel": "SX3",
+       "start_time": "2026-11-20T17:16:34Z",
+       "end_time": "2026-11-20T17:29:06Z"
+      },
+      {
+       "uid": "3CAT:live-295",
+       "title": "Prodigiosa: Les aventures de Ladybug i Gat Noir - El patinador",
+       "channel": "SX3",
+       "start_time": "2026-11-20T17:29:06Z",
+       "end_time": "2026-11-20T17:51:44Z"
+      },
+      {
+       "uid": "3CAT:live-296",
+       "title": "Notícies 3CatInfo",
+       "channel": "3CatInfo",
+       "start_time": "2026-11-20T17:30:00Z",
+       "end_time": "2026-11-20T19:00:00Z"
+      },
+      {
+       "uid": "3CAT:live-297",
+       "title": "Prodigiosa: Les aventures de Ladybug i Gat Noir - Style Queen - El combat de...",
+       "channel": "SX3",
+       "start_time": "2026-11-20T17:51:44Z",
+       "end_time": "2026-11-20T18:13:57Z"
+      },
+      {
+       "uid": "3CAT:live-298",
+       "title": "Tot Costa",
+       "channel": "Esport3",
+       "start_time": "2026-11-20T18:00:00Z",
+       "end_time": "2026-11-20T19:27:43Z"
       }
      ],
-     "ARD": []
+     "ARD": [
+      {
+       "uid": "ARD:live-919",
+       "title": "Tagesschau-Nachrichten",
+       "channel": "tagesschau24",
+       "start_time": "2026-11-20T13:00:00Z",
+       "end_time": "2026-11-20T18:00:00Z"
+      },
+      {
+       "uid": "ARD:live-1006",
+       "title": "Österreichs Landleben",
+       "channel": "ARD alpha",
+       "start_time": "2026-11-20T16:30:00Z",
+       "end_time": "2026-11-20T17:15:00Z"
+      },
+      {
+       "uid": "ARD:live-1005",
+       "title": "Blitze - Himmel unter Strom",
+       "channel": "3sat",
+       "start_time": "2026-11-20T16:30:00Z",
+       "end_time": "2026-11-20T17:15:00Z"
+      },
+      {
+       "uid": "ARD:live-1010",
+       "title": "MDR aktuell",
+       "channel": "MDR",
+       "start_time": "2026-11-20T16:45:00Z",
+       "end_time": "2026-11-20T17:05:00Z"
+      },
+      {
+       "uid": "ARD:live-1012",
+       "title": "Rote Rosen (2018)",
+       "channel": "ONE",
+       "start_time": "2026-11-20T16:50:00Z",
+       "end_time": "2026-11-20T17:40:00Z"
+      },
+      {
+       "uid": "ARD:live-1011",
+       "title": "Muh! Die Geschichte des Hornviehs (3/4)",
+       "channel": "ARTE",
+       "start_time": "2026-11-20T16:50:00Z",
+       "end_time": "2026-11-20T17:35:00Z"
+      },
+      {
+       "uid": "ARD:live-1017",
+       "title": "Wer weiß denn sowas?",
+       "channel": "Das Erste",
+       "start_time": "2026-11-20T17:00:00Z",
+       "end_time": "2026-11-20T17:50:00Z"
+      },
+      {
+       "uid": "ARD:live-1016",
+       "title": "Abendschau",
+       "channel": "BR",
+       "start_time": "2026-11-20T17:00:00Z",
+       "end_time": "2026-11-20T17:30:00Z"
+      },
+      {
+       "uid": "ARD:live-1018",
+       "title": "maintower",
+       "channel": "HR",
+       "start_time": "2026-11-20T17:00:00Z",
+       "end_time": "2026-11-20T17:25:00Z"
+      },
+      {
+       "uid": "ARD:live-1020",
+       "title": "Nordmagazin - Land und Leute",
+       "channel": "NDR",
+       "start_time": "2026-11-20T17:00:00Z",
+       "end_time": "2026-11-20T17:15:00Z"
+      }
+     ]
     }
    }
   },
@@ -254,26 +327,180 @@
    "seconds": 0.0,
    "data": {
     "results_per_source": {
-     "3CAT": 1,
-     "ARD": 0
+     "3CAT": 10,
+     "ARD": 10
     },
     "decision_before": {
      "3CAT": [
       {
-       "uid": "3CAT:live-308",
-       "title": "Futbol - Vila-real B - Gimnàstic de Tarragona / Primera Federació / J13"
+       "uid": "3CAT:live-283",
+       "title": "Notícies 3CatInfo"
+      },
+      {
+       "uid": "3CAT:live-288",
+       "title": "La Selva"
+      },
+      {
+       "uid": "3CAT:live-291",
+       "title": "Els barrufets (3D) - Alto el foc!"
+      },
+      {
+       "uid": "3CAT:live-292",
+       "title": "Esport Club"
+      },
+      {
+       "uid": "3CAT:live-293",
+       "title": "Els barrufets (3D) - Mirallet, mirallet de l'armariet"
+      },
+      {
+       "uid": "3CAT:live-294",
+       "title": "Els barrufets (3D) - Interbarrufar-se el lloc"
+      },
+      {
+       "uid": "3CAT:live-295",
+       "title": "Prodigiosa: Les aventures de Ladybug i Gat Noir - El patinador"
+      },
+      {
+       "uid": "3CAT:live-296",
+       "title": "Notícies 3CatInfo"
+      },
+      {
+       "uid": "3CAT:live-297",
+       "title": "Prodigiosa: Les aventures de Ladybug i Gat Noir - Style Queen - El combat de..."
+      },
+      {
+       "uid": "3CAT:live-298",
+       "title": "Tot Costa"
       }
      ],
-     "ARD": []
+     "ARD": [
+      {
+       "uid": "ARD:live-919",
+       "title": "Tagesschau-Nachrichten"
+      },
+      {
+       "uid": "ARD:live-1006",
+       "title": "Österreichs Landleben"
+      },
+      {
+       "uid": "ARD:live-1005",
+       "title": "Blitze - Himmel unter Strom"
+      },
+      {
+       "uid": "ARD:live-1010",
+       "title": "MDR aktuell"
+      },
+      {
+       "uid": "ARD:live-1012",
+       "title": "Rote Rosen (2018)"
+      },
+      {
+       "uid": "ARD:live-1011",
+       "title": "Muh! Die Geschichte des Hornviehs (3/4)"
+      },
+      {
+       "uid": "ARD:live-1017",
+       "title": "Wer weiß denn sowas?"
+      },
+      {
+       "uid": "ARD:live-1016",
+       "title": "Abendschau"
+      },
+      {
+       "uid": "ARD:live-1018",
+       "title": "maintower"
+      },
+      {
+       "uid": "ARD:live-1020",
+       "title": "Nordmagazin - Land und Leute"
+      }
+     ]
     },
     "decision_after": {
      "3CAT": [
       {
-       "uid": "3CAT:live-308",
-       "title": "Futbol - Vila-real B - Gimnàstic de Tarragona / Primera Federació / J13"
+       "uid": "3CAT:live-283",
+       "title": "Notícies 3CatInfo"
+      },
+      {
+       "uid": "3CAT:live-288",
+       "title": "La Selva"
+      },
+      {
+       "uid": "3CAT:live-291",
+       "title": "Els barrufets (3D) - Alto el foc!"
+      },
+      {
+       "uid": "3CAT:live-292",
+       "title": "Esport Club"
+      },
+      {
+       "uid": "3CAT:live-293",
+       "title": "Els barrufets (3D) - Mirallet, mirallet de l'armariet"
+      },
+      {
+       "uid": "3CAT:live-294",
+       "title": "Els barrufets (3D) - Interbarrufar-se el lloc"
+      },
+      {
+       "uid": "3CAT:live-295",
+       "title": "Prodigiosa: Les aventures de Ladybug i Gat Noir - El patinador"
+      },
+      {
+       "uid": "3CAT:live-296",
+       "title": "Notícies 3CatInfo"
+      },
+      {
+       "uid": "3CAT:live-297",
+       "title": "Prodigiosa: Les aventures de Ladybug i Gat Noir - Style Queen - El combat de..."
+      },
+      {
+       "uid": "3CAT:live-298",
+       "title": "Tot Costa"
       }
      ],
-     "ARD": []
+     "ARD": [
+      {
+       "uid": "ARD:live-919",
+       "title": "Tagesschau-Nachrichten"
+      },
+      {
+       "uid": "ARD:live-1006",
+       "title": "Österreichs Landleben"
+      },
+      {
+       "uid": "ARD:live-1005",
+       "title": "Blitze - Himmel unter Strom"
+      },
+      {
+       "uid": "ARD:live-1010",
+       "title": "MDR aktuell"
+      },
+      {
+       "uid": "ARD:live-1012",
+       "title": "Rote Rosen (2018)"
+      },
+      {
+       "uid": "ARD:live-1011",
+       "title": "Muh! Die Geschichte des Hornviehs (3/4)"
+      },
+      {
+       "uid": "ARD:live-1017",
+       "title": "Wer weiß denn sowas?"
+      },
+      {
+       "uid": "ARD:live-1016",
+       "title": "Abendschau"
+      },
+      {
+       "uid": "ARD:live-1018",
+       "title": "maintower"
+      },
+      {
+       "uid": "ARD:live-1020",
+       "title": "Nordmagazin - Land und Leute"
+      }
+     ]
     }
    }
   },
@@ -288,11 +515,43 @@
    "data": {
     "merged": [
      {
-      "uid": "3CAT:live-308",
-      "title": "Futbol - Vila-real B - Gimnàstic de Tarragona / Primera Federació / J13",
+      "uid": "3CAT:live-283",
+      "title": "Notícies 3CatInfo",
       "rrf": 0.01639,
       "source": "3cat",
       "rank_in_source": 1,
+      "cosine": null
+     },
+     {
+      "uid": "ARD:live-919",
+      "title": "Tagesschau-Nachrichten",
+      "rrf": 0.01639,
+      "source": "ard",
+      "rank_in_source": 1,
+      "cosine": null
+     },
+     {
+      "uid": "3CAT:live-288",
+      "title": "La Selva",
+      "rrf": 0.01613,
+      "source": "3cat",
+      "rank_in_source": 2,
+      "cosine": null
+     },
+     {
+      "uid": "ARD:live-1006",
+      "title": "Österreichs Landleben",
+      "rrf": 0.01613,
+      "source": "ard",
+      "rank_in_source": 2,
+      "cosine": null
+     },
+     {
+      "uid": "3CAT:live-291",
+      "title": "Els barrufets (3D) - Alto el foc!",
+      "rrf": 0.01587,
+      "source": "3cat",
+      "rank_in_source": 3,
       "cosine": null
      }
     ],
@@ -303,34 +562,40 @@
    "label": "Format LLM context",
    "seconds": 0.0,
    "data": {
-    "context_length": 802
+    "context_length": 3759
    }
   },
   {
    "label": "Write answer",
-   "seconds": 5.09,
+   "seconds": 2.29,
    "data": {
-    "answer": "Hey! The only live football match scheduled for tonight is **Futbol – Vila‑real B vs. Gimnàstic de Tarragona**. It’s not a Messi match, but if you’re still in the mood for football, you can catch it on Esport3.\n\n---\n\n1. **Futbol – Vila‑real B vs. Gimnàstic de Tarragona** [3CAT:live-308]  \n   Esport3 – starts 20:55, ends 23:00 (local time)\n\n---\n\nLet me know if you’d like to find other sports or shows to watch tonight!"
+    "answer": "I couldn’t find any live TV programme about Messi airing tonight. If you’d like help searching for other sports or different channels, just let me know!"
    }
   },
   {
    "label": "Verify answer",
    "seconds": 0.0,
-   "data": {}
+   "data": {
+    "answer": "I couldn’t find any live TV programme about Messi airing tonight. If you’d like help searching for other sports or different channels, just let me know!\n\nAdditional live channel listings:\n- **Notícies 3CatInfo** on 3CatInfo, 17:00–18:30 local time [3CAT:live-283]\n- **Tagesschau-Nachrichten** on tagesschau24, 14:00–19:00 local time [ARD:live-919]\n- **La Selva** on TV3, 17:34–19:07 local time [3CAT:live-288]\n- **Österreichs Landleben** on ARD alpha, 17:30–18:15 local time [ARD:live-1006]\n- **Els barrufets (3D) - Alto el foc!** on SX3, 17:54–18:05 local time [3CAT:live-291]"
+   }
   },
   {
    "label": "Check citations",
    "seconds": 0.0,
    "data": {
     "cited": [
-     "3CAT:live-308"
+     "3CAT:live-283",
+     "3CAT:live-288",
+     "3CAT:live-291",
+     "ARD:live-1006",
+     "ARD:live-919"
     ],
     "invalid": []
    }
   },
   {
    "label": "Semantic faithfulness",
-   "seconds": 0.08,
+   "seconds": 0.17,
    "data": {}
   },
   {
@@ -340,27 +605,27 @@
   }
  ],
  "result": {
-  "answer": "Hey! The only live football match scheduled for tonight is **Futbol – Vila‑real B vs. Gimnàstic de Tarragona**. It’s not a Messi match, but if you’re still in the mood for football, you can catch it on Esport3.\n\n---\n\n1. **Futbol – Vila‑real B vs. Gimnàstic de Tarragona** [3CAT:live-308]  \n   Esport3 – starts 20:55, ends 23:00 (local time)\n\n---\n\nLet me know if you’d like to find other sports or shows to watch tonight!",
+  "answer": "I couldn’t find any live TV programme about Messi airing tonight. If you’d like help searching for other sports or different channels, just let me know!\n\nAdditional live channel listings:\n- **Notícies 3CatInfo** on 3CatInfo, 17:00–18:30 local time [3CAT:live-283]\n- **Tagesschau-Nachrichten** on tagesschau24, 14:00–19:00 local time [ARD:live-919]\n- **La Selva** on TV3, 17:34–19:07 local time [3CAT:live-288]\n- **Österreichs Landleben** on ARD alpha, 17:30–18:15 local time [ARD:live-1006]\n- **Els barrufets (3D) - Alto el foc!** on SX3, 17:54–18:05 local time [3CAT:live-291]",
   "programmes": [
    {
-    "uid": "3CAT:live-308",
-    "title": "Futbol - Vila-real B - Gimnàstic de Tarragona / Primera Federació / J13",
+    "uid": "3CAT:live-283",
+    "title": "Notícies 3CatInfo",
     "source": "3CAT",
-    "description": "Els tarragonins, que ocupen la 13a posició (4 victòries, 3 empats i 5 derrotes), visiten el camp del 2n classificat. ",
-    "duration": 7500,
+    "description": "Espai informatiu amb notícies d'informació general, esportiva i previsió meteorològica.\n\n",
+    "duration": 5400,
     "audio_languages": [
      "ca"
     ],
     "year": "",
     "url": null,
-    "channel": "Esport3",
-    "live_url": "https://www.3cat.cat/3cat/directes/esport3/",
+    "channel": "3CatInfo",
+    "live_url": "https://www.3cat.cat/3cat/directes/",
     "live": true,
     "age_rating": null,
     "subtitle_languages": [],
     "available_until": null,
-    "start_time": "2026-11-20T19:55:00Z",
-    "end_time": "2026-11-20T22:00:00Z",
+    "start_time": "2026-11-20T16:00:00Z",
+    "end_time": "2026-11-20T17:30:00Z",
     "running_state": null,
     "metadata_missing": [
      "age_rating"
@@ -372,7 +637,7 @@
       "label": "on air",
       "wanted": "on tonight",
       "ok": true,
-      "actual": "2026-11-20T19:55:00Z"
+      "actual": "2026-11-20T16:00:00Z"
      }
     ],
     "why": {
@@ -382,12 +647,178 @@
      "guide": true,
      "requirements_only": false
     },
-    "similarity": 0.595532
+    "similarity": 0.7104
+   },
+   {
+    "uid": "ARD:live-919",
+    "title": "Tagesschau-Nachrichten",
+    "source": "ARD",
+    "description": "Das Wichtigste aus Politik, Wirtschaft, Kultur, Sport und Wissenschaft. Korrespondenten der ARD sorgen für schnelle und präzise News. \n\nDie Tagesschau-Ausgaben zur vollen Stunde werden teilweise mit Videotext-Untertiteln ausgestrahlt.",
+    "duration": 18000,
+    "audio_languages": [],
+    "year": "",
+    "url": null,
+    "channel": "tagesschau24",
+    "live_url": null,
+    "live": true,
+    "age_rating": null,
+    "subtitle_languages": [],
+    "available_until": null,
+    "start_time": "2026-11-20T13:00:00Z",
+    "end_time": "2026-11-20T18:00:00Z",
+    "running_state": null,
+    "metadata_missing": [
+     "audio_languages",
+     "age_rating"
+    ],
+    "checks": [
+     {
+      "field": "live",
+      "value": "tonight",
+      "label": "on air",
+      "wanted": "on tonight",
+      "ok": true,
+      "actual": "2026-11-20T13:00:00Z"
+     }
+    ],
+    "why": {
+     "bm25": 1,
+     "dense": null,
+     "title_match": false,
+     "guide": true,
+     "requirements_only": false
+    },
+    "similarity": 0.652002
+   },
+   {
+    "uid": "3CAT:live-288",
+    "title": "La Selva",
+    "source": "3CAT",
+    "description": "Xavier Grasset us convida a passar la tarda en una cafeteria on regna el bon ambient. El lloc on saps que sempre hi trobaràs cares conegudes i conversa interessant. A \"La selva\" s'hi parla de tot i hi pot passar de tot. Amb la mirada posada a...",
+    "duration": 5586,
+    "audio_languages": [
+     "ca"
+    ],
+    "year": "",
+    "url": null,
+    "channel": "TV3",
+    "live_url": "https://www.3cat.cat/3cat/directes/",
+    "live": true,
+    "age_rating": null,
+    "subtitle_languages": [],
+    "available_until": null,
+    "start_time": "2026-11-20T16:34:25Z",
+    "end_time": "2026-11-20T18:07:31Z",
+    "running_state": null,
+    "metadata_missing": [
+     "age_rating"
+    ],
+    "checks": [
+     {
+      "field": "live",
+      "value": "tonight",
+      "label": "on air",
+      "wanted": "on tonight",
+      "ok": true,
+      "actual": "2026-11-20T16:34:25Z"
+     }
+    ],
+    "why": {
+     "bm25": 2,
+     "dense": null,
+     "title_match": false,
+     "guide": true,
+     "requirements_only": false
+    },
+    "similarity": 0.557591
+   },
+   {
+    "uid": "ARD:live-1006",
+    "title": "Österreichs Landleben",
+    "source": "ARD",
+    "description": "Ein Bergsteigerdorf inmitten Tiroler Ursprünglichkeit ist die kleine Gemeinde Gschnitz mit 425 Einwohnern.  Am Fuß der mächtigen Gipfel der Stubaier Alpen breitet sich dort ein echtes Paradies für Ruhesuchende und aktive Naturmenschen aus. \r\nDie Dokumentation zeigt dieses alpine Kleinod in der kalten Jahreszeit, und wie sich gerade um die Winterzeit herum vieles so einspielt, wie es einst auch die Vorfahren gemacht haben.",
+    "duration": 2700,
+    "audio_languages": [],
+    "year": "",
+    "url": null,
+    "channel": "ARD alpha",
+    "live_url": null,
+    "live": true,
+    "age_rating": null,
+    "subtitle_languages": [],
+    "available_until": null,
+    "start_time": "2026-11-20T16:30:00Z",
+    "end_time": "2026-11-20T17:15:00Z",
+    "running_state": null,
+    "metadata_missing": [
+     "audio_languages",
+     "age_rating"
+    ],
+    "checks": [
+     {
+      "field": "live",
+      "value": "tonight",
+      "label": "on air",
+      "wanted": "on tonight",
+      "ok": true,
+      "actual": "2026-11-20T16:30:00Z"
+     }
+    ],
+    "why": {
+     "bm25": 2,
+     "dense": null,
+     "title_match": false,
+     "guide": true,
+     "requirements_only": false
+    },
+    "similarity": 0.483312
+   },
+   {
+    "uid": "3CAT:live-291",
+    "title": "Els barrufets (3D) - Alto el foc!",
+    "source": "3CAT",
+    "description": "El Tanoca i el Pocatraça discuteixen i, com que ja no volen treballar junts, pleguen de bombers. Per substituir-los, el Gran Barrufet tria la Barrufeta, que fa una feina excel·lent. Quan el Pocatraça comença a enyorar treballar de bomber, li...",
+    "duration": 687,
+    "audio_languages": [
+     "ca"
+    ],
+    "year": "",
+    "url": null,
+    "channel": "SX3",
+    "live_url": "https://www.3cat.cat/3cat/directes/",
+    "live": true,
+    "age_rating": null,
+    "subtitle_languages": [],
+    "available_until": null,
+    "start_time": "2026-11-20T16:54:07Z",
+    "end_time": "2026-11-20T17:05:34Z",
+    "running_state": null,
+    "metadata_missing": [
+     "age_rating"
+    ],
+    "checks": [
+     {
+      "field": "live",
+      "value": "tonight",
+      "label": "on air",
+      "wanted": "on tonight",
+      "ok": true,
+      "actual": "2026-11-20T16:54:07Z"
+     }
+    ],
+    "why": {
+     "bm25": 3,
+     "dense": null,
+     "title_match": false,
+     "guide": true,
+     "requirements_only": false
+    },
+    "similarity": 0.627901
    }
   ],
   "explanation": {
    "tool": "search_db",
-   "text": "football live tonight soccer broadcast heute Abend futbol",
+   "text": "messi",
    "title_lookup": false,
    "searched": [
     "3CAT",
@@ -437,36 +868,36 @@
      }
     }
    },
-   "found": 1
+   "found": 5
   },
   "metrics": {
-   "seconds": 15.9573,
-   "search_seconds": 0.0413,
-   "generation_seconds": 5.09,
-   "input_tokens": 1965,
-   "output_tokens": 1202,
-   "calls": 4,
+   "seconds": 2.8725,
+   "search_seconds": 0.1192,
+   "generation_seconds": 2.29,
+   "input_tokens": 3122,
+   "output_tokens": 174,
+   "calls": 3,
    "models": [
     "bge-m3",
     "functiongemma-p5:latest",
     "gpt-oss:20b"
    ],
-   "question_answer": 0.618288,
-   "answer_programmes": 0.595532,
+   "question_answer": 0.667345,
+   "answer_programmes": 0.6062412,
    "requirements": {
     "rules": 0,
-    "checked": 1,
+    "checked": 5,
     "share": null
    },
    "citations": {
-    "cited": 1,
+    "cited": 5,
     "valid": 1.0,
     "context_coverage": 1.0
    }
   },
   "story": {
    "search": {
-    "text": "football live tonight soccer broadcast heute Abend futbol football soccer futbol fútbol fußball fussball fodbold",
+    "text": "messi",
     "sources": [
      "3CAT",
      "ARD"
@@ -481,17 +912,88 @@
    "sort": {
     "rows": [
      {
-      "uid": "3CAT:live-308",
-      "title": "Futbol - Vila-real B - Gimnàstic de Tarragona / Primera Federació / J13",
+      "uid": "3CAT:live-283",
+      "title": "Notícies 3CatInfo",
       "source": "3cat",
       "bm25": 1,
       "dense": null,
       "rrf": 1,
       "final": 1,
       "cited": true
+     },
+     {
+      "uid": "ARD:live-919",
+      "title": "Tagesschau-Nachrichten",
+      "source": "ard",
+      "bm25": 1,
+      "dense": null,
+      "rrf": 1,
+      "final": 2,
+      "cited": true
+     },
+     {
+      "uid": "3CAT:live-288",
+      "title": "La Selva",
+      "source": "3cat",
+      "bm25": 2,
+      "dense": null,
+      "rrf": 2,
+      "final": 3,
+      "cited": true
+     },
+     {
+      "uid": "ARD:live-1006",
+      "title": "Österreichs Landleben",
+      "source": "ard",
+      "bm25": 2,
+      "dense": null,
+      "rrf": 2,
+      "final": 4,
+      "cited": true
+     },
+     {
+      "uid": "3CAT:live-291",
+      "title": "Els barrufets (3D) - Alto el foc!",
+      "source": "3cat",
+      "bm25": 3,
+      "dense": null,
+      "rrf": 3,
+      "final": 5,
+      "cited": true
      }
     ],
-    "dropped": [],
+    "dropped": [
+     {
+      "uid": "ARD:live-1005",
+      "title": "Blitze - Himmel unter Strom",
+      "source": "ARD",
+      "bm25": 3,
+      "dense": null,
+      "rrf": 3,
+      "final": null,
+      "cited": false
+     },
+     {
+      "uid": "3CAT:live-292",
+      "title": "Esport Club",
+      "source": "3CAT",
+      "bm25": 4,
+      "dense": null,
+      "rrf": 4,
+      "final": null,
+      "cited": false
+     },
+     {
+      "uid": "ARD:live-1010",
+      "title": "MDR aktuell",
+      "source": "ARD",
+      "bm25": 4,
+      "dense": null,
+      "rrf": 4,
+      "final": null,
+      "cited": false
+     }
+    ],
     "weights": {
      "bm25": 1.0,
      "dense": 0.0
@@ -500,6 +1002,6 @@
    }
   },
   "history_summary": "",
-  "total_seconds": 15.9573
+  "total_seconds": 2.8725
  }
 }

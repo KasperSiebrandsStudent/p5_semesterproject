@@ -3,9 +3,7 @@
 One question goes through five steps: routing with FunctionGemma, search with
 BM25 and BGE-M3, fusion with RRF, an answer from gpt-oss, and a check of the
 citations. The steps are nodes in a LangGraph graph (`orchestrator/graph.py`).
-When the search finds nothing, or the answer cites none of the programmes,
-gpt-oss writes new search words and it searches again, at most
-`max_search_attempts` times (`config/orchestrator.yaml`, 1 turns it off).
+Every question is searched once; there is no loop back to the search.
 
 ## Folders
 

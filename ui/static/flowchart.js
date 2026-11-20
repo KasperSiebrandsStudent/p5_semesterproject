@@ -1,6 +1,6 @@
 // The pipeline diagram, box for box the nodes of orchestrator/graph.py.
 (() => {
-const W = 1260, H = 580, LOOP = 50, TOP = 180, MID = 380;
+const W = 1260, H = 480, TOP = 90, MID = 290;
 
 const NODES = [
   { id: 'input', name: 'Your question', by: '', icon: 'chat', x: 85, y: MID },
@@ -8,8 +8,7 @@ const NODES = [
   { id: 'search', name: 'Search', by: 'Words + meaning (BM25, BGE-M3)', icon: 'search', x: 440, y: TOP },
   { id: 'filter', name: 'Filter', by: 'Your requirements', icon: 'filter', x: 620, y: TOP },
   { id: 'rank', name: 'Sort', by: 'Combine the lists (RRF)', icon: 'rank', x: 800, y: TOP },
-  // gpt-oss writes the answer, or, when nothing usable was found, new search words
-  { id: 'answer', name: 'Write', by: 'gpt-oss:20b · or new search words', icon: 'openai', model: true, x: 990, y: MID },
+  { id: 'answer', name: 'Write', by: 'gpt-oss:20b', icon: 'openai', model: true, x: 990, y: MID },
   { id: 'check', name: 'Check', by: 'Cited = found?', icon: 'check', x: 1170, y: MID },
 ];
 
@@ -22,10 +21,6 @@ const EDGES = [
   { from: 'rank', to: 'answer', path: `M875 ${TOP} H990 V${MID - 28}`, branch: 'search' },
   { from: 'route', to: 'answer', path: `M328 ${MID} H913`, branch: 'direct', label: 'No search needed', x: 600, y: MID - 10 },
   { from: 'answer', to: 'check', path: `M1065 ${MID} H1093`, branch: 'search' },
-  // nothing cited: back to Write, which picks new search words
-  { from: 'check', to: 'answer', path: `M1170 ${MID - 26} V${MID - 74} H1045 V${MID - 30}`, when: 'unused', label: 'None cited', x: 1110, y: MID - 82, anchor: 'middle' },
-  // Write (search again) -> Search: the same graph runs with the new words, at most 3 searches
-  { from: 'answer', to: 'search', path: `M945 ${MID - 28} V${LOOP} H440 V${TOP - 28}`, when: 'loop', label: 'Search again, at most 3 searches', x: 452, y: LOOP - 8 },
 ];
 
 // The Trace step names in orchestrator/nodes.py and retrieval/bm25.py, and the box each belongs to.
@@ -35,15 +30,12 @@ const STEP_NODE = {
   'Summarize earlier turns': 'route', 'Resolve follow-up': 'route', 'Route query': 'route', 'Understand intent': 'route',
   'Search database': 'search', 'Build search plan': 'search', 'BM25 database search': 'search', 'Print search results': 'search',
   'Prepare results for fusion': 'rank', 'Fuse results': 'rank', 'Merge sources': 'rank', 'Format LLM context': 'rank',
-  'Search again': 'answer',
   'LLM rewrite': 'answer', 'Write answer': 'answer', 'Direct answer': 'answer',
   'No matching programmes': 'answer',
   'Check citations': 'check', 'Verify answer': 'check', 'Semantic faithfulness': 'check', 'Show summary': 'check',
   // names in older recordings (ui/demo)
   'Decision model': 'rank',
 };
-// the boxes a new search runs through again
-const SEARCH_BOXES = ['filter', 'search', 'rank', 'answer', 'check'];
 
 const FILTER_NAMES = { source: 'Broadcaster', audio_language: 'Audio', subtitle_language: 'Subtitles',
   max_duration_minutes: 'At most', age_rating: 'Age rating', category: 'Category', content_scope: 'Scope', live_kind: 'Live', live: 'Live', channel: 'Channel',
@@ -57,7 +49,7 @@ const canvas = $('canvas'), flowStatus = $('flow-status');
 let started = {};
 const number = (n) => Number(n).toLocaleString('en');
 function esc(text) { return String(text ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]); }
-function icon(name) { const names = {chat: 'question', gemma: 'understand', search: 'search', filter: 'filter', rank: 'sort', again: 'again', openai: 'write', check: 'check'}; return `<svg><use href="#i-${names[name]}"/></svg>`; }
+function icon(name) { const names = {chat: 'question', gemma: 'understand', search: 'search', filter: 'filter', rank: 'sort', openai: 'write', check: 'check'}; return `<svg><use href="#i-${names[name]}"/></svg>`; }
 function filterValue(key, value) { if (key === 'source') return broadcaster(value); if (key === 'max_duration_minutes') return `${value} min`; if (key.endsWith('language')) return LANGUAGES[value] || value; return value; }
 function chipKind(key) { return key === 'source' ? 'broadcaster' : key.endsWith('language') ? 'language' : 'limit'; }
 function chips(filters) { const keys = Object.keys(filters || {}); return keys.length ? '<div class="chips">' + keys.map((key) => `<span class="chip ${chipKind(key)}"><em>${esc(FILTER_NAMES[key] || key)}</em>${esc(filterValue(key, filters[key]))}</span>`).join('') + '</div>' : '<span class="dim">No constraints</span>'; }
@@ -97,13 +89,11 @@ function fit() {
 }
 
 // The status of every box: waiting, active, done or skipped.
-// A new search starts the search boxes over, their time adds up.
 function nodeStatus(state, branch) {
   const status = { input: 'done' }, seconds = {};
   for (const step of state.steps || []) {
     const id = STEP_NODE[step.label];
     if (!id) continue;
-    if (id === 'search' && step.label === 'Search database') for (const box of SEARCH_BOXES) delete status[box];
     if (step.seconds == null) status[id] = 'active';
     else if (status[id] !== 'active') status[id] = 'done';
     if (step.seconds != null) seconds[id] = (seconds[id] || 0) + step.seconds;
@@ -145,7 +135,6 @@ function nodeOutputs(question, data) {
     out.search = Object.entries(counts).map(([source, n]) =>
       `<div class="bar"><span>${esc(broadcaster(source))}</span><span data-width="${Math.max(4, (n / most) * 100)}"></span><span>${n}</span></div>`
     ).join('') || '<span class="dim">No hits</span>';
-    if (plan?.attempt > 1) out.search += `<span class="dim">Search ${plan.attempt} of ${plan.max_attempts}</span>`;
   }
   const guide = data('BM25 database search').live_guide_results;
   if (guide) {
@@ -173,10 +162,8 @@ function nodeOutputs(question, data) {
 
 // Draws one /api/jobs/<id> state and returns what the pipeline is doing
 function drawState(question, state) {
-  // the last step with this name, so the last search when it searched again
+  // the last step with this name
   const data = (label) => ((state.steps || []).findLast((step) => step.label === label) || {}).data || {};
-  const tries = (state.steps || []).map((step) => step.data?.search_again).filter(Boolean);
-  const taken = { loop: tries.length > 0, unused: tries.some((t) => !t.reason.startsWith('no programmes')) };
   const route = data('Route query').route;
   const branch = !route ? null : route.tool === 'llm_answer' ? 'direct' : 'search';
   const { status, seconds } = nodeStatus(state, branch);
@@ -209,21 +196,12 @@ function drawState(question, state) {
   EDGES.forEach((edge, i) => {
     const from = status[edge.from] || 'waiting', to = status[edge.to] || 'waiting';
     let s = 'idle';
-    if (edge.when) {
-      if (taken[edge.when]) s = to === 'active' ? 'live' : 'done';
-      else if (branch === 'direct' || state.status === 'complete') s = 'off';
-    }
-    else if (branch && edge.branch && edge.branch !== branch) s = 'off';
-    // a new search gets its words from the loop, not from Understand
-    else if (to === 'active' && from !== 'waiting') s = edge.from === 'route' && taken.loop ? 'done' : 'live';
+    if (branch && edge.branch && edge.branch !== branch) s = 'off';
+    else if (to === 'active' && from !== 'waiting') s = 'live';
     else if (from === 'done' && to === 'done') s = 'done';
     $('edge-' + i).setAttribute('class', 'edge ' + s);
     $('dots-' + i).setAttribute('class', 'dots ' + s);
     $('label-' + i)?.setAttribute('class', 'edge-label ' + s);
-    if (edge.when === 'loop') {
-      const last = tries.at(-1);
-      $('label-' + i).textContent = last ? `Search ${last.attempt} of ${last.max_attempts}: "${last.after || 'requirements only'}"` : edge.label;
-    }
   });
 
   const active = NODES.find((node) => status[node.id] === 'active' && node.id !== 'filter');
