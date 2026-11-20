@@ -105,3 +105,74 @@ den syntetiske pipelines datasæt/XML og den oprindelige pipelines traces og
 PSM-kataloger er alle ignoreret. De indgående ændringer omfatter også
 `advanced_rag/` og `requirements.txt`. Den eksisterende lokale commit med
 syntetiske data bevares; historikken omskrives ikke.
+
+## 19. november 2026 – separat lokal filtermetrikprototype
+
+Branch `prototype/filter-metrics`, baseret på senest hentede main `e0bde77`.
+Nyt selvstændigt modul `eval/filter_audit.py` evaluerer anvendte filtre og
+eksplicitte forventede brugerkrav separat. Forventede krav udledes aldrig fra
+routeren. Der skelnes mellem match, brud og ukendt metadata, med særskilte
+statusser for manglende facit, ingen krav og ugyldige filterargumenter.
+
+Prototypen gemmer tabte/ændrede/ekstra filtre, feltbelæg og valgfri recall mod
+kendte snapshot-UID'er. Native source_id erstatter ikke uid. Den understøtter
+kilde, lyd, undertekster og maksimal varighed; øvrige felter markeres ukendte.
+Der er en offline rapportkommando og fem syntetiske demonstrationscases.
+
+28 nye kontroller består. Hele testsamlingen på denne branch: **161 beståede**.
+De tre lokale katalogkontroller gengiver 100 % mod anvendte filtre, men
+25,63 % og 0,15 % mod forventede krav for de to tabte undertekstkrav; med
+korrekte 3Cat-filtre er begge mål 100 %. Det er puljer før ranking/top-k.
+Se `docs/FILTER_AUDIT_PROTOTYPE.md`.
+
+Ingen eksisterende router-, retrieval-, UI-, Jenkins-, Docker- eller modelkode
+er ændret. Prototypen er kun lokal, ikke pushet, merget eller udrullet. De
+tidligere branches for retry-evaluering, varighedsstop og citationslookup er
+ikke indarbejdet i denne branch. Fælles integration afventer review.
+
+## 20. november 2026 – filtermetrik koblet på eksisterende UI
+
+Separat branch `prototype/filter-metrics-ui`, baseret på metrikprototypen og
+senest kontrollerede main `e0bde77`. Svarets metrikpanel og Filter-inspektøren
+viser nu anvendte filtre med match, brud og ukendt. Brugerkrav står som ikke
+evalueret i normale kald, fordi vi ikke har uafhængigt facit. En mærket,
+syntetisk demo viser forskellen med facit. Det tidligere ubetingede udsagn
+om at alle brugerkrav er opfyldt er fjernet.
+
+Audit gemmes også med den afsluttede execution og vises i historikkens
+Analyze-detalje. Metadatafelter til tekstsøgning indgår ikke som hårde krav.
+Demoer angiver særskilt, at puljen er citerede replay-programmer; realkald
+måler de programmer, der blev givet til svarmodellen.
+
+166 tests består, inklusive fem nye UI/persistens/rendering-kontroller.
+JavaScript-syntaks og git diff --check er uden fejl. Demoen er afprøvet i
+browser på separat lokal server, uden modelkald. Se docs/FILTER_AUDIT_UI.md.
+
+Branchens normale lokale UI-start virker som hidtil; demoen kræver hverken
+databasebygning eller VPN. Ingen merge til main eller fælles udrulning er
+foretaget. Router, retrieval og modelopsætning er uændrede.
+
+
+### Opfølgning: normal UI verificeret og citerede programmer målt separat
+
+Svarets panel måler nu kun de faktisk citerede programmer; Filter-inspektøren
+måler fortsat modellens kontekst. Begge audits gemmes med samme execution.
+167 tests består. Normal UI uden demo er afprøvet med eksisterende FunctionGemma,
+GPT-OSS og BGE-M3 samt et allerede lokalt snapshot med 25 ARD- og 25 3Cat-poster.
+Et ARD-spørgsmål gav fem citerede programmer og fem verificerede match på kilde,
+tysk lyd og højst 100 minutter (12,7 sekunder). Et tomt søgeresultat gav korrekt
+ingen procentværdi. Begge executions er genlæst fra SQLite og kontrolleret.
+Dette er ikke en test på hele clusterkataloget. Normal start er fortsat
+`python -m ui.server`; demo og rapportkommando er valgfrie hjælpeværktøjer.
+Ingen merge til main eller fælles deployment.
+
+
+### Merge klargjort mod opdateret main
+
+Efter brugerens udtrykkelige ønske om merge er main `246d800` indarbejdet.
+Konflikter i execution-felter, UI-inspektør og flowchart er løst med bevarelse
+af mains nye Search → Filter-rækkefølge, relevansgrænse, søg-igen-flow og
+citationsvisning. Begge filteraudits er bevaret. Hele testsamlingen består nu
+med 172 tests; alle tre berørte JavaScript-filer består syntakskontrol.
+Git diff --check er uden fejl. UI-modeller og fælles driftsopsætning er ikke
+ændret. GitHub-publicering til main følger denne verificerede merge.

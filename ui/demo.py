@@ -37,6 +37,18 @@ def with_explanation(run):
 
         route = next((step['data'].get('route') for step in run['steps'] if step['data'].get('route')), None)
         result['explanation'] = explanation(route, len(result.get('programmes') or []))
+    from eval.filter_audit import evaluate_filters
+    route = next((step['data'].get('route') for step in reversed(run['steps'])
+                  if isinstance(step['data'].get('route'), dict)), {})
+    if route.get('tool') == 'search_db':
+        from retrieval.explain import SEARCH_FIELDS
+        result['metrics'] = dict(result.get('metrics') or {})
+        filters = {key: value for key, value in (route.get('filters') or {}).items() if key not in SEARCH_FIELDS}
+        audit = evaluate_filters(result.get('programmes') or [], filters,
+                                 run.get('evaluation_expected_filters'), scope='cited_programmes_replay')
+        for section in ('applied', 'expected'):
+            audit[section].pop('rows', None)
+        result['metrics']['filter_audit'] = audit
     return result
 
 

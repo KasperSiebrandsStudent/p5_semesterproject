@@ -55,8 +55,8 @@ function cardChecks(p) {
   const checks = p.checks || [];
   if (!checks.length) return '';
   return '<div class="checks">' + checks.map((check) =>
-    `<span class="check ${check.ok ? 'ok' : 'no'}" title="${check.ok ? 'Meets' : 'Does not meet'}: ${esc(check.wanted)}">` +
-    `${check.ok ? '✓' : '✗'} ${esc(check.wanted)}${!check.ok && check.actual ? ` <em>(${esc(check.actual)})</em>` : ''}</span>`).join('') + '</div>';
+    `<span class="check ${check.ok ? 'ok' : check.actual == null ? '' : 'no'}" title="${check.ok ? 'Meets applied filter' : check.actual == null ? 'Metadata unknown' : 'Does not meet applied filter'}: ${esc(check.wanted)}">` +
+    `${check.ok ? '✓' : check.actual == null ? '?' : '✗'} ${esc(check.wanted)}${!check.ok && check.actual ? ` <em>(${esc(check.actual)})</em>` : ''}</span>`).join('') + '</div>';
 }
 
 // on each card: why it is in the list
@@ -68,7 +68,7 @@ function cardWhy(p) {
   if (why.bm25 && why.dense) parts.push(`it matched your words (<b>#${why.bm25}</b> in keyword search) and your meaning (<b>#${why.dense}</b> in meaning search)`);
   else if (why.bm25) parts.push(`it matched your words (<b>#${why.bm25}</b> in keyword search)`);
   else if (why.dense) parts.push(`it matched your meaning (<b>#${why.dense}</b> in meaning search)`);
-  if (why.requirements_only && !why.guide) parts.push('it meets your requirements (with no search words, the list is in catalogue order)');
+  if (why.requirements_only && !why.guide) parts.push('it meets the applied filters (with no search words, the list is in catalogue order)');
   const sim = p.similarity != null ? ` <span class="sim" title="BGE-M3 cosine of the sentence that cites it and the programme">answer ↔ programme ${Number(p.similarity).toFixed(2)}</span>` : '';
   return parts.length || sim ? `<span class="why">${parts.length ? `Why here: ${listWords(parts)}.` : ''}${sim}</span>` : '';
 }
@@ -99,11 +99,11 @@ function foundLine(result) {
     const where = ex.source ? broadcaster(ex.source) : listWords((ex.searched || []).map(broadcaster)) || 'the catalogues';
     what = ex.title_lookup ? `Looked up <q>${esc(ex.text)}</q> in ${esc(where)}.`
       : ex.live ? `Searched the TV guide of ${esc(where)}${ex.text ? ` for <q>${esc(ex.text)}</q>` : ''}.`
-        : ex.text ? `Searched ${esc(where)} for <q>${esc(ex.text)}</q>.` : `Searched ${esc(where)} by your requirements.`;
+        : ex.text ? `Searched ${esc(where)} for <q>${esc(ex.text)}</q>.` : `Searched ${esc(where)} using the applied filters.`;
     const unmet = (result.programmes || []).some((p) => (p.checks || []).some((check) => !check.ok));
-    if (!ex.found) verdict = `<span class="verdict warn">⚠ ${ex.constraints?.length ? 'Nothing met all requirements' : 'Nothing matched'}</span>`;
-    else if (unmet) verdict = '<span class="verdict warn">⚠ Some programmes miss a requirement</span>';
-    else if (ex.constraints?.length) verdict = '<span class="verdict ok">✓ All requirements met</span>';
+    if (!ex.found) verdict = '<span class="verdict warn">No results for this search</span>';
+    else if (unmet) verdict = '<span class="verdict warn">Some applied filters are unmet or unverified</span>';
+    else if (ex.constraints?.length) verdict = '<span class="verdict">Applied filters shown below</span>';
   }
   const asks = (ex.constraints || []).map((c) => `<span class="req">${esc(c.wanted)}</span>`).join('');
   return `<div class="found"><span>${what}</span>${asks ? `<span class="reqs">${asks}</span>` : ''}${verdict}</div>` +
@@ -125,13 +125,37 @@ function metricStrip(m) {
     m.answer_programmes != null && ['Answer ↔ programmes', Number(m.answer_programmes).toFixed(2),
       'Answer–programme semantic similarity', 'Average BGE-M3 cosine similarity between each cited sentence and its programme (−1 to 1). A higher score does not guarantee factual accuracy.'],
     m.citations?.valid != null && ['Valid citations', pct(m.citations.valid), 'Valid citation rate', 'Share of citations that point to a programme provided to the answer model.'],
-    m.requirements?.share != null && ['Requirements met', pct(m.requirements.share),
-      'Requirements met', `Share of the ${m.requirements.checked} programmes given to the answer that meet every requirement.`],
+    !m.filter_audit && m.requirements?.share != null && ['Applied filters (legacy)', pct(m.requirements.share),
+      'Applied filters', `Legacy binary check of ${m.requirements.checked} context programmes against router filters, not independent user requirements.`],
   ].filter(Boolean);
   return '<dl class="metric-strip">' + items.map(([label, value, name, about]) =>
     `<div tabindex="0" aria-label="${esc(name)}: ${esc(value)}. ${esc(about)}"><dt>${esc(label)}</dt><dd>${esc(value)}</dd>` +
-    `<span class="metric-tooltip" aria-hidden="true"><strong>${esc(name)}</strong><span>${esc(about)}</span></span></div>`).join('') + '</dl>';
+    `<span class="metric-tooltip" aria-hidden="true"><strong>${esc(name)}</strong><span>${esc(about)}</span></span></div>`).join('') + '</dl>' + filterAuditHtml(m.cited_filter_audit || m.filter_audit);
 }
+
+function filterAuditHtml(audit) {
+  if (!audit) return '';
+  const labels = { evaluated: 'Evaluated', empty_results: 'No programmes to check',
+    not_evaluated: 'Not evaluated — no independent expected requirements',
+    not_applicable: 'Not applicable — no filter requirements', invalid_filters: 'Invalid filter arguments' };
+  const summary = (name, data) => {
+    if (!data) return '';
+    const share = data.verified_share == null ? '' : ` · ${(100 * data.verified_share).toFixed(2)}% verified`;
+    const counts = data.counts ? `<p>${number(data.counts.match)} match · ${number(data.counts.violation)} mismatch · ${number(data.counts.unknown)} unknown</p>` : '';
+    const unsupported = data.unsupported_fields?.length ? `<p>Not checked by this audit: ${esc(data.unsupported_fields.join(', '))}</p>` : '';
+    return `<div><strong>${name}${share}</strong><p>${esc(labels[data.status] || data.status)}</p>${counts}${unsupported}</div>`;
+  };
+  const changes = audit.filter_changes;
+  const fieldNames = { source: 'Broadcaster', audio_language: 'Audio language', subtitle_language: 'Subtitle language', max_duration_minutes: 'Maximum duration' };
+  const changed = changes && ['missing', 'changed', 'extra'].map((key) => Object.keys(changes[key] || {}).length
+    ? `<p>${esc(key)} filters: ${esc(Object.keys(changes[key]).map((field) => fieldNames[field] || field).join(', '))}</p>` : '').join('');
+  const scope = { llm_context: 'Programmes supplied to the answer model', cited_programmes: 'Programmes cited in this answer', cited_programmes_replay: 'Cited programmes in this recorded replay' };
+  return `<section class="filter-audit"><h4>Filter checks</h4><p>${esc(scope[audit.scope] || audit.scope)}. Evidence refers to recorded metadata.</p>` +
+    summary('Applied filters', audit.applied) + summary('User requirements', audit.expected) +
+    (changed || '') + '<p>Unknown metadata does not prove that a feature is absent. These checks do not verify the answer’s factual claims.</p></section>';
+}
+
+window.filterAuditHtml = filterAuditHtml;
 
 function replyHtml(state) {
   if (state.status === 'error') return `<p class="error">${esc(state.error || 'The question failed.')}</p>`;
@@ -381,5 +405,5 @@ fetch('/api/status').then((response) => response.json()).then((status) => {
   if (!status.demo || !status.examples?.length) return;
   const examples = welcome.querySelector('#examples');
   examples.innerHTML = status.examples.map((question) => `<button type="button">${esc(question)}</button>`).join('');
-  examples.insertAdjacentHTML('afterend', '<p class="demo-note">Demo mode: these questions replay answers recorded from the real pipeline.</p>');
+  examples.insertAdjacentHTML('afterend', '<p class="demo-note">Demo mode: recorded examples and labelled synthetic fixtures. No models are called.</p>');
 }).catch(() => {});
