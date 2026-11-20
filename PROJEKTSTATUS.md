@@ -165,3 +165,14 @@ ingen procentværdi. Begge executions er genlæst fra SQLite og kontrolleret.
 Dette er ikke en test på hele clusterkataloget. Normal start er fortsat
 `python -m ui.server`; demo og rapportkommando er valgfrie hjælpeværktøjer.
 Ingen merge til main eller fælles deployment.
+
+
+### Merge klargjort mod opdateret main
+
+Efter brugerens udtrykkelige ønske om merge er main `246d800` indarbejdet.
+Konflikter i execution-felter, UI-inspektør og flowchart er løst med bevarelse
+af mains nye Search → Filter-rækkefølge, relevansgrænse, søg-igen-flow og
+citationsvisning. Begge filteraudits er bevaret. Hele testsamlingen består nu
+med 172 tests; alle tre berørte JavaScript-filer består syntakskontrol.
+Git diff --check er uden fejl. UI-modeller og fælles driftsopsætning er ikke
+ændret. GitHub-publicering til main følger denne verificerede merge.

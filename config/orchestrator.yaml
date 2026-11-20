@@ -2,6 +2,8 @@ print_search: true
 recent_chat_turns: 4
 # 1 turns the search again loop off (orchestrator/graph.py)
 max_search_attempts: 3
+# at most this many new search words per search again
+max_search_words: 8
 max_history_summary_chars: 3000
 follow_up_prompt: >-
   Rewrite the latest user message as a standalone request only if it depends on
@@ -33,4 +35,6 @@ search_again_prompt: >-
   not use any of them. Write new search words that may find programmes for the
   same question. Use other words than the earlier searches, for example
   synonyms, a broader topic or the words in German and Catalan, since the
-  catalogues are in those languages. Return only the search words, on one line.
+  catalogues are in those languages. Write at most eight words: a few strong
+  words find more than a long list. Do not repeat an earlier search. Return
+  only the search words, on one line.

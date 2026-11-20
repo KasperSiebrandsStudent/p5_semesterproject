@@ -16,7 +16,24 @@
   {
    "label": "Search database",
    "seconds": 0.0,
-   "data": {}
+   "data": {
+    "plan": {
+     "query": "crime film",
+     "filters": {},
+     "providers": [
+      "3CAT",
+      "ARD"
+     ],
+     "methods": [
+      "BM25",
+      "Dense retrieval"
+     ],
+     "limit_per_provider": 10,
+     "ranking_mode": "query",
+     "attempt": 1,
+     "max_attempts": 3
+    }
+   }
   },
   {
    "label": "Build search plan",
@@ -31,7 +48,95 @@
      "3CAT": 10,
      "ARD": 10
     },
-    "filter_funnel": null
+    "filter_funnel": null,
+    "filter_view": null,
+    "search_results": {
+     "3CAT": [
+      {
+       "uid": "3CAT:33",
+       "title": "T1xC8"
+      },
+      {
+       "uid": "3CAT:36",
+       "title": "T1xC11"
+      },
+      {
+       "uid": "3CAT:11",
+       "title": "Ronda 3 - Elefantana, Marc Lebowski, Beans McPèrnils i Borja Calvo"
+      },
+      {
+       "uid": "3CAT:37",
+       "title": "T1xC12"
+      },
+      {
+       "uid": "3CAT:13",
+       "title": "La gran final - Yael Brusca, Pau Roigé, Raventós i Marc Lebowski"
+      },
+      {
+       "uid": "3CAT:10",
+       "title": "Ronda 2 - Chris Groves, Anna Flavià, Laia Castelló i Pau Roigé"
+      },
+      {
+       "uid": "3CAT:31",
+       "title": "T1xC6"
+      },
+      {
+       "uid": "3CAT:12",
+       "title": "Ronda 4 - Adro, Elísabet Mejuto, Raventós i Alex Vila"
+      },
+      {
+       "uid": "3CAT:9",
+       "title": "Ronda 1 - Albert Roig, Alexia Luna, Yael Brusca i Termi fa coses"
+      },
+      {
+       "uid": "3CAT:47",
+       "title": "T1xC2 - Àfrica"
+      }
+     ],
+     "ARD": [
+      {
+       "uid": "ARD:62",
+       "title": "Führer und Verführer"
+      },
+      {
+       "uid": "ARD:96",
+       "title": "Nikita"
+      },
+      {
+       "uid": "ARD:77",
+       "title": "Frau ohne Namen"
+      },
+      {
+       "uid": "ARD:69",
+       "title": "Mörder unter uns (29) – Der Usedom-Krimi"
+      },
+      {
+       "uid": "ARD:82",
+       "title": "Kavaliersdelikt – Einspruch, Schatz! (S01/E08)"
+      },
+      {
+       "uid": "ARD:91",
+       "title": "Wer einmal lügt. Ein Krimi aus Passau"
+      },
+      {
+       "uid": "ARD:97",
+       "title": "Die Versuchung – Harter Brocken"
+      },
+      {
+       "uid": "ARD:65",
+       "title": "Sie haben Namen"
+      },
+      {
+       "uid": "ARD:89",
+       "title": "Die letzten Menschen von Köln (2026)"
+      },
+      {
+       "uid": "ARD:85",
+       "title": "Der Dänemark-Krimi: Das Mädchen im Kirchturm"
+      }
+     ]
+    },
+    "live_guide_results": null
    }
   },
   {
@@ -40,12 +145,184 @@
    "data": {}
   },
   {
-   "label": "Decision model",
+   "label": "Prepare results for fusion",
    "seconds": 0.0,
    "data": {
     "results_per_source": {
      "3CAT": 10,
      "ARD": 10
+    },
+    "decision_before": {
+     "3CAT": [
+      {
+       "uid": "3CAT:33",
+       "title": "T1xC8"
+      },
+      {
+       "uid": "3CAT:36",
+       "title": "T1xC11"
+      },
+      {
+       "uid": "3CAT:11",
+       "title": "Ronda 3 - Elefantana, Marc Lebowski, Beans McPèrnils i Borja Calvo"
+      },
+      {
+       "uid": "3CAT:37",
+       "title": "T1xC12"
+      },
+      {
+       "uid": "3CAT:13",
+       "title": "La gran final - Yael Brusca, Pau Roigé, Raventós i Marc Lebowski"
+      },
+      {
+       "uid": "3CAT:10",
+       "title": "Ronda 2 - Chris Groves, Anna Flavià, Laia Castelló i Pau Roigé"
+      },
+      {
+       "uid": "3CAT:31",
+       "title": "T1xC6"
+      },
+      {
+       "uid": "3CAT:12",
+       "title": "Ronda 4 - Adro, Elísabet Mejuto, Raventós i Alex Vila"
+      },
+      {
+       "uid": "3CAT:9",
+       "title": "Ronda 1 - Albert Roig, Alexia Luna, Yael Brusca i Termi fa coses"
+      },
+      {
+       "uid": "3CAT:47",
+       "title": "T1xC2 - Àfrica"
+      }
+     ],
+     "ARD": [
+      {
+       "uid": "ARD:62",
+       "title": "Führer und Verführer"
+      },
+      {
+       "uid": "ARD:96",
+       "title": "Nikita"
+      },
+      {
+       "uid": "ARD:77",
+       "title": "Frau ohne Namen"
+      },
+      {
+       "uid": "ARD:69",
+       "title": "Mörder unter uns (29) – Der Usedom-Krimi"
+      },
+      {
+       "uid": "ARD:82",
+       "title": "Kavaliersdelikt – Einspruch, Schatz! (S01/E08)"
+      },
+      {
+       "uid": "ARD:91",
+       "title": "Wer einmal lügt. Ein Krimi aus Passau"
+      },
+      {
+       "uid": "ARD:97",
+       "title": "Die Versuchung – Harter Brocken"
+      },
+      {
+       "uid": "ARD:65",
+       "title": "Sie haben Namen"
+      },
+      {
+       "uid": "ARD:89",
+       "title": "Die letzten Menschen von Köln (2026)"
+      },
+      {
+       "uid": "ARD:85",
+       "title": "Der Dänemark-Krimi: Das Mädchen im Kirchturm"
+      }
+     ]
+    },
+    "decision_after": {
+     "3CAT": [
+      {
+       "uid": "3CAT:33",
+       "title": "T1xC8"
+      },
+      {
+       "uid": "3CAT:36",
+       "title": "T1xC11"
+      },
+      {
+       "uid": "3CAT:11",
+       "title": "Ronda 3 - Elefantana, Marc Lebowski, Beans McPèrnils i Borja Calvo"
+      },
+      {
+       "uid": "3CAT:37",
+       "title": "T1xC12"
+      },
+      {
+       "uid": "3CAT:13",
+       "title": "La gran final - Yael Brusca, Pau Roigé, Raventós i Marc Lebowski"
+      },
+      {
+       "uid": "3CAT:10",
+       "title": "Ronda 2 - Chris Groves, Anna Flavià, Laia Castelló i Pau Roigé"
+      },
+      {
+       "uid": "3CAT:31",
+       "title": "T1xC6"
+      },
+      {
+       "uid": "3CAT:12",
+       "title": "Ronda 4 - Adro, Elísabet Mejuto, Raventós i Alex Vila"
+      },
+      {
+       "uid": "3CAT:9",
+       "title": "Ronda 1 - Albert Roig, Alexia Luna, Yael Brusca i Termi fa coses"
+      },
+      {
+       "uid": "3CAT:47",
+       "title": "T1xC2 - Àfrica"
+      }
+     ],
+     "ARD": [
+      {
+       "uid": "ARD:62",
+       "title": "Führer und Verführer"
+      },
+      {
+       "uid": "ARD:96",
+       "title": "Nikita"
+      },
+      {
+       "uid": "ARD:77",
+       "title": "Frau ohne Namen"
+      },
+      {
+       "uid": "ARD:69",
+       "title": "Mörder unter uns (29) – Der Usedom-Krimi"
+      },
+      {
+       "uid": "ARD:82",
+       "title": "Kavaliersdelikt – Einspruch, Schatz! (S01/E08)"
+      },
+      {
+       "uid": "ARD:91",
+       "title": "Wer einmal lügt. Ein Krimi aus Passau"
+      },
+      {
+       "uid": "ARD:97",
+       "title": "Die Versuchung – Harter Brocken"
+      },
+      {
+       "uid": "ARD:65",
+       "title": "Sie haben Namen"
+      },
+      {
+       "uid": "ARD:89",
+       "title": "Die letzten Menschen von Köln (2026)"
+      },
+      {
+       "uid": "ARD:85",
+       "title": "Der Dänemark-Krimi: Das Mädchen im Kirchturm"
+      }
+     ]
     }
    }
   },
@@ -60,45 +337,129 @@
    "data": {
     "merged": [
      {
-      "uid": "3CAT:33",
-      "title": "T1xC8",
-      "rrf": 0.01639
+      "uid": "ARD:96",
+      "title": "Nikita",
+      "rrf": 0.03252,
+      "source": "ard",
+      "rank_in_source": 2,
+      "cosine": 0.5379
+     },
+     {
+      "uid": "ARD:77",
+      "title": "Frau ohne Namen",
+      "rrf": 0.032,
+      "source": "ard",
+      "rank_in_source": 3,
+      "cosine": 0.5338
+     },
+     {
+      "uid": "ARD:69",
+      "title": "Mörder unter uns (29) – Der Usedom-Krimi",
+      "rrf": 0.0315,
+      "source": "ard",
+      "rank_in_source": 4,
+      "cosine": 0.5331
+     },
+     {
+      "uid": "ARD:82",
+      "title": "Kavaliersdelikt – Einspruch, Schatz! (S01/E08)",
+      "rrf": 0.03101,
+      "source": "ard",
+      "rank_in_source": 5,
+      "cosine": 0.5326
      },
      {
       "uid": "ARD:62",
       "title": "Führer und Verführer",
-      "rrf": 0.01639
+      "rrf": 0.03068,
+      "source": "ard",
+      "rank_in_source": 1,
+      "cosine": 0.4468
+     }
+    ],
+    "below_relevance": [
+     {
+      "uid": "3CAT:33",
+      "title": "T1xC8",
+      "source": "3cat",
+      "cosine": 0.4132
      },
      {
       "uid": "3CAT:36",
       "title": "T1xC11",
-      "rrf": 0.01613
-     },
-     {
-      "uid": "ARD:96",
-      "title": "Nikita",
-      "rrf": 0.01613
+      "source": "3cat",
+      "cosine": 0.41
      },
      {
       "uid": "3CAT:11",
       "title": "Ronda 3 - Elefantana, Marc Lebowski, Beans McPèrnils i Borja Calvo",
-      "rrf": 0.01587
+      "source": "3cat",
+      "cosine": 0.3647
+     },
+     {
+      "uid": "3CAT:37",
+      "title": "T1xC12",
+      "source": "3cat",
+      "cosine": 0.3635
+     },
+     {
+      "uid": "3CAT:13",
+      "title": "La gran final - Yael Brusca, Pau Roigé, Raventós i Marc Lebowski",
+      "source": "3cat",
+      "cosine": 0.3495
+     },
+     {
+      "uid": "3CAT:10",
+      "title": "Ronda 2 - Chris Groves, Anna Flavià, Laia Castelló i Pau Roigé",
+      "source": "3cat",
+      "cosine": 0.3492
+     },
+     {
+      "uid": "3CAT:31",
+      "title": "T1xC6",
+      "source": "3cat",
+      "cosine": 0.3429
+     },
+     {
+      "uid": "3CAT:12",
+      "title": "Ronda 4 - Adro, Elísabet Mejuto, Raventós i Alex Vila",
+      "source": "3cat",
+      "cosine": 0.3391
+     },
+     {
+      "uid": "3CAT:9",
+      "title": "Ronda 1 - Albert Roig, Alexia Luna, Yael Brusca i Termi fa coses",
+      "source": "3cat",
+      "cosine": 0.3389
+     },
+     {
+      "uid": "3CAT:47",
+      "title": "T1xC2 - Àfrica",
+      "source": "3cat",
+      "cosine": 0.3383
      }
-    ]
+    ],
+    "merge_floor": {
+     "best": 0.5379,
+     "floor": 0.4179,
+     "relevance_margin": 0.12,
+     "min_similarity": 0.35,
+     "keep_keyword_top": 3
+    }
    }
   },
   {
    "label": "Format LLM context",
    "seconds": 0.0,
    "data": {
-    "context_length": 4967
+    "context_length": 5119
    }
   },
   {
    "label": "Write answer",
-   "seconds": 3.74,
+   "seconds": 8.8,
    "data": {
-    "answer": "I’m sorry, but none of the records in the database refer to a crime film set on or produced in Usedom.  \n\nIf you’d like help searching for other crime films or anything else, just let me know!"
+    "answer": "Yes – there is a crime film set on Usedom:\n\n**Mörder unter uns (29) – Der Usedom‑Krimi** [ARD:69] – 89 min, crime film set on Usedom, starring Katrin Sass, Till Firit, Rikke Lylloff, Jana Julia Roth, Rainer Sellien, directed by Matthias Tiefenbacher, age rating FSK12, available until 2027‑10‑19.  \nIt follows a series of mysterious blood‑lakes on the island that spark panic and speculation about a serial killer, making it a classic crime thriller rooted in Usedom.  \n\nLet me know if you’d like more details or help finding it!"
    }
   },
   {
@@ -110,13 +471,15 @@
    "label": "Check citations",
    "seconds": 0.0,
    "data": {
-    "cited": [],
+    "cited": [
+     "ARD:69"
+    ],
     "invalid": []
    }
   },
   {
    "label": "Semantic faithfulness",
-   "seconds": 0.0,
+   "seconds": 0.11,
    "data": {}
   },
   {
@@ -126,8 +489,42 @@
   }
  ],
  "result": {
-  "answer": "I’m sorry, but none of the records in the database refer to a crime film set on or produced in Usedom.  \n\nIf you’d like help searching for other crime films or anything else, just let me know!",
-  "programmes": [],
+  "answer": "Yes – there is a crime film set on Usedom:\n\n**Mörder unter uns (29) – Der Usedom‑Krimi** [ARD:69] – 89 min, crime film set on Usedom, starring Katrin Sass, Till Firit, Rikke Lylloff, Jana Julia Roth, Rainer Sellien, directed by Matthias Tiefenbacher, age rating FSK12, available until 2027‑10‑19.  \nIt follows a series of mysterious blood‑lakes on the island that spark panic and speculation about a serial killer, making it a classic crime thriller rooted in Usedom.  \n\nLet me know if you’d like more details or help finding it!",
+  "programmes": [
+   {
+    "uid": "ARD:69",
+    "title": "Mörder unter uns (29) – Der Usedom-Krimi",
+    "source": "ARD",
+    "description": "Spielfilm Deutschland 2026 Eine große Blutlache an der Ahlbecker Promenade versetzt Usedom in Alarm. Während die Einsatzkräfte nach einer Person suchen, die allem Anschein nach lebensgefährlich viel Blut verloren hat, entfachen in der Bevölkerung wilde Spekulationen über Tat und Täter – angeheizt von einer ehrgeizigen Reporterin der Nord Zeitung. Als auch noch eine zweite Blutlache auftaucht, verfällt die Insel endgültig in Panik: Treibt hier ein Serienmörder sein Unwesen? Mit Katrin Sass, Till Firit, Rikke Lylloff, Jana Julia Roth, Rainer Sellien u.a. | Buch: Lucas Thiem und Antonia Scheurlen | Regie: Matthias Tiefenbacher",
+    "duration": 5346,
+    "audio_languages": [
+     "de"
+    ],
+    "year": "",
+    "url": null,
+    "channel": null,
+    "live_url": null,
+    "live": false,
+    "age_rating": "FSK12",
+    "subtitle_languages": [
+     "de"
+    ],
+    "available_until": "2027-10-19T18:14:00Z",
+    "start_time": null,
+    "end_time": null,
+    "running_state": null,
+    "metadata_missing": [],
+    "checks": [],
+    "why": {
+     "bm25": null,
+     "dense": 3,
+     "title_match": false,
+     "guide": false,
+     "requirements_only": false
+    },
+    "similarity": 0.754031
+   }
+  ],
   "explanation": {
    "tool": "search_db",
    "text": "crime film",
@@ -144,28 +541,28 @@
    "found": 5
   },
   "metrics": {
-   "seconds": 3.9045,
-   "search_seconds": 0.049,
-   "generation_seconds": 3.74,
-   "input_tokens": 2647,
-   "output_tokens": 309,
-   "calls": 4,
+   "seconds": 9.0785,
+   "search_seconds": 0.045,
+   "generation_seconds": 8.8,
+   "input_tokens": 3082,
+   "output_tokens": 694,
+   "calls": 5,
    "models": [
     "bge-m3",
     "functiongemma-p5:latest",
     "gpt-oss:20b"
    ],
-   "question_answer": null,
-   "answer_programmes": null,
+   "question_answer": 0.740157,
+   "answer_programmes": 0.754031,
    "requirements": {
     "rules": 0,
     "checked": 5,
     "share": null
    },
    "citations": {
-    "cited": 0,
-    "valid": null,
-    "context_coverage": 0.0
+    "cited": 1,
+    "valid": 1.0,
+    "context_coverage": 0.2
    }
   },
   "story": {
@@ -186,13 +583,43 @@
    "sort": {
     "rows": [
      {
-      "uid": "3CAT:33",
-      "title": "T1xC8",
-      "source": "3cat",
+      "uid": "ARD:96",
+      "title": "Nikita",
+      "source": "ard",
       "bm25": null,
       "dense": 1,
-      "rrf": 1,
+      "rrf": 2,
       "final": 1,
+      "cited": false
+     },
+     {
+      "uid": "ARD:77",
+      "title": "Frau ohne Namen",
+      "source": "ard",
+      "bm25": null,
+      "dense": 2,
+      "rrf": 3,
+      "final": 2,
+      "cited": false
+     },
+     {
+      "uid": "ARD:69",
+      "title": "Mörder unter uns (29) – Der Usedom-Krimi",
+      "source": "ard",
+      "bm25": null,
+      "dense": 3,
+      "rrf": 4,
+      "final": 3,
+      "cited": true
+     },
+     {
+      "uid": "ARD:82",
+      "title": "Kavaliersdelikt – Einspruch, Schatz! (S01/E08)",
+      "source": "ard",
+      "bm25": null,
+      "dense": 4,
+      "rrf": 5,
+      "final": 4,
       "cited": false
      },
      {
@@ -202,68 +629,38 @@
       "bm25": 1,
       "dense": null,
       "rrf": 1,
-      "final": 2,
-      "cited": false
-     },
-     {
-      "uid": "3CAT:36",
-      "title": "T1xC11",
-      "source": "3cat",
-      "bm25": null,
-      "dense": 2,
-      "rrf": 2,
-      "final": 3,
-      "cited": false
-     },
-     {
-      "uid": "ARD:96",
-      "title": "Nikita",
-      "source": "ard",
-      "bm25": null,
-      "dense": 1,
-      "rrf": 2,
-      "final": 4,
-      "cited": false
-     },
-     {
-      "uid": "3CAT:11",
-      "title": "Ronda 3 - Elefantana, Marc Lebowski, Beans McPèrnils i Borja Calvo",
-      "source": "3cat",
-      "bm25": null,
-      "dense": 3,
-      "rrf": 3,
       "final": 5,
       "cited": false
      }
     ],
     "dropped": [
      {
-      "uid": "ARD:77",
-      "title": "Frau ohne Namen",
-      "source": "ARD",
-      "bm25": null,
-      "dense": 2,
-      "rrf": 3,
-      "final": null,
-      "cited": false
-     },
-     {
-      "uid": "ARD:69",
-      "title": "Mörder unter uns (29) – Der Usedom-Krimi",
-      "source": "ARD",
-      "bm25": null,
-      "dense": 3,
-      "rrf": 4,
-      "final": null,
-      "cited": false
-     },
-     {
-      "uid": "3CAT:37",
-      "title": "T1xC12",
+      "uid": "3CAT:33",
+      "title": "T1xC8",
       "source": "3CAT",
       "bm25": null,
-      "dense": 4,
-      "rrf": 4,
+      "dense": 1,
+      "rrf": 1,
+      "final": null,
+      "cited": false
+     },
+     {
+      "uid": "3CAT:36",
+      "title": "T1xC11",
+      "source": "3CAT",
+      "bm25": null,
+      "dense": 2,
+      "rrf": 2,
+      "final": null,
+      "cited": false
+     },
+     {
+      "uid": "3CAT:11",
+      "title": "Ronda 3 - Elefantana, Marc Lebowski, Beans McPèrnils i Borja Calvo",
+      "source": "3CAT",
+      "bm25": null,
+      "dense": 3,
+      "rrf": 3,
       "final": null,
       "cited": false
      }
@@ -276,6 +673,6 @@
    }
   },
   "history_summary": "",
-  "total_seconds": 3.9045
+  "total_seconds": 9.0785
  }
 }

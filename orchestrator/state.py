@@ -31,6 +31,7 @@ class OrchestratorState(TypedDict, total=False):
     filled: list          # (spec, value) pairs from decision_model.build_filled
     per_source: dict      # {source: [(score, movie), ...]}
     filter_funnel: dict   # how the constraints narrowed the programmes (retrieval/explain.py)
+    relevance: dict       # {uid: {cosine, keyword}} for merging the broadcasters (retrieval/bm25.py fuse)
     entries: list         # fused results
     context: str          # text handed to the LLM
     attempt: int          # how many times the database has been searched

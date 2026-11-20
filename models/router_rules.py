@@ -227,6 +227,8 @@ def _apply_cast(decision, query):
 
 GUIDE_INTENT = re.compile(
     r"\b(?:live(?![- ]action)|on air|what(?:'s| is) on|(?:what|which) channel|programme guide|"
+    r"on (?:the )?(?:tv|telly|television)|on tv|tv (?:tonight|today|tomorrow|now)|"
+    r"im fernsehen|i (?:fjernsynet|tv)|a la (?:tele|televisió)|"
     r"was läuft|was kommt auf|hvad sender de|hvad er der på|què fan)\b",
     re.I,
 )
@@ -300,7 +302,9 @@ def apply_scope(decision, question, *, use_guide=True):
     period = GUIDE_PERIODS[period_match[0].casefold()] if period_match else None
     date = GUIDE_DATE.search(question)
     clock = GUIDE_CLOCK.search(question)
-    if not guide_intent and not (
+    # the router's own live proposal is kept when the question names a time for it
+    grounded = proposed and (period or clock or date)
+    if not guide_intent and not grounded and not (
         (channel and (period or clock or date or proposed)) or ("source" in filters and proposed)
     ):
         return

@@ -1,0 +1,505 @@
+{
+ "question": "i love the sport messi plays. is that on tv tonight?",
+ "steps": [
+  {
+   "label": "Route query",
+   "seconds": 0.14,
+   "data": {
+    "route": {
+     "tool": "search_db",
+     "query": "messi",
+     "filters": {
+      "live": "tonight"
+     },
+     "mode": "live"
+    }
+   }
+  },
+  {
+   "label": "Search database",
+   "seconds": 0.0,
+   "data": {
+    "plan": {
+     "query": "messi",
+     "filters": {
+      "live": "tonight"
+     },
+     "providers": [
+      "3CAT",
+      "ARD"
+     ],
+     "methods": [
+      "Programme guide"
+     ],
+     "limit_per_provider": 10,
+     "ranking_mode": "live",
+     "attempt": 1,
+     "max_attempts": 3
+    }
+   }
+  },
+  {
+   "label": "Build search plan",
+   "seconds": 0.0,
+   "data": {}
+  },
+  {
+   "label": "BM25 database search",
+   "seconds": 0.15,
+   "data": {
+    "results_per_source": {
+     "3CAT": 0,
+     "ARD": 0
+    },
+    "filter_funnel": {
+     "total": 5775,
+     "label": "programmes in the guide",
+     "matched": 228,
+     "steps": [
+      {
+       "field": "live",
+       "value": "tonight",
+       "label": "on air",
+       "wanted": "on tonight",
+       "remaining": 228
+      }
+     ],
+     "relax": [
+      {
+       "field": "live",
+       "value": "tonight",
+       "label": "on air",
+       "wanted": "on tonight",
+       "would_match": 5547
+      }
+     ],
+     "sources": {
+      "3CAT": {
+       "total": 679,
+       "matched": 35
+      },
+      "ARD": {
+       "total": 5096,
+       "matched": 193
+      }
+     }
+    },
+    "filter_view": null,
+    "search_results": {
+     "3CAT": [],
+     "ARD": []
+    },
+    "live_guide_results": {
+     "3CAT": [],
+     "ARD": []
+    }
+   }
+  },
+  {
+   "label": "Print search results",
+   "seconds": 0.0,
+   "data": {}
+  },
+  {
+   "label": "Prepare results for fusion",
+   "seconds": 0.0,
+   "data": {
+    "results_per_source": {
+     "3CAT": 0,
+     "ARD": 0
+    },
+    "decision_before": {
+     "3CAT": [],
+     "ARD": []
+    },
+    "decision_after": {
+     "3CAT": [],
+     "ARD": []
+    }
+   }
+  },
+  {
+   "label": "Fuse results",
+   "seconds": 0.0,
+   "data": {}
+  },
+  {
+   "label": "Merge sources",
+   "seconds": 0.0,
+   "data": {
+    "merged": [],
+    "below_relevance": []
+   }
+  },
+  {
+   "label": "Format LLM context",
+   "seconds": 0.0,
+   "data": {
+    "context_length": 66
+   }
+  },
+  {
+   "label": "Search again",
+   "seconds": 10.41,
+   "data": {
+    "search_again": {
+     "attempt": 2,
+     "max_attempts": 3,
+     "reason": "no programmes found",
+     "before": "messi",
+     "after": "football live tonight soccer broadcast heute Abend futbol"
+    }
+   }
+  },
+  {
+   "label": "Search database",
+   "seconds": 0.0,
+   "data": {
+    "plan": {
+     "query": "football live tonight soccer broadcast heute Abend futbol",
+     "filters": {
+      "live": "tonight"
+     },
+     "providers": [
+      "3CAT",
+      "ARD"
+     ],
+     "methods": [
+      "Programme guide"
+     ],
+     "limit_per_provider": 10,
+     "ranking_mode": "live",
+     "attempt": 2,
+     "max_attempts": 3
+    }
+   }
+  },
+  {
+   "label": "Build search plan",
+   "seconds": 0.0,
+   "data": {}
+  },
+  {
+   "label": "BM25 database search",
+   "seconds": 0.08,
+   "data": {
+    "results_per_source": {
+     "3CAT": 1,
+     "ARD": 0
+    },
+    "filter_funnel": {
+     "total": 5775,
+     "label": "programmes in the guide",
+     "matched": 228,
+     "steps": [
+      {
+       "field": "live",
+       "value": "tonight",
+       "label": "on air",
+       "wanted": "on tonight",
+       "remaining": 228
+      }
+     ],
+     "relax": [
+      {
+       "field": "live",
+       "value": "tonight",
+       "label": "on air",
+       "wanted": "on tonight",
+       "would_match": 5547
+      }
+     ],
+     "sources": {
+      "3CAT": {
+       "total": 679,
+       "matched": 35
+      },
+      "ARD": {
+       "total": 5096,
+       "matched": 193
+      }
+     }
+    },
+    "filter_view": null,
+    "search_results": {
+     "3CAT": [
+      {
+       "uid": "3CAT:live-308",
+       "title": "Futbol - Vila-real B - Gimnàstic de Tarragona / Primera Federació / J13"
+      }
+     ],
+     "ARD": []
+    },
+    "live_guide_results": {
+     "3CAT": [
+      {
+       "uid": "3CAT:live-308",
+       "title": "Futbol - Vila-real B - Gimnàstic de Tarragona / Primera Federació / J13",
+       "channel": "Esport3",
+       "start_time": "2026-11-20T19:55:00Z",
+       "end_time": "2026-11-20T22:00:00Z"
+      }
+     ],
+     "ARD": []
+    }
+   }
+  },
+  {
+   "label": "Print search results",
+   "seconds": 0.0,
+   "data": {}
+  },
+  {
+   "label": "Prepare results for fusion",
+   "seconds": 0.0,
+   "data": {
+    "results_per_source": {
+     "3CAT": 1,
+     "ARD": 0
+    },
+    "decision_before": {
+     "3CAT": [
+      {
+       "uid": "3CAT:live-308",
+       "title": "Futbol - Vila-real B - Gimnàstic de Tarragona / Primera Federació / J13"
+      }
+     ],
+     "ARD": []
+    },
+    "decision_after": {
+     "3CAT": [
+      {
+       "uid": "3CAT:live-308",
+       "title": "Futbol - Vila-real B - Gimnàstic de Tarragona / Primera Federació / J13"
+      }
+     ],
+     "ARD": []
+    }
+   }
+  },
+  {
+   "label": "Fuse results",
+   "seconds": 0.0,
+   "data": {}
+  },
+  {
+   "label": "Merge sources",
+   "seconds": 0.0,
+   "data": {
+    "merged": [
+     {
+      "uid": "3CAT:live-308",
+      "title": "Futbol - Vila-real B - Gimnàstic de Tarragona / Primera Federació / J13",
+      "rrf": 0.01639,
+      "source": "3cat",
+      "rank_in_source": 1,
+      "cosine": null
+     }
+    ],
+    "below_relevance": []
+   }
+  },
+  {
+   "label": "Format LLM context",
+   "seconds": 0.0,
+   "data": {
+    "context_length": 802
+   }
+  },
+  {
+   "label": "Write answer",
+   "seconds": 5.09,
+   "data": {
+    "answer": "Hey! The only live football match scheduled for tonight is **Futbol – Vila‑real B vs. Gimnàstic de Tarragona**. It’s not a Messi match, but if you’re still in the mood for football, you can catch it on Esport3.\n\n---\n\n1. **Futbol – Vila‑real B vs. Gimnàstic de Tarragona** [3CAT:live-308]  \n   Esport3 – starts 20:55, ends 23:00 (local time)\n\n---\n\nLet me know if you’d like to find other sports or shows to watch tonight!"
+   }
+  },
+  {
+   "label": "Verify answer",
+   "seconds": 0.0,
+   "data": {}
+  },
+  {
+   "label": "Check citations",
+   "seconds": 0.0,
+   "data": {
+    "cited": [
+     "3CAT:live-308"
+    ],
+    "invalid": []
+   }
+  },
+  {
+   "label": "Semantic faithfulness",
+   "seconds": 0.08,
+   "data": {}
+  },
+  {
+   "label": "Show summary",
+   "seconds": 0.0,
+   "data": {}
+  }
+ ],
+ "result": {
+  "answer": "Hey! The only live football match scheduled for tonight is **Futbol – Vila‑real B vs. Gimnàstic de Tarragona**. It’s not a Messi match, but if you’re still in the mood for football, you can catch it on Esport3.\n\n---\n\n1. **Futbol – Vila‑real B vs. Gimnàstic de Tarragona** [3CAT:live-308]  \n   Esport3 – starts 20:55, ends 23:00 (local time)\n\n---\n\nLet me know if you’d like to find other sports or shows to watch tonight!",
+  "programmes": [
+   {
+    "uid": "3CAT:live-308",
+    "title": "Futbol - Vila-real B - Gimnàstic de Tarragona / Primera Federació / J13",
+    "source": "3CAT",
+    "description": "Els tarragonins, que ocupen la 13a posició (4 victòries, 3 empats i 5 derrotes), visiten el camp del 2n classificat. ",
+    "duration": 7500,
+    "audio_languages": [
+     "ca"
+    ],
+    "year": "",
+    "url": null,
+    "channel": "Esport3",
+    "live_url": "https://www.3cat.cat/3cat/directes/esport3/",
+    "live": true,
+    "age_rating": null,
+    "subtitle_languages": [],
+    "available_until": null,
+    "start_time": "2026-11-20T19:55:00Z",
+    "end_time": "2026-11-20T22:00:00Z",
+    "running_state": null,
+    "metadata_missing": [
+     "age_rating"
+    ],
+    "checks": [
+     {
+      "field": "live",
+      "value": "tonight",
+      "label": "on air",
+      "wanted": "on tonight",
+      "ok": true,
+      "actual": "2026-11-20T19:55:00Z"
+     }
+    ],
+    "why": {
+     "bm25": 1,
+     "dense": null,
+     "title_match": false,
+     "guide": true,
+     "requirements_only": false
+    },
+    "similarity": 0.595532
+   }
+  ],
+  "explanation": {
+   "tool": "search_db",
+   "text": "football live tonight soccer broadcast heute Abend futbol",
+   "title_lookup": false,
+   "searched": [
+    "3CAT",
+    "ARD"
+   ],
+   "source": null,
+   "constraints": [
+    {
+     "field": "live",
+     "value": "tonight",
+     "label": "on air",
+     "wanted": "on tonight"
+    }
+   ],
+   "live": true,
+   "mode": "live",
+   "funnel": {
+    "total": 5775,
+    "label": "programmes in the guide",
+    "matched": 228,
+    "steps": [
+     {
+      "field": "live",
+      "value": "tonight",
+      "label": "on air",
+      "wanted": "on tonight",
+      "remaining": 228
+     }
+    ],
+    "relax": [
+     {
+      "field": "live",
+      "value": "tonight",
+      "label": "on air",
+      "wanted": "on tonight",
+      "would_match": 5547
+     }
+    ],
+    "sources": {
+     "3CAT": {
+      "total": 679,
+      "matched": 35
+     },
+     "ARD": {
+      "total": 5096,
+      "matched": 193
+     }
+    }
+   },
+   "found": 1
+  },
+  "metrics": {
+   "seconds": 15.9573,
+   "search_seconds": 0.0413,
+   "generation_seconds": 5.09,
+   "input_tokens": 1965,
+   "output_tokens": 1202,
+   "calls": 4,
+   "models": [
+    "bge-m3",
+    "functiongemma-p5:latest",
+    "gpt-oss:20b"
+   ],
+   "question_answer": 0.618288,
+   "answer_programmes": 0.595532,
+   "requirements": {
+    "rules": 0,
+    "checked": 1,
+    "share": null
+   },
+   "citations": {
+    "cited": 1,
+    "valid": 1.0,
+    "context_coverage": 1.0
+   }
+  },
+  "story": {
+   "search": {
+    "text": "football live tonight soccer broadcast heute Abend futbol football soccer futbol fútbol fußball fussball fodbold",
+    "sources": [
+     "3CAT",
+     "ARD"
+    ],
+    "methods": [
+     "Programme guide"
+    ],
+    "live": "tonight",
+    "title": null
+   },
+   "filter": null,
+   "sort": {
+    "rows": [
+     {
+      "uid": "3CAT:live-308",
+      "title": "Futbol - Vila-real B - Gimnàstic de Tarragona / Primera Federació / J13",
+      "source": "3cat",
+      "bm25": 1,
+      "dense": null,
+      "rrf": 1,
+      "final": 1,
+      "cited": true
+     }
+    ],
+    "dropped": [],
+    "weights": {
+     "bm25": 1.0,
+     "dense": 0.0
+    },
+    "mode": "live"
+   }
+  },
+  "history_summary": "",
+  "total_seconds": 15.9573
+ }
+}

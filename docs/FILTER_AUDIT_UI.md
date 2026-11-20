@@ -1,7 +1,7 @@
 # Filter audit in the existing ECHO UI
 
 Branch `prototype/filter-metrics-ui` adds the evaluator to the existing UI
-from main `e0bde77`. It includes `prototype/filter-metrics` as its base.
+from main, integrated through `246d800`. It includes `prototype/filter-metrics` as its base.
 It does not change routing, retrieval, models, database building or deployment.
 
 ## Normal local use
@@ -53,7 +53,7 @@ installed and skips otherwise. `node --check` can check the modified scripts.
 python -m pytest -q
 ```
 
-167 tests passed. The normal UI (without `--demo`) was exercised in a browser
+172 tests passed after integrating main `246d800` (including its search-again tests). The normal UI (without `--demo`) was exercised in a browser
 with the installed FunctionGemma, GPT-OSS and BGE-M3 models, using an already-local
 snapshot of 50 real catalogue records (25 ARD and 25 3Cat). The positive ARD
 request returned five cited programmes, all matching the applied German-audio

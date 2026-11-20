@@ -1,6 +1,17 @@
 rrf_k: 60
 final_results: 5
 
+# Merging the broadcasters (retrieval/bm25.py fuse). With search words, a
+# programme is left out when its meaning similarity (BGE-M3 cosine) is more than
+# relevance_margin below the best match or under min_similarity, unless it is
+# in the top keep_keyword_top of keyword search. Measured on our catalogue:
+# matching programmes score 0.5-0.65, unrelated ones 0.3-0.48, and those sit
+# 0.15-0.3 below the best match.
+merge:
+  relevance_margin: 0.12
+  min_similarity: 0.35
+  keep_keyword_top: 3
+
 # How much BM25 and the embedding search (dense) count when their rankings
 # are fused for one broadcaster. Each retriever adds weight / (rrf_k + rank)
 # for a programme, so 1.0 is plain RRF and 0 switches a retriever off.

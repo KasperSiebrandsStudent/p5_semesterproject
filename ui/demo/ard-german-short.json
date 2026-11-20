@@ -20,7 +20,27 @@
   {
    "label": "Search database",
    "seconds": 0.0,
-   "data": {}
+   "data": {
+    "plan": {
+     "query": "",
+     "filters": {
+      "audio_language": "de",
+      "max_duration_minutes": "30",
+      "source": "ard"
+     },
+     "providers": [
+      "ARD"
+     ],
+     "methods": [
+      "Catalogue filters",
+      "Dense retrieval"
+     ],
+     "limit_per_provider": 10,
+     "ranking_mode": "default",
+     "attempt": 1,
+     "max_attempts": 3
+    }
+   }
   },
   {
    "label": "Build search plan",
@@ -77,7 +97,141 @@
        "matched": 0
       }
      }
-    }
+    },
+    "filter_view": {
+     "requirements": [
+      "German audio",
+      "at most 30 min"
+     ],
+     "before": [
+      {
+       "uid": "ARD:51",
+       "title": "Narrentanz (2026)",
+       "source": "ARD",
+       "kept": false,
+       "fails": [
+        {
+         "wanted": "at most 30 min",
+         "actual": "89 min"
+        }
+       ]
+      },
+      {
+       "uid": "ARD:52",
+       "title": "Dream Scenario",
+       "source": "ARD",
+       "kept": false,
+       "fails": [
+        {
+         "wanted": "at most 30 min",
+         "actual": "94 min"
+        }
+       ]
+      },
+      {
+       "uid": "ARD:53",
+       "title": "Schlaflos in Bochum",
+       "source": "ARD",
+       "kept": false,
+       "fails": [
+        {
+         "wanted": "at most 30 min",
+         "actual": "89 min"
+        }
+       ]
+      },
+      {
+       "uid": "ARD:54",
+       "title": "Novemberliebe – Eine St. Martins Geschichte",
+       "source": "ARD",
+       "kept": false,
+       "fails": [
+        {
+         "wanted": "at most 30 min",
+         "actual": "88 min"
+        }
+       ]
+      },
+      {
+       "uid": "ARD:55",
+       "title": "Drei Haselnüsse für Aschenbrödel",
+       "source": "ARD",
+       "kept": false,
+       "fails": [
+        {
+         "wanted": "at most 30 min",
+         "actual": "82 min"
+        }
+       ]
+      },
+      {
+       "uid": "ARD:56",
+       "title": "Es geht um Luis",
+       "source": "ARD",
+       "kept": false,
+       "fails": [
+        {
+         "wanted": "at most 30 min",
+         "actual": "95 min"
+        }
+       ]
+      },
+      {
+       "uid": "ARD:57",
+       "title": "Das Lied der Tochter | Wolfsland",
+       "source": "ARD",
+       "kept": false,
+       "fails": [
+        {
+         "wanted": "at most 30 min",
+         "actual": "88 min"
+        }
+       ]
+      },
+      {
+       "uid": "ARD:58",
+       "title": "Muttermord | Wolfsland",
+       "source": "ARD",
+       "kept": false,
+       "fails": [
+        {
+         "wanted": "at most 30 min",
+         "actual": "88 min"
+        }
+       ]
+      },
+      {
+       "uid": "ARD:59",
+       "title": "Wunschkind (30) – Der Usedom-Krimi",
+       "source": "ARD",
+       "kept": false,
+       "fails": [
+        {
+         "wanted": "at most 30 min",
+         "actual": "89 min"
+        }
+       ]
+      },
+      {
+       "uid": "ARD:60",
+       "title": "Benko – Size Does Matter",
+       "source": "ARD",
+       "kept": false,
+       "fails": [
+        {
+         "wanted": "at most 30 min",
+         "actual": "89 min"
+        }
+       ]
+      }
+     ],
+     "after": []
+    },
+    "search_results": {
+     "3CAT": [],
+     "ARD": []
+    },
+    "live_guide_results": null
    }
   },
   {
@@ -86,12 +240,20 @@
    "data": {}
   },
   {
-   "label": "Decision model",
+   "label": "Prepare results for fusion",
    "seconds": 0.0,
    "data": {
     "results_per_source": {
      "3CAT": 0,
      "ARD": 0
+    },
+    "decision_before": {
+     "3CAT": [],
+     "ARD": []
+    },
+    "decision_after": {
+     "3CAT": [],
+     "ARD": []
     }
    }
   },
@@ -104,7 +266,8 @@
    "label": "Merge sources",
    "seconds": 0.0,
    "data": {
-    "merged": []
+    "merged": [],
+    "below_relevance": []
    }
   },
   {
@@ -196,8 +359,8 @@
    "found": 0
   },
   "metrics": {
-   "seconds": 0.1315,
-   "search_seconds": 0.0004,
+   "seconds": 0.1255,
+   "search_seconds": 0.0007,
    "generation_seconds": null,
    "input_tokens": 875,
    "output_tokens": 32,
@@ -370,6 +533,6 @@
    }
   },
   "history_summary": "",
-  "total_seconds": 0.1315
+  "total_seconds": 0.1255
  }
 }
