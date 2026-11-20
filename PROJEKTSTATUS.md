@@ -209,3 +209,23 @@ udrullede models train/val-filer er ikke tilgængelige her.
 JavaScript-syntaks og diff-kontrol består. UI er visuelt afprøvet på separat
 lokal server port 8780 med rigtige gemte modelresultater. Ingen merge til main,
 modelpublicering eller fælles UI-udrulning. Se docs/FUNCTIONGEMMA_AUDIT.md.
+
+
+## 20. november – separat rettelse af tabt undertekstkrav
+
+Branch `fix/subtitle-language-routing` bygger på evalueringsbranch `d153e32`.
+En afgrænset fælles routingregel genskaber ét tydeligt positivt undertekstsprog
+fra dansk/engelsk med/with-tekst, også efter et lydkrav. Andre filtre og query
+bevares. Ændringen, belæg og årsag spores i audit og execution-historik.
+Modellen og dens rå output er ikke rettet eller trænet om.
+
+228 tests består, heraf 39 nye for rettelsen, bl.a. faktisk BM25-filtrering,
+negative/tvetydige udsagn og persistens. Alle 50 spørgsmål er kørt tre gange
+mod eksisterende clustermodel med samme digest/prompt/skema/datasæt som før.
+Det engelske undertekstkrav bliver nu bevaret i alle tre forsøg; dansk bevares.
+
+Ny rå modelvariation i en engelsk titel betyder, at samlet score fortsat er
+72 %. Ved replay af identiske modeloutput isoleres kodeeffekten: gamle output
+72 → 74 %, nye output 70 → 72 %, ingen nye forringelser. Den ene times varighed
+og hallucinerede ekstra lyd-/titelfiltre er ikke rettet her. Main og fælles
+udrulning er uændrede. Se docs/SUBTITLE_ROUTING_FIX.md.

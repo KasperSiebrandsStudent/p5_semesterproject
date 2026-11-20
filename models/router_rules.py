@@ -373,3 +373,69 @@ def apply_rules(decision, query):
     decision = _apply_title(decision, query)
 
     return decision, parsed_ok, overridden
+
+
+# A narrow safety net for explicit Danish/English subtitle requirements. This is
+# shared by both routers; it does not infer a language from the programme title.
+_SUBTITLE_LANGUAGES = {
+    'en': r'english|engelske?', 'de': r'german|tyske?',
+    'ca': r'catalan|catalanske?|katalanske?', 'da': r'danish|danske?',
+    'es': r'spanish|spanske?', 'fr': r'french|franske?',
+}
+_LANGUAGE_NAME = '(?:' + '|'.join(_SUBTITLE_LANGUAGES.values()) + ')'
+_LANGUAGE_FEATURE = re.compile(
+    rf'\b(?:(?P<before>{_LANGUAGE_NAME})[\s-]+(?P<kind_before>subtitles?|undertekster|audio|lyd)'
+    rf'|(?P<kind_after>subtitles?|undertekster|audio|lyd)\s+(?:in|på)\s+(?P<after>{_LANGUAGE_NAME}))\b', re.I)
+
+
+def apply_subtitle_requirement(decision, question):
+    """Restore one clearly requested subtitle language; leave unsupported intent alone.
+
+    Accept with/med clauses and linked audio/subtitle clauses. Negative, optional,
+    quoted, metadata-lookup and alternative-language requests are not made into
+    hard positive filters. Existing audio, duration, source and query are retained.
+    """
+    if decision['tool'] != SEARCH_DB:
+        return []
+    text = re.sub(r'"[^"\n]*"|“[^”\n]*”|(?<!\w)\x27[^\x27\n]*\x27(?!\w)', ' ', question)
+    title = decision.get('filters', {}).get('title')
+    if title and re.search(r'subtitles?|undertekster', str(title), re.I):
+        text = re.sub(re.escape(str(title)), ' ', text, flags=re.I)
+    if re.search(r'\b(?:if possible|preferably|ideally|optional|helst|hvis muligt|om muligt|valgfri)\b', text, re.I):
+        return []
+    if re.search(r'^\s*(?:(?:which|what)\s+(?:(?:audio|subtitle)\s+)?languages?\b|'
+                 r'(?:hvilke|hvilket)\s+(?:lyd|undertekst)?sprog\b|'
+                 r'(?:does|is)\b.+\b(?:have|available)\b|har\b.+\bundertekster\b)', text, re.I):
+        return []
+    languages, evidence = set(), []
+    previous_end, previous_positive = 0, False
+    for match in _LANGUAGE_FEATURE.finditer(text):
+        prefix = re.split(r'[.!?;]', text[:match.start()])[-1]
+        # "no longer than" is a duration bound, not a negated subtitle request.
+        polarity = re.sub(r'\b(?:no|not) (?:more|longer) than\b|\bikke (?:mere|længere) end\b', '', prefix, flags=re.I)
+        negative = re.search(r"\b(?:not|without|no|never|don't|avoid|uden|ikke|ingen|hverken)\b", polarity, re.I)
+        intro = re.search(r'\b(?:with|med|that have|which have|som har|der har)\s*$', prefix, re.I)
+        linked = previous_positive and re.fullmatch(r'\s*(?:and|og|,|&)\s*', text[previous_end:match.start()], re.I)
+        positive = not negative and bool(intro or linked)
+        previous_end, previous_positive = match.end(), positive
+        kind = match['kind_before'] or match['kind_after']
+        if not positive or kind.casefold() in {'audio', 'lyd'}:
+            continue
+        tail = text[match.end():]
+        if re.match(r'\s*,?\s*(?:or\b|eller\b|/|(?:and|og)\s+' + _LANGUAGE_NAME + r'\b(?!\s+(?:audio|lyd)\b))', tail, re.I):
+            return []
+        if re.match(r'\s*(?:(?:that|which|som|der)\s+)?(?:(?:are|is|er)\s+)?(?:not|ikke)\s+(?:required|needed|necessary|nødvendige?)\b', tail, re.I):
+            return []
+        name = match['before'] or match['after']
+        languages.update(code for code, pattern in _SUBTITLE_LANGUAGES.items() if re.fullmatch(pattern, name, re.I))
+        evidence.append(match.group())
+    if len(languages) != 1:
+        return []
+    wanted = languages.pop()
+    filters = decision['filters']
+    if filters.get('subtitle_language') == wanted:
+        return []
+    before = filters.get('subtitle_language')
+    filters['subtitle_language'] = wanted
+    return [{'field': 'subtitle_language', 'before': before, 'after': wanted,
+             'reason': 'explicit_subtitle_requirement', 'evidence': evidence}]

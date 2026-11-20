@@ -21,7 +21,7 @@ from dotenv import load_dotenv
 from eval.tracing import operation, record_usage
 from models.llm import KEEP_ALIVE, client
 from models.query_builder import load_template
-from models.router_rules import ROUTER_SYSTEM_PROMPT, _clean, apply_rules, apply_scope, has_explicit_schedule
+from models.router_rules import ROUTER_SYSTEM_PROMPT, _clean, apply_rules, apply_scope, apply_subtitle_requirement, has_explicit_schedule
 from models.tool import FINETUNED_PROMPT, LLM_ANSWER, SEARCH_DB, TOOL_NAMES, TOOLS
 from retrieval.fusion import search_mode
 from config import load_yaml
@@ -222,6 +222,7 @@ class DecisionModel:
             decision = {"tool": SEARCH_DB, "query": query.strip(), "filters": {}}
             overridden = True
 
+        subtitle_corrections = []
         # The mode decides which retriever counts most in the fusion
         # (mode_weights in config/fusion.yaml).
         if decision["tool"] == SEARCH_DB:
@@ -229,6 +230,9 @@ class DecisionModel:
             for key in filters.keys() - self.template.keys():
                 del filters[key]
             apply_scope(decision, query, use_guide=not decision.get("include_live") and not watch)
+            subtitle_corrections = apply_subtitle_requirement(decision, query)
+            if subtitle_corrections:
+                overridden = True
             # A pronoun alone drops the subject needed for retrieval. Recover a
             # stated "fan of" subject, or retain the standalone question so the
             # search has its context instead of guessing an entity.
@@ -245,6 +249,7 @@ class DecisionModel:
                 router_raw=raw,
                 parsed=parsed_ok,
                 overridden=overridden,
+                subtitle_corrections=subtitle_corrections,
                 route=decision["tool"],
                 route_query=decision.get("query"),
                 route_filters=decision.get("filters"),

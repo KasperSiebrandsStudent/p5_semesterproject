@@ -45,6 +45,7 @@ def run_question(router, row, repeat):
     return {**{key: row[key] for key in ('id', 'pair_id', 'question', 'language', 'kind', 'reason', 'regression')},
             'repeat': repeat, 'expected': row['call'], 'raw_text': data.get('router_raw'),
             'parsed_route': data.get('router_parsed'), 'final_route': route,
+            'corrections': data.get('subtitle_corrections', []),
             'raw': raw, 'final': final, 'error': error, 'seconds': round(seconds, 6),
             'model_seconds': round(sum(event['seconds'] for event in calls), 6) if calls else None,
             'operations': calls, 'assessment': {stage: assess(row['call'], call)
