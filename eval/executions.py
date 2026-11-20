@@ -24,7 +24,7 @@ STEP_FIELDS = {
     "context_length", "cited", "invalid", "uncited", "semantic_faithfulness",
     "query_answer_similarity", "semantic_model", "result", "retrieval_seconds", "after_filter",
     "filter_view", "search_results", "decision_before", "decision_after", "live_guide_results",
-    "search_again", "filter_audit",
+    "search_again", "filter_audit", "cited_filter_audit",
 }
 SIMILARITIES = ("query_result", "answer_result", "query_answer")
 
@@ -130,6 +130,7 @@ def snapshot(query, steps, status, elapsed, *, operations=(), error=None, record
     return {"query": query, "status": status, "error": error, "stages": stages,
             "operations": operations, "metrics": metrics, "plan": data.get("plan"),
             "filter_audit": data.get("filter_audit"),
+            "cited_filter_audit": data.get("cited_filter_audit"),
             "selected": data.get("merged", []), "cited": sorted(used),
             "semantic_scores": data.get("semantic_faithfulness", []),
             "semantic_model": data.get("semantic_model"), "recording": not recorded}

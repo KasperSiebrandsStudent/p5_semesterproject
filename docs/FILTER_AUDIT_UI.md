@@ -4,35 +4,28 @@ Branch `prototype/filter-metrics-ui` adds the evaluator to the existing UI
 from main `e0bde77`. It includes `prototype/filter-metrics` as its base.
 It does not change routing, retrieval, models, database building or deployment.
 
-## Start it locally
+## Normal local use
 
-Activate the project's Python environment and run from the repository root:
-
-```sh
-python -m ui.server --demo
-```
-
-Open http://127.0.0.1:8765 and choose **Demo fixture: show the difference between
-applied filters and expected subtitles**. It is explicitly synthetic and needs
-no database, VPN or models. The panel shows 100% for applied filters, 33.33%
-for expected requirements, and one match, one mismatch and one unknown.
-Demo timing is replay timing, not measured model performance.
-
-For real questions, the normal existing local workflow remains:
+Use the project's usual Python environment, existing database/indexes and model
+configuration. Start the UI from the repository root with the normal command:
 
 ```sh
 python -m ui.server
 ```
 
-This needs the existing indexes/database configuration and model access as
-before. No database rebuild is required merely to enable this UI change.
-The shared cluster UI is not updated by checking out this branch.
+Open http://127.0.0.1:8765 and ask a question as usual. Filter checks are calculated
+for each completed search automatically; no separate evaluation command or demo
+mode is needed. No database rebuild is required merely to enable this UI change.
+Checking out this branch does not update the shared cluster UI.
 
 ## What appears
 
 - The answer footer and Filter inspector show a **Filter checks** panel.
-- Live requests audit the programmes supplied to the answer model. Recorded
-  demos audit cited replay programmes. The panel states the pool explicitly.
+- In normal requests the answer footer audits the programmes actually cited in
+  the answer. The Filter inspector separately audits the programmes supplied to
+  the answer model. Both summaries are stored with the execution; the history
+  Analyze detail shows the context summary. The pool is stated explicitly.
+- Recorded demos audit cited replay programmes.
 - Applied-filter match/mismatch/unknown counts are separated from user
   requirements. Real requests show **Not evaluated — no independent expected
   requirements**, because the router output is not independent gold data.
@@ -60,7 +53,23 @@ installed and skips otherwise. `node --check` can check the modified scripts.
 python -m pytest -q
 ```
 
-The UI was exercised locally in demo mode in a browser. This is not a new
-live model-quality or whole-catalogue benchmark. Expected user requirements
-for arbitrary requests still need an independent evaluation source; this
-change deliberately does not guess them. No shared deployment is performed.
+167 tests passed. The normal UI (without `--demo`) was exercised in a browser
+with the installed FunctionGemma, GPT-OSS and BGE-M3 models, using an already-local
+snapshot of 50 real catalogue records (25 ARD and 25 3Cat). The positive ARD
+request returned five cited programmes, all matching the applied German-audio
+and maximum-100-minute filters. The answer took 12.7 seconds. A second request
+with no matches correctly showed no percentage rather than 100%. Both executions
+were read back from SQLite with their context and cited-programme audits.
+
+This is a normal-path smoke test, not a full-catalogue benchmark or proof of
+answer factual accuracy. Expected user requirements for arbitrary requests still
+need an independent evaluation source; this change deliberately does not guess
+them. No shared deployment is performed.
+
+## Optional offline demo
+
+`python -m ui.server --demo` is only an optional way to inspect the panel without
+models or indexes. Choose **Demo fixture: show the difference between applied
+filters and expected subtitles**. This explicitly synthetic example shows 100%
+for applied filters, 33.33% for expected requirements, and one match, one mismatch
+and one unknown. Replay timing is not measured model performance.

@@ -151,3 +151,17 @@ browser på separat lokal server, uden modelkald. Se docs/FILTER_AUDIT_UI.md.
 Branchens normale lokale UI-start virker som hidtil; demoen kræver hverken
 databasebygning eller VPN. Ingen merge til main eller fælles udrulning er
 foretaget. Router, retrieval og modelopsætning er uændrede.
+
+
+### Opfølgning: normal UI verificeret og citerede programmer målt separat
+
+Svarets panel måler nu kun de faktisk citerede programmer; Filter-inspektøren
+måler fortsat modellens kontekst. Begge audits gemmes med samme execution.
+167 tests består. Normal UI uden demo er afprøvet med eksisterende FunctionGemma,
+GPT-OSS og BGE-M3 samt et allerede lokalt snapshot med 25 ARD- og 25 3Cat-poster.
+Et ARD-spørgsmål gav fem citerede programmer og fem verificerede match på kilde,
+tysk lyd og højst 100 minutter (12,7 sekunder). Et tomt søgeresultat gav korrekt
+ingen procentværdi. Begge executions er genlæst fra SQLite og kontrolleret.
+Dette er ikke en test på hele clusterkataloget. Normal start er fortsat
+`python -m ui.server`; demo og rapportkommando er valgfrie hjælpeværktøjer.
+Ingen merge til main eller fælles deployment.

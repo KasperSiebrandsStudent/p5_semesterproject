@@ -114,7 +114,8 @@ class Jobs:
                 })
                 state = job['state']
                 if (state.get('route') or {}).get('tool') == 'search_db':
-                    job['trace'].add(filter_audit=context_filter_audit(state))
+                    job['trace'].add(filter_audit=context_filter_audit(state),
+                                     cited_filter_audit=cited_filter_audit(state))
         except Exception as error:
             print(f'The question failed: {error!r}', flush=True)
             job['error'] = 'The question could not be answered. See the server log.'
@@ -273,17 +274,26 @@ def result(state, record):
             'total_seconds': record['timing']['total_seconds']}
 
 
-def context_filter_audit(state):
+def filter_audit_for_records(state, records, scope):
     from eval.filter_audit import evaluate_filters
     from retrieval.explain import SEARCH_FIELDS
 
     filters = (state.get('route') or {}).get('filters') or {}
     metadata_filters = {key: value for key, value in filters.items() if key not in SEARCH_FIELDS}
-    audit = evaluate_filters([entry['movie'] for entry in state.get('entries') or []], metadata_filters,
-                             scope='llm_context')
+    audit = evaluate_filters(records, metadata_filters, scope=scope)
     for section in ('applied', 'expected'):
         audit[section].pop('rows', None)
     return audit
+
+
+def context_filter_audit(state):
+    return filter_audit_for_records(state, [entry['movie'] for entry in state.get('entries') or []], 'llm_context')
+
+
+def cited_filter_audit(state):
+    cited = set((state.get('report') or {}).get('cited') or [])
+    return filter_audit_for_records(state, [entry['movie'] for entry in state.get('entries') or []
+                                          if entry['movie'].get('uid') in cited], 'cited_programmes')
 
 
 def run_metrics(state, record, route, filters):
@@ -305,6 +315,7 @@ def run_metrics(state, record, route, filters):
     }
     if route.get('tool') != 'llm_answer':
         result['filter_audit'] = trace_data(record, 'filter_audit') or context_filter_audit(state)
+        result['cited_filter_audit'] = trace_data(record, 'cited_filter_audit') or cited_filter_audit(state)
         result.update(answer_metrics(state.get('answer') or '',
                                      [entry['movie'] for entry in state.get('entries') or []], filters))
     return result

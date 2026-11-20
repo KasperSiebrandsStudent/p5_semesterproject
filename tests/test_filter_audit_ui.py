@@ -19,6 +19,8 @@ def test_real_chat_response_checks_context_and_has_no_inferred_gold():
     assert audit['applied']['counts'] == {'match': 0, 'violation': 0, 'unknown': 1}
     assert 'title' not in audit['applied']['filters']
     assert 'rows' not in audit['applied']
+    assert payload['metrics']['cited_filter_audit']['scope'] == 'cited_programmes'
+    assert payload['metrics']['cited_filter_audit']['applied']['returned'] == 1
 
 
 def test_labelled_demo_exposes_the_dropped_requirement():
@@ -78,3 +80,14 @@ def test_completed_job_preserves_the_same_audit_in_execution_history(monkeypatch
     assert stored['filter_audit']['applied']['counts']['unknown'] == 1
     assert stored['filter_audit']['expected']['status'] == 'not_evaluated'
     assert stored['filter_audit'] == jobs.get('audit')['result']['metrics']['filter_audit']
+    assert stored['cited_filter_audit']['applied']['returned'] == 0
+
+
+def test_context_and_visible_cards_have_independent_audit_denominators():
+    from ui.pipeline import context_filter_audit, cited_filter_audit
+    state = {'route': {'tool': 'search_db', 'filters': {'subtitle_language': 'en'}},
+             'entries': [{'movie': {'uid': 'ARD:known', 'subtitle_languages': ['en']}},
+                         {'movie': {'uid': 'ARD:unknown', 'subtitle_languages': []}}],
+             'report': {'cited': ['ARD:unknown']}}
+    assert context_filter_audit(state)['applied']['counts'] == {'match': 1, 'violation': 0, 'unknown': 1}
+    assert cited_filter_audit(state)['applied']['counts'] == {'match': 0, 'violation': 0, 'unknown': 1}

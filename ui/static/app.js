@@ -130,7 +130,7 @@ function metricStrip(m) {
   ].filter(Boolean);
   return '<dl class="metric-strip">' + items.map(([label, value, name, about]) =>
     `<div tabindex="0" aria-label="${esc(name)}: ${esc(value)}. ${esc(about)}"><dt>${esc(label)}</dt><dd>${esc(value)}</dd>` +
-    `<span class="metric-tooltip" aria-hidden="true"><strong>${esc(name)}</strong><span>${esc(about)}</span></span></div>`).join('') + '</dl>' + filterAuditHtml(m.filter_audit);
+    `<span class="metric-tooltip" aria-hidden="true"><strong>${esc(name)}</strong><span>${esc(about)}</span></span></div>`).join('') + '</dl>' + filterAuditHtml(m.cited_filter_audit || m.filter_audit);
 }
 
 function filterAuditHtml(audit) {
@@ -149,7 +149,7 @@ function filterAuditHtml(audit) {
   const fieldNames = { source: 'Broadcaster', audio_language: 'Audio language', subtitle_language: 'Subtitle language', max_duration_minutes: 'Maximum duration' };
   const changed = changes && ['missing', 'changed', 'extra'].map((key) => Object.keys(changes[key] || {}).length
     ? `<p>${esc(key)} filters: ${esc(Object.keys(changes[key]).map((field) => fieldNames[field] || field).join(', '))}</p>` : '').join('');
-  const scope = { llm_context: 'Programmes supplied to the answer model', cited_programmes_replay: 'Cited programmes in this recorded replay' };
+  const scope = { llm_context: 'Programmes supplied to the answer model', cited_programmes: 'Programmes cited in this answer', cited_programmes_replay: 'Cited programmes in this recorded replay' };
   return `<section class="filter-audit"><h4>Filter checks</h4><p>${esc(scope[audit.scope] || audit.scope)}. Evidence refers to recorded metadata.</p>` +
     summary('Applied filters', audit.applied) + summary('User requirements', audit.expected) +
     (changed || '') + '<p>Unknown metadata does not prove that a feature is absent. These checks do not verify the answer’s factual claims.</p></section>';
