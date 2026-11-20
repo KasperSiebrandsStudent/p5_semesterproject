@@ -18,7 +18,26 @@
   {
    "label": "Search database",
    "seconds": 0.0,
-   "data": {}
+   "data": {
+    "plan": {
+     "query": "",
+     "filters": {
+      "title": "Dream Scenario"
+     },
+     "providers": [
+      "3CAT",
+      "ARD"
+     ],
+     "methods": [
+      "BM25",
+      "Dense retrieval"
+     ],
+     "limit_per_provider": 10,
+     "ranking_mode": "title",
+     "attempt": 1,
+     "max_attempts": 3
+    }
+   }
   },
   {
    "label": "Build search plan",
@@ -27,13 +46,101 @@
   },
   {
    "label": "BM25 database search",
-   "seconds": 0.07,
+   "seconds": 0.08,
    "data": {
     "results_per_source": {
      "3CAT": 10,
      "ARD": 10
     },
-    "filter_funnel": null
+    "filter_funnel": null,
+    "filter_view": null,
+    "search_results": {
+     "3CAT": [
+      {
+       "uid": "3CAT:39",
+       "title": "T2xC1 - Passatgers"
+      },
+      {
+       "uid": "3CAT:28",
+       "title": "T1xC3"
+      },
+      {
+       "uid": "3CAT:27",
+       "title": "T1xC2"
+      },
+      {
+       "uid": "3CAT:31",
+       "title": "T1xC6"
+      },
+      {
+       "uid": "3CAT:36",
+       "title": "T1xC11"
+      },
+      {
+       "uid": "3CAT:30",
+       "title": "T1xC5"
+      },
+      {
+       "uid": "3CAT:38",
+       "title": "T1xC13"
+      },
+      {
+       "uid": "3CAT:41",
+       "title": "T2xC3 - Plataforma"
+      },
+      {
+       "uid": "3CAT:37",
+       "title": "T1xC12"
+      },
+      {
+       "uid": "3CAT:29",
+       "title": "T1xC4"
+      }
+     ],
+     "ARD": [
+      {
+       "uid": "ARD:52",
+       "title": "Dream Scenario"
+      },
+      {
+       "uid": "ARD:78",
+       "title": "Rosenkrieg – Einspruch, Schatz! (S01/E09)"
+      },
+      {
+       "uid": "ARD:76",
+       "title": "Bad Tales · Es war einmal ein Traum"
+      },
+      {
+       "uid": "ARD:67",
+       "title": "Wilma will mehr"
+      },
+      {
+       "uid": "ARD:97",
+       "title": "Die Versuchung – Harter Brocken"
+      },
+      {
+       "uid": "ARD:59",
+       "title": "Wunschkind (30) – Der Usedom-Krimi"
+      },
+      {
+       "uid": "ARD:84",
+       "title": "Blackbird"
+      },
+      {
+       "uid": "ARD:60",
+       "title": "Benko – Size Does Matter"
+      },
+      {
+       "uid": "ARD:73",
+       "title": "Auf Augenhöhe – Kanzlei Liebling Kreuzberg (5)"
+      },
+      {
+       "uid": "ARD:82",
+       "title": "Kavaliersdelikt – Einspruch, Schatz! (S01/E08)"
+      }
+     ]
+    },
+    "live_guide_results": null
    }
   },
   {
@@ -42,12 +149,184 @@
    "data": {}
   },
   {
-   "label": "Decision model",
+   "label": "Prepare results for fusion",
    "seconds": 0.0,
    "data": {
     "results_per_source": {
      "3CAT": 10,
      "ARD": 10
+    },
+    "decision_before": {
+     "3CAT": [
+      {
+       "uid": "3CAT:39",
+       "title": "T2xC1 - Passatgers"
+      },
+      {
+       "uid": "3CAT:28",
+       "title": "T1xC3"
+      },
+      {
+       "uid": "3CAT:27",
+       "title": "T1xC2"
+      },
+      {
+       "uid": "3CAT:31",
+       "title": "T1xC6"
+      },
+      {
+       "uid": "3CAT:36",
+       "title": "T1xC11"
+      },
+      {
+       "uid": "3CAT:30",
+       "title": "T1xC5"
+      },
+      {
+       "uid": "3CAT:38",
+       "title": "T1xC13"
+      },
+      {
+       "uid": "3CAT:41",
+       "title": "T2xC3 - Plataforma"
+      },
+      {
+       "uid": "3CAT:37",
+       "title": "T1xC12"
+      },
+      {
+       "uid": "3CAT:29",
+       "title": "T1xC4"
+      }
+     ],
+     "ARD": [
+      {
+       "uid": "ARD:52",
+       "title": "Dream Scenario"
+      },
+      {
+       "uid": "ARD:78",
+       "title": "Rosenkrieg – Einspruch, Schatz! (S01/E09)"
+      },
+      {
+       "uid": "ARD:76",
+       "title": "Bad Tales · Es war einmal ein Traum"
+      },
+      {
+       "uid": "ARD:67",
+       "title": "Wilma will mehr"
+      },
+      {
+       "uid": "ARD:97",
+       "title": "Die Versuchung – Harter Brocken"
+      },
+      {
+       "uid": "ARD:59",
+       "title": "Wunschkind (30) – Der Usedom-Krimi"
+      },
+      {
+       "uid": "ARD:84",
+       "title": "Blackbird"
+      },
+      {
+       "uid": "ARD:60",
+       "title": "Benko – Size Does Matter"
+      },
+      {
+       "uid": "ARD:73",
+       "title": "Auf Augenhöhe – Kanzlei Liebling Kreuzberg (5)"
+      },
+      {
+       "uid": "ARD:82",
+       "title": "Kavaliersdelikt – Einspruch, Schatz! (S01/E08)"
+      }
+     ]
+    },
+    "decision_after": {
+     "3CAT": [
+      {
+       "uid": "3CAT:39",
+       "title": "T2xC1 - Passatgers"
+      },
+      {
+       "uid": "3CAT:28",
+       "title": "T1xC3"
+      },
+      {
+       "uid": "3CAT:27",
+       "title": "T1xC2"
+      },
+      {
+       "uid": "3CAT:31",
+       "title": "T1xC6"
+      },
+      {
+       "uid": "3CAT:36",
+       "title": "T1xC11"
+      },
+      {
+       "uid": "3CAT:30",
+       "title": "T1xC5"
+      },
+      {
+       "uid": "3CAT:38",
+       "title": "T1xC13"
+      },
+      {
+       "uid": "3CAT:41",
+       "title": "T2xC3 - Plataforma"
+      },
+      {
+       "uid": "3CAT:37",
+       "title": "T1xC12"
+      },
+      {
+       "uid": "3CAT:29",
+       "title": "T1xC4"
+      }
+     ],
+     "ARD": [
+      {
+       "uid": "ARD:52",
+       "title": "Dream Scenario"
+      },
+      {
+       "uid": "ARD:78",
+       "title": "Rosenkrieg – Einspruch, Schatz! (S01/E09)"
+      },
+      {
+       "uid": "ARD:76",
+       "title": "Bad Tales · Es war einmal ein Traum"
+      },
+      {
+       "uid": "ARD:67",
+       "title": "Wilma will mehr"
+      },
+      {
+       "uid": "ARD:97",
+       "title": "Die Versuchung – Harter Brocken"
+      },
+      {
+       "uid": "ARD:59",
+       "title": "Wunschkind (30) – Der Usedom-Krimi"
+      },
+      {
+       "uid": "ARD:84",
+       "title": "Blackbird"
+      },
+      {
+       "uid": "ARD:60",
+       "title": "Benko – Size Does Matter"
+      },
+      {
+       "uid": "ARD:73",
+       "title": "Auf Augenhöhe – Kanzlei Liebling Kreuzberg (5)"
+      },
+      {
+       "uid": "ARD:82",
+       "title": "Kavaliersdelikt – Einspruch, Schatz! (S01/E08)"
+      }
+     ]
     }
    }
   },
@@ -64,43 +343,151 @@
      {
       "uid": "ARD:52",
       "title": "Dream Scenario",
-      "rrf": 0.01639
-     },
-     {
-      "uid": "3CAT:39",
-      "title": "T2xC1 - Passatgers",
-      "rrf": 0.01639
-     },
-     {
-      "uid": "3CAT:28",
-      "title": "T1xC3",
-      "rrf": 0.01613
+      "rrf": 0.03279,
+      "source": "ard",
+      "rank_in_source": 1,
+      "cosine": 0.5742
      },
      {
       "uid": "ARD:78",
       "title": "Rosenkrieg – Einspruch, Schatz! (S01/E09)",
-      "rrf": 0.01613
+      "rrf": 0.03226,
+      "source": "ard",
+      "rank_in_source": 2,
+      "cosine": 0.4711
+     }
+    ],
+    "below_relevance": [
+     {
+      "uid": "3CAT:39",
+      "title": "T2xC1 - Passatgers",
+      "source": "3cat",
+      "cosine": 0.3889
+     },
+     {
+      "uid": "3CAT:28",
+      "title": "T1xC3",
+      "source": "3cat",
+      "cosine": 0.3759
      },
      {
       "uid": "3CAT:27",
       "title": "T1xC2",
-      "rrf": 0.01587
+      "source": "3cat",
+      "cosine": 0.3743
+     },
+     {
+      "uid": "3CAT:31",
+      "title": "T1xC6",
+      "source": "3cat",
+      "cosine": 0.3736
+     },
+     {
+      "uid": "3CAT:36",
+      "title": "T1xC11",
+      "source": "3cat",
+      "cosine": 0.3659
+     },
+     {
+      "uid": "3CAT:30",
+      "title": "T1xC5",
+      "source": "3cat",
+      "cosine": 0.3646
+     },
+     {
+      "uid": "3CAT:38",
+      "title": "T1xC13",
+      "source": "3cat",
+      "cosine": 0.3563
+     },
+     {
+      "uid": "3CAT:41",
+      "title": "T2xC3 - Plataforma",
+      "source": "3cat",
+      "cosine": 0.3499
+     },
+     {
+      "uid": "3CAT:37",
+      "title": "T1xC12",
+      "source": "3cat",
+      "cosine": 0.3493
+     },
+     {
+      "uid": "3CAT:29",
+      "title": "T1xC4",
+      "source": "3cat",
+      "cosine": 0.346
+     },
+     {
+      "uid": "ARD:76",
+      "title": "Bad Tales · Es war einmal ein Traum",
+      "source": "ard",
+      "cosine": 0.4158
+     },
+     {
+      "uid": "ARD:67",
+      "title": "Wilma will mehr",
+      "source": "ard",
+      "cosine": 0.4083
+     },
+     {
+      "uid": "ARD:97",
+      "title": "Die Versuchung – Harter Brocken",
+      "source": "ard",
+      "cosine": 0.4079
+     },
+     {
+      "uid": "ARD:59",
+      "title": "Wunschkind (30) – Der Usedom-Krimi",
+      "source": "ard",
+      "cosine": 0.3911
+     },
+     {
+      "uid": "ARD:84",
+      "title": "Blackbird",
+      "source": "ard",
+      "cosine": 0.3894
+     },
+     {
+      "uid": "ARD:60",
+      "title": "Benko – Size Does Matter",
+      "source": "ard",
+      "cosine": 0.3886
+     },
+     {
+      "uid": "ARD:73",
+      "title": "Auf Augenhöhe – Kanzlei Liebling Kreuzberg (5)",
+      "source": "ard",
+      "cosine": 0.3821
+     },
+     {
+      "uid": "ARD:82",
+      "title": "Kavaliersdelikt – Einspruch, Schatz! (S01/E08)",
+      "source": "ard",
+      "cosine": 0.3813
      }
-    ]
+    ],
+    "merge_floor": {
+     "best": 0.5742,
+     "floor": 0.4542,
+     "relevance_margin": 0.12,
+     "min_similarity": 0.35,
+     "keep_keyword_top": 3
+    }
    }
   },
   {
    "label": "Format LLM context",
    "seconds": 0.0,
    "data": {
-    "context_length": 4898
+    "context_length": 2633
    }
   },
   {
    "label": "Write answer",
-   "seconds": 9.15,
+   "seconds": 2.51,
    "data": {
-    "answer": "Dream Scenario [ARD:52] is a 94‑minute film about a biology professor, Paul Matthews (played by Nicolas Cage), who unexpectedly appears in the dreams of other people. Initially a passive observer, he becomes a terrifying monster in those dreams, drawing media attention and turning the hype into a nightmare. The story follows Paul as he struggles with the backlash, the loss of support from his family and colleagues, and his desperate attempt to regain control over the frightening visions that now haunt everyone around him.  \n\nLet me know if you’d like more details or help finding something else!"
+    "answer": "**Dream Scenario** [ARD:52] is a 94‑minute film about Paul Matthews, a college professor of evolutionary biology who unexpectedly appears in other people’s dreams. While initially a passive observer, he soon becomes a terrifying presence, drawing media attention and backlash. As the situation spirals, Paul must confront the consequences of his newfound influence on the lives of his students, wife, and family."
    }
   },
   {
@@ -120,7 +507,7 @@
   },
   {
    "label": "Semantic faithfulness",
-   "seconds": 0.07,
+   "seconds": 0.09,
    "data": {}
   },
   {
@@ -130,7 +517,7 @@
   }
  ],
  "result": {
-  "answer": "Dream Scenario [ARD:52] is a 94‑minute film about a biology professor, Paul Matthews (played by Nicolas Cage), who unexpectedly appears in the dreams of other people. Initially a passive observer, he becomes a terrifying monster in those dreams, drawing media attention and turning the hype into a nightmare. The story follows Paul as he struggles with the backlash, the loss of support from his family and colleagues, and his desperate attempt to regain control over the frightening visions that now haunt everyone around him.  \n\nLet me know if you’d like more details or help finding something else!",
+  "answer": "**Dream Scenario** [ARD:52] is a 94‑minute film about Paul Matthews, a college professor of evolutionary biology who unexpectedly appears in other people’s dreams. While initially a passive observer, he soon becomes a terrifying presence, drawing media attention and backlash. As the situation spirals, Paul must confront the consequences of his newfound influence on the lives of his students, wife, and family.",
   "programmes": [
    {
     "uid": "ARD:52",
@@ -164,7 +551,7 @@
      "guide": false,
      "requirements_only": false
     },
-    "similarity": 0.811822
+    "similarity": 0.746886
    }
   ],
   "explanation": {
@@ -180,31 +567,31 @@
    "live": false,
    "mode": "title",
    "funnel": null,
-   "found": 5
+   "found": 2
   },
   "metrics": {
-   "seconds": 9.3844,
-   "search_seconds": 0.07,
-   "generation_seconds": 9.15,
-   "input_tokens": 3220,
-   "output_tokens": 709,
+   "seconds": 2.7602,
+   "search_seconds": 0.0759,
+   "generation_seconds": 2.51,
+   "input_tokens": 2526,
+   "output_tokens": 204,
    "calls": 5,
    "models": [
     "bge-m3",
     "functiongemma-p5:latest",
     "gpt-oss:20b"
    ],
-   "question_answer": 0.642088,
-   "answer_programmes": 0.811822,
+   "question_answer": 0.621817,
+   "answer_programmes": 0.746886,
    "requirements": {
     "rules": 0,
-    "checked": 5,
+    "checked": 2,
     "share": null
    },
    "citations": {
     "cited": 1,
     "valid": 1.0,
-    "context_coverage": 0.2
+    "context_coverage": 0.5
    }
   },
   "story": {
@@ -235,74 +622,34 @@
       "cited": true
      },
      {
-      "uid": "3CAT:39",
-      "title": "T2xC1 - Passatgers",
-      "source": "3cat",
-      "bm25": null,
-      "dense": 1,
-      "rrf": 1,
-      "final": 2,
-      "cited": false
-     },
-     {
-      "uid": "3CAT:28",
-      "title": "T1xC3",
-      "source": "3cat",
-      "bm25": null,
-      "dense": 2,
-      "rrf": 2,
-      "final": 3,
-      "cited": false
-     },
-     {
       "uid": "ARD:78",
       "title": "Rosenkrieg – Einspruch, Schatz! (S01/E09)",
       "source": "ard",
       "bm25": null,
       "dense": 2,
       "rrf": 2,
-      "final": 4,
-      "cited": false
-     },
-     {
-      "uid": "3CAT:27",
-      "title": "T1xC2",
-      "source": "3cat",
-      "bm25": null,
-      "dense": 3,
-      "rrf": 3,
-      "final": 5,
+      "final": 2,
       "cited": false
      }
     ],
     "dropped": [
      {
-      "uid": "ARD:76",
-      "title": "Bad Tales · Es war einmal ein Traum",
-      "source": "ARD",
-      "bm25": null,
-      "dense": 3,
-      "rrf": 3,
-      "final": null,
-      "cited": false
-     },
-     {
-      "uid": "3CAT:31",
-      "title": "T1xC6",
+      "uid": "3CAT:39",
+      "title": "T2xC1 - Passatgers",
       "source": "3CAT",
       "bm25": null,
-      "dense": 4,
-      "rrf": 4,
+      "dense": 1,
+      "rrf": 1,
       "final": null,
       "cited": false
      },
      {
-      "uid": "ARD:67",
-      "title": "Wilma will mehr",
-      "source": "ARD",
+      "uid": "3CAT:28",
+      "title": "T1xC3",
+      "source": "3CAT",
       "bm25": null,
-      "dense": 4,
-      "rrf": 4,
+      "dense": 2,
+      "rrf": 2,
       "final": null,
       "cited": false
      }
@@ -315,6 +662,6 @@
    }
   },
   "history_summary": "",
-  "total_seconds": 9.3844
+  "total_seconds": 2.7602
  }
 }

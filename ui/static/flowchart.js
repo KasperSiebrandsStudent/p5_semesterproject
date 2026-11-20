@@ -5,26 +5,27 @@ const W = 1260, H = 580, LOOP = 50, TOP = 180, MID = 380;
 const NODES = [
   { id: 'input', name: 'Your question', by: '', icon: 'chat', x: 85, y: MID },
   { id: 'route', name: 'Understand', by: 'FunctionGemma', icon: 'gemma', model: true, decision: true, x: 260, y: MID },
-  { id: 'filter', name: 'Filter', by: 'Your requirements', icon: 'filter', x: 440, y: TOP },
-  { id: 'search', name: 'Search', by: 'Words + meaning (BM25, BGE-M3)', icon: 'search', x: 620, y: TOP },
+  { id: 'search', name: 'Search', by: 'Words + meaning (BM25, BGE-M3)', icon: 'search', x: 440, y: TOP },
+  { id: 'filter', name: 'Filter', by: 'Your requirements', icon: 'filter', x: 620, y: TOP },
   { id: 'rank', name: 'Sort', by: 'Combine the lists (RRF)', icon: 'rank', x: 800, y: TOP },
-  { id: 'again', name: 'Search again', by: 'gpt-oss:20b', icon: 'again', model: true, x: 990, y: LOOP },
-  { id: 'answer', name: 'Write', by: 'gpt-oss:20b', icon: 'openai', model: true, x: 990, y: MID },
+  // gpt-oss writes the answer, or, when nothing usable was found, new search words
+  { id: 'answer', name: 'Write', by: 'gpt-oss:20b · or new search words', icon: 'openai', model: true, x: 990, y: MID },
   { id: 'check', name: 'Check', by: 'Cited = found?', icon: 'check', x: 1170, y: MID },
 ];
 
 // branch: only on the search or the direct way. when: only when the search found nothing useful
 const EDGES = [
   { from: 'input', to: 'route', path: `M160 ${MID} H190` },
-  { from: 'route', to: 'filter', path: `M260 ${MID - 68} V${TOP} H363`, branch: 'search', label: 'Search the catalogues', x: 250, y: TOP + 90, anchor: 'end' },
-  { from: 'filter', to: 'search', path: `M515 ${TOP} H543`, branch: 'search' },
-  { from: 'search', to: 'rank', path: `M695 ${TOP} H723`, branch: 'search' },
+  { from: 'route', to: 'search', path: `M260 ${MID - 68} V${TOP} H363`, branch: 'search', label: 'Search the catalogues', x: 250, y: TOP + 90, anchor: 'end' },
+  { from: 'search', to: 'filter', path: `M515 ${TOP} H543`, branch: 'search' },
+  { from: 'filter', to: 'rank', path: `M695 ${TOP} H723`, branch: 'search' },
   { from: 'rank', to: 'answer', path: `M875 ${TOP} H990 V${MID - 28}`, branch: 'search' },
   { from: 'route', to: 'answer', path: `M328 ${MID} H913`, branch: 'direct', label: 'No search needed', x: 600, y: MID - 10 },
   { from: 'answer', to: 'check', path: `M1065 ${MID} H1093`, branch: 'search' },
-  { from: 'rank', to: 'again', path: `M800 ${TOP - 26} V${TOP - 70} H960 V${LOOP + 28}`, when: 'empty', label: 'No programmes', x: 808, y: TOP - 78 },
-  { from: 'check', to: 'again', path: `M1170 ${MID - 26} V${LOOP} H1067`, when: 'unused', label: 'None cited', x: 1160, y: TOP + 40, anchor: 'end' },
-  { from: 'again', to: 'search', path: `M915 ${LOOP} H620 V${TOP - 28}`, when: 'loop', label: 'At most 3 searches', x: 630, y: LOOP - 8 },
+  // nothing cited: back to Write, which picks new search words
+  { from: 'check', to: 'answer', path: `M1170 ${MID - 26} V${MID - 74} H1045 V${MID - 30}`, when: 'unused', label: 'None cited', x: 1110, y: MID - 82, anchor: 'middle' },
+  // Write (search again) -> Search: the same graph runs with the new words, at most 3 searches
+  { from: 'answer', to: 'search', path: `M945 ${MID - 28} V${LOOP} H440 V${TOP - 28}`, when: 'loop', label: 'Search again, at most 3 searches', x: 452, y: LOOP - 8 },
 ];
 
 // The Trace step names in orchestrator/nodes.py and retrieval/bm25.py, and the box each belongs to.
@@ -34,7 +35,7 @@ const STEP_NODE = {
   'Summarize earlier turns': 'route', 'Resolve follow-up': 'route', 'Route query': 'route', 'Understand intent': 'route',
   'Search database': 'search', 'Build search plan': 'search', 'BM25 database search': 'search', 'Print search results': 'search',
   'Prepare results for fusion': 'rank', 'Fuse results': 'rank', 'Merge sources': 'rank', 'Format LLM context': 'rank',
-  'Search again': 'again',
+  'Search again': 'answer',
   'LLM rewrite': 'answer', 'Write answer': 'answer', 'Direct answer': 'answer',
   'No matching programmes': 'answer',
   'Check citations': 'check', 'Verify answer': 'check', 'Semantic faithfulness': 'check', 'Show summary': 'check',
@@ -115,7 +116,7 @@ function nodeStatus(state, branch) {
     }
   }
   if (branch === 'direct') {
-    for (const id of ['filter', 'search', 'rank', 'again', 'check']) status[id] = 'skipped';
+    for (const id of ['filter', 'search', 'rank', 'check']) status[id] = 'skipped';
   }
   return { status, seconds };
 }
@@ -175,8 +176,7 @@ function drawState(question, state) {
   // the last step with this name, so the last search when it searched again
   const data = (label) => ((state.steps || []).findLast((step) => step.label === label) || {}).data || {};
   const tries = (state.steps || []).map((step) => step.data?.search_again).filter(Boolean);
-  const taken = { loop: tries.length > 0, empty: tries.some((t) => t.reason.startsWith('no programmes')),
-    unused: tries.some((t) => !t.reason.startsWith('no programmes')) };
+  const taken = { loop: tries.length > 0, unused: tries.some((t) => !t.reason.startsWith('no programmes')) };
   const route = data('Route query').route;
   const branch = !route ? null : route.tool === 'llm_answer' ? 'direct' : 'search';
   const { status, seconds } = nodeStatus(state, branch);

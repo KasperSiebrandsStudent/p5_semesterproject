@@ -32,6 +32,7 @@ FUSION_CONFIG = load_yaml("fusion.yaml")
 INDEX_METHOD_CONFIG = load_yaml("index_method_settings.yaml")
 RRF_K = FUSION_CONFIG["rrf_k"]
 FINAL_RESULTS = FUSION_CONFIG["final_results"]
+MERGE = {"relevance_margin": 0.12, "min_similarity": 0.35, "keep_keyword_top": 3, **FUSION_CONFIG.get("merge", {})}
 
 ANSWER_PROMPT = (
     "Answer the user's question using ONLY the database records provided. "
@@ -148,41 +149,75 @@ def understand(query, template, system_prompt, trace):
     return filled, None
 
 
-def fuse(per_source, trace, query=None):
-    """Merge results from different sources using Reciprocal Rank Fusion."""
+def fuse(per_source, trace, query=None, relevance=None):
+    """Merge the broadcasters' lists into the programmes passed to the answer.
+
+    Each broadcaster's list is already ranked (BM25 + BGE-M3 with RRF), but a
+    rank within one broadcaster says nothing about the other: merging by rank
+    alone gives every broadcaster places, also for programmes that do not fit.
+    With search words, the merge therefore also uses the meaning similarity
+    (BGE-M3 cosine), which is comparable across broadcasters:
+
+    - a programme far below the best match (more than relevance_margin below
+      it, or under min_similarity) is left out, unless its words matched near
+      the top of keyword search (keep_keyword_top) or its title is in the
+      question;
+    - the rest are ordered by RRF of two ranks: within its broadcaster, and
+      by similarity over all broadcasters.
+
+    Without search words (requirements only) there is no similarity, and the
+    lists are merged by rank as before.
+    """
 
     trace.step("Merge sources")
-
+    relevance = relevance or {}
     entries = []
-
     for hits in per_source.values():
         for rank, (score, movie) in enumerate(hits, start=1):
-            entries.append({
-                "rrf": 1 / (RRF_K + rank),
-                "rank": rank,
-                "score": score,
-                "movie": movie
-            })
+            entries.append({"rrf": 1 / (RRF_K + rank), "rank": rank, "score": score, "movie": movie,
+                            "cosine": (relevance.get(movie["uid"]) or {}).get("cosine"),
+                            "keyword": (relevance.get(movie["uid"]) or {}).get("keyword")})
+
+    scored = [entry["cosine"] for entry in entries if entry["cosine"] is not None]
+    removed = []
+    if scored:
+        best = max(scored)
+        floor = max(MERGE["min_similarity"], best - MERGE["relevance_margin"])
+        kept = []
+        for entry in entries:
+            exempt = (title_matches_query(entry["movie"], query)
+                      or (entry["keyword"] or 99) <= MERGE["keep_keyword_top"])
+            if entry["cosine"] is None or entry["cosine"] >= floor or exempt:
+                kept.append(entry)
+            else:
+                removed.append(entry)
+        entries = kept
+        by_similarity = sorted(entries, key=lambda e: -(e["cosine"] if e["cosine"] is not None else -1))
+        overall = {id(entry): position for position, entry in enumerate(by_similarity, start=1)}
+        for entry in entries:
+            entry["rrf"] = 1 / (RRF_K + entry["rank"]) + 1 / (RRF_K + overall[id(entry)])
+        trace.add(merge_floor={"best": round(best, 4), "floor": round(floor, 4), **MERGE})
 
     entries.sort(key=lambda entry: (
         -int(title_matches_query(entry["movie"], query)),
         -entry["rrf"],
         str(entry["movie"].get("uid") or entry["movie"].get("id") or ""),
     ))
-
     entries = entries[:FINAL_RESULTS]
 
     trace.add(
         merged=[
-            {
-                "uid": entry["movie"]["uid"],
-                "title": entry["movie"]["title"],
-                "rrf": round(entry["rrf"], 5)
-            }
+            {"uid": entry["movie"]["uid"], "title": entry["movie"]["title"], "rrf": round(entry["rrf"], 5),
+             "source": entry["movie"].get("source"), "rank_in_source": entry["rank"],
+             "cosine": None if entry["cosine"] is None else round(entry["cosine"], 4)}
             for entry in entries
-        ]
+        ],
+        below_relevance=[
+            {"uid": entry["movie"]["uid"], "title": entry["movie"]["title"], "source": entry["movie"].get("source"),
+             "cosine": round(entry["cosine"], 4)}
+            for entry in removed
+        ],
     )
-
     return entries
 
 
@@ -455,8 +490,14 @@ class BM25Search:
         }
 
     def search_rankings(self, filled, limit_per_source=10, source_constraints=None, mode=None,
-                        *, programme_title=None, include_live=False):
-        """Return independent BM25, dense, and hybrid RRF rankings for evaluation."""
+                        *, programme_title=None, include_live=False, words_must_match=False):
+        """Return independent BM25, dense, and hybrid RRF rankings for evaluation.
+
+        words_must_match: in the TV guide, keep only airings that match the search
+        words, so a search with no matching airing finds nothing and the chat can
+        search again with other words. Without it (the last search), the airings
+        that match come first and the rest of what is on air follows.
+        """
         weights = mode_weights(mode or DEFAULT_MODE)
 
         embedded_sources = [
@@ -482,7 +523,7 @@ class BM25Search:
             return self._programme_rankings(programme_title, limit_per_source, requested_sources, show_promos=show_promos)
 
         if any(spec.get("mode") == "live" for spec, _ in searchable):
-            live = self._search_live(searchable, limit_per_source, requested_sources)
+            live = self._search_live(searchable, limit_per_source, requested_sources, topic_only=words_must_match)
             return {
                 source: {"bm25": hits, "dense": [], "rrf": hits}
                 for source, hits in live.items()
@@ -535,6 +576,15 @@ class BM25Search:
                 "dense": dense_hits[:limit_per_source],
                 "rrf": hybrid,
             }
+            if search_text:
+                # for merging the broadcasters (fuse): the meaning similarity is
+                # comparable across them, the keyword rank says the words matched
+                cosine = {movie["uid"]: score for score, movie in dense_ranked}
+                keyword = {movie["uid"]: rank for rank, (_s, movie) in enumerate(lexical, start=1)}
+                results[name]["relevance"] = {
+                    movie["uid"]: {"cosine": cosine.get(movie["uid"]), "keyword": keyword.get(movie["uid"])}
+                    for _score, movie in hybrid
+                }
             if filters:
                 # the same search without the requirements, so the page can show
                 # what the filters removed (retrieval/explain.py filter_view)

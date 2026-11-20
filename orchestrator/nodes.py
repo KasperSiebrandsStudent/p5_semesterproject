@@ -16,7 +16,7 @@ from models.generation import ask_llm, generate_llm_answer
 from models.query_builder import LOCAL, to_time
 from models.tool import LLM_ANSWER
 from retrieval.explain import branch_ranks, filter_view, merge_funnels, no_results_message
-from retrieval.fusion import DEFAULT_MODE, mode_weights, reciprocal_rank_fusion
+from retrieval.fusion import DEFAULT_MODE, search_mode, mode_weights, reciprocal_rank_fusion
 from retrieval.bm25 import (
     RRF_K,
     fuse,
@@ -36,6 +36,9 @@ INDEX_METHOD_CONFIG = load_yaml("index_method_settings.yaml")
 PRINT_SEARCH = ORCHESTRATOR_CONFIG["print_search"]
 MAX_SEARCH_ATTEMPTS = ORCHESTRATOR_CONFIG["max_search_attempts"]
 SEARCH_AGAIN_PROMPT = ORCHESTRATOR_CONFIG["search_again_prompt"]
+MAX_SEARCH_WORDS = ORCHESTRATOR_CONFIG.get("max_search_words", 8)
+# the router fields that are search words, not requirements (models/movie_query_template.xml)
+SEARCHED_FIELDS = {"title", "description", "keywords", "genres"}
 DIRECT_PROMPT = ORCHESTRATOR_CONFIG["direct_prompt"]
 FOLLOW_UP_PROMPT = ORCHESTRATOR_CONFIG["follow_up_prompt"]
 HISTORY_SUMMARY_PROMPT = ORCHESTRATOR_CONFIG["history_summary_prompt"].format(
@@ -183,6 +186,9 @@ class Nodes:
         route = state.get("route") or {}
         mode = route.get("mode") or DEFAULT_MODE
         extra = {key: route[key] for key in ("programme_title", "include_live") if key in route}
+        # while another search is still possible, a TV-guide search must match its words;
+        # the last one shows what is on air even when no airing matches them
+        extra["words_must_match"] = state.get("attempt", 1) < MAX_SEARCH_ATTEMPTS
         started = perf_counter()
         per_source_rankings = self.bm25_search.search_rankings(
             state["filled"],
@@ -196,8 +202,8 @@ class Nodes:
         # understandable wherever candidates are shown or sent to the writer.
         per_source_rankings = {
             source: {branch: [(score, dict(movie, title=programme_display_title(movie)))
-                              for score, movie in hits]
-                     for branch, hits in branches.items()}
+                              for score, movie in hits] if isinstance(hits, list) else hits
+                     for branch, hits in branches.items()}  # "relevance" is a dict, not a list of hits
             for source, branches in per_source_rankings.items()
         }
         per_source = {
@@ -260,7 +266,9 @@ class Nodes:
             trace.step("Print search results")
             print_search_results(per_source)
 
-        return {"per_source": per_source, "filter_funnel": funnel}
+        relevance = {uid: info for branches in per_source_rankings.values()
+                     for uid, info in (branches.get("relevance") or {}).items()}
+        return {"per_source": per_source, "filter_funnel": funnel, "relevance": relevance}
 
     def decide(self, state: OrchestratorState):
         trace = state["trace"]
@@ -282,7 +290,8 @@ class Nodes:
         trace = state["trace"]
         trace.step("Fuse results")
 
-        entries = fuse(state["per_source"], trace, query=state.get("keywords") or state["query"])
+        entries = fuse(state["per_source"], trace, query=state.get("keywords") or state["query"],
+                       relevance=state.get("relevance"))
         trace.add(entries_count=len(entries))
 
         return {"entries": entries}
@@ -321,14 +330,19 @@ class Nodes:
             quiet=True,
         ).strip().splitlines()
         keywords = keywords[0].strip() if keywords else ""
+        # a short search: a long pile of words drowns the keyword search
+        keywords = " ".join(keywords.split()[:MAX_SEARCH_WORDS])
         print(f"Searching again ({reason}): {keywords}")
         trace.add(search_again={"attempt": state["attempt"] + 1, "max_attempts": MAX_SEARCH_ATTEMPTS,
                                 "reason": reason, "before": state.get("keywords"), "after": keywords})
 
-        # a title that was not found is searched as words now
+        # the new words replace every earlier search word: the free text, and the
+        # searched fields (a title that was not found is not searched again);
+        # the requirements (language, length, live time ...) stay
+        filters = {key: value for key, value in state["filters"].items() if key not in SEARCHED_FIELDS}
         route = {key: value for key, value in state["route"].items() if key != "programme_title"}
-        route["query"] = keywords
-        return {"route": route, "keywords": keywords, "entries": [], "answer": None}
+        route.update(query=keywords, filters=filters, mode=search_mode(keywords, filters))
+        return {"route": route, "keywords": keywords, "filters": filters, "entries": [], "answer": None}
 
     def llm_rewrite(self, state: OrchestratorState):
         """Written from the database results only; streamed by ask_llm."""
