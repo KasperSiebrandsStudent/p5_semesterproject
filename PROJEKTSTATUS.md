@@ -129,3 +129,25 @@ Ingen eksisterende router-, retrieval-, UI-, Jenkins-, Docker- eller modelkode
 er ændret. Prototypen er kun lokal, ikke pushet, merget eller udrullet. De
 tidligere branches for retry-evaluering, varighedsstop og citationslookup er
 ikke indarbejdet i denne branch. Fælles integration afventer review.
+
+## 20. november 2026 – filtermetrik koblet på eksisterende UI
+
+Separat branch `prototype/filter-metrics-ui`, baseret på metrikprototypen og
+senest kontrollerede main `e0bde77`. Svarets metrikpanel og Filter-inspektøren
+viser nu anvendte filtre med match, brud og ukendt. Brugerkrav står som ikke
+evalueret i normale kald, fordi vi ikke har uafhængigt facit. En mærket,
+syntetisk demo viser forskellen med facit. Det tidligere ubetingede udsagn
+om at alle brugerkrav er opfyldt er fjernet.
+
+Audit gemmes også med den afsluttede execution og vises i historikkens
+Analyze-detalje. Metadatafelter til tekstsøgning indgår ikke som hårde krav.
+Demoer angiver særskilt, at puljen er citerede replay-programmer; realkald
+måler de programmer, der blev givet til svarmodellen.
+
+166 tests består, inklusive fem nye UI/persistens/rendering-kontroller.
+JavaScript-syntaks og git diff --check er uden fejl. Demoen er afprøvet i
+browser på separat lokal server, uden modelkald. Se docs/FILTER_AUDIT_UI.md.
+
+Branchens normale lokale UI-start virker som hidtil; demoen kræver hverken
+databasebygning eller VPN. Ingen merge til main eller fælles udrulning er
+foretaget. Router, retrieval og modelopsætning er uændrede.

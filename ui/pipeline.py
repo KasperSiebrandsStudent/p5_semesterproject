@@ -112,6 +112,9 @@ class Jobs:
                     'query': job['trace'].record['query'], 'trace': job['trace'], 'history': job['history'],
                     'history_summary': job['history_summary'],
                 })
+                state = job['state']
+                if (state.get('route') or {}).get('tool') == 'search_db':
+                    job['trace'].add(filter_audit=context_filter_audit(state))
         except Exception as error:
             print(f'The question failed: {error!r}', flush=True)
             job['error'] = 'The question could not be answered. See the server log.'
@@ -270,6 +273,19 @@ def result(state, record):
             'total_seconds': record['timing']['total_seconds']}
 
 
+def context_filter_audit(state):
+    from eval.filter_audit import evaluate_filters
+    from retrieval.explain import SEARCH_FIELDS
+
+    filters = (state.get('route') or {}).get('filters') or {}
+    metadata_filters = {key: value for key, value in filters.items() if key not in SEARCH_FIELDS}
+    audit = evaluate_filters([entry['movie'] for entry in state.get('entries') or []], metadata_filters,
+                             scope='llm_context')
+    for section in ('applied', 'expected'):
+        audit[section].pop('rows', None)
+    return audit
+
+
 def run_metrics(state, record, route, filters):
     """The numbers shown with an answer: time, tokens, model calls, similarity and the answer checks."""
     from eval.executions import STEP_FIELDS, snapshot
@@ -288,6 +304,7 @@ def run_metrics(state, record, route, filters):
         'answer_programmes': mean(m['similarity']['answer_result']) if m.get('similarity') else None,
     }
     if route.get('tool') != 'llm_answer':
+        result['filter_audit'] = trace_data(record, 'filter_audit') or context_filter_audit(state)
         result.update(answer_metrics(state.get('answer') or '',
                                      [entry['movie'] for entry in state.get('entries') or []], filters))
     return result

@@ -264,6 +264,10 @@ q { quotes: "“" "”"; }
 .metric-strip { display: grid; grid-template-columns: repeat(auto-fill, minmax(118px, 1fr)); gap: 6px; margin: 10px 0 0; }
 .metric-strip > div { position: relative; padding: 6px 9px; border-radius: 9px; background: var(--sunken); border: 1px solid var(--line); cursor: help; }
 .metric-strip dt { color: var(--muted); font-size: 11px; }
+.filter-audit { border: 1px solid var(--line); border-radius: 10px; padding: 12px; margin: 12px 0; background: var(--sunken); }
+.filter-audit h4 { margin: 0 0 8px; }
+.filter-audit p { font-size: 12px; margin: 4px 0 8px; color: var(--muted); }
+.filter-audit > div { margin: 10px 0; }
 .metric-strip dd { margin: 0; font-weight: 600; font-variant-numeric: tabular-nums; }
 .metric-tooltip { display: none; position: absolute; z-index: 10; left: 0; bottom: calc(100% + 8px); width: 240px; max-width: min(240px, 70vw); padding: 10px 12px; border-radius: 9px; background: #173b5a; color: #fff; box-shadow: 0 5px 18px rgba(23, 59, 90, .25); font-size: 12px; line-height: 1.4; }
 .metric-tooltip strong, .metric-tooltip span { display: block; }

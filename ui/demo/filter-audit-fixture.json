@@ -1,0 +1,16 @@
+{
+  "question": "Demo fixture: show the difference between applied filters and expected subtitles",
+  "evaluation_expected_filters": {"source": "ard", "max_duration_minutes": 30, "subtitle_language": "en"},
+  "steps": [
+    {"label": "Route query", "seconds": 0.01, "data": {"route": {"tool": "search_db", "query": "", "filters": {"source": "ard", "max_duration_minutes": 30}}}},
+    {"label": "Write answer", "seconds": 0.01, "data": {"answer": "Synthetic demonstration only."}}
+  ],
+  "result": {
+    "answer": "Synthetic demonstration only. These fixtures are not real programmes.\n\n1. **Demo: English subtitles** [ARD:fixture-en]\n2. **Demo: German subtitles** [ARD:fixture-de]\n3. **Demo: Unknown subtitles** [ARD:fixture-unknown]",
+    "programmes": [
+      {"uid": "ARD:fixture-en", "source": "ARD", "title": "Demo: English subtitles", "duration": 1800, "subtitle_languages": ["en"]},
+      {"uid": "ARD:fixture-de", "source": "ARD", "title": "Demo: German subtitles", "duration": 1800, "subtitle_languages": ["de"]},
+      {"uid": "ARD:fixture-unknown", "source": "ARD", "title": "Demo: Unknown subtitles", "duration": 1800, "subtitle_languages": []}
+    ]
+  }
+}

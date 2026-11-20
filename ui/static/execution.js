@@ -152,7 +152,7 @@
 
   // the evaluation view shows one execution's stages with this
   function renderStage(root, execution, name) {
-    root.innerHTML = technical(execution, name);
+    root.innerHTML = (name === 'Analyze' ? window.filterAuditHtml?.(execution.filter_audit) || '' : '') + technical(execution, name);
   }
 
   // ------------------------------------------------------------------ the steps
@@ -160,7 +160,7 @@
     { id: 'understand', name: 'Understand', icon: 'understand', stage: 'Plan', kind: 'gemma',
       by: 'FunctionGemma (fine-tuned) and routing rules', code: 'models/decision.py' },
     { id: 'filter', name: 'Filter', icon: 'filter', stage: 'Search', shared: true,
-      by: 'Your requirements, checked on every programme', code: 'models/query_builder.py' },
+      by: 'Applied metadata filters', code: 'models/query_builder.py' },
     { id: 'search', name: 'Search', icon: 'search', stage: 'Search',
       by: 'Keyword search (BM25) and meaning search (BGE-M3)', code: 'retrieval/bm25.py' },
     { id: 'sort', name: 'Sort', icon: 'sort', stage: 'Rank',
@@ -242,11 +242,12 @@
   }
 
   function filterBody(state, story, filters) {
+    const audit = window.filterAuditHtml?.(state.result?.metrics?.filter_audit) || '';
     const asks = requirements(filters);
-    if (!asks.length) return '<p>You gave no requirements, so nothing was removed.</p>' + sourceLists(recorded(state, 'search_results'));
+    if (!asks.length) return audit + '<p>No applied metadata filters were recorded.</p>' + sourceLists(recorded(state, 'search_results'));
     const view = story?.filter || recorded(state, 'filter_view');
     const funnel = state.result?.explanation?.funnel || recorded(state, 'filter_funnel');
-    const head = `<div class="pills">${asks.map((a) => pill(safe(a), 'req')).join('')}</div>` +
+    const head = audit + '<p>Filters applied by the router:</p>' + `<div class="pills">${asks.map((a) => pill(safe(a), 'req')).join('')}</div>` +
       (funnel ? `<p class="small">${number(funnel.matched)} of ${number(funnel.total)} ${safe(funnel.label || 'programmes')} meet all of them.</p>` : '');
     if (!view) return head + (funnel ? funnelHtml(funnel) : '');
     const before = view.before.map((row, i) => `<li class="${row.kept ? 'kept' : 'removed'}">` +
@@ -319,7 +320,7 @@
       (invalid.length ? `<p class="error">Unknown citations: ${safe(invalid.join(', '))}</p>` : '') + '<div class="pills">' +
       (m?.citations ? pill(`<b>${share(m.citations.valid)}</b> valid citations`, 'metric') +
         pill(`<b>${share(m.citations.context_coverage)}</b> of the given programmes cited`, 'metric') : '') +
-      (m?.requirements?.share != null ? pill(`<b>${share(m.requirements.share)}</b> meet every requirement`, 'metric') : '') +
+      (!m?.filter_audit && m?.requirements?.share != null ? pill(`<b>${share(m.requirements.share)}</b> meet applied filters (legacy)`, 'metric') : '') +
       (m?.question_answer != null ? pill(`question ↔ answer <b>${sim(m.question_answer)}</b>`, 'metric') : '') +
       (m?.answer_programmes != null ? pill(`answer ↔ programmes <b>${sim(m.answer_programmes)}</b>`, 'metric') : '') +
       '</div><p class="small">Similarities are BGE-M3 cosines from −1 to 1: how close the answer is to the question, and each cited sentence to its programme.</p>';

@@ -5,7 +5,7 @@ const W = 1260, H = 580, LOOP = 50, TOP = 180, MID = 380;
 const NODES = [
   { id: 'input', name: 'Your question', by: '', icon: 'chat', x: 85, y: MID },
   { id: 'route', name: 'Understand', by: 'FunctionGemma', icon: 'gemma', model: true, decision: true, x: 260, y: MID },
-  { id: 'filter', name: 'Filter', by: 'Your requirements', icon: 'filter', x: 440, y: TOP },
+  { id: 'filter', name: 'Filter', by: 'Applied filters', icon: 'filter', x: 440, y: TOP },
   { id: 'search', name: 'Search', by: 'Words + meaning (BM25, BGE-M3)', icon: 'search', x: 620, y: TOP },
   { id: 'rank', name: 'Sort', by: 'Combine the lists (RRF)', icon: 'rank', x: 800, y: TOP },
   { id: 'again', name: 'Search again', by: 'gpt-oss:20b', icon: 'again', model: true, x: 990, y: LOOP },
