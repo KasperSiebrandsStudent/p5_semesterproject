@@ -454,6 +454,16 @@ function routerRow(label, scores, best = {}) {
 const routerHead = (first) => `<thead><tr><th scope="col">${first}</th>` +
   ROUTER_COLUMNS.map(([, label]) => `<th scope="col">${label}</th>`).join('') + '<th scope="col">n</th></tr></thead>';
 
+function latestRouterReports() {
+  const seen = new Set();
+  return routerReports.filter((report) => {
+    const key = `${report.name}|${report.split}|${report.run_id || ''}`;
+    if (seen.has(key)) return false;
+    seen.add(key);
+    return true;
+  });
+}
+
 function renderRouter() {
   if (!routerReports.length) {
     $('router-compare').innerHTML = '<p class="note">No router evaluation yet. Run <code>python -m finetune.evaluate</code> ' +
@@ -463,17 +473,17 @@ function renderRouter() {
     return;
   }
   // the newest report per model and split, compared on all questions
-  const latest = [...new Map(routerReports.map((r) => [`${r.name}|${r.split}`, r])).values()];
+  const latest = latestRouterReports();
   const best = Object.fromEntries(ROUTER_COLUMNS.map(([key]) =>
-    [key, Math.max(...latest.map((r) => r.scores.all?.[key] ?? -1))]));
+    [key, Math.max(...latest.filter((r) => !r.audit).map((r) => r.scores.all?.[key] ?? -1))]));
   $('router-compare').innerHTML = `<div class="table-wrap"><table class="compare">${routerHead('Model')}<tbody>` +
-    latest.map((r) => routerRow(`<b>${esc(r.name)}</b><small>${esc(r.split || '')} · ${esc(new Date(r.modified).toLocaleString())}</small>`,
-      r.scores.all, best)).join('') + '</tbody></table></div>';
+    latest.map((r) => routerRow(`<b>${esc(r.name)}</b><small>${esc(r.split || '')}${r.run_id ? ' · ' + esc(r.run_id) : ''} · ${esc(new Date(r.modified).toLocaleString())}</small>`,
+      r.scores.all, r.audit ? {} : best)).join('') + '</tbody></table></div>';
   const select = $('router-model');
   const chosen = select.value;
-  select.innerHTML = latest.map((r, i) => `<option value="${i}">${esc(r.name)} · ${esc(r.split || '')}</option>`).join('');
-  // by default the best model (highest exact share)
-  const best_index = latest.reduce((b, r, i) => ((r.scores.all?.exact ?? -1) > (latest[b].scores.all?.exact ?? -1) ? i : b), 0);
+  select.innerHTML = latest.map((r, i) => `<option value="${i}">${esc(r.name)} · ${esc(r.split || '')}${r.run_id ? ' · ' + esc(r.run_id) : ''}</option>`).join('');
+  // Newest run first; a small regression set is not comparable to a training test split.
+  const best_index = 0;
   select.value = chosen && chosen < latest.length ? chosen : String(best_index);
   renderRouterDetail(latest[Number(select.value) || 0]);
 }
@@ -493,6 +503,73 @@ function confusionTable(rows) {
     '</tbody></table></div>';
 }
 
+function routerAuditHtml(report) {
+  const audit = report.audit;
+  if (!audit) return '';
+  const manifest = report.manifest || {};
+  const value = (v) => v == null ? '—' : percent(v);
+  const stages = ['raw', 'final'];
+  const label = { raw: 'FunctionGemma output', final: 'After production rules' };
+  const header = '<tr><th>Stage</th><th>Valid call</th><th>Correct tool</th><th>Correct structured requirements</th><th>Lexical exact call</th><th>n</th></tr>';
+  const stageRows = stages.map((stage) => {
+    const scores = audit.stages[stage].scores.all;
+    return `<tr><th scope="row">${label[stage]}</th><td>${value(scores.valid)}</td><td>${value(scores.tool)}</td>` +
+      `<td>${value(scores.requirements_exact)}</td><td>${value(scores.exact)}</td><td>${scores.n}</td></tr>`;
+  }).join('');
+  const pairs = audit.pairs || [];
+  const pairRows = stages.map((stage) => `<tr><th scope="row">${label[stage]}</th>` +
+    ['requirements_agree', 'both_requirements_correct'].map((key) =>
+      `<td>${pairs.length ? value(pairs.filter((pair) => pair[stage][key]).length / pairs.length) : '—'}</td>`).join('') +
+    `<td>${pairs.length}</td></tr>`).join('');
+  const seconds = (v) => v == null ? '—' : Number(v).toFixed(3) + ' s';
+  const timing = audit.latency?.model || {};
+  const json = (data) => `<pre>${esc(JSON.stringify(data, null, 2))}</pre>`;
+  const intents = stages.map((stage) => {
+    const score = audit.intent_scores?.[stage];
+    if (!score) return '';
+    return `<p>${label[stage]}: requirements + reviewed topics ${value(score.accuracy)}; ` +
+      `${Number(score.assessed)}/${Number(score.total)} assessed. ` +
+      'No overall accuracy is shown until every case can be assessed.</p>';
+  }).join('');
+  const languages = stages.flatMap((stage) => ['da', 'en'].map((language) => {
+    const scores = audit.stages[stage].scores['language:' + language];
+    if (!scores) return '';
+    return `<tr><th scope="row">${label[stage]}</th><td>${language}</td><td>${value(scores.requirements_exact)}</td><td>${scores.n}</td></tr>`;
+  })).join('');
+  const fields = stages.map((stage) => `<details><summary>${label[stage]}: missing, changed and extra fields</summary>` +
+    json(audit.stages[stage].fields) + '</details>').join('');
+  const records = (report.records || []).map((row) => {
+    const score = row.assessment.final.scores;
+    const verdict = row.error ? 'Execution error' : score.requirements_exact ? 'Structured requirements correct' : 'Mismatch';
+    return `<details><summary>${esc(row.id)} · ${esc(row.language)} · repeat ${Number(row.repeat)} · ${verdict}</summary>` +
+      `<p>${esc(row.question)}</p><p>Gold: ${esc(row.reason)}</p>` +
+      '<h4>Expected</h4>' + json(row.expected) + '<h4>Raw model output</h4>' + json(row.raw_text) +
+      '<h4>Parsed before rules</h4>' + json(row.parsed_route) + '<h4>Final route</h4>' + json(row.final_route) +
+      '<h4>Differences from gold</h4>' + json(row.assessment) + '<h4>Meaning review</h4>' + json(row.text_review) +
+      `<p>Free-text meaning review: ${esc(row.text_review.status)}. ${esc((row.text_review.concepts || []).join(', '))}</p>` +
+      (row.error ? '<h4>Error</h4>' + json(row.error) : '') + '</details>';
+  }).join('');
+  return '<h3>Paired FunctionGemma audit</h3>' +
+    `<p>Run ${esc(report.run_id)} · commit ${esc(manifest.git_commit)} · dataset ${esc(report.split)}.</p>` +
+    (manifest.model_digest_unchanged === false ? '<p class="error">Model changed during this run. Do not use it as a controlled comparison.</p>' : '') +
+    '<p>This is a diagnostic set. Independence from deployed training data is not certified; see the overlap checks in the manifest.</p>' +
+    '<p>These figures compare structured requirements. Free-text topic meaning needs separate review. ' +
+    'Legacy Exact/F1 above compare argument wording; argument F1 alone does not prove a correct tool choice. ' +
+    'Compare runs only on the same dataset, model/prompt settings and schema.</p>' +
+    `<div class="table-wrap"><table class="compare"><thead>${header}</thead><tbody>${stageRows}</tbody></table></div>` +
+    intents + (manifest.meaning_review ? `<p>Meaning judgments: ${esc(manifest.meaning_review.reviewer)}.</p>` : '') +
+    '<h3>Structured requirements by language</h3><div class="table-wrap"><table class="compare"><thead><tr><th>Stage</th><th>Language</th><th>Correct</th><th>n</th></tr></thead>' +
+    `<tbody>${languages}</tbody></table></div>` + '<h3>Danish / English pairs</h3><div class="table-wrap"><table class="compare"><thead><tr><th>Stage</th>' +
+    '<th>Same structured intent</th><th>Both correct against gold</th><th>Pair trials</th></tr></thead>' +
+    `<tbody>${pairRows}</tbody></table></div>` +
+    `<p>Model latency: p50 ${seconds(timing.p50_seconds)}, p95 ${seconds(timing.p95_seconds)}; ${Number(timing.n || 0)} successful calls. ` +
+    `Warm-up is excluded. Execution errors: ${Number(audit.errors)}.</p>` +
+    '<h3>Effect of parsing and production rules</h3>' + json(audit.rule_effects) + fields +
+    '<details><summary>Repeated-call stability</summary>' + json(audit.stability) + '</details>' +
+    '<details><summary>Reproduction manifest</summary>' + json(manifest) + '</details>' +
+    '<h3>Question traces</h3>' + records;
+}
+
 function renderRouterDetail(report) {
   if (!report) return;
   const groups = (prefix) => Object.entries(report.scores).filter(([name]) => name.startsWith(prefix))
@@ -503,7 +580,7 @@ function renderRouterDetail(report) {
       rows.map(([name, scores]) => routerRow(esc(name.slice(prefix.length).replace(/_/g, ' ')), scores)).join('') +
       '</tbody></table></div>' : '';
   };
-  $('router-detail').innerHTML = confusionTable(report.confusion) + table('By language', 'language:') + table('By question type', 'kind:');
+  $('router-detail').innerHTML = routerAuditHtml(report) + confusionTable(report.confusion) + table('By language', 'language:') + table('By question type', 'kind:');
 }
 
 async function refreshRouter() {
@@ -515,7 +592,7 @@ async function refreshRouter() {
   }
 }
 $('router-model').addEventListener('change', () => {
-  const latest = [...new Map(routerReports.map((r) => [`${r.name}|${r.split}`, r])).values()];
+  const latest = latestRouterReports();
   renderRouterDetail(latest[Number($('router-model').value) || 0]);
 });
 refreshRouter();

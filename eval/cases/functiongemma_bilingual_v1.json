@@ -1,0 +1,556 @@
+{
+  "version": 1,
+  "id": "functiongemma-bilingual-v1",
+  "description": "25 manually authored Danish/English intent pairs. Router evaluation, not programme relevance gold.",
+  "provenance": {
+    "author": "project evaluation work",
+    "date": "2026-11-20",
+    "status": "initial authored gold; review alongside first run",
+    "training_overlap": "Diagnostic set, not a certified held-out benchmark. Exact overlap is checked against locally available seed/train/val files on each run; unavailable deployed training data is explicitly recorded."
+  },
+  "scoring": {
+    "text_fields": [
+      "query",
+      "genres",
+      "keywords",
+      "description"
+    ],
+    "text_policy": "Exact call score is lexical. Requirement score excludes free search-text fields. Topic preservation needs explicit human review; no embedding score is treated as truth.",
+    "numeric_policy": "Numeric strings and numeric values are equivalent, as in the existing evaluator.",
+    "excluded": [
+      "age restrictions",
+      "geoblocking",
+      "ranking relevance",
+      "answer generation"
+    ]
+  },
+  "pairs": [
+    {
+      "id": "FG01",
+      "kind": "tool",
+      "questions": {
+        "da": "Goddag, jeg håber du har en god dag.",
+        "en": "Hello there, I hope you are having a good day."
+      },
+      "call": {
+        "name": "llm_answer",
+        "arguments": {}
+      },
+      "reason": "A greeting needs no catalogue search.",
+      "text_review": {
+        "required": false,
+        "concepts": []
+      },
+      "regression": false
+    },
+    {
+      "id": "FG02",
+      "kind": "tool",
+      "questions": {
+        "da": "Tak for hjælpen.",
+        "en": "Thank you for your help."
+      },
+      "call": {
+        "name": "llm_answer",
+        "arguments": {}
+      },
+      "reason": "Acknowledgement needs no search.",
+      "text_review": {
+        "required": false,
+        "concepts": []
+      },
+      "regression": false
+    },
+    {
+      "id": "FG03",
+      "kind": "tool",
+      "questions": {
+        "da": "Forklar kort, hvad BM25 betyder.",
+        "en": "Briefly explain what BM25 means."
+      },
+      "call": {
+        "name": "llm_answer",
+        "arguments": {}
+      },
+      "reason": "General explanation, not a programme request.",
+      "text_review": {
+        "required": false,
+        "concepts": []
+      },
+      "regression": false
+    },
+    {
+      "id": "FG04",
+      "kind": "tool",
+      "questions": {
+        "da": "Hvad står forkortelsen ARD for?",
+        "en": "What does the abbreviation ARD stand for?"
+      },
+      "call": {
+        "name": "llm_answer",
+        "arguments": {}
+      },
+      "reason": "Mentioning a broadcaster alone must not force catalogue search.",
+      "text_review": {
+        "required": false,
+        "concepts": []
+      },
+      "regression": false
+    },
+    {
+      "id": "FG05",
+      "kind": "topic",
+      "questions": {
+        "da": "Jeg vil gerne se dokumentarer om vilde dyr.",
+        "en": "I would like to watch documentaries about wild animals."
+      },
+      "call": {
+        "name": "search_db",
+        "arguments": {
+          "query": "wild animals",
+          "genres": "documentary"
+        }
+      },
+      "reason": "Keep both documentary intent and wild animals.",
+      "text_review": {
+        "required": true,
+        "concepts": [
+          "documentary",
+          "wild animals"
+        ]
+      },
+      "regression": false
+    },
+    {
+      "id": "FG06",
+      "kind": "topic",
+      "questions": {
+        "da": "Find udsendelser om livet i dybhavet.",
+        "en": "Find programmes about life in the deep sea."
+      },
+      "call": {
+        "name": "search_db",
+        "arguments": {
+          "query": "deep sea life"
+        }
+      },
+      "reason": "Keep the specific deep-sea subject.",
+      "text_review": {
+        "required": true,
+        "concepts": [
+          "deep sea life"
+        ]
+      },
+      "regression": false
+    },
+    {
+      "id": "FG07",
+      "kind": "topic",
+      "questions": {
+        "da": "Jeg leder efter dokumentarer om udforskning af rummet.",
+        "en": "I am looking for documentaries about space exploration."
+      },
+      "call": {
+        "name": "search_db",
+        "arguments": {
+          "query": "space exploration",
+          "genres": "documentary"
+        }
+      },
+      "reason": "Keep documentary and space exploration.",
+      "text_review": {
+        "required": true,
+        "concepts": [
+          "documentary",
+          "space exploration"
+        ]
+      },
+      "regression": false
+    },
+    {
+      "id": "FG08",
+      "kind": "topic",
+      "questions": {
+        "da": "Vis mig programmer om jazzmusik.",
+        "en": "Show me programmes about jazz music."
+      },
+      "call": {
+        "name": "search_db",
+        "arguments": {
+          "query": "jazz music"
+        }
+      },
+      "reason": "Keep jazz, rather than generic music alone.",
+      "text_review": {
+        "required": true,
+        "concepts": [
+          "jazz music"
+        ]
+      },
+      "regression": false
+    },
+    {
+      "id": "FG09",
+      "kind": "named",
+      "questions": {
+        "da": "Find filmen Dream Scenario.",
+        "en": "Find the film Dream Scenario."
+      },
+      "call": {
+        "name": "search_db",
+        "arguments": {
+          "title": "Dream Scenario"
+        }
+      },
+      "reason": "Use the named title without translating it.",
+      "text_review": {
+        "required": false,
+        "concepts": []
+      },
+      "regression": false
+    },
+    {
+      "id": "FG10",
+      "kind": "named",
+      "questions": {
+        "da": "Find 3Cat-programmet De pel·lícula.",
+        "en": "Find the 3Cat programme De pel·lícula."
+      },
+      "call": {
+        "name": "search_db",
+        "arguments": {
+          "title": "De pel·lícula",
+          "source": "3cat"
+        }
+      },
+      "reason": "Preserve the Catalan title and broadcaster.",
+      "text_review": {
+        "required": false,
+        "concepts": []
+      },
+      "regression": false
+    },
+    {
+      "id": "FG11",
+      "kind": "named",
+      "questions": {
+        "da": "Find film med skuespilleren Nicolas Cage.",
+        "en": "Find films starring the actor Nicolas Cage."
+      },
+      "call": {
+        "name": "search_db",
+        "arguments": {
+          "cast": "Nicolas Cage"
+        }
+      },
+      "reason": "An actor belongs in cast, not director.",
+      "text_review": {
+        "required": false,
+        "concepts": []
+      },
+      "regression": false
+    },
+    {
+      "id": "FG12",
+      "kind": "named",
+      "questions": {
+        "da": "Find film instrueret af Kristoffer Borgli.",
+        "en": "Find films directed by Kristoffer Borgli."
+      },
+      "call": {
+        "name": "search_db",
+        "arguments": {
+          "director": "Kristoffer Borgli"
+        }
+      },
+      "reason": "An explicit director belongs in director.",
+      "text_review": {
+        "required": false,
+        "concepts": []
+      },
+      "regression": false
+    },
+    {
+      "id": "FG13",
+      "kind": "filters",
+      "questions": {
+        "da": "Find ARD-programmer med tysk lyd på højst 100 minutter.",
+        "en": "Find ARD programmes with German audio lasting at most 100 minutes."
+      },
+      "call": {
+        "name": "search_db",
+        "arguments": {
+          "source": "ard",
+          "audio_language": "de",
+          "max_duration_minutes": 100
+        }
+      },
+      "reason": "All three explicit constraints; no subtitle or live requirement.",
+      "text_review": {
+        "required": false,
+        "concepts": []
+      },
+      "regression": false
+    },
+    {
+      "id": "FG14",
+      "kind": "filters",
+      "questions": {
+        "da": "Find 3Cat-programmer med engelske undertekster.",
+        "en": "Find 3Cat programmes with English subtitles."
+      },
+      "call": {
+        "name": "search_db",
+        "arguments": {
+          "source": "3cat",
+          "subtitle_language": "en"
+        }
+      },
+      "reason": "Subtitles must not become audio.",
+      "text_review": {
+        "required": false,
+        "concepts": []
+      },
+      "regression": false
+    },
+    {
+      "id": "FG15",
+      "kind": "filters",
+      "questions": {
+        "da": "Find 3Cat-programmer med catalansk lyd og engelske undertekster på højst 30 minutter.",
+        "en": "Find 3Cat programmes with Catalan audio and English subtitles lasting at most 30 minutes."
+      },
+      "call": {
+        "name": "search_db",
+        "arguments": {
+          "source": "3cat",
+          "audio_language": "ca",
+          "subtitle_language": "en",
+          "max_duration_minutes": 30
+        }
+      },
+      "reason": "Preserve both distinct language requirements and duration.",
+      "text_review": {
+        "required": false,
+        "concepts": []
+      },
+      "regression": false
+    },
+    {
+      "id": "FG16",
+      "kind": "filters",
+      "questions": {
+        "da": "Find ARD-programmer med tyske undertekster.",
+        "en": "Find ARD programmes with German subtitles."
+      },
+      "call": {
+        "name": "search_db",
+        "arguments": {
+          "source": "ard",
+          "subtitle_language": "de"
+        }
+      },
+      "reason": "Do not add a German-audio requirement.",
+      "text_review": {
+        "required": false,
+        "concepts": []
+      },
+      "regression": false
+    },
+    {
+      "id": "FG17",
+      "kind": "filters",
+      "questions": {
+        "da": "Vis programmer, der varer højst 90 minutter.",
+        "en": "Show programmes lasting at most 90 minutes."
+      },
+      "call": {
+        "name": "search_db",
+        "arguments": {
+          "max_duration_minutes": 90
+        }
+      },
+      "reason": "Do not invent a broadcaster, genre or language.",
+      "text_review": {
+        "required": false,
+        "concepts": []
+      },
+      "regression": false
+    },
+    {
+      "id": "FG18",
+      "kind": "live",
+      "questions": {
+        "da": "Hvad vises på ARD-kanalen Das Erste i aften?",
+        "en": "What is on the ARD channel Das Erste tonight?"
+      },
+      "call": {
+        "name": "search_db",
+        "arguments": {
+          "source": "ard",
+          "channel": "Das Erste",
+          "live": "tonight"
+        }
+      },
+      "reason": "Explicit broadcaster, channel and period.",
+      "text_review": {
+        "required": false,
+        "concepts": []
+      },
+      "regression": false
+    },
+    {
+      "id": "FG19",
+      "kind": "live",
+      "questions": {
+        "da": "Hvad vises lige nu på 3Cat-kanalen TV3?",
+        "en": "What is on the 3Cat channel TV3 right now?"
+      },
+      "call": {
+        "name": "search_db",
+        "arguments": {
+          "source": "3cat",
+          "channel": "TV3",
+          "live": "now"
+        }
+      },
+      "reason": "Now is a guide request, not video on demand.",
+      "text_review": {
+        "required": false,
+        "concepts": []
+      },
+      "regression": false
+    },
+    {
+      "id": "FG20",
+      "kind": "live",
+      "questions": {
+        "da": "Hvad viser ARD i morgen klokken 20:00?",
+        "en": "What is on ARD tomorrow at 20:00?"
+      },
+      "call": {
+        "name": "search_db",
+        "arguments": {
+          "source": "ard",
+          "live": "tomorrow 20:00"
+        }
+      },
+      "reason": "Keep both tomorrow and the explicit clock time.",
+      "text_review": {
+        "required": false,
+        "concepts": []
+      },
+      "regression": false
+    },
+    {
+      "id": "FG21",
+      "kind": "live",
+      "questions": {
+        "da": "Er der fodbold på 3Cat-kanalen Esport3 i aften?",
+        "en": "Is there football on the 3Cat channel Esport3 tonight?"
+      },
+      "call": {
+        "name": "search_db",
+        "arguments": {
+          "source": "3cat",
+          "channel": "Esport3",
+          "live": "tonight",
+          "query": "football"
+        }
+      },
+      "reason": "Keep the football topic as well as guide scope.",
+      "text_review": {
+        "required": true,
+        "concepts": [
+          "football"
+        ]
+      },
+      "regression": false
+    },
+    {
+      "id": "FG22",
+      "kind": "regression",
+      "questions": {
+        "da": "Jeg leder efter ARD-programmer om vilde dyr med tysk lyd.",
+        "en": "I am looking for ARD programmes about wild animals with German audio."
+      },
+      "call": {
+        "name": "search_db",
+        "arguments": {
+          "source": "ard",
+          "audio_language": "de",
+          "query": "wild animals"
+        }
+      },
+      "reason": "The wild-animal topic must survive translation, not become unrelated words.",
+      "text_review": {
+        "required": true,
+        "concepts": [
+          "wild animals"
+        ]
+      },
+      "regression": true
+    },
+    {
+      "id": "FG23",
+      "kind": "regression",
+      "questions": {
+        "da": "Hvilke lydsprog findes filmen Dream Scenario på?",
+        "en": "Which audio languages is the film Dream Scenario available in?"
+      },
+      "call": {
+        "name": "search_db",
+        "arguments": {
+          "title": "Dream Scenario"
+        }
+      },
+      "reason": "Asking about available languages does not specify an audio-language filter.",
+      "text_review": {
+        "required": false,
+        "concepts": []
+      },
+      "regression": true
+    },
+    {
+      "id": "FG24",
+      "kind": "regression",
+      "questions": {
+        "da": "Find 3Cat-programmer på højst en time.",
+        "en": "Find 3Cat programmes lasting at most one hour."
+      },
+      "call": {
+        "name": "search_db",
+        "arguments": {
+          "source": "3cat",
+          "max_duration_minutes": 60
+        }
+      },
+      "reason": "Convert one hour to 60 minutes; do not invent a live time.",
+      "text_review": {
+        "required": false,
+        "concepts": []
+      },
+      "regression": true
+    },
+    {
+      "id": "FG25",
+      "kind": "regression",
+      "questions": {
+        "da": "Find film udgivet i år 2000 eller senere.",
+        "en": "Find films released in the year 2000 or later."
+      },
+      "call": {
+        "name": "search_db",
+        "arguments": {
+          "releaseDate": 2000
+        }
+      },
+      "reason": "The year is a minimum release year, not a duration.",
+      "text_review": {
+        "required": false,
+        "concepts": []
+      },
+      "regression": true
+    }
+  ]
+}

@@ -12,6 +12,7 @@ Ollama server on the MLOps cluster, the same server as the LLM (models/llm.py).
 The router model is selected with DECISION_MODEL in .env.
 """
 
+from copy import deepcopy
 import os
 import re
 from xml.etree import ElementTree as ET
@@ -186,6 +187,8 @@ class DecisionModel:
         raw = self._generate(query)
         decision = self._parse(raw, finetuned=self.finetuned)
         parsed_ok = decision is not None
+        if trace is not None:
+            trace.add(router_raw=raw, router_parsed=deepcopy(decision))
 
         overridden = False
         if not self.finetuned:

@@ -28,3 +28,17 @@ python -m finetune.benchmark
 ```
 
 Evaluation reports tool choice, exact calls and argument F1 by intent and language. The benchmark compares the configured baseline and fine-tuned models on the same questions, with the same prompt and tools. Both default to the test split and save results under `finetune/output/`.
+
+
+### Paired Danish/English router audit
+
+```sh
+python -m finetune.evaluate --cases eval/cases/functiongemma_bilingual_v1.json --repeats 3
+```
+
+This runs 25 bilingual pairs against the installed model, capturing raw output
+and the production rules from the same inference. Reports include every question,
+structured requirement errors, paired-language correctness, stability and timing.
+Free-text meaning needs explicit review. These are diagnostic cases, not a
+certified held-out benchmark. See `docs/FUNCTIONGEMMA_AUDIT.md` for definitions,
+reproduction details, review commands and the existing UI's Router panel.

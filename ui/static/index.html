@@ -131,10 +131,11 @@
       <div id="router-panel" class="evaluation-body" hidden>
         <section class="panel">
           <h2>Router: does the question go the right way?</h2>
-          <p class="note">Each model answers the same held-out test questions, and its tool call is compared with the
-            expected one (finetune/evaluate.py). <b>Tool</b>: the right choice between searching and answering directly.
-            <b>Exact</b>: the right tool and exactly the right search words and requirements. <b>Precision</b> is low
-            when it adds requirements nobody asked for, <b>recall</b> when it misses some.</p>
+          <p class="note">Reports compare tool calls with expected answers on their recorded question sets
+            (<code>finetune.evaluate</code>). Compare only reports with matching datasets and settings.
+            <b>Tool</b>: search or answer directly. <b>Exact</b>: the right tool and all argument wording.
+            <b>Precision</b> falls with extra arguments; <b>recall</b> falls with missing arguments.
+            Argument F1 alone does not prove correct tool choice.</p>
           <div id="router-compare" aria-live="polite"><p class="note">Loading…</p></div>
         </section>
         <section class="panel">

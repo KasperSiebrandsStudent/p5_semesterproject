@@ -108,13 +108,27 @@ def main():
     where.add_argument("--ollama", help="a model on the Ollama server (default: the trained model from decision.yaml)")
     where.add_argument("--local", help="a trained adapter directory, run with Transformers")
     parser.add_argument("--split", default="test", choices=["train", "val", "test"])
-    parser.add_argument("--limit", type=int, help="only the first N examples")
+    parser.add_argument("--limit", type=int, help="first N examples; with --cases, first N bilingual pairs")
     parser.add_argument("--rules", action="store_true", help="with --ollama: also run the chat's rules")
+    parser.add_argument("--cases", help="paired audit JSON: compare raw output and production rules in one call")
+    parser.add_argument("--repeats", type=int, default=1, help="paired audit repetitions")
+    parser.add_argument("--warmup", type=int, default=1, help="paired audit warm-up calls, excluded from scores")
+    parser.add_argument("--output", help="paired audit report path (must not already exist)")
     args = parser.parse_args()
     if args.limit is not None and args.limit < 1:
         parser.error("--limit must be positive")
     if args.local and args.rules:
         parser.error("--rules requires an Ollama model")
+
+    if args.cases:
+        if args.local or args.rules:
+            parser.error("--cases uses the installed Ollama model and always measures both raw and rules")
+        from finetune.router_audit import run_audit
+        run_audit(args.cases, args.ollama or load_yaml("decision.yaml")["model"],
+                  args.output, args.repeats, args.limit, args.warmup)
+        return
+    if args.output or args.repeats != 1 or args.warmup != 1:
+        parser.error("--output, --repeats and --warmup require --cases")
 
     config = load_config()
     rows = read_jsonl(path(config["data_dir"]) / f"{args.split}.jsonl")[:args.limit]

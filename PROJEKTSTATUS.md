@@ -176,3 +176,36 @@ citationsvisning. Begge filteraudits er bevaret. Hele testsamlingen består nu
 med 172 tests; alle tre berørte JavaScript-filer består syntakskontrol.
 Git diff --check er uden fejl. UI-modeller og fælles driftsopsætning er ikke
 ændret. GitHub-publicering til main følger denne verificerede merge.
+
+
+## 20. november – FunctionGemma performance, separat evalueringsbranch
+
+Branch `evaluation/functiongemma-performance` fra main `d68f640`. Tilføjer 25
+manuelt formulerede dansk/engelske par med facit, samt `--cases`/`--repeats` til
+`finetune.evaluate`. Hvert spørgsmål genereres én gang; råt kald og faktisk
+produktion efter regler evalueres separat. Routingregler og modeller er uændrede.
+Routerens eneste instrumentering er en tidlig kopi af råt og parset output.
+
+Der er detaljer for manglende/ekstra/ændrede strukturerede krav, aliasnormalisering,
+parvis korrekthed, gentagelsesstabilitet, fejl, timing og reproduktionsmanifest.
+Frie søgeord vurderes særskilt med eksplicitte, kørselbundne vurderinger; høj
+embedding-lighed bruges ikke som facit. Eksisterende exact/F1-definitioner bevares.
+UI'ets Router-panel viser de nye rapporter og alle spørgsmål med sporing.
+
+Den afsluttende kørsel: 50 unikke spørgsmål, tre gentagelser (150 trials), ingen
+kaldfejl og uændret modeldigest. Korrekt værktøj 100 %, helt korrekte strukturerede
+krav 66 % råt / 72 % efter regler. Dansk råt 68 %, engelsk råt 64 %; efter regler
+72 % for hvert sprog, men ikke samme fejl. Alle 50 normaliserede kald var stabile
+over tre gentagelser. Modeltid p50 0,134 s og p95 0,170 s på dette delte miljø.
+
+Foreløbig kvalitativ tekstvurdering er mærket som Codex-vurdering til gruppens
+review, ikke uafhængigt menneskeligt facit. Den giver 54 % / 60 % for strukturerede
+krav plus vurderede tekster; især tabte dokumentargenrer og årstal i genrefeltet
+reducerer scoren. Diagnostiksættet er ikke et certificeret uset benchmark:
+ingen præcis overlap med lokal seed-fil efter en rettelse af hilsenen, men den
+udrullede models train/val-filer er ikke tilgængelige her.
+
+189 tests består, inkl. 19 nye audit/review/persistens/rendering-kontroller.
+JavaScript-syntaks og diff-kontrol består. UI er visuelt afprøvet på separat
+lokal server port 8780 med rigtige gemte modelresultater. Ingen merge til main,
+modelpublicering eller fælles UI-udrulning. Se docs/FUNCTIONGEMMA_AUDIT.md.
