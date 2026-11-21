@@ -1,6 +1,7 @@
 """Prompt and routing corrections used by the baseline router."""
 
 import re
+import math
 
 from config import load_yaml
 from models.query_builder import NUMBER, live_window, normalize_live_time, parse_limit
@@ -439,3 +440,61 @@ def apply_subtitle_requirement(decision, question):
     filters['subtitle_language'] = wanted
     return [{'field': 'subtitle_language', 'before': before, 'after': wanted,
              'reason': 'explicit_subtitle_requirement', 'evidence': evidence}]
+
+
+_DURATION_MAX = re.compile(
+    r'\b(?:at most|no (?:more|longer) than|up to|maximum(?: of)?|max\.?|'
+    r'højst|maks(?:imalt)?\.?|ikke (?:mere|længere) end)\s+'
+    r'(?P<amount>\d+(?:[.,]\d+)?|one|an?|en|én|et|ét|half an?|en halv)\s+'
+    r'(?P<unit>minutes?|mins?|minutter|minut|hours?|hrs?|timer?)\b', re.I)
+
+
+def apply_duration_requirement(decision, question):
+    """Ground a simple inclusive duration bound; preserve explicitly requested live scope.
+
+    Compound amounts, alternatives, strict bounds and optional wishes are left to
+    the existing router. This does not infer a duration from dates or clock times.
+    """
+    if decision['tool'] != SEARCH_DB:
+        return []
+    text = re.sub(r'"[^"\n]*"|“[^”\n]*”|(?<!\w)\x27[^\x27\n]*\x27(?!\w)', ' ', question)
+    title = decision['filters'].get('title')
+    if title:
+        text = re.sub(re.escape(str(title)), ' ', text, flags=re.I)
+    if re.search(r'\b(?:preferably|ideally|if possible|helst|om muligt|hvis muligt|optional)\b', text, re.I):
+        return []
+    if re.search(r'^\s*(?:does\b|is\b|how long\b|hvor (?:lang|længe)\b|varer\b)', text, re.I):
+        return []
+    candidates = list(_DURATION_MAX.finditer(text))
+    if len(candidates) != 1:
+        return []
+    match = candidates[0]
+    if re.search(r"\b(?:not|don't|avoid|ikke|uden)\b", text[:match.start()], re.I):
+        return []
+    if re.match(r'\s*(?:or\b|eller\b|[-/]|(?:(?:and|og)\s+)?(?:\d|one\b|two\b|en\b|én\b|to\b|half\b))', text[match.end():], re.I):
+        return []
+    if re.match(r'\s*(?:(?:and|og)\s+)?\w+\s+(?:minutes?|mins?|minutter|minut|hours?|timer?)\b', text[match.end():], re.I):
+        return []
+    amount = match['amount'].casefold()
+    words = {'one': 1, 'a': 1, 'an': 1, 'en': 1, 'én': 1, 'et': 1, 'ét': 1,
+             'half a': .5, 'half an': .5, 'en halv': .5}
+    number = words[amount] if amount in words else float(amount.replace(',', '.'))
+    minutes = number * (60 if re.fullmatch(r'hours?|hrs?|timer?', match['unit'], re.I) else 1)
+    if not math.isfinite(minutes) or float(minutes) != int(minutes):
+        return []
+    if not 1 <= minutes <= 600:
+        return []
+    wanted, filters, changes = str(int(minutes)), decision['filters'], []
+    if str(filters.get('max_duration_minutes')) != wanted:
+        changes.append({'field': 'max_duration_minutes', 'before': filters.get('max_duration_minutes'),
+                        'after': wanted, 'reason': 'explicit_max_duration', 'evidence': match.group()})
+        filters['max_duration_minutes'] = wanted
+    # apply_scope may retain a model-proposed "now" solely because source is set.
+    # An explicit duration alone supplies no evidence for a programme-guide request.
+    from data.psm.live import channel_in_question
+    scheduled = (_guide_intent(text) or GUIDE_PERIOD.search(text) or GUIDE_CLOCK.search(text)
+                 or GUIDE_DATE.search(text) or channel_in_question(text))
+    if not scheduled and filters.get('live') is not None:
+        changes.append({'field': 'live', 'before': filters.pop('live'), 'after': None,
+                        'reason': 'duration_is_not_schedule', 'evidence': match.group()})
+    return changes

@@ -229,3 +229,23 @@ Ny rå modelvariation i en engelsk titel betyder, at samlet score fortsat er
 72 → 74 %, nye output 70 → 72 %, ingen nye forringelser. Den ene times varighed
 og hallucinerede ekstra lyd-/titelfiltre er ikke rettet her. Main og fælles
 udrulning er uændrede. Se docs/SUBTITLE_ROUTING_FIX.md.
+
+
+## Varighedsrettelse på separat branch
+
+`fix/duration-language-routing` bygger på undertekstbranch `6155b0b`.
+Tydelige inklusive maksimumkrav fortolkes til hele minutter: én time/one hour
+bliver 60. Et modelopfundet live-filter fjernes kun, når spørgsmålet har en
+sådan varighed og ingen eksplicit programguide-/tids-/kanalindikation.
+Lyd, undertekster, udbyder og query bevares. Rettelser gemmes med belæg i trace,
+historik og evalueringsrapporter. Strenge grænser, sammensatte eller uklare
+varigheder udvides ikke med gættede filtre.
+
+270 tests består, heraf 42 nye. Ny måling: 50 spørgsmål × 3, alle seks en-times
+forsøg korrekte. Samme modeldigest/datasæt som forrige kørsel. Struktureret
+korrekthed 72 → 76 %, rå model 64 %. Replay på samme tidligere output giver
+også 72 → 76 %, ingen regressioner og ændrer kun FG24_da/en. Replay af den nye
+kørsels 150 rå output med endelig kode giver præcis de gemte routes. Det oprindelige
+manifest bevares; de ekstra grænse-/overflowkontroller fra under inferenskørslen
+er dækket af sluttesten og replay med kildehash.
+Ingen merge, træning eller fælles udrulning. Se docs/DURATION_ROUTING_FIX.md.
