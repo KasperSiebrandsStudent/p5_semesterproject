@@ -506,7 +506,7 @@ def test_thoughts_follow_the_steps_that_have_finished():
     ]}
     lines = thoughts(record)
     assert [line['kind'] for line in lines] == ['understood']
-    assert lines[0]['text'] == 'Searching for "crime"'
+    assert lines[0]['text'] == 'I understood that you are looking for "crime", with these wishes:'
     assert lines[0]['chips'] == ['German audio', 'at most 30 min']
 
     record['steps'] += [
@@ -523,13 +523,13 @@ def test_thoughts_follow_the_steps_that_have_finished():
     ]
     texts = [line['text'] for line in thoughts(record)]
     assert texts == [
-        'Searching for "crime"',
-        'Searched ARD and 3Cat with keyword search and meaning search',
-        'Filtered on German audio and at most 30 min: 120 → 8 programmes left',
-        'Weighed the results, kept the best 2: 1 matched your words and your meaning and '
-        '1 only the meaning (synonyms, related topics); left out 1 too far from what you asked',
-        'Writing the answer from those 2 programmes',
-        'Checked the answer: it cites 1 programme, all from the search',
+        'I understood that you are looking for "crime", with these wishes:',
+        'I searched ARD and 3Cat in two ways: for your exact words, and for programmes about the same thing in other words',
+        'I kept only programmes with German audio and at most 30 min: 8 of 120 fit',
+        'I picked the 2 programmes that fit best: 1 contains your words and is about your topic and '
+        '1 is about your topic but uses other words. I left out 1 more that was too far from what you asked',
+        'I am writing an answer about those 2 programmes',
+        'I double-checked that the programme I mention really came from the search',
     ]
 
 

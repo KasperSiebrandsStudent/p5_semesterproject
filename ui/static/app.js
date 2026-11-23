@@ -87,7 +87,7 @@ function thoughtsHtml(state) {
   const items = lines.map((line, i) =>
     `<li class="thought${running && i === lines.length - 1 ? ' active' : ''}"><span class="ti" aria-hidden="true">${THOUGHT_ICONS[line.kind] || '•'}</span>` +
     `<span>${esc(line.text)}${(line.chips || []).map((c) => ` <span class="req">${esc(c)}</span>`).join('')}</span></li>`).join('');
-  const summary = running ? 'Thinking…' : `How I found this (${lines.length} step${lines.length === 1 ? '' : 's'})`;
+  const summary = running ? 'Working on it…' : 'Show how I found this';
   return `<details class="thoughts"${running ? ' open' : ''}><summary>${summary}</summary><ol>${items}</ol></details>`;
 }
 
@@ -177,6 +177,7 @@ window.filterAuditHtml = filterAuditHtml;
 
 function replyHtml(state) {
   if (state.status === 'error') return `<p class="error">${esc(state.error || 'The question failed.')}</p>`;
+  if (state.local) return `<div class="explainer">${state.html}</div>`;
   const result = state.result;
   const thoughts = thoughtsHtml(state);
   if (!result?.answer) {
@@ -185,7 +186,104 @@ function replyHtml(state) {
   }
   const cards = (result.programmes || []).map(card).join('');
   return thoughts + answerText(result) + (cards ? `<div class="cards">${cards}</div>` : '') +
-    (state.status === 'complete' ? foundLine(result) : '');
+    (state.status === 'complete' ? foundLine(result) + followUpsHtml(state) : '');
+}
+
+// After an answer: questions about how it was found, answered from the pipeline's own data
+const FOLLOW_UPS = [
+  ['search', 'How did you search?'],
+  ['filters', 'What did your filters remove?'],
+  ['order', 'Why are they in this order?'],
+];
+
+function followUpsHtml(state) {
+  if (state.status !== 'complete' || state.local || state.result?.explanation?.tool !== 'search_db') return '';
+  return '<div class="followups"><span>Want to know more?</span>' +
+    FOLLOW_UPS.map(([kind, label]) => `<button type="button" data-follow="${kind}">${esc(label)}</button>`).join('') + '</div>';
+}
+
+const rankWords = (row) => listWords([row.bm25 && `#${row.bm25} for your exact words`,
+  row.dense && `#${row.dense} for meaning`].filter(Boolean)) || 'found by your filters only';
+
+function explainSearch(result) {
+  const ex = result.explanation || {}, search = result.story?.search || {};
+  const where = listWords((search.sources?.length ? search.sources : ex.searched || []).map(broadcaster)) || 'the catalogues';
+  const methods = search.methods || [];
+  const both = methods.includes('BM25') && methods.includes('Dense retrieval');
+  const parts = [];
+  if (search.title) parts.push(`<p>You asked about one programme, so I looked up the title <q>${esc(search.title)}</q> in ${esc(where)}.</p>`);
+  else if (ex.text) parts.push(`<p>I looked for <q>${esc(ex.text)}</q> in ${esc(where)}.</p>`);
+  else parts.push(`<p>You gave no topic, so I went through ${esc(where)} and kept what fits your wishes.</p>`);
+  if (both) parts.push('<p>I search in two ways at once:</p><ul>' +
+    '<li><b>Exact words</b> finds programmes whose title, description, genre or cast contain your words. A word in the title counts the most.</li>' +
+    '<li><b>Meaning</b> finds programmes about the same thing, even in other words or another language, for example <q>detective</q> when you asked for <q>crime</q>.</li></ul>' +
+    '<p>Each way gives its own top list, and I combine the two lists into one.</p>');
+  else if (methods.includes('BM25')) parts.push('<p>I searched for programmes whose title, description, genre or cast contain your words.</p>');
+  if (search.live || methods.includes('Programme guide')) parts.push('<p>I also checked the TV guide for what is on at the time you asked about.</p>');
+  parts.push(`<p>In the end, ${ex.found || 0} programme${ex.found === 1 ? '' : 's'} were good enough to give to the answer.</p>`);
+  return parts.join('');
+}
+
+function explainFilters(result) {
+  const ex = result.explanation || {}, funnel = ex.funnel, view = result.story?.filter;
+  const wishes = (ex.constraints || []).map((c) => c.wanted);
+  if (!wishes.length) {
+    return '<p>Your question had no wishes like language, length, age rating or broadcaster, so I did not remove anything. ' +
+      'You can add one, for example <q>only German audio</q> or <q>shorter than 30 minutes</q>.</p>';
+  }
+  const parts = [`<p>You asked for: ${wishes.map((w) => `<span class="req">${esc(w)}</span>`).join(' ')}</p>`];
+  if (funnel?.steps?.length) {
+    let before = funnel.total;
+    const steps = funnel.steps.filter((step) => step.field !== 'source').map((step) => {
+      const line = `<li>${esc(step.wanted)}: ${before} → <b>${step.remaining}</b> programmes</li>`;
+      before = step.remaining;
+      return line;
+    });
+    parts.push(`<p>Out of ${funnel.total} programmes, this is how many were left after each wish:</p><ul>${steps.join('')}</ul>`);
+    const relax = (funnel.relax || []).filter((r) => r.would_match).sort((a, b) => b.would_match - a.would_match)[0];
+    if (relax) parts.push(`<p>The strictest wish was <q>${esc(relax.wanted)}</q>: without it, ${relax.would_match} more programme${relax.would_match === 1 ? '' : 's'} would fit.</p>`);
+  }
+  const removed = (view?.before || []).filter((row) => !row.kept && row.fails?.length).slice(0, 3);
+  if (removed.length) parts.push('<p>Some good matches for your words were removed because they did not fit:</p><ul>' +
+    removed.map((row) => `<li><b>${esc(row.title)}</b>: ${listWords(row.fails.map((f) => `not ${esc(f.wanted)}${f.actual ? ` (it is ${esc(f.actual)})` : ''}`))}</li>`).join('') + '</ul>');
+  return parts.join('');
+}
+
+function explainOrder(result) {
+  const sort = result.story?.sort, programmes = result.programmes || [];
+  const rows = sort?.rows?.length ? sort.rows.filter((row) => row.cited || !programmes.length).slice(0, 5)
+    : programmes.map((p, i) => ({ title: p.title, bm25: p.why?.bm25, dense: p.why?.dense, final: i + 1 }));
+  if (!result.explanation?.text) {
+    return '<p>You gave no topic, only wishes, so there was nothing to compare the programmes with. ' +
+      'They are in the order the broadcaster lists them, and every one of them fits your wishes.</p>' +
+      (programmes.length ? '<ol>' + programmes.map((p) => `<li>${esc(p.title)}</li>`).join('') + '</ol>' : '') +
+      '<p>Add a topic, for example <q>a funny film</q>, and I can sort them by how well they match it.</p>';
+  }
+  const parts = ['<p>A programme comes higher when it is near the top in <b>both</b> searches: the one for your exact words and the one for meaning. ' +
+    'A programme whose title is in your question always comes first.</p>'];
+  if (rows.length) parts.push('<p>The programmes in my answer:</p><ol>' +
+    rows.map((row) => `<li><b>${esc(row.title)}</b>: ${rankWords(row)}</li>`).join('') + '</ol>');
+  if (sort?.dropped?.length) parts.push('<p>Close, but not good enough to make the list:</p><ul>' +
+    sort.dropped.map((row) => `<li>${esc(row.title)}: ${rankWords(row)}</li>`).join('') + '</ul>');
+  return parts.join('');
+}
+
+const EXPLAINERS = { search: explainSearch, filters: explainFilters, order: explainOrder };
+
+function followUp(turn, kind) {
+  if (send.disabled || !turn.state.result) return;
+  const label = FOLLOW_UPS.find(([k]) => k === kind)?.[1];
+  const html = EXPLAINERS[kind](turn.state.result);
+  const element = document.createElement('section');
+  element.className = 'turn';
+  element.innerHTML = `<div class="ask">${esc(label)}</div><div class="reply"></div>`;
+  log.append(element);
+  const local = { key: `${activeChat.id}:${turns.length}`, question: label, element, reply: element.querySelector('.reply'),
+    state: { status: 'complete', local: true, html } };
+  turns.push(local);
+  drawTurn(local);
+  syncChat();
+  scrollToTurn(local);
 }
 
 // ---------------------------------------------------------------------------
@@ -263,7 +361,8 @@ function showChat(chat) {
     if (state.replay_of) turn.reply.insertAdjacentHTML('beforebegin',
       `<p class="replay">Demo: no recording of this question, so this replays <q>${esc(state.replay_of)}</q>.</p>`);
   }
-  if (turns.length) inspect(turns.at(-1), { open: false });
+  const lastAnswer = turns.findLast((t) => !t.state.local);
+  if (lastAnswer) inspect(lastAnswer, { open: false });
   window.clearEvaluationForQuery?.(turns.at(-1)?.question || '');
   if (turns.at(-1)?.state.evaluation) window.showEvaluationRun?.(turns.at(-1).state.evaluation);
   renderChatList();
@@ -284,12 +383,19 @@ function drawTurn(turn) {
     turn.reply.dataset.html = html;
     turn.reply.innerHTML = html;
     turn.reply.querySelector('.inspect')?.addEventListener('click', () => inspect(turn));
+    turn.reply.querySelectorAll('[data-follow]').forEach((button) =>
+      button.addEventListener('click', () => followUp(turn, button.dataset.follow)));
   }
-  if (inspected === turn) window.inspector.render(turn);
+  if (inspected === turn && !turn.state.local) window.inspector.render(turn);
 }
 
 const nearLatest = () => log.scrollHeight - log.scrollTop - log.clientHeight < 80;
 const scrollToLatest = () => { log.scrollTop = log.scrollHeight; };
+// where a turn starts, in the log's scroll coordinates
+const turnTop = (turn) => log.scrollTop + turn.element.getBoundingClientRect().top - log.getBoundingClientRect().top - 12;
+// follow the newest text, but stop once the question reaches the top, so the answer is read from its start
+const followTurn = (turn) => { log.scrollTop = Math.min(log.scrollHeight, turnTop(turn)); };
+const scrollToTurn = (turn) => { log.scrollTo({ top: turnTop(turn) }); };
 
 async function ask(question) {
   if (send.disabled) return;
@@ -329,8 +435,9 @@ async function ask(question) {
       const follow = nearLatest();
       turn.state = state;
       drawTurn(turn);
-      if (follow) scrollToLatest();
+      if (follow) followTurn(turn);
     }
+    scrollToTurn(turn);
     if (turn.state.status !== 'complete') throw new Error(turn.state.error || 'The question failed.');
     if (turn.state.replay_of) {
       turn.reply.insertAdjacentHTML('beforebegin',

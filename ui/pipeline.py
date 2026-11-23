@@ -178,7 +178,7 @@ class Jobs:
 
 
 def thoughts(record):
-    """What the pipeline did so far, as short lines for the "thoughts" above the answer.
+    """What the pipeline did so far, in plain words, for the "thoughts" above the answer.
 
     Each line is built from data a step recorded, so it says what happened, not
     what a model claims happened. Lines appear as the steps finish.
@@ -194,63 +194,84 @@ def thoughts(record):
         items = [str(item) for item in items if item]
         return ' and '.join([', '.join(items[:-1]), items[-1]] if len(items) > 1 else items)
 
+    def programmes(n):
+        return f'{n} programme{"s" if n != 1 else ""}'
+
     lines = []
     route = data('route', dict)
     if route is None:
         return lines
     if route.get('tool') == 'llm_answer':
-        lines.append({'kind': 'understood', 'text': 'Answered directly, no programme search was needed'})
+        lines.append({'kind': 'understood', 'text': 'This is a general question, so I answered it myself '
+                                                    'without searching the programme catalogues'})
         return lines
     words = search_words(route)
     asked = [item['wanted'] for item in constraints(route.get('filters'))]
     if route.get('programme_title'):
-        understood = f'Looking for the programme "{route["programme_title"]}"'
+        understood = f'You asked about one specific programme: "{route["programme_title"]}"'
     elif words:
-        understood = f'Searching for "{words}"'
+        understood = f'I understood that you are looking for "{words}"'
     else:
-        understood = 'Searching by requirements only, without search words'
-    lines.append({'kind': 'understood', 'text': understood, 'chips': asked})
+        understood = 'You gave no topic, so I will look at everything that fits your wishes'
+    lines.append({'kind': 'understood', 'text': understood + (', with these wishes:' if asked else ''),
+                  'chips': asked})
 
     plan = data('plan', dict)
     if plan:
         where = names(BROADCASTERS.get(str(p).casefold(), p) for p in plan.get('providers') or [])
-        methods = {'BM25': 'keyword search', 'Dense retrieval': 'meaning search', 'Programme guide': 'the TV guide',
-                   'Catalogue filters': 'the catalogue filters', 'Catalogue title lookup': 'a title lookup',
-                   'Guide title lookup': 'the TV guide'}
-        how = names(dict.fromkeys(methods.get(m, m) for m in plan.get('methods') or []))
-        lines.append({'kind': 'searched', 'text': f'Searched {where or "the catalogues"}' + (f' with {how}' if how else '')})
+        methods = set(plan.get('methods') or [])
+        where = where or 'the catalogues'
+        if {'Catalogue title lookup', 'Guide title lookup'} & methods:
+            text = f'I looked the title up in {where} and in the TV guide'
+        elif methods == {'Programme guide'}:
+            text = f'I looked in the TV guide of {where}'
+        elif 'BM25' in methods and 'Dense retrieval' in methods:
+            text = (f'I searched {where} in two ways: for your exact words, and for programmes '
+                    'about the same thing in other words')
+        elif 'BM25' in methods:
+            text = f'I searched {where} for your exact words'
+        else:
+            text = f'I went through {where} using your wishes'
+        if 'Programme guide' in methods and methods != {'Programme guide'}:
+            text += ', and checked the TV guide too'
+        lines.append({'kind': 'searched', 'text': text})
 
     funnel = data('filter_funnel', dict)
     if funnel and funnel.get('steps'):
         stop = [step['wanted'] for step in funnel['steps'] if step.get('field') != 'source']
         if stop:
-            lines.append({'kind': 'filtered', 'text': f'Filtered on {names(stop)}: {funnel["total"]} → '
-                          f'{funnel["matched"]} programme{"s" if funnel["matched"] != 1 else ""} left'})
+            lines.append({'kind': 'filtered', 'text': f'I kept only programmes with {names(stop)}: '
+                          f'{funnel["matched"]} of {funnel["total"]} fit'})
 
     merged = data('merged', list)
     if merged is not None:
         counts = weighing(merged, data('branch_ranks', dict))
-        parts = [f'{counts["both"]} matched your words and your meaning' if counts['both'] else '',
-                 f'{counts["words"]} only your exact words' if counts['words'] else '',
-                 f'{counts["meaning"]} only the meaning (synonyms, related topics)' if counts['meaning'] else '']
+        def say(n, one, many):
+            return f'{n} {one if n == 1 else many}' if n else ''
+        parts = [say(counts['both'], 'contains your words and is about your topic',
+                     'contain your words and are about your topic'),
+                 say(counts['words'], 'contains your words', 'contain your words'),
+                 say(counts['meaning'], 'is about your topic but uses other words',
+                     'are about your topic but use other words')]
         parts = [part for part in parts if part]
-        below = len(data('below_relevance', list) or [])
-        text = f'Weighed the results, kept the best {len(merged)}'
+        text = f'I picked the {programmes(len(merged))} that fit best'
         if parts and words:
             text += ': ' + names(parts)
+        below = len(data('below_relevance', list) or [])
         if below:
-            text += f'; left out {below} too far from what you asked'
+            text += f'. I left out {below} more that {"was" if below == 1 else "were"} too far from what you asked'
         lines.append({'kind': 'weighed', 'text': text})
 
     titles = [step.get('title') or step.get('label') for step in record['steps']]  # recorded steps say label
     if 'Write answer' in titles and merged is not None:
-        lines.append({'kind': 'answer', 'text': f'Writing the answer from those {len(merged)} programmes'})
+        lines.append({'kind': 'answer', 'text': f'I am writing an answer about {"that programme" if len(merged) == 1 else "those " + programmes(len(merged))}'})
     cited = data('cited', list)
     if 'Check citations' in titles and cited is not None:
         invalid = data('invalid', list) or []
-        lines.append({'kind': 'checked', 'text': f'Checked the answer: it cites {len(cited)} programme'
-                      f'{"s" if len(cited) != 1 else ""}' + (f', {len(invalid)} not from the search' if invalid
-                                                           else ', all from the search')})
+        lines.append({'kind': 'checked', 'text': (
+            f'I double-checked that {"the programme" if len(cited) == 1 else "all " + programmes(len(cited))} '
+            'I mention really came from the search') if not invalid else (
+            f'I double-checked the programmes I mention: {len(invalid)} did not come from the search, so be careful with it')})
     return lines
 
 

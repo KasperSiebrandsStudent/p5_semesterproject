@@ -246,6 +246,14 @@
       (funnel && !funnel.matched ? funnelHtml(funnel) : '');
   }
 
+  // the first five rows, the rest one click away
+  function foldList(itemsHtml, count) {
+    const items = itemsHtml.split('</li>').filter(Boolean).map((item) => item + '</li>');
+    if (count <= 5) return `<ol class="rank-list">${items.join('')}</ol>`;
+    return `<ol class="rank-list">${items.slice(0, 5).join('')}</ol>` +
+      `<details class="more"><summary>Show ${count - 5} more</summary><ol class="rank-list" start="6">${items.slice(5).join('')}</ol></details>`;
+  }
+
   function resultList(rows) {
     if (rows == null) return '<p class="note">This list was not recorded for this run.</p>';
     if (!rows.length) return '<p class="note">No programmes.</p>';
