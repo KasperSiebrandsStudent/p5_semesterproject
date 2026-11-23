@@ -1,18 +1,6 @@
 rrf_k: 60
 final_results: 5
 
-# Merging the broadcasters (retrieval/bm25.py fuse). With search words, a
-# programme is marked as a weaker match when its meaning similarity (BGE-M3
-# cosine) is more than relevance_margin below the best match or under
-# min_similarity, unless it is in the top keep_keyword_top of keyword search.
-# Weaker matches fill any remaining result slots. Measured on our catalogue:
-# matching programmes score 0.5-0.65, unrelated ones 0.3-0.48, and those sit
-# 0.15-0.3 below the best match.
-merge:
-  relevance_margin: 0.12
-  min_similarity: 0.35
-  keep_keyword_top: 3
-
 # How much BM25 and the embedding search (dense) count when their rankings
 # are fused for one broadcaster. Each retriever adds weight / (rrf_k + rank)
 # for a programme, so 1.0 is plain RRF and 0 switches a retriever off.
@@ -24,9 +12,9 @@ merge:
 # (data/psm/live.py), not the catalogue. Guide text is embedded on demand
 # after time, channel and other constraints are applied.
 mode_weights:
-  live:        {bm25: 0.5, dense: 1.0}   # multilingual guide topic search
-  title:       {bm25: 1.0, dense: 0.5}   # a named programme: exact words matter
-  description: {bm25: 0.5, dense: 1.0}   # a plot: meaning matters, across languages
-  keywords:    {bm25: 0.5, dense: 1.0}   # a theme
-  query:       {bm25: 0.5, dense: 1.0}   # the broad free-text request
+  live:        {bm25: 1.0, dense: 1.0}
+  title:       {bm25: 1.0, dense: 0.5}
+  description: {bm25: 1.0, dense: 1.0}
+  keywords:    {bm25: 0.5, dense: 1.0}
+  query:       {bm25: 1.0, dense: 1.0}
   default:     {bm25: 1.0, dense: 1.0}

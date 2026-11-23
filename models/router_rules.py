@@ -267,6 +267,7 @@ GUIDE_PERIOD = re.compile(
     r"\b(?:" + "|".join(GUIDE_PERIODS) + r")\b", re.I,
 )
 ON_DEMAND = re.compile(r"\bon[ -]demand\b", re.I)
+LIVE_ACTION = re.compile(r"\blive[ -]action\b", re.I)
 FOOTBALL_TOPIC = re.compile(r"\b(?:footbal|football|soccer|futbol|fútbol|fußball|fussball|fodbold)\b", re.I)
 GUIDE_DATE = re.compile(r"\b\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}(?:Z|[+-]\d{2}:\d{2})?)?\b", re.I)
 GUIDE_CLOCK = re.compile(
@@ -334,7 +335,7 @@ def apply_scope(decision, question, *, use_guide=True):
     ):
         # A model-produced canonical time may come from a language not covered
         # by the hand-written phrase list. Keep valid values in that case.
-        if proposed and live_window(proposed) is not None:
+        if proposed and not LIVE_ACTION.search(question) and live_window(proposed) is not None:
             filters["live"] = normalize_live_time(proposed)
         return
 

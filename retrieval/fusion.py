@@ -74,7 +74,6 @@ def reciprocal_rank_fusion(*ranked_lists, k=60, limit=None, weights=None, query=
             movies[key] = movie
 
 
-    # An explicitly requested full title takes precedence; otherwise preserve RRF.
     fused = sorted(
         ((score, movies[key]) for key, score in scores.items()),
         key=lambda item: (

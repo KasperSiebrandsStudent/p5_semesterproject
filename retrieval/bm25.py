@@ -32,7 +32,6 @@ FUSION_CONFIG = load_yaml("fusion.yaml")
 INDEX_METHOD_CONFIG = load_yaml("index_method_settings.yaml")
 RRF_K = FUSION_CONFIG["rrf_k"]
 FINAL_RESULTS = FUSION_CONFIG["final_results"]
-MERGE = {"relevance_margin": 0.12, "min_similarity": 0.35, "keep_keyword_top": 3, **FUSION_CONFIG.get("merge", {})}
 
 ANSWER_PROMPT = (
     "Answer the user's question using ONLY the database records provided. "
@@ -165,19 +164,8 @@ def understand(query, template, system_prompt, trace):
 def fuse(per_source, trace, query=None, relevance=None):
     """Merge the broadcasters' lists into the programmes passed to the answer.
 
-    Each broadcaster's list is already ranked (BM25 + BGE-M3 with RRF), but a
-    rank within one broadcaster says nothing about the other: merging by rank
-    alone gives every broadcaster places, also for programmes that do not fit.
-    With search words, the merge therefore also uses the meaning similarity
-    (BGE-M3 cosine), which is comparable across broadcasters:
-
-    - programmes far below the best match are used as marked weaker matches
-      only when needed to fill the results;
-    - the rest are ordered by RRF of two ranks: within its broadcaster, and
-      by similarity over all broadcasters.
-
-    Without search words (requirements only) there is no similarity, and the
-    lists are merged by rank as before.
+    Merge by position within each broadcaster, with exact titles first.
+    Cosine similarity is recorded for inspection and does not affect the merge.
     """
 
     trace.step("Merge sources")
@@ -189,37 +177,11 @@ def fuse(per_source, trace, query=None, relevance=None):
                             "cosine": (relevance.get(movie["uid"]) or {}).get("cosine"),
                             "keyword": (relevance.get(movie["uid"]) or {}).get("keyword")})
 
-    scored = [entry["cosine"] for entry in entries if entry["cosine"] is not None]
-    removed = []
-    if scored:
-        best = max(scored)
-        floor = max(MERGE["min_similarity"], best - MERGE["relevance_margin"])
-        kept = []
-        for entry in entries:
-            exempt = (title_matches_query(entry["movie"], query)
-                      or (entry["keyword"] or 99) <= MERGE["keep_keyword_top"])
-            if entry["cosine"] is None or entry["cosine"] >= floor or exempt:
-                kept.append(entry)
-            else:
-                removed.append(entry)
-        entries = kept
-        by_similarity = sorted(entries, key=lambda e: -(e["cosine"] if e["cosine"] is not None else -1))
-        overall = {id(entry): position for position, entry in enumerate(by_similarity, start=1)}
-        for entry in entries:
-            entry["rrf"] = 1 / (RRF_K + entry["rank"]) + 1 / (RRF_K + overall[id(entry)])
-        trace.add(merge_floor={"best": round(best, 4), "floor": round(floor, 4), **MERGE})
-
     entries.sort(key=lambda entry: (
         -int(title_matches_query(entry["movie"], query)),
         -entry["rrf"],
         str(entry["movie"].get("uid") or entry["movie"].get("id") or ""),
     ))
-    if len(entries) < FINAL_RESULTS and removed:
-        removed.sort(key=lambda entry: (-(entry['cosine'] if entry['cosine'] is not None else -1), entry['rank']))
-        fallback, removed = removed[:FINAL_RESULTS - len(entries)], removed[FINAL_RESULTS - len(entries):]
-        for entry in fallback:
-            entry['movie'] = dict(entry['movie'], weaker_match=True)
-        entries.extend(fallback)
     entries = entries[:FINAL_RESULTS]
 
     trace.add(
@@ -229,11 +191,7 @@ def fuse(per_source, trace, query=None, relevance=None):
              "cosine": None if entry["cosine"] is None else round(entry["cosine"], 4)}
             for entry in entries
         ],
-        below_relevance=[
-            {"uid": entry["movie"]["uid"], "title": entry["movie"]["title"], "source": entry["movie"].get("source"),
-             "cosine": round(entry["cosine"], 4)}
-            for entry in removed
-        ],
+        below_relevance=[],
     )
     return entries
 
@@ -590,8 +548,7 @@ class BM25Search:
                 "rrf": hybrid,
             }
             if search_text:
-                # for merging the broadcasters (fuse): the meaning similarity is
-                # comparable across them, the keyword rank says the words matched
+                # Record similarity and keyword rank for inspection.
                 cosine = {movie["uid"]: score for score, movie in dense_ranked}
                 keyword = {movie["uid"]: rank for rank, (_s, movie) in enumerate(lexical, start=1)}
                 results[name]["relevance"] = {
@@ -784,8 +741,6 @@ class BM25Search:
                         dense = BGERetriever(
                             hits, model_name=self.dense_model or DEFAULT_MODEL, encoder=encoder
                         ).search(semantic_text)
-                        if topic_only:
-                            dense = [pair for pair in dense if pair[0] >= MERGE["min_similarity"]]
                         ranked = reciprocal_rank_fusion(
                             matched, dense, k=RRF_K, weights=[mode_weights("live")["bm25"], mode_weights("live")["dense"]], query=search_text
                         )

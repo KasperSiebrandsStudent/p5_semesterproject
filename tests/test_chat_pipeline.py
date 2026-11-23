@@ -391,6 +391,8 @@ def test_schedule_and_catalogue_question_variations():
         ('What is on ARD on-demand with German audio?',
          'call:search_db{source:3cat,live:now,audio_language:de}',
          'search_db', {'source': 'ard', 'audio_language': 'de'}),
+        ('¿Qué hay ahora?', 'call:search_db{live:now}',
+         'search_db', {'live': 'now'}),
         ('Find live-action films with German audio',
          'call:search_db{query:films,channel:TV3,live:now,audio_language:de}',
          'search_db', {'audio_language': 'de'}),
@@ -432,8 +434,12 @@ def test_live_football_typo_searches_guide_metadata(monkeypatch):
     guide['ard'].append(dict(airing, title='Fußball: Team A gegen Team B', channel='Das Erste'))
     guide['3cat'].append(dict(airing, title='Futbol: Equip A - Equip B', channel='Esport3'))
     hits = search._search_live(filled, 5, set(), now)
-    assert [record['title'] for _, record in hits['ARD']] == ['Fußball: Team A gegen Team B']
-    assert [record['title'] for _, record in hits['3CAT']] == ['Futbol: Equip A - Equip B']
+    assert [record['title'] for _, record in hits['ARD']] == [
+        'Fußball: Team A gegen Team B', 'Tagesschau-Nachrichten'
+    ]
+    assert [record['title'] for _, record in hits['3CAT']] == [
+        'Futbol: Equip A - Equip B', 'Esport Club'
+    ]
 
 
 def test_mixed_nature_search_matches_catalan_and_german_live_guide(monkeypatch):

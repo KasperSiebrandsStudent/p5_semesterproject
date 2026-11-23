@@ -281,7 +281,7 @@
       `<td class="name">${safe(p.title)}<small>${safe(src(p.source))}</small></td>` +
       `<td>${p.rank_in_source ? `#${p.rank_in_source}` : '<span class="faint">–</span>'}</td><td>${sim(p.cosine)}</td></tr>`;
     return `<p>${floor ? 'Ordered by each programme\'s place in its broadcaster and its meaning similarity, which is comparable across broadcasters.'
-      : 'Merged the broadcasters by each programme\'s place in its own list.'} The top ${plural(merged.length, 'programme')} go to the answer.</p>` +
+      : 'Merged by each programme\'s place in its broadcaster, with exact title matches first. Similarity is shown for information.'} The top ${plural(merged.length, 'programme')} go to the answer.</p>` +
       '<div class="table-scroll"><table class="rank-table"><thead><tr><th>New</th><th>Programme</th><th>In its broadcaster</th><th>Similarity</th></tr></thead><tbody>' +
       merged.map((p, i) => row(p, i + 1, false)).join('') +
       // the closest misses only; the rest is a count

@@ -19,7 +19,7 @@ def hit(uid, title, source):
     return (1.0, {"uid": uid, "title": title, "source": source})
 
 
-def test_merge_fills_remaining_slots_with_weaker_matches():
+def test_merge_similarity_is_observational_only():
     per_source = {
         "ARD": [hit("ARD:1", "Dream Scenario", "ard"), hit("ARD:2", "Rosenkrieg", "ard")],
         "3CAT": [hit("3CAT:1", "T2xC1", "3cat"), hit("3CAT:2", "T1xC3", "3cat")],
@@ -28,10 +28,14 @@ def test_merge_fills_remaining_slots_with_weaker_matches():
                  "3CAT:1": {"cosine": 0.39, "keyword": None}, "3CAT:2": {"cosine": 0.38, "keyword": None}}
     trace = Trace()
     entries = fuse(per_source, trace, query="dream scenario", relevance=relevance)
-    assert [e["movie"]["uid"] for e in entries] == ["ARD:1", "ARD:2", "3CAT:1", "3CAT:2"]
-    assert all(e["movie"].get("weaker_match") for e in entries[2:])
+    reversed_relevance = {uid: {"cosine": 1 - values["cosine"]} for uid, values in relevance.items()}
+    other = fuse(per_source, Trace(), query="dream scenario", relevance=reversed_relevance)
+    assert [e["movie"]["uid"] for e in entries] == ["ARD:1", "3CAT:1", "3CAT:2", "ARD:2"]
+    assert [e["movie"]["uid"] for e in entries] == [e["movie"]["uid"] for e in other]
+    assert trace.data["merged"][0]["cosine"] == 0.57
+    assert not any(e["movie"].get("weaker_match") for e in entries)
     assert not trace.data["below_relevance"]
-    assert trace.data["merge_floor"]["floor"] == 0.45
+    assert "merge_floor" not in trace.data
 
 
 def test_merge_keeps_a_keyword_match_even_with_low_similarity():
