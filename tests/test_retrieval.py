@@ -42,6 +42,14 @@ def test_rrf_deduplicates_a_movie_found_by_both_branches():
     assert [movie["uid"] for _, movie in hits] == ["PSM1:1", "PSM1:2"]
 
 
+def test_rrf_prioritizes_an_exact_title():
+    hits = reciprocal_rank_fusion(
+        [(1.0, MOVIES[1]), (0.5, MOVIES[0])],
+        [(1.0, MOVIES[1]), (0.5, MOVIES[0])], query="Sea",
+    )
+    assert [movie["uid"] for _, movie in hits] == ["PSM1:1", "PSM1:2"]
+
+
 def _abcd():
     return [{"uid": letter} for letter in "abcd"]
 
@@ -80,6 +88,8 @@ def test_mode_weights_come_from_fusion_yaml():
         "dense": float(MODE_WEIGHTS["title"]["dense"]),
     }
     assert mode_weights("unknown") == mode_weights("default")
+    assert mode_weights("title") == {"bm25": 1.0, "dense": 0.5}
+    assert mode_weights("keywords") == {"bm25": 0.5, "dense": 1.0}
 
 
 def test_search_excludes_cached_trailers_unless_requested():

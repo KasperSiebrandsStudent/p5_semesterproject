@@ -70,29 +70,17 @@ def to_number(text):
         return None
 
 
-# Words for a numeric limit, e.g. "above 3" or "at least 3.5", mapped to an operator.
-LIMIT_WORDS = {
-    ">=": r"at least|minimum(?: of)?|min|no less than|or more|or higher|>=",
-    "<=": r"at most|maximum(?: of)?|max|no more than|or less|or lower|<=",
-    ">": r"above|over|greater than|more than|higher than|better than|>",
-    "<": r"below|under|less than|lower than|worse than|<",
-}
+# The router converts wording in any language to a numeric value and operator.
 NUMBER = r"\d+(?:[.,]\d+)?"
 
 
 def parse_limit(value, default=">="):
-    """Turn a limit like '>3', 'above 3', 'at least 3.5' or '3' into (operator, number).
-
-    A bare number uses the default operator. Returns (None, None) if there is no number.
-    """
-    text = str(value or "").strip().lower()
-    number = re.search(NUMBER, text)
-    if not number:
+    """Parse a canonical numeric limit, rejecting unrecognized natural language."""
+    text = str(value or "").strip()
+    match = re.fullmatch(rf"\s*(>=|<=|>|<)?\s*({NUMBER})\s*", text)
+    if not match:
         return None, None
-    for operator, words in LIMIT_WORDS.items():
-        if re.search(rf"(?<![<>])(?:{words})(?![=])", text.replace(number.group(), " ")):
-            return operator, float(number.group().replace(",", "."))
-    return default, float(number.group().replace(",", "."))
+    return match.group(1) or default, float(match.group(2).replace(",", "."))
 
 
 def compare(number, operator, limit):
@@ -249,6 +237,7 @@ def availability_status(movie, country, now=None):
     return "available"
 
 
+
 def matches(movie, spec, value):
     mode = spec.get("mode")
     data = movie.get(spec.get("field"))
@@ -263,6 +252,10 @@ def matches(movie, spec, value):
         return str(data).casefold() == str(value).casefold()
 
     if mode == "contains":
+        if spec.get("field") in ("audio_languages", "subtitle_languages"):
+            values = value if isinstance(value, (list, tuple)) else [value]
+            available = data if isinstance(data, (list, tuple)) else [data] if data else []
+            return all(str(item).strip().casefold() in {str(part).strip().casefold() for part in available} for item in values)
         if data is None:
             return False
         if isinstance(value, (list, tuple)):

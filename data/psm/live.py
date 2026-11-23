@@ -92,14 +92,21 @@ def channel_mentioned(value, question):
 
 
 def channel_in_question(question):
-    """Return a single configured channel explicitly named after a preposition."""
+    """Find a uniquely named channel without relying on the question's language.
+
+    Short names and ordinary words still need a channel cue to avoid treating
+    words such as "one" or "sport" as channel requests.
+    """
     text = re.sub(r"\s+", " ", question).casefold()
+    ambiguous = {"one", "sport", "esport", "alpha", "phoenix", "arte"}
     named = {
         name
         for source in PSM
         for name, channel in channels(source).items()
         if any(
-            re.search(rf"(?<!\w)(?:on|auf|på|sur|en|a)\s+{re.escape(alias)}(?!\w)", text)
+            re.search(rf"(?<!\w){re.escape(alias)}(?!\w)", text)
+            if len(alias) > 2 and alias not in ambiguous
+            else re.search(rf"(?<!\w)(?:on|at|auf|på|sur|en|a|channel|canal)\s+{re.escape(alias)}(?!\w)", text)
             for alias in _names(name, channel)
         )
     }
