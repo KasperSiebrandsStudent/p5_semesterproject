@@ -558,3 +558,31 @@ def test_ard_skipped_pagination_is_reported(monkeypatch):
               'links': {'self': {'href': 'https://api.ardmediathek.de/list'}}}
     assert list(fetch.widget_teasers(widget, skipped)) == [{'title': 'first'}]
     assert len(skipped) == 1 and 'page 1' in skipped[0]
+
+
+def test_source_update_and_fresh_preserve_other_broadcasters(monkeypatch, tmp_path):
+    import sys
+    import numpy as np
+    from qdrant_client import QdrantClient, models
+    from data.psm import build_database, database
+
+    client = QdrantClient(':memory:')
+    client.create_collection(database.CONFIG['collection'], vectors_config=models.VectorParams(size=2, distance=models.Distance.COSINE))
+    client.upsert(database.CONFIG['collection'], [
+        models.PointStruct(id=1, vector=[1, 0], payload={'source': '3cat', 'id': 'old', 'title': 'Old'}),
+        models.PointStruct(id=2, vector=[1, 0], payload={'source': 'ard', 'id': 'keep', 'title': 'Keep'}),
+    ])
+    monkeypatch.setattr(build_database, 'connect', lambda: client)
+    monkeypatch.setattr(client, 'close', lambda: None)
+    monkeypatch.setattr(build_database, 'project_path', lambda path: tmp_path / path)
+    monkeypatch.setattr(build_database, 'embed', lambda rows: np.asarray([[0, 1] for _ in rows], dtype=np.float32))
+    def records(source, limit, known, skipped_groups=None):
+        assert source == '3cat'
+        return ['new'], [{'source': '3cat', 'id': 'new', 'title': 'New'}]
+    monkeypatch.setattr(build_database, 'records', records)
+    monkeypatch.setattr(sys, 'argv', ['build_database', '--source', '3cat', '--unlimited'])
+    build_database.main()
+    assert {(p.payload['source'], p.payload['id']) for p in database.read(client)} == {('3cat', 'new'), ('ard', 'keep')}
+    monkeypatch.setattr(sys, 'argv', ['build_database', '--source', '3cat', '--fresh', '--unlimited'])
+    build_database.main()
+    assert {(p.payload['source'], p.payload['id']) for p in database.read(client)} == {('3cat', 'new'), ('ard', 'keep')}

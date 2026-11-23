@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="/dashboard.css">
   <script src="/execution.js" defer></script>
   <script src="/flowchart.js" defer></script>
+  <script src="/language.js" defer></script>
   <script src="/app.js" defer></script>
   <script src="/dashboard.js" defer></script>
 </head>
@@ -39,6 +40,8 @@
   </header>
 
   <div class="app" id="workspace">
+    <button class="sidebar-collapse" id="sidebar-collapse" type="button" aria-controls="chat-history" aria-expanded="true" aria-label="Collapse chat history" title="Collapse chat history">←</button>
+    <button class="sidebar-collapse inspector-collapse" id="inspector-collapse" type="button" aria-controls="inspector" aria-expanded="true" aria-label="Collapse answer details" title="Collapse answer details">→</button>
     <aside class="chat-sidebar" id="chat-history" aria-label="Chat history">
       <button class="new-chat" id="new-chat" type="button"><span aria-hidden="true">＋</span> New chat</button>
       <div class="chat-history-head"><h2>History</h2><button type="button" id="clear-chats">Clear all</button></div>
@@ -47,6 +50,12 @@
         <label for="viewer-country" id="country-label">You are watching from:</label>
         <select id="viewer-country" required aria-describedby="country-note"><option value="">Select your country</option></select>
         <small id="country-note" aria-live="polite">Detecting country from your IP address…</small>
+
+        <div class="reply-language-setting">
+          <label for="reply-language">Reply language</label>
+          <select id="reply-language" aria-describedby="language-note" disabled><option value="auto">Automatic (English)</option></select>
+          <small id="language-note" aria-live="polite">Detecting reply language from your IP country…</small>
+        </div>
       </div>
       <p class="chat-storage-note" id="chat-storage-note">Chats are saved in this browser.</p>
     </aside>

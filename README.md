@@ -115,8 +115,10 @@ with logarithmic rank discount; no relevance scores are guessed automatically.
 | Run test | Asks the chat two questions (`eval/smoke.py`) | yes |
 
 The Jenkins job `general-pipeline` checks GitHub every 5 minutes and runs a new
-commit on `main` with the defaults. Select `DATABASE` under Build with Parameters
-to update the catalogue, and also select `RESET_DATABASE` to clear the existing
-collection and rebuild at the configured cap. If there is no database yet, Host UI
+commit on `main` with the defaults. It also runs a catalogue update every six
+hours, at Jenkins-selected times (`H H/6 * * *` in the Jenkinsfile). Select
+`DATABASE` under Build with Parameters for an on-demand update, and choose
+`DATABASE_SOURCE` to update one broadcaster or all. Select `RESET_DATABASE` to
+re-fetch and rebuild the selected catalogue at the configured cap. If there is no database yet, Host UI
 builds a small one first. The database and the search indexes are kept in the
 Docker volumes `ebu-chat-qdrant` and `ebu-chat-indexes`.

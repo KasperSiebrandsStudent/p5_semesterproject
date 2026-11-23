@@ -25,22 +25,26 @@ country.addEventListener('change', () => {
   try { localStorage.setItem('echo-viewer-country', country.value); } catch (_) {}
 });
 async function detectCountry() {
-  if (countryChosen) { countryNote.textContent = 'Country selected manually. Change it when you travel.'; return; }
+  if (countryChosen) countryNote.textContent = 'Country selected manually. Change it when you travel.';
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 5000);
   try {
-    const response = await fetch('https://ipwho.is/', { signal: controller.signal, credentials: 'omit', referrerPolicy: 'no-referrer' });
+    const response = await fetch('https://ipwho.is/?fields=success,country_code,message', { signal: controller.signal, credentials: 'omit', referrerPolicy: 'no-referrer' });
     const location = await response.json();
+    if (response.status === 429) throw new Error('IP lookup rate limit reached. Please select your country.');
     if (!response.ok || location.success === false || !countryOptions.some(([code]) => code === location.country_code)) throw new Error('Country unavailable');
+    window.replyLanguage.setCountry(location.country_code);
     if (!countryChosen) {
       country.value = location.country_code;
       countryNote.textContent = 'Detected from your IP by ipwho.is. You can change it.';
     }
-  } catch (_) {
-    if (!countryChosen) countryNote.textContent = 'Could not detect your country. Please select it.';
+  } catch (error) {
+    window.replyLanguage.setCountry(null);
+    if (!countryChosen) countryNote.textContent = error.message.startsWith('IP lookup rate limit')
+      ? error.message : 'Could not detect your country. Please select it.';
   } finally { clearTimeout(timer); }
 }
-detectCountry();
+const countryDetection = detectCountry();
 
 const LANGUAGES = { de: 'German', ca: 'Catalan', en: 'English', da: 'Danish', es: 'Spanish', fr: 'French' };
 const BROADCASTERS = { ard: 'ARD', '3cat': '3Cat', psm1: 'Movies 1', psm2: 'Movies 2' };
@@ -429,10 +433,11 @@ function inspect(turn, { open = true } = {}) {
   inspected = turn;
   turns.forEach((t) => t.element.classList.toggle('inspected', t === turn));
   window.inspector.render(turn);
-  if (open) document.body.classList.add('inspecting');
+  if (open) { setInspectorCollapsed(false); document.body.classList.add('inspecting'); }
 }
 
 function drawTurn(turn) {
+  turn.reply.lang = turn.state.result?.response_language || '';
   const html = replyHtml(turn.state);
   if (turn.reply.dataset.html !== html) {
     turn.reply.dataset.html = html;
@@ -452,9 +457,29 @@ const turnTop = (turn) => log.scrollTop + turn.element.getBoundingClientRect().t
 const followTurn = (turn) => { log.scrollTop = Math.min(log.scrollHeight, turnTop(turn)); };
 const scrollToTurn = (turn) => { log.scrollTo({ top: turnTop(turn) }); };
 
+function setSidebarCollapsed(collapsed) {
+  $('chat-history').classList.toggle('collapsed', collapsed);
+  const button = $('sidebar-collapse');
+  const label = collapsed ? 'Expand chat history' : 'Collapse chat history';
+  button.setAttribute('aria-expanded', String(!collapsed));
+  button.setAttribute('aria-label', label);
+  button.title = label;
+  button.textContent = collapsed ? '→' : '←';
+}
+
+function setInspectorCollapsed(collapsed) {
+  $('inspector').classList.toggle('collapsed', collapsed);
+  const button = $('inspector-collapse');
+  const label = collapsed ? 'Expand answer details' : 'Collapse answer details';
+  button.setAttribute('aria-expanded', String(!collapsed));
+  button.setAttribute('aria-label', label);
+  button.title = label;
+  button.textContent = collapsed ? '←' : '→';
+}
+
 async function ask(question) {
   if (send.disabled) return;
-  if (!country.value) { document.body.classList.add('history-open'); country.focus(); country.reportValidity(); return; }
+  if (!country.value) { setSidebarCollapsed(false); document.body.classList.add('history-open'); country.focus(); country.reportValidity(); return; }
   send.disabled = true;
   renderChatList();
   $('empty')?.remove();
@@ -478,8 +503,10 @@ async function ask(question) {
       ? conversation.slice(-historyWindow).map(([q, reply, details]) =>
         // the search details let a later question ask why the results came out this way
         details ? [q, reply.slice(0, 3000), details.slice(0, 4000)] : [q, reply.slice(0, 3000)]) : [];
+    await Promise.all([countryDetection, window.replyLanguage.ready]);
+    const responseLanguage = window.replyLanguage.value();
     const response = await fetch('/api/questions', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ question, history, history_summary: historySummary, viewer_country: country.value }) });
+      body: JSON.stringify({ question, history, history_summary: historySummary, viewer_country: country.value, response_language: responseLanguage }) });
     const job = await response.json();
     if (!response.ok) throw new Error(job.error || 'The question could not be sent.');
     historyWindow = job.history_window || 0;
@@ -524,7 +551,7 @@ form.addEventListener('submit', (event) => {
   event.preventDefault();
   const question = input.value.trim();
   if (!question || send.disabled) return;
-  if (!country.value) { document.body.classList.add('history-open'); country.focus(); country.reportValidity(); return; }
+  if (!country.value) { setSidebarCollapsed(false); document.body.classList.add('history-open'); country.focus(); country.reportValidity(); return; }
   input.value = '';
   input.style.height = '';
   ask(question);
@@ -551,6 +578,8 @@ $('history-toggle').addEventListener('click', () => {
   const open = document.body.classList.toggle('history-open');
   $('history-toggle').setAttribute('aria-expanded', String(open));
 });
+$('sidebar-collapse').addEventListener('click', () => setSidebarCollapsed(!$('chat-history').classList.contains('collapsed')));
+$('inspector-collapse').addEventListener('click', () => setInspectorCollapsed(!$('inspector').classList.contains('collapsed')));
 
 try {
   const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');
@@ -590,5 +619,5 @@ fetch('/api/status').then((response) => response.json()).then((status) => {
   if (!status.demo || !status.examples?.length) return;
   const examples = welcome.querySelector('#examples');
   examples.innerHTML = status.examples.map((question) => `<button type="button">${esc(question)}</button>`).join('');
-  examples.insertAdjacentHTML('afterend', '<p class="demo-note">Demo mode: recorded examples and labelled synthetic fixtures. No models are called.</p>');
+  examples.insertAdjacentHTML('afterend', '<p class="demo-note">Demo mode: recorded examples and labelled synthetic fixtures. No models are called; recorded replies keep their original language.</p>');
 }).catch(() => {});

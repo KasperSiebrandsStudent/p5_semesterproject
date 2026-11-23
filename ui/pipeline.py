@@ -91,7 +91,7 @@ class Jobs:
             self.evaluation_runs.pop(str(evaluation_id), None)
         return {"metrics": row["metrics"], "dashboard": dashboard_data()}
 
-    def start(self, question, history=None, history_summary='', viewer_country=None):
+    def start(self, question, history=None, history_summary='', viewer_country=None, response_language=None):
         """Start a question in the background, or return None if one is running."""
         if not self.busy.acquire(blocking=False):
             return None
@@ -102,7 +102,7 @@ class Jobs:
                    for turn in history or []]
         self.jobs[identifier] = {'trace': Trace(question), 'history': history,
                                  'history_summary': history_summary,
-                                 'viewer_country': viewer_country,
+                                 'viewer_country': viewer_country, 'response_language': response_language,
                                  'state': None, 'error': None}
         if len(self.jobs) > 50:
             self.jobs.pop(next(iter(self.jobs)))
@@ -117,6 +117,7 @@ class Jobs:
                     'query': job['trace'].record['query'], 'trace': job['trace'], 'history': job['history'],
                     'history_summary': job['history_summary'],
                     'viewer_country': job.get('viewer_country'),
+                    'response_language': job.get('response_language'),
                 })
                 state = job['state']
                 if (state.get('route') or {}).get('tool') == 'search_db':
@@ -177,7 +178,8 @@ class Jobs:
         elif job.get('finished'):
             state.update(status='complete', result=result(job['state'], record))
         elif record.get('streamed_answer'):
-            state['result'] = {'answer': record['streamed_answer'], 'programmes': []}
+            state['result'] = {'answer': record['streamed_answer'], 'programmes': [],
+                               'response_language': job.get('response_language')}
         state['thoughts'] = thoughts(record)
         state['stages'] = stage_badges(state['steps'], state['status'], state.pop('active_seconds', None))
         return state
@@ -383,6 +385,7 @@ def result(state, record):
               'metrics': run_metrics(state, record, route, filters),
               'story': story(state, record, route, ranks, plan),
               'history_summary': state.get('history_summary', ''),
+              'response_language': state.get('response_language'),
               'total_seconds': record['timing']['total_seconds']}
     output['details'] = search_details(output, trace_data(record, 'merged'))
     return output

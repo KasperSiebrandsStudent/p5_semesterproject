@@ -14,3 +14,6 @@ The package is split by job, in the order a benchmark runs:
     labels.py    reads the CSV back after the team has labelled answers by hand
     __main__.py  the command line
 """
+
+# the CSV reader, importable as eval.benchmark.read_cases as before the split into modules
+from eval.benchmark.cases import conversations, read_cases  # noqa: E402,F401
