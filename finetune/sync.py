@@ -29,6 +29,7 @@ CHECKS = [
      {"source": "ard", "audio_language": "de", "max_duration_minutes": 30}),
     ("Busco el programa anomenat La Riera", SEARCH_DB, {"title": "La Riera"}),
     ("Wie geht es dir?", LLM_ANSWER, {}),
+    ("Hvorfor er nummer 3 på listen ikke den første?", LLM_ANSWER, {}),
 ]
 
 

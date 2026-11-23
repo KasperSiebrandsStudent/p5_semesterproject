@@ -25,6 +25,47 @@ CHAT = {
            "què vol dir EBU?", "ets un robot?", "encantat de conèixer-te", "m'avorreixo"],
 }
 
+# Questions about the results of the previous answer: why a programme was ranked,
+# shown or left out. They need no new search: llm_answer explains them from the
+# search details of the earlier turn. {n} is a list position, {ordinal} the same as
+# a word, {title} a programme name. Every heldout_every-th template is test only.
+RESULT = {
+    "en": ["why is number {n} in the list not the first?", "why is number {n} not presented first?",
+           "why is {title} first?", "why did you put {title} at the top?", "why is {title} ranked so low?",
+           "why is the {ordinal} one above the first?", "why did you not show {title}?",
+           "why was {title} left out?", "how come number {n} is higher than number 1?",
+           "why did you recommend {title}?", "why is {title} in the list at all?",
+           "why is #{n} ranked lower than #1?", "why are the results in this order?",
+           "why was the {ordinal} film chosen?", "why did {title} come before the others?"],
+    "da": ["hvorfor er nummer {n} på listen ikke den første?", "hvorfor står nummer {n} ikke øverst?",
+           "hvorfor er {title} først?", "hvorfor satte du {title} øverst?", "hvorfor er {title} rangeret så lavt?",
+           "hvorfor er den {ordinal} ikke først?", "hvorfor viste du ikke {title}?",
+           "hvorfor blev {title} udeladt?", "hvorfor er nummer {n} højere end nummer 1?",
+           "hvorfor anbefalede du {title}?", "hvorfor er {title} overhovedet med på listen?",
+           "hvorfor er resultaterne i den rækkefølge?", "hvorfor valgte du den {ordinal} film?",
+           "hvorfor kom {title} før de andre?"],
+    "de": ["warum ist Nummer {n} in der Liste nicht die erste?", "warum steht Nummer {n} nicht oben?",
+           "warum ist {title} zuerst?", "warum hast du {title} ganz oben?", "warum ist {title} so weit unten?",
+           "warum ist der {ordinal} nicht der erste?", "warum hast du {title} nicht gezeigt?",
+           "warum wurde {title} entfernt?", "wieso ist Nummer {n} höher als Nummer 1?",
+           "warum hast du {title} empfohlen?", "warum ist {title} überhaupt in der Liste?",
+           "warum sind die Ergebnisse in dieser Reihenfolge?", "warum wurde der {ordinal} Film gewählt?",
+           "weshalb kommt {title} vor den anderen?"],
+    "ca": ["per què el número {n} de la llista no és el primer?", "per què el número {n} no surt a dalt?",
+           "per què {title} és el primer?", "per què has posat {title} a dalt de tot?",
+           "per què {title} està tan avall?", "per què el {ordinal} no és el primer?",
+           "per què no has mostrat {title}?", "per què has eliminat {title}?",
+           "per què el número {n} està més amunt que el número 1?", "per què m'has recomanat {title}?",
+           "per què {title} és a la llista?", "per què els resultats estan en aquest ordre?",
+           "per què has triat la pel·lícula número {n}?", "per què {title} surt abans que els altres?"],
+}
+ORDINALS = {
+    "en": ["second", "third", "fourth", "fifth", "last"],
+    "da": ["anden", "tredje", "fjerde", "femte", "sidste"],
+    "de": ["zweite", "dritte", "vierte", "fünfte", "letzte"],
+    "ca": ["segon", "tercer", "quart", "cinquè", "darrer"],
+}
+
 # (template, arguments): slot names in braces; the arguments say which slots
 # become which tool fields. "live" and "source" are filled specially.
 SEARCH = {

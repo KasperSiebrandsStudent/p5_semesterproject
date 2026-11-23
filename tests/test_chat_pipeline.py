@@ -539,3 +539,57 @@ def test_thoughts_of_a_direct_answer_say_no_search_was_needed():
     record = {'steps': [{'title': 'Route query', 'data': {'route': {'tool': 'llm_answer'}}}]}
     assert [line['kind'] for line in thoughts(record)] == ['understood']
     assert thoughts({'steps': []}) == []
+
+
+SEARCH_RESULT = {
+    'explanation': {'tool': 'search_db', 'text': 'crime usedom', 'searched': ['ARD'],
+                    'constraints': [{'field': 'max_duration_minutes', 'wanted': 'at most 100 min'}],
+                    'funnel': {'total': 50, 'matched': 42, 'relax': [{'wanted': 'at most 100 min', 'would_match': 8}]}},
+    'story': {
+        'search': {'text': 'crime usedom', 'sources': ['ARD'], 'methods': ['BM25', 'Dense retrieval']},
+        'filter': {'before': [{'title': 'Long Crime', 'kept': False,
+                               'fails': [{'wanted': 'at most 100 min', 'actual': '120 min'}]}]},
+        'sort': {'rows': [{'uid': 'ARD:1', 'title': 'Nikita', 'bm25': None, 'dense': 1},
+                          {'uid': 'ARD:2', 'title': 'Der Usedom-Krimi', 'bm25': 1, 'dense': 3},
+                          {'uid': 'ARD:3', 'title': 'Frau ohne Namen', 'bm25': None, 'dense': 2}],
+                 'dropped': [{'uid': 'ARD:9', 'title': 'Near Miss', 'bm25': 4, 'dense': None}]},
+    },
+    'programmes': [
+        {'uid': 'ARD:1', 'title': 'Nikita', 'source': 'ARD', 'why': {'dense': 1, 'words': []}},
+        {'uid': 'ARD:2', 'title': 'Der Usedom-Krimi', 'source': 'ARD',
+         'why': {'bm25': 1, 'dense': 3, 'words': [{'label': 'title', 'words': ['usedom']}]}},
+    ],
+}
+
+
+def test_search_details_give_the_llm_the_order_the_user_saw_and_why():
+    from ui.pipeline import search_details
+
+    text = search_details(SEARCH_RESULT, merged=[{'uid': 'ARD:2', 'cosine': 0.612, 'rank_in_source': 2}])
+    assert 'Searched ARD for "crime usedom" in two ways' in text
+    assert 'Of 50 programmes, 42 met all of them; without "at most 100 min", 8 more would match.' in text
+    assert '1. Nikita (ARD): not in the exact-word top list; meaning search #1' in text
+    assert ('2. Der Usedom-Krimi (ARD): exact-word search #1; meaning search #3; contains usedom in the title; '
+            'meaning similarity to the question 0.61; #2 in its broadcaster\'s list') in text
+    assert '- Frau ohne Namen (?): not in the exact-word top list; meaning search #2' in text  # found, not mentioned
+    assert '- Long Crime: not at most 100 min (it is 120 min)' in text
+    assert '- Near Miss (?): exact-word search #4' in text
+
+
+def test_search_details_only_for_answers_that_searched():
+    from ui.pipeline import search_details
+
+    assert search_details({'explanation': {'tool': 'llm_answer'}}) is None
+    assert search_details({}) is None
+
+
+def test_earlier_search_details_become_part_of_that_reply_in_the_history(monkeypatch):
+    import threading
+    from ui.pipeline import Jobs
+
+    jobs = Jobs.__new__(Jobs)
+    jobs.jobs, jobs.busy = {}, threading.Lock()
+    monkeypatch.setattr(threading.Thread, 'start', lambda self: None)  # do not run the graph
+    identifier = jobs.start('why is number 2 not first?',
+                            history=[['crime from Usedom', 'Here are two.', 'DETAILS'], ['hi', 'Hello!']])
+    assert jobs.jobs[identifier]['history'] == [('crime from Usedom', 'Here are two.\n\nDETAILS'), ('hi', 'Hello!')]

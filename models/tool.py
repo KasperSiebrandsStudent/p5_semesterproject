@@ -81,7 +81,8 @@ LLM_TOOL = {
     "type": "function",
     "function": {
         "name": LLM_ANSWER,
-        "description": "Answer the user directly without searching the movie database.",
+        "description": "Answer the user directly without searching the movie database, also when "
+                       "the user asks why earlier results were ranked, shown or left out.",
         "parameters": {"type": "object", "properties": {}},
     },
 }

@@ -12,6 +12,8 @@ from config import load_yaml
 _ORCHESTRATOR_CONFIG = load_yaml("orchestrator.yaml")
 RECENT_CHAT_TURNS = max(1, int(_ORCHESTRATOR_CONFIG.get("recent_chat_turns", 4)))
 MAX_HISTORY_SUMMARY_CHARS = max(500, int(_ORCHESTRATOR_CONFIG.get("max_history_summary_chars", 3000)))
+# the search details an earlier answer carries in the history (ui/pipeline.py search_details)
+MAX_SEARCH_DETAILS_CHARS = 4000
 
 
 class OrchestratorState(TypedDict, total=False):

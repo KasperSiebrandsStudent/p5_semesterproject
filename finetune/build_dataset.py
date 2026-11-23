@@ -4,7 +4,9 @@
 
 Each example is a question in English, Danish, German or Catalan and the call
 the router must make. Templates use finetune/vocab.yaml and the broadcasters
-in config/psm.yaml. Handwritten examples go in the training split. The test
+in config/psm.yaml. Questions about the results already shown ("why is number 3
+not first?") route to llm_answer, which explains them from the earlier search.
+Handwritten examples go in the training split. The test
 split uses held-out values including titles, names and topics.
 """
 
@@ -16,7 +18,7 @@ import yaml
 
 from config import ROOT, load_yaml
 from finetune.common import load_config, messages, path, read_jsonl, write_jsonl
-from finetune.templates import CHAT, SEARCH
+from finetune.templates import CHAT, ORDINALS, RESULT, SEARCH
 from models.tool import LLM_ANSWER, SEARCH_DB, TOOLS
 
 LANGUAGES = ("en", "da", "de", "ca")
@@ -24,7 +26,7 @@ SEARCH_FIELDS = set(TOOLS[0]["function"]["parameters"]["properties"])
 
 # how often each kind is drawn
 WEIGHTS = {
-    "chat": 12, "title": 9, "cast": 6, "director": 3, "topic": 9, "genre": 5, "genre_year": 4,
+    "chat": 12, "result": 8, "title": 9, "cast": 6, "director": 3, "topic": 9, "genre": 5, "genre_year": 4,
     "genre_cast": 3, "genre_rating": 3, "topic_source": 5, "plot": 4, "language": 3, "age": 2,
     "live_channel": 10, "live_source": 7, "live_topic": 5, "live_only": 4,
     "keywords": 4, "source": 3, "audio_only": 4, "subtitle_only": 3, "duration": 4,
@@ -62,6 +64,7 @@ class Values:
         self.minutes = vocab["minutes"]
         self.durations = pick(vocab["max_durations_minutes"])
         self.chat = {lang: pick(v) for lang, v in CHAT.items()}
+        self.result = {lang: pick(v) for lang, v in RESULT.items()}
 
         psm = load_yaml("psm.yaml")["sources"]
         written = []
@@ -93,6 +96,15 @@ def example(kind, lang, values, rng):
     if kind == "chat":
         question = rng.choice(values.chat[lang]).rstrip("?!.") + rng.choice(["", "", "?", "!", "."])
         if rng.random() < 0.4:
+            question = question[0].upper() + question[1:]
+        return question, {"name": LLM_ANSWER, "arguments": {}}
+    if kind == "result":
+        # a question about the results already shown: no new search, even with a title or a number in it
+        question = rng.choice(values.result[lang]).format(
+            n=rng.randint(2, 10), ordinal=rng.choice(ORDINALS[lang]), title=rng.choice(values.titles))
+        if rng.random() < 0.3:
+            question = question.lower()
+        elif rng.random() < 0.5:
             question = question[0].upper() + question[1:]
         return question, {"name": LLM_ANSWER, "arguments": {}}
 

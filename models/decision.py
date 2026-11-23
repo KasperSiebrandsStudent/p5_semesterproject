@@ -20,7 +20,8 @@ from dotenv import load_dotenv
 from eval.tracing import operation, record_usage
 from models.llm import KEEP_ALIVE, client
 from models.query_builder import load_template
-from models.router_rules import ROUTER_SYSTEM_PROMPT, _clean, apply_rules, apply_scope, has_explicit_schedule
+from models.router_rules import (ROUTER_SYSTEM_PROMPT, _clean, apply_rules, apply_scope, has_explicit_schedule,
+                                 is_result_question)
 from models.tool import FINETUNED_PROMPT, LLM_ANSWER, SEARCH_DB, TOOL_NAMES, TOOLS
 from retrieval.fusion import search_mode
 from config import load_yaml
@@ -214,7 +215,7 @@ class DecisionModel:
 
         if (
             decision["tool"] == LLM_ANSWER and "answer" not in decision
-            and has_explicit_schedule(query)
+            and has_explicit_schedule(query) and not is_result_question(query)
         ):
             decision = {"tool": SEARCH_DB, "query": query.strip(), "filters": {}}
             overridden = True

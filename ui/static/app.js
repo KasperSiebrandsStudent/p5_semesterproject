@@ -209,18 +209,33 @@ function explainSearch(result) {
   const ex = result.explanation || {}, search = result.story?.search || {};
   const where = listWords((search.sources?.length ? search.sources : ex.searched || []).map(broadcaster)) || 'the catalogues';
   const methods = search.methods || [];
-  const both = methods.includes('BM25') && methods.includes('Dense retrieval');
-  const parts = [];
-  if (search.title) parts.push(`<p>You asked about one programme, so I looked up the title <q>${esc(search.title)}</q> in ${esc(where)}.</p>`);
-  else if (ex.text) parts.push(`<p>I looked for <q>${esc(ex.text)}</q> in ${esc(where)}.</p>`);
-  else parts.push(`<p>You gave no topic, so I went through ${esc(where)} and kept what fits your wishes.</p>`);
-  if (both) parts.push('<p>I search in two ways at once:</p><ul>' +
-    '<li><b>Exact words</b> finds programmes whose title, description, genre or cast contain your words. A word in the title counts the most.</li>' +
-    '<li><b>Meaning</b> finds programmes about the same thing, even in other words or another language, for example <q>detective</q> when you asked for <q>crime</q>.</li></ul>' +
-    '<p>Each way gives its own top list, and I combine the two lists into one.</p>');
-  else if (methods.includes('BM25')) parts.push('<p>I searched for programmes whose title, description, genre or cast contain your words.</p>');
+  const programmes = result.programmes || [];
+  const rows = result.story?.sort?.rows || [];
+  if (search.title) return `<p>You asked about one programme, so I looked up the title <q>${esc(search.title)}</q> in ${esc(where)}.</p>`;
+  if (!ex.text) return `<p>You gave no topic, so I did not search for words. I went through ${esc(where)} and kept every programme that fits your wishes.</p>`;
+
+  const text = `<q>${esc(ex.text)}</q>`;
+  const parts = [`<p>I looked for ${text} in ${esc(where)}. I did it as <b>two separate searches</b>, because each one finds things the other misses:</p>`];
+  // what each search found among the programmes in the answer
+  const exact = programmes.filter((p) => p.why?.words?.length);
+  const meaningOnly = programmes.filter((p) => p.why?.dense && !p.why?.bm25);
+  const example = exact[0]?.why.words[0];
+  parts.push('<div class="two-searches">' +
+    `<div><b>Search 1: your exact words</b><p>Looks for programmes that contain the words ${text} in the title, description, genre or cast. A word in the title counts the most.</p>` +
+    (example ? `<p class="small">Example: <b>${esc(exact[0].title)}</b> has <q>${esc(example.words.join('</q>, <q>'))}</q> in its ${esc(example.label)}.</p>` : '') + '</div>' +
+    (methods.includes('Dense retrieval') ? `<div><b>Search 2: what you mean</b><p>Looks for programmes <i>about</i> the same thing, even when they use other words or another language. Asking for <q>crime</q> can find a German <q>Krimi</q> or a <q>detective</q> story.</p>` +
+      (meaningOnly[0] ? `<p class="small">Example: <b>${esc(meaningOnly[0].title)}</b> does not contain your words, but it is about the same thing.</p>` : '') + '</div>' : '') +
+    '</div>');
+  if (methods.includes('Dense retrieval')) {
+    parts.push('<p><b>Then I combined the two lists.</b> A programme that is high in both lists comes first.</p>');
+    if (rows.some((r) => r.bm25 || r.dense)) {
+      const count = (test) => rows.filter(test).length;
+      const split = [[count((r) => r.bm25 && r.dense), 'by both searches'], [count((r) => r.bm25 && !r.dense), 'only by your exact words'],
+        [count((r) => r.dense && !r.bm25), 'only by what you mean']].filter(([n]) => n);
+      parts.push(`<p>Of the ${rows.length} programmes I kept, ${listWords(split.map(([n, how]) => `${n} ${n === 1 ? 'was' : 'were'} found ${how}`))}.</p>`);
+    }
+  }
   if (search.live || methods.includes('Programme guide')) parts.push('<p>I also checked the TV guide for what is on at the time you asked about.</p>');
-  parts.push(`<p>In the end, ${ex.found || 0} programme${ex.found === 1 ? '' : 's'} were good enough to give to the answer.</p>`);
   return parts.join('');
 }
 
@@ -419,7 +434,9 @@ async function ask(question) {
 
   try {
     const history = historyWindow
-      ? conversation.slice(-historyWindow).map(([q, reply]) => [q, reply.slice(0, 3000)]) : [];
+      ? conversation.slice(-historyWindow).map(([q, reply, details]) =>
+        // the search details let a later question ask why the results came out this way
+        details ? [q, reply.slice(0, 3000), details.slice(0, 4000)] : [q, reply.slice(0, 3000)]) : [];
     const response = await fetch('/api/questions', { method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ question, history, history_summary: historySummary }) });
     const job = await response.json();
@@ -445,7 +462,7 @@ async function ask(question) {
     }
     if (!turn.state.evaluation) window.showEvaluationUnavailable?.();
     if (turn.state.result?.answer) {
-      conversation.push([question, turn.state.result.answer]);
+      conversation.push([question, turn.state.result.answer, turn.state.result.details || null]);
       historySummary = turn.state.result.history_summary || '';
     }
   } catch (error) {

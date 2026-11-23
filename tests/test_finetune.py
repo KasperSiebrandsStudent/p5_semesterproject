@@ -174,3 +174,10 @@ def test_router_uses_the_trained_model_and_its_prompt(monkeypatch):
     assert router.model == decision.FALLBACK_MODEL
     assert router.system_prompt == decision.ROUTER_SYSTEM_PROMPT
     assert fake.pulled == []  # a trained model is never pulled from the registry
+
+
+def test_questions_about_shown_results_train_the_direct_answer_in_every_language():
+    for split_name in ("train", "test"):
+        result = [r for r in rows(split_name) if r["kind"] == "result"]
+        assert {r["language"] for r in result} == {"en", "da", "de", "ca"}
+        assert all(r["call"] == {"name": "llm_answer", "arguments": {}} for r in result)

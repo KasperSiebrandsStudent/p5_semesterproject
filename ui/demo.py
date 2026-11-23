@@ -49,6 +49,8 @@ def with_explanation(run):
         for section in ('applied', 'expected'):
             audit[section].pop('rows', None)
         result['metrics']['filter_audit'] = audit
+    from ui.pipeline import search_details
+    result['details'] = search_details(result)
     return result
 
 

@@ -34,3 +34,18 @@ def test_search_query_description_explains_field_scope():
     assert "one BM25 query" in description
     assert "across all indexed text fields" in description
     assert "not a value copied into each field" in description
+
+
+def test_questions_about_shown_results_are_not_forced_into_a_new_search():
+    from models.router_rules import apply_rules, is_result_question
+    from models.tool import LLM_ANSWER
+
+    for question in ["why is number 3 in the list not presented as the first?",
+                     "Hvorfor er nummer 3 ikke først?", "warum ist der dritte Film nicht oben?",
+                     "per què el número 2 no és el primer?", "why was the long film removed"]:
+        assert is_result_question(question), question
+        decision, _parsed, overridden = apply_rules({"tool": LLM_ANSWER}, question)
+        assert decision["tool"] == LLM_ANSWER and not overridden, question
+    for question in ["a crime film from Usedom", "why do people like crime films",
+                     "what is on ARD at 20:15?", "find films with number 3 in the title"]:
+        assert not is_result_question(question), question

@@ -9,10 +9,10 @@ import json
 from pathlib import Path
 from urllib.parse import urlsplit
 
-from orchestrator.state import MAX_HISTORY_SUMMARY_CHARS, RECENT_CHAT_TURNS
+from orchestrator.state import MAX_HISTORY_SUMMARY_CHARS, MAX_SEARCH_DETAILS_CHARS as DETAILS_LIMIT, RECENT_CHAT_TURNS
 
 HISTORY_WINDOW = RECENT_CHAT_TURNS + 1
-MAX_QUESTION_BYTES = max(65536, 1024 + 6 * (1500 + MAX_HISTORY_SUMMARY_CHARS + HISTORY_WINDOW * 4500))
+MAX_QUESTION_BYTES = max(65536, 1024 + 6 * (1500 + MAX_HISTORY_SUMMARY_CHARS + HISTORY_WINDOW * (4500 + DETAILS_LIMIT)))
 
 STATIC = Path(__file__).parent / 'static'
 FILES = {'/': ('index.html', 'text/html'),
@@ -104,9 +104,11 @@ class Handler(BaseHTTPRequestHandler):
                 return self.send(400, {'error': 'Write a question of 1 to 1500 characters.'})
             history = payload.get('history', [])
             if not isinstance(history, list) or len(history) > HISTORY_WINDOW or any(
-                not isinstance(turn, list) or len(turn) != 2
+                not isinstance(turn, list) or len(turn) not in (2, 3)
                 or not isinstance(turn[0], str) or len(turn[0]) > 1500
                 or not isinstance(turn[1], str) or len(turn[1]) > 3000
+                # the search details of that answer (ui/pipeline.py search_details)
+                or (len(turn) == 3 and not (turn[2] is None or isinstance(turn[2], str) and len(turn[2]) <= DETAILS_LIMIT))
                 for turn in history
             ):
                 return self.send(400, {'error': 'Invalid conversation history.'})

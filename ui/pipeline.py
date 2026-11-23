@@ -96,7 +96,11 @@ class Jobs:
         if not self.busy.acquire(blocking=False):
             return None
         identifier = uuid4().hex
-        self.jobs[identifier] = {'trace': Trace(question), 'history': history or [],
+        # an earlier turn may carry the search details of its answer (search_details):
+        # they become part of that reply, so the follow-up step and the LLM see them
+        history = [(turn[0], turn[1] + (f'\n\n{turn[2]}' if len(turn) > 2 and turn[2] else ''))
+                   for turn in history or []]
+        self.jobs[identifier] = {'trace': Trace(question), 'history': history,
                                  'history_summary': history_summary,
                                  'state': None, 'error': None}
         if len(self.jobs) > 50:
@@ -366,13 +370,107 @@ def result(state, record):
     similarity = {hit['uid']: hit['score'] for hit in state.get('semantic_scores') or [] if 'uid' in hit}
     for programme in programmes:
         programme['similarity'] = similarity.get(programme['uid'])
-    return {'answer': state.get('answer'), 'programmes': programmes,
-            'explanation': explanation(route, len(state.get('entries') or []),
-                                       state.get('filter_funnel'), plan.get('providers')),
-            'metrics': run_metrics(state, record, route, filters),
-            'story': story(state, record, route, ranks, plan),
-            'history_summary': state.get('history_summary', ''),
-            'total_seconds': record['timing']['total_seconds']}
+    output = {'answer': state.get('answer'), 'programmes': programmes,
+              'explanation': explanation(route, len(state.get('entries') or []),
+                                         state.get('filter_funnel'), plan.get('providers')),
+              'metrics': run_metrics(state, record, route, filters),
+              'story': story(state, record, route, ranks, plan),
+              'history_summary': state.get('history_summary', ''),
+              'total_seconds': record['timing']['total_seconds']}
+    output['details'] = search_details(output, trace_data(record, 'merged'))
+    return output
+
+
+from orchestrator.state import MAX_SEARCH_DETAILS_CHARS as DETAILS_LIMIT  # ui/server.py accepts this much per turn
+
+
+def search_details(result, merged=None):
+    """How an answer's programmes were found, as text for the conversation history.
+
+    The chat page sends this back with each earlier turn, so a later question
+    such as "why is number 3 not first?" goes to the direct answer with the
+    facts of that search: the order the user saw, each programme's place in
+    the two searches, the filters and what they removed. Nothing here is
+    written by a model. None for an answer that did not search.
+    """
+    ex = result.get('explanation') or {}
+    if ex.get('tool') != 'search_db':
+        return None
+    story = result.get('story') or {}
+    search, sort = story.get('search') or {}, story.get('sort') or {}
+    fused = {row.get('uid'): row for row in merged or []}
+    lines = ['[Search details for this answer, recorded by the search pipeline. '
+             'Use them to explain how these results were found and ordered.]']
+
+    where = ', '.join(search.get('sources') or ex.get('searched') or []) or 'all broadcasters'
+    if search.get('title'):
+        lines.append(f'Looked up the title "{search["title"]}" in {where}.')
+    elif ex.get('text'):
+        lines.append(f'Searched {where} for "{ex["text"]}" in two ways: exact-word search (BM25: the words '
+                     'in title, description, genre, cast; the title counts most) and meaning search '
+                     '(BGE-M3 embeddings: programmes about the same thing, also in other words or languages).')
+        lines.append('Order: a programme whose title is in the question comes first. The rest are ordered by '
+                     'a combined score: its rank in its broadcaster\'s fused list of the two searches plus its '
+                     'rank by meaning similarity to the question across all broadcasters. A programme high in '
+                     'both searches beats one that is high in only one. The search ranks below count within the '
+                     'programme\'s own broadcaster, so two broadcasters can each have a #1.')
+    else:
+        lines.append(f'No search words: listed programmes of {where} that meet the filters, in catalogue order.')
+
+    funnel = ex.get('funnel') or {}
+    asked = [c['wanted'] for c in ex.get('constraints') or []]
+    if asked:
+        text = f'Filters from the question: {", ".join(asked)}.'
+        if funnel.get('total'):
+            text += f' Of {funnel["total"]} programmes, {funnel["matched"]} met all of them'
+            relax = sorted((r for r in funnel.get('relax') or [] if r.get('would_match')),
+                           key=lambda r: -r['would_match'])
+            text += (f'; without "{relax[0]["wanted"]}", {relax[0]["would_match"]} more would match.'
+                     if relax else '.')
+        lines.append(text)
+    else:
+        lines.append('No filters (language, length, broadcaster, age) were asked for.')
+
+    def place(uid, own, why=None):
+        bits = []
+        why = why or {}
+        if why.get('title_match'):
+            bits.append('title is in the question')
+        bits.append(f'exact-word search #{own["bm25"]}' if own.get('bm25') else 'not in the exact-word top list')
+        bits.append(f'meaning search #{own["dense"]}' if own.get('dense') else 'not in the meaning top list')
+        for match in why.get('words') or []:
+            bits.append(f'contains {", ".join(match["words"])} in the {match["label"]}')
+        info = fused.get(uid) or {}
+        if info.get('cosine') is not None:
+            bits.append(f'meaning similarity to the question {info["cosine"]:.2f}')
+        if info.get('rank_in_source'):
+            bits.append(f'#{info["rank_in_source"]} in its broadcaster\'s list')
+        return '; '.join(bits)
+
+    rows = {row.get('uid'): row for row in sort.get('rows') or []}
+    shown = result.get('programmes') or []
+    if shown:
+        lines.append('Shown to the user as numbered cards, in this order:')
+        for i, programme in enumerate(shown, start=1):
+            own = rows.get(programme['uid']) or programme.get('why') or {}
+            lines.append(f'{i}. {programme["title"]} ({programme.get("source") or "?"}): '
+                         f'{place(programme["uid"], own, programme.get("why"))}')
+    others = [row for row in sort.get('rows') or [] if row.get('uid') not in {p['uid'] for p in shown}]
+    if others:
+        lines.append('Also found and given to the answer, but not mentioned in it:')
+        lines += [f'- {row["title"]} ({row.get("source") or "?"}): {place(row["uid"], row)}' for row in others]
+    removed = [row for row in (story.get('filter') or {}).get('before') or [] if not row.get('kept')]
+    if removed:
+        lines.append('Removed by the filters although they matched the words well:')
+        lines += [f'- {row["title"]}: ' + ', '.join(f'not {f["wanted"]}' + (f' (it is {f["actual"]})' if f.get('actual') else '')
+                                                   for f in row.get('fails') or []) for row in removed[:5]]
+    dropped = sort.get('dropped') or []
+    if dropped:
+        lines.append('Close misses that did not make the list:')
+        lines += [f'- {row["title"]} ({row.get("source") or "?"}): {place(row["uid"], row)}' for row in dropped]
+
+    text = '\n'.join(lines)
+    return text if len(text) <= DETAILS_LIMIT else text[:DETAILS_LIMIT - 1] + '…'
 
 
 def filter_audit_for_records(state, records, scope):

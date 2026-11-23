@@ -14,7 +14,8 @@ ROUTER_SYSTEM_PROMPT = (
     "asks about movies by genre, plot, actor, director, or year, or asks what is on "
     "TV now, next, tonight or at a time (the TV programme guide is searched too).\n"
     f"- Use {LLM_ANSWER} for everything else: greetings, questions about you, small talk, "
-    "and general questions that do not need the database.\n"
+    "general questions that do not need the database, and questions about the results "
+    "already shown (why one is first, ranked lower, or missing).\n"
     "For search_db, keep the user's broad request in query, then add structured fields "
     "as constraints: use title for a named movie, cast for a named "
     "actor, genres for a genre, keywords for an additional topic, and query for the "
@@ -41,6 +42,8 @@ ROUTER_SYSTEM_PROMPT = (
     "- '3Cat stand-up comedy' -> search_db with source '3cat' and query 'stand-up comedy'\n"
     "- 'who are you?' -> llm_answer\n"
     "- 'hi' -> llm_answer\n"
+    "- 'why is number 3 in the list not the first?' -> llm_answer\n"
+    "- 'why did you not show Tatort?' -> llm_answer\n"
     "- 'what is on ARD right now?' -> search_db with source 'ARD', live 'now'\n"
     "- 'what is on tagesschau24 now?' -> search_db with channel 'tagesschau24', live 'now'\n"
     "- 'what comes on Das Erste next?' -> search_db with channel 'Das Erste', live 'next'\n"
@@ -57,6 +60,28 @@ MOVIE_HINTS = re.compile(
     r"called|titled|named)\b",
     re.IGNORECASE,
 )
+
+# A question about the results of an earlier answer: why one was ranked, shown
+# or left out. It goes to the direct answer, which has the search details of the
+# earlier turns, so the movie words or times in it must not force a new search.
+RESULT_QUESTION = re.compile(
+    r"^\W*(?:why|how come|hvorfor|hvordan kan det|warum|wieso|weshalb|per qu[eè]|perqu[eè]|por qu[eé])\b"
+    r".*\b(?:number|no\.?|nummer|nr\.?|n[uú]mero|n[uú]m\.?|#)\s*\d"
+    r"|^\W*(?:why|how come|hvorfor|hvordan kan det|warum|wieso|weshalb|per qu[eè]|perqu[eè]|por qu[eé])\b.*\b(?:"
+    r"first|second|third|last|top|rank\w*|order|list|shown?|showed|left out|removed|missing|included|higher|lower|"
+    r"above|below|pick\w*|chose|chosen|recommend\w*|"
+    r"først\w*|øverst|sidst|anden|tredje|rangere\w*|rækkefølge\w*|liste\w*|vist|udeladt|fjernet|med i|højere|lavere|valgt\w*|anbefal\w*|"
+    r"erste\w*|zuerst|oben|unten|zweite\w*|dritte\w*|letzte\w*|reihenfolge|liste|gezeigt|entfernt|fehlt|höher|niedriger|gewählt|empfohlen|"
+    r"primer\w*|segon\w*|tercer\w*|últim\w*|ordre|llista|mostra\w*|elimina\w*|falta|més amunt|més avall|tria\w*|recomana\w*"
+    r")\b",
+    re.IGNORECASE,
+)
+
+
+def is_result_question(question):
+    """True for a question about why earlier results came out as they did."""
+    return bool(RESULT_QUESTION.search((question or "").strip()))
+
 
 NON_SEARCH_QUESTION = re.compile(
     r"^(?:who|what|where|when|why|how)\b.*\?$|"
@@ -356,6 +381,7 @@ def apply_rules(decision, query):
     if (
         (MOVIE_HINTS.search(query) or title_like or _looks_like_catalog_lookup(query))
         and not NON_SEARCH_QUESTION.match(query.strip())
+        and not is_result_question(query)
         and decision["tool"] != SEARCH_DB
     ):
         decision = {
