@@ -25,6 +25,7 @@ from models.query_builder import LOCAL, matches, on_air, parse_filled_query, run
 from models.generation import ask_llm
 from eval.semantics import score_answer
 from config import load_yaml, project_path
+from models.response_language import response_prompt
 
 
 # Constants used by the orchestrator logic
@@ -261,11 +262,11 @@ def format_for_llm(entries, search_query=None, filters=None):
     return "\n".join(lines)
 
 
-def write_answer(query, context, trace, feedback="", history=(), history_summary=""):
+def write_answer(query, context, trace, feedback="", history=(), history_summary="", response_language=None):
     trace.step("Write answer")
 
     answer = ask_llm(
-        system_prompt=ANSWER_PROMPT + feedback,
+        system_prompt=response_prompt(ANSWER_PROMPT + feedback, response_language),
         user_input=query,
         db_output=context,
         trace=trace,

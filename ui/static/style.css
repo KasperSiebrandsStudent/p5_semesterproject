@@ -506,3 +506,9 @@ q { quotes: "“" "”"; }
 .country-setting { display: flex; flex-direction: column; align-items: stretch; gap: .4rem; margin: auto 4px 0; padding-top: 16px; font-size: 12px; }
 .country-setting select { max-width: 100%; }
 .country-setting small { color: var(--muted); }
+
+/* Reply language remains visible when the history sidebar is collapsed. */
+.reply-language-setting { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px;
+  margin: 8px max(20px, calc((100% - 780px) / 2)); font-size: 12px; }
+.reply-language-setting select { max-width: 230px; padding: 5px 8px; }
+.reply-language-setting small { flex-basis: 100%; color: var(--muted); }

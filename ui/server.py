@@ -10,6 +10,7 @@ import re
 from pathlib import Path
 from urllib.parse import urlsplit
 
+from models.response_language import LANGUAGES, COUNTRY_LANGUAGES
 from orchestrator.state import MAX_HISTORY_SUMMARY_CHARS, MAX_SEARCH_DETAILS_CHARS as DETAILS_LIMIT, RECENT_CHAT_TURNS
 
 HISTORY_WINDOW = RECENT_CHAT_TURNS + 1
@@ -17,7 +18,7 @@ MAX_QUESTION_BYTES = max(65536, 1024 + 6 * (1500 + MAX_HISTORY_SUMMARY_CHARS + H
 
 STATIC = Path(__file__).parent / 'static'
 FILES = {'/': ('index.html', 'text/html'),
-         '/app.js': ('app.js', 'text/javascript'), '/dashboard.js': ('dashboard.js', 'text/javascript'),
+         '/app.js': ('app.js', 'text/javascript'), '/language.js': ('language.js', 'text/javascript'), '/dashboard.js': ('dashboard.js', 'text/javascript'),
          '/execution.js': ('execution.js', 'text/javascript'), '/flowchart.js': ('flowchart.js', 'text/javascript'),
          '/style.css': ('style.css', 'text/css'),
          '/dashboard.css': ('dashboard.css', 'text/css'),
@@ -58,6 +59,8 @@ class Handler(BaseHTTPRequestHandler):
             from eval.router_reports import router_reports
 
             return self.send(200, {'reports': router_reports()})
+        if path == '/api/response-languages':
+            return self.send(200, {'languages': LANGUAGES, 'country_languages': COUNTRY_LANGUAGES})
         if path == '/api/status':
             from ui.demo import QUESTIONS
 
@@ -119,10 +122,14 @@ class Handler(BaseHTTPRequestHandler):
             viewer_country = payload.get('viewer_country')
             if viewer_country is not None and (not isinstance(viewer_country, str) or not re.fullmatch(r'[A-Z]{2}', viewer_country)):
                 return self.send(400, {'error': 'Select a country using its two-letter code.'})
+            response_language = payload.get('response_language')
+            if response_language is not None and (not isinstance(response_language, str) or response_language not in LANGUAGES):
+                return self.send(400, {'error': 'Select a supported reply language.'})
             identifier = (
                 self.server.jobs.start(question.strip())
                 if self.server.demo else self.server.jobs.start(
                     question.strip(), history=history, history_summary=history_summary, viewer_country=viewer_country,
+                    response_language=response_language,
                 )
             )
             if identifier is None:

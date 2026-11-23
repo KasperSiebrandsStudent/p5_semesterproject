@@ -2,6 +2,17 @@
 
 Senest opdateret: 23. november 2026.
 
+## UI-svarsprog — 23. november 2026
+
+Separat branch `ui/ip-answer-language` fra main `d1b5311` indeholder automatisk
+svarsprog ud fra det eksisterende IP-landeopslag og dropdown til manuelt valg.
+Valget følger API, graph-state og svarmodellen særskilt fra katalogets
+lyd/undertekstfiltre. 14 sprog, gemt browservalg og reservevalg fra browsersprog.
+72 relevante Python-tests og 7 JavaScript-tests består. Reelle LLM-kald bekræfter
+dansk/engelsk svarvalg og oversatte svaroverskrifter. Visuel kontrol bruger mock
+DK, da ipwho.is aktuelt giver HTTP 429; fallback er dokumenteret.
+Se `docs/REPLY_LANGUAGE.md`. Endnu ikke udrullet på clusterets fælles UI.
+
 ## Katalogbaseret evaluering — 23. november 2026
 
 På separat branch `evaluation/catalogue-100-bilingual`, baseret på main

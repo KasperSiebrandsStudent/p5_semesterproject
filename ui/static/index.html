@@ -10,6 +10,7 @@
   <link rel="stylesheet" href="/dashboard.css">
   <script src="/execution.js" defer></script>
   <script src="/flowchart.js" defer></script>
+  <script src="/language.js" defer></script>
   <script src="/app.js" defer></script>
   <script src="/dashboard.js" defer></script>
 </head>
@@ -70,6 +71,11 @@
           </div>
         </div>
       </section>
+      <div class="reply-language-setting">
+        <label for="reply-language">Reply language</label>
+        <select id="reply-language" aria-describedby="language-note" disabled><option value="auto">Automatic (English)</option></select>
+        <small id="language-note" aria-live="polite">Detecting reply language from your IP country…</small>
+      </div>
       <form class="composer" id="composer">
         <label class="sr" for="question">Your question</label>
         <textarea id="question" rows="1" maxlength="1500" placeholder="Ask for a programme…" required></textarea>

@@ -15,6 +15,7 @@ from data.psm.normalize import programme_display_title
 from models.generation import ask_llm, generate_llm_answer
 from models.query_builder import LOCAL, to_time, availability_status
 from models.tool import LLM_ANSWER
+from models.response_language import response_prompt
 from retrieval.explain import branch_ranks, filter_view, merge_funnels, no_results_message
 from retrieval.fusion import DEFAULT_MODE, mode_weights, reciprocal_rank_fusion
 from retrieval.bm25 import (
@@ -93,6 +94,8 @@ class Nodes:
         # decision_model.route() opens the "Route query" step itself.
         route = self.decision_model.route(query, trace)
         trace.add(route=route)
+        if state.get("response_language"):
+            trace.add(response_language=state["response_language"])
 
         return {
             "route": route,
@@ -113,12 +116,15 @@ class Nodes:
         # search_db with a live constraint, and the live schedule is searched
         # in the database like any other programme.
         answer = state["route"].get("answer") or generate_llm_answer(
-            system_prompt=DIRECT_PROMPT,
+            system_prompt=response_prompt(DIRECT_PROMPT, state.get("response_language")),
             user_input=state["query"],
             trace=trace,
             history=state.get("history") or (),
             history_summary=state.get("history_summary") or "",
         )
+
+        if state["route"].get("answer"):
+            answer = self.localize_answer(answer, state)
 
         trace.mark("llm_answer_done")
         trace.add(answer=answer, route=LLM_ANSWER)
@@ -307,6 +313,7 @@ class Nodes:
         if state.get("viewer_country"):
             answer += (f" The search excluded programmes known to be unavailable in {state['viewer_country']} "
                        "or expired; programmes with unknown availability were retained.")
+        answer = self.localize_answer(answer, state)
         print(f"\n{answer}")
         state["trace"].add(route="search_db", answer=answer, result="no hits")
         return {"answer": answer}
@@ -322,12 +329,26 @@ class Nodes:
             feedback="",
             history=state.get("history") or (),
             history_summary=state.get("history_summary") or "",
+            **({"response_language": state["response_language"]} if state.get("response_language") else {}),
         )
 
         trace.mark("llm_answer_done")
         trace.add(answer=answer)
 
         return {"answer": answer}
+
+    def localize_answer(self, text, state):
+        language = state.get("response_language")
+        if not language or language == "en":
+            return text
+        return ask_llm(
+            system_prompt=response_prompt(
+                "Translate the supplied answer faithfully. Preserve all facts, numbers, uncertainty, "
+                "programme titles, citation IDs and formatting. Do not answer the text as a new question.",
+                language,
+            ),
+            user_input=text, trace=state["trace"],
+        )
 
     def verify_answer(self, state: OrchestratorState):
         trace = state["trace"]
@@ -352,7 +373,7 @@ class Nodes:
                     f"{local_time(movie.get('start_time'))}–{local_time(movie.get('end_time'))} "
                     f"local time [{movie['uid']}]"
                 )
-            answer = answer.rstrip() + "\n" + "\n".join(lines)
+            answer = answer.rstrip() + "\n" + self.localize_answer("\n".join(lines), state)
             trace.add(answer=answer, completed_live_airings=len(missing_airings))
 
         report = verify(answer, entries, trace)

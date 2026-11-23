@@ -122,7 +122,7 @@ def build_graph(bm25_search, decision_model):
 # ---------------------------------------------------------------------------
 
 # Run one query through the graph.
-def answer_query(graph, query, history=None, history_summary="", viewer_country=None):
+def answer_query(graph, query, history=None, history_summary="", viewer_country=None, response_language=None):
     """Run one query through the graph. Returns the finished trace."""
 
     # Create the trace first so total timing includes routing.
@@ -131,7 +131,7 @@ def answer_query(graph, query, history=None, history_summary="", viewer_country=
     state = graph.invoke({
         "query": query, "trace": trace, "history": history or [],
         "history_summary": history_summary,
-        "viewer_country": viewer_country,
+        "viewer_country": viewer_country, "response_language": response_language,
     })
     trace.record["answer"] = state.get("answer")
     trace.state = state  # the final state, for eval/benchmark.py
