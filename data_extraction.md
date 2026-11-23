@@ -68,11 +68,11 @@ python -m data.psm.build_database --unlimited    # ignore configured limits
 python -m data.psm.build_database --fresh        # re-fetch and rebuild at configured limits
 ```
 
-A complete `--fresh` build fetches and embeds the records before replacing the existing collection. It can be expensive: it re-fetches and re-embeds the catalogue. It is useful after mapping or normalization changes that need to apply to already stored records. The replacement is not an atomic database swap; a failure during the subsequent replacement or index-writing phase can still require recovery.
+A complete `--fresh` build fetches and embeds the records before replacing the existing collection. It can be expensive: it re-fetches and re-embeds the catalogue. It is useful after mapping or normalization changes that need to apply to already stored records. The replacement of the selected records is not an atomic database swap; a failure during the subsequent replacement or index-writing phase can still require recovery.
 
 ### Jenkins
 
-In [`Jenkinsfile`](Jenkinsfile), select **DATABASE** to run the database stage on GPU Worker 2. Select **RESET_DATABASE** as well to pass `--fresh`. The stage uses Docker volumes `ebu-chat-qdrant` and `ebu-chat-indexes`, then restarts the chat container after a successful command. The embedding endpoint must be available; model loading is handled by the separate model stage/settings.
+In [`Jenkinsfile`](Jenkinsfile), a Jenkins timer runs the database stage every six hours (`H H/6 * * *`, using the Jenkins controller time zone). Code changes are checked separately every five minutes. To run it on demand, select **DATABASE** and choose **DATABASE_SOURCE** (`all`, `3cat`, or `ard`) under Build with Parameters. Select **RESET_DATABASE** as well to pass `--fresh`; only the selected source is replaced. The stage uses Docker volumes `ebu-chat-qdrant` and `ebu-chat-indexes`, then restarts the chat container after a successful command. The embedding endpoint must be available; model loading is handled by the separate model stage/settings.
 
 Check the build log for `WARNING: Incomplete catalogue` and individual skipped group/page messages. A build can finish successfully with warnings and an incomplete catalogue; success alone does not prove every source was fully extracted. A later build retries source enumeration and skipped groups. If an ARD detail failure caused a teaser-only record to be stored, an incremental run treats that ID as known and may not retrieve the full detail; refreshing it requires additional handling or a suitable fresh rebuild.
 
@@ -133,3 +133,17 @@ Older stored ARD records included short trailers, which dominated a request for 
 ### Search and guide relevance
 
 The broadcaster metadata is largely Catalan and German. A search using only English terms can miss live guide matches, and semantic catalogue search can still return weakly related candidates. A limited set of nature/wildlife terms is expanded for guide matching; this is not a general multilingual translation system or a relevance guarantee. The pipeline inspector should be used to distinguish candidates from final cited results.
+
+### Broadcaster requests
+
+A trusted integration can request an update using Jenkins' authenticated `buildWithParameters` endpoint, with `DATABASE=true` and `DATABASE_SOURCE=3cat` or `ard`. For example, using an API token stored in a protected credential store:
+
+```sh
+curl --fail --user "$JENKINS_USER:$JENKINS_API_TOKEN" --request POST \
+  --data-urlencode 'DATABASE=true' --data-urlencode 'DATABASE_SOURCE=3cat' \
+  --data-urlencode 'CODE_TEST=false' --data-urlencode 'HOST_UI=false' \
+  --data-urlencode 'RUN_TEST=false' \
+  "$JENKINS_URL/job/general-pipeline/buildWithParameters"
+```
+
+An administrator must configure Jenkins access and credentials; the repository does not provision a public broadcaster endpoint. Jenkins job permissions alone do not restrict a caller to one parameter value. Do not give broadcasters this job credential if they must only trigger their own source: put an authenticated gateway in front of Jenkins that maps each broadcaster's identity to a fixed source, or configure separately permissioned jobs. The request queues an incremental update, so existing IDs' changed metadata still requires a fresh rebuild. A successful HTTP response means the build was queued, not that extraction completed.

@@ -63,7 +63,7 @@ q { quotes: "“" "”"; }
 .chat-history-head button { padding: 4px; border: 0; background: transparent; color: var(--muted); font-size: 12px; }
 .chat-history-head button:hover:not(:disabled) { color: var(--bad); text-decoration: underline; }
 .chat-history-head button:disabled, .new-chat:disabled { opacity: .5; cursor: default; }
-.chat-list { flex: 1 1 0; min-height: 0; display: grid; align-content: start; gap: 4px; overflow-y: auto; }
+.chat-list { flex: 1 1 0; min-height: 0; display: grid; grid-auto-rows: max-content; align-content: start; gap: 4px; overflow-y: auto; }
 .chat-item { width: 100%; overflow: hidden; padding: 9px 10px; border: 1px solid transparent; border-radius: 9px; background: transparent; color: var(--text); text-align: left; text-overflow: ellipsis; white-space: nowrap; font-size: 13px; }
 .chat-item:hover, .chat-item.selected { background: #fff; border-color: var(--line); }
 .chat-item.selected { box-shadow: inset 3px 0 var(--orange); font-weight: 600; }

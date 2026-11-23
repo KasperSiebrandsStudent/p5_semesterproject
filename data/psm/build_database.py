@@ -47,7 +47,8 @@ def main():
     parser.add_argument("--limit", type=int, default=None, help="limit per source (or total divided by sources)")
     parser.add_argument("--all", action="store_true", help="legacy alias; configured limit still applies")
     parser.add_argument("--unlimited", action="store_true", help="ignore the configured catalogue limit")
-    parser.add_argument("--fresh", action="store_true", help="delete the database first and fetch everything again")
+    parser.add_argument("--fresh", action="store_true", help="re-fetch and replace the selected catalogue records")
+    parser.add_argument("--source", choices=sorted(CONFIG.get("sources", {})), help="update only this broadcaster")
     args = parser.parse_args()
 
     num_sources = len(CONFIG.get("sources", {})) or 1
@@ -71,7 +72,8 @@ def main():
 
     in_catalogue, new = set(), []
     skipped_groups = []
-    for source in CONFIG["sources"]:
+    selected_sources = [args.source] if args.source else list(CONFIG["sources"])
+    for source in selected_sources:
         print(f"Fetching {source} (limit {limit})...", flush=True)
         known = [] if args.fresh else [programme_id for psm, programme_id in stored if psm == source]
         ids, found = records(source, limit, known, skipped_groups=skipped_groups)
@@ -87,13 +89,15 @@ def main():
         if args.fresh:
             # An incomplete fresh fetch must not replace or duplicate existing records.
             new = [record for record in new if (record["source"], record["id"]) not in stored]
-    gone = ([point_id for key, point_id in stored.items() if key not in in_catalogue]
+    gone = ([point_id for key, point_id in stored.items() if key[0] in selected_sources and key not in in_catalogue]
             if limit is None and not partial else [])
     gone.extend(old_live)
     print(f"Embedding {len(new)} new programmes and deleting {len(gone)} that are gone...", flush=True)
     vectors = embed(new) if new else []
-    if args.fresh and not partial and client.collection_exists(CONFIG["collection"]):
-        client.delete_collection(CONFIG["collection"])
+    if args.fresh and not partial:
+        # Replace only the selected source, preserving all other broadcasters.
+        gone.extend(point_id for key, point_id in stored.items()
+                    if key[0] in selected_sources and point_id not in gone)
     update(client, new, vectors, gone)
     print(f"{len(read(client))} programmes in {CONFIG['database']}.")
     write_indexes(client)
