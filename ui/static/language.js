@@ -2,6 +2,7 @@
 (() => {
   const select = document.getElementById('reply-language');
   const note = document.getElementById('language-note');
+  const preferencesNote = document.getElementById('preferences-note');
   let languages = { en: 'English' }, countryLanguages = {}, ipCountry = null, lookupFinished = false;
   let automatic = 'en';
   let saved = '';
@@ -16,6 +17,10 @@
     automatic = candidates.length
       ? browser.find((code) => candidates.includes(code)) || candidates[0]
       : browser.find((code) => languages[code]) || 'en';
+    preferencesNote.textContent = !lookupFinished ? 'Finding defaults from your IP country…'
+      : !ipCountry ? 'IP lookup unavailable. Check both selections.'
+      : !candidates.length ? 'The reply default uses your browser. Change either choice.'
+      : 'Defaults use your IP country. Change either choice.';
     select.options[0].textContent = `Automatic (${languages[automatic]})`;
     if (select.value !== 'auto') {
       note.textContent = `Replies in ${languages[select.value]}. Your choice is saved in this browser.`;

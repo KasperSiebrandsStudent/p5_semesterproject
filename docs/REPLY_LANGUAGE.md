@@ -5,7 +5,9 @@ Branch: `ui/ip-answer-language`, based on main `d1b5311`.
 The English UI now has a **Reply language** dropdown at the bottom of the left
 history sidebar, below the playback-country selector. Its default is Automatic; choosing one of the 14 supported
 languages overrides the suggestion and is saved in the current browser.
-Choosing Automatic removes that saved override.
+Choosing Automatic removes that saved override. Country and reply language are
+grouped in one compact block with one shared hint; control-specific status
+descriptions remain available to assistive technology.
 
 ## How Automatic works
 

@@ -12,7 +12,8 @@ lyd/undertekstfiltre. 14 sprog, gemt browservalg og reservevalg fra browsersprog
 dansk/engelsk svarvalg og oversatte svaroverskrifter. Visuel kontrol bruger mock
 DK, da ipwho.is aktuelt giver HTTP 429; fallback er dokumenteret.
 Svarsprog er udrullet i Jenkins build 99. Den efterfølgende layoutændring flytter
-“Reply language” nederst i venstre sidebar ved landevalget.
+“Reply language” nederst i venstre sidebar ved landevalget. De to dropdowns er
+samlet i én kompakt blok med én fælles hjælpetekst.
 Se `docs/REPLY_LANGUAGE.md`.
 
 ## Katalogbaseret evaluering — 23. november 2026

@@ -501,11 +501,11 @@ q { quotes: "“" "”"; }
 #flow .node[id].done .box::after { background-color: var(--stage-color); }
 #flow .node[id] .caption, #flow .node[id] .text b { color: var(--stage-color); }
 
-.country-setting { display: flex; flex-direction: column; align-items: stretch; gap: .4rem; margin: auto 4px 0; padding-top: 16px; font-size: 12px; }
-.country-setting select { max-width: 100%; }
-.country-setting small { color: var(--muted); }
-
-/* Reply language sits with playback country in the lower-left sidebar. */
-.reply-language-setting { display: flex; flex-direction: column; align-items: stretch; gap: .4rem;
-  margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
-.reply-language-setting select { width: 100%; }
+.country-setting { display: flex; flex-direction: column; align-items: stretch; gap: 5px;
+  margin: auto 0 0; padding: 12px; border: 1px solid var(--line); border-radius: 10px;
+  background: var(--surface); font-size: 12px; }
+.country-setting label { font-weight: 600; }
+.country-setting select { width: 100%; min-width: 0; }
+.country-setting small { color: var(--muted); line-height: 1.4; }
+#preferences-note { margin-top: 4px; }
+.reply-language-setting { display: flex; flex-direction: column; align-items: stretch; gap: 5px; margin-top: 5px; }
