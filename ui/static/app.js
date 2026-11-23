@@ -135,6 +135,7 @@ function card(p, i) {
     p.available_until && 'Available until ' + when(p.available_until),
     p.availability_status === 'unknown' && 'Availability unverified',
     p.availability_status === 'available' && 'Region and end date match',
+    p.weaker_match && 'Weaker match',
     p.publication_region && 'Publication region: ' + ({world: 'Worldwide', ES: 'Spain', DE: 'Germany (assumed)'}[p.publication_region] || p.publication_region)].filter(Boolean);
   const url = p.url || p.live_url || '';
   const link = /^https?:\/\//.test(url) ? `<a href="${esc(url)}" target="_blank" rel="noopener">${p.url ? 'Watch' : 'Live channel'} ↗</a>` : '';

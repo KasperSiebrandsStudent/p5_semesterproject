@@ -43,7 +43,9 @@ ANSWER_PROMPT = (
     "then a numbered list with EVERY database record provided, one record per item, "
     "in the order they are given; never skip, merge or reorder records, also when "
     "they fit the question poorly. Each item is the bold title, its uid in square "
-    "brackets, and one short sentence on what it is, plus any available channel "
+    "brackets. Clearly identify results marked as weaker matches, and do not claim they satisfy the request. "
+    "For each result include "
+    "one short sentence on what it is, plus any available channel "
     "and local start/end time for a guide airing. Omit unavailable fields rather "
     "than writing N/A, unknown, or a list of missing metadata. If the user explicitly "
     "asks for a missing fact, say that it is not available. "
@@ -169,10 +171,8 @@ def fuse(per_source, trace, query=None, relevance=None):
     With search words, the merge therefore also uses the meaning similarity
     (BGE-M3 cosine), which is comparable across broadcasters:
 
-    - a programme far below the best match (more than relevance_margin below
-      it, or under min_similarity) is left out, unless its words matched near
-      the top of keyword search (keep_keyword_top) or its title is in the
-      question;
+    - programmes far below the best match are used as marked weaker matches
+      only when needed to fill the results;
     - the rest are ordered by RRF of two ranks: within its broadcaster, and
       by similarity over all broadcasters.
 
@@ -214,6 +214,12 @@ def fuse(per_source, trace, query=None, relevance=None):
         -entry["rrf"],
         str(entry["movie"].get("uid") or entry["movie"].get("id") or ""),
     ))
+    if len(entries) < FINAL_RESULTS and removed:
+        removed.sort(key=lambda entry: (-(entry['cosine'] if entry['cosine'] is not None else -1), entry['rank']))
+        fallback, removed = removed[:FINAL_RESULTS - len(entries)], removed[FINAL_RESULTS - len(entries):]
+        for entry in fallback:
+            entry['movie'] = dict(entry['movie'], weaker_match=True)
+        entries.extend(fallback)
     entries = entries[:FINAL_RESULTS]
 
     trace.add(
@@ -267,6 +273,7 @@ def format_for_llm(entries, search_query=None, filters=None):
             f"  Publication region: {movie.get('publication_region') or 'unknown'} "
             f"(ARD region is inferred from its geo-block flag)\n"
             f"  Availability: {movie.get('availability_status') or 'unknown'}\n"
+            f"  Relevance: {'weaker match' if movie.get('weaker_match') else 'ranked match'}\n"
             f"  Programme URL: {movie.get('programme_url') or 'not provided'}\n"
             f"  {movie.get('description') or 'No description available.'}"
         )

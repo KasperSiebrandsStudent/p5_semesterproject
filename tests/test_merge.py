@@ -19,7 +19,7 @@ def hit(uid, title, source):
     return (1.0, {"uid": uid, "title": title, "source": source})
 
 
-def test_merge_leaves_out_programmes_far_below_the_best_match():
+def test_merge_fills_remaining_slots_with_weaker_matches():
     per_source = {
         "ARD": [hit("ARD:1", "Dream Scenario", "ard"), hit("ARD:2", "Rosenkrieg", "ard")],
         "3CAT": [hit("3CAT:1", "T2xC1", "3cat"), hit("3CAT:2", "T1xC3", "3cat")],
@@ -28,8 +28,9 @@ def test_merge_leaves_out_programmes_far_below_the_best_match():
                  "3CAT:1": {"cosine": 0.39, "keyword": None}, "3CAT:2": {"cosine": 0.38, "keyword": None}}
     trace = Trace()
     entries = fuse(per_source, trace, query="dream scenario", relevance=relevance)
-    assert [e["movie"]["uid"] for e in entries] == ["ARD:1", "ARD:2"]
-    assert {r["uid"] for r in trace.data["below_relevance"]} == {"3CAT:1", "3CAT:2"}
+    assert [e["movie"]["uid"] for e in entries] == ["ARD:1", "ARD:2", "3CAT:1", "3CAT:2"]
+    assert all(e["movie"].get("weaker_match") for e in entries[2:])
+    assert not trace.data["below_relevance"]
     assert trace.data["merge_floor"]["floor"] == 0.45
 
 
