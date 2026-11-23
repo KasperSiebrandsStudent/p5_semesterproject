@@ -54,9 +54,9 @@ q { quotes: "“" "”"; }
 /* ---------------------------------------------------------------- layout */
 .app { --history-width: 230px; --details-width: var(--inspector); flex: 1; min-height: 0; display: grid; grid-template-columns: var(--history-width) minmax(0, 1fr) var(--details-width); grid-template-rows: minmax(0, 1fr); transition: grid-template-columns .25s ease; }
 .history-toggle { display: none; border: 0; background: transparent; color: #fff; font-size: 21px; padding: 4px; }
-.chat-sidebar { display: flex; flex-direction: column; min-height: 0; padding: 18px 12px; background: #f4f7f9; border-right: 1px solid var(--line); }
-.sidebar-collapse { flex: none; align-self: flex-end; margin: -8px -2px 8px 0; width: 28px; height: 28px; padding: 0; border: 1px solid var(--line); border-radius: 7px; background: #fff; font-size: 18px; line-height: 1; }
-.sidebar-collapse:hover { border-color: var(--line-strong); }
+.chat-sidebar { position: relative; display: flex; flex-direction: column; min-height: 0; padding: 18px 12px; background: #f4f7f9; border-right: 1px solid var(--line); }
+.sidebar-collapse { position: absolute; z-index: 2; top: 50%; right: 0; transform: translateY(-50%); width: 24px; height: 48px; padding: 0; border: 0; border-radius: 24px 0 0 24px; background: var(--accent); color: #fff; font-size: 17px; line-height: 1; }
+.sidebar-collapse:hover { background: #245274; }
 @media (min-width: 651px) {
   .app:has(.chat-sidebar.collapsed) { --history-width: 52px; }
   .chat-sidebar.collapsed { padding-inline: 12px; }
@@ -187,8 +187,8 @@ q { quotes: "“" "”"; }
 .ai-note { margin: 0 max(20px, calc((100% - 780px) / 2)) 12px; text-align: center; font-size: 12px; line-height: 1.4; color: var(--muted); }
 
 /* ---------------------------------------------------------------- inspector */
-.inspector { min-height: 0; overflow-y: auto; border-left: 1px solid #bdcdd7; background: #edf2f5; padding: 20px 20px 28px; }
-.inspector-collapse { display: block; margin: -10px 0 12px; }
+.inspector { position: relative; min-height: 0; overflow-y: auto; border-left: 1px solid #bdcdd7; background: #edf2f5; padding: 20px 20px 28px; }
+.inspector-collapse { display: block; right: auto; left: 0; border-radius: 0 24px 24px 0; }
 @media (min-width: 901px) {
   .app:has(.inspector.collapsed) { --details-width: 52px; }
   .inspector.collapsed { padding-inline: 11px; overflow: hidden; }
