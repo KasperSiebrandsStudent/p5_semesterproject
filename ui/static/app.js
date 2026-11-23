@@ -128,15 +128,17 @@ function thoughtsHtml(state) {
 function card(p, i) {
   const audio = (p.audio_languages || []).map((l) => LANGUAGES[l] || l).join(', ');
   const subtitles = (p.subtitle_languages || []).map((l) => LANGUAGES[l] || l).join(', ');
+  const viewerCountry = p.viewer_country ? countryNames.of(p.viewer_country) : null;
+  const geo = viewerCountry && (p.publication_region === 'world' || p.publication_region === p.viewer_country)
+    ? `No geo-block indicated for ${viewerCountry}` : null;
   const facts = [p.channel, p.year, p.duration && Math.round(p.duration / 60) + ' min',
     p.season_number != null && 'Season ' + p.season_number, p.episode_number != null && 'Episode ' + p.episode_number,
     audio && audio + ' audio', subtitles && subtitles + ' subtitles', p.age_rating && 'Age ' + p.age_rating,
     p.start_time && 'On air ' + when(p.start_time) + (p.end_time ? '–' + when(p.end_time, true) : ''),
     p.available_until && 'Available until ' + when(p.available_until),
     p.availability_status === 'unknown' && 'Availability unverified',
-    p.availability_status === 'available' && 'Region and end date match',
     p.weaker_match && 'Weaker match',
-    p.publication_region && 'Publication region: ' + ({world: 'Worldwide', ES: 'Spain', DE: 'Germany (assumed)'}[p.publication_region] || p.publication_region)].filter(Boolean);
+    geo].filter(Boolean);
   const url = p.url || p.live_url || '';
   const link = /^https?:\/\//.test(url) ? `<a href="${esc(url)}" target="_blank" rel="noopener">${p.url ? 'Watch' : 'Live channel'} ↗</a>` : '';
   return `<article class="card"><span class="n">${i + 1}</span><span class="t">${esc(p.title)}</span>` +

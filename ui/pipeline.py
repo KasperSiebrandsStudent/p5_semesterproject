@@ -362,6 +362,7 @@ def result(state, record):
                                'subtitle_languages': movie.get('subtitle_languages'),
                                'available_until': movie.get('available_until'),
                                'publication_region': movie.get('publication_region'),
+                               'viewer_country': state.get('viewer_country'),
                                'availability_status': movie.get('availability_status', 'unknown'),
                                'weaker_match': bool(movie.get('weaker_match')),
                                'start_time': movie.get('start_time'), 'end_time': movie.get('end_time'),
