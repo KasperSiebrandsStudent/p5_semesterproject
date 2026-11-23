@@ -40,6 +40,39 @@ FOLLOW_UP_PROMPT = ORCHESTRATOR_CONFIG["follow_up_prompt"]
 HISTORY_SUMMARY_PROMPT = ORCHESTRATOR_CONFIG["history_summary_prompt"].format(
     max_history_summary_chars=MAX_HISTORY_SUMMARY_CHARS,
 )
+WATCH_REFERENCE = re.compile(r"\b((?:watch|stream)\s+)(?:that one|this one|it)\b", re.IGNORECASE)
+WATCH_REQUEST_PREFIX = re.compile(
+    r"(?:(?:ok(?:ay)?|but|and)\b[\s,]*)*(?:(?:where\s+)?can\s+i|i\s+(?:would like|want)\s+to)\s+",
+    re.IGNORECASE,
+)
+NUMBERED_CARD = re.compile(r"\d+\. (.+?) \([^\n()]+\):")
+
+
+def resolve_watch_reference(query, history):
+    """Use a previously named result to resolve a singular viewing reference."""
+    reference = WATCH_REFERENCE.search(query)
+    if not history or not reference or not WATCH_REQUEST_PREFIX.fullmatch(query[:reference.start()]):
+        return None
+
+    previous_question = history[-1][0]
+    for _, reply in reversed(history):
+        _, header, cards = reply.partition("\nShown to the user as numbered cards, in this order:\n")
+        if not header:
+            continue
+
+        titles = set()
+        for line in cards.splitlines():
+            card = NUMBERED_CARD.match(line)
+            if not card:
+                break
+            title = card[1]
+            if re.search(rf"(?<!\w){re.escape(title)}(?!\w)", previous_question, re.IGNORECASE):
+                titles.add(title)
+        if len(titles) == 1:
+            title, = titles
+            return WATCH_REFERENCE.sub(lambda match: match[1] + title, query)
+        break
+    return None
 
 
 def result_lists(per_source):
@@ -80,13 +113,15 @@ class Nodes:
 
         if history or history_summary:
             trace.step("Resolve follow-up")
-            rewritten = ask_llm(
-                system_prompt=FOLLOW_UP_PROMPT,
-                user_input=query,
-                history=history,
-                history_summary=history_summary,
-                quiet=True,
-            ).strip()
+            rewritten = resolve_watch_reference(query, history)
+            if rewritten is None:
+                rewritten = ask_llm(
+                    system_prompt=FOLLOW_UP_PROMPT,
+                    user_input=query,
+                    history=history,
+                    history_summary=history_summary,
+                    quiet=True,
+                ).strip()
             if rewritten:
                 query = rewritten
             trace.add(resolved_query=query)
