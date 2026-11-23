@@ -7,7 +7,8 @@ actually did (nothing here changes the search):
     funnel()        how many programmes each constraint left, and how many more
                     would match if one constraint were dropped
     checks()        which constraints one shown programme meets, with its value
-    why()           where a programme ranked in keyword and meaning search
+    why()           where a programme ranked in keyword and meaning search, and
+                    which of the searched words it contains (exact matches)
 
 The field names are the router's (models/movie_query_template.xml); LABELS
 gives each a name a user understands.
@@ -166,15 +167,59 @@ def no_results_message(merged, search_text=None):
     return " ".join(lines)
 
 
-def why(uid, ranks, title_match=False, live=False, searched_words=True):
+FIELD_LABELS = {"title": "title", "director": "director", "cast": "cast", "genres": "genre",
+                "keywords": "keywords", "description": "description"}
+
+
+def matched_words(movie, text):
+    """Which searched words a programme contains, per field: the exact matches keyword search scored.
+
+    Uses the tokenizer and the fields of keyword search (retrieval/bm25_core.py),
+    best weighted field first. Words of one or two letters ("de", "la") are left
+    out: they match almost everything and explain nothing.
+    """
+    from retrieval.bm25_core import field_text, has_method, load_field_config, tokenize
+
+    wanted = [token for token in dict.fromkeys(tokenize(text or "")) if len(token) > 2]
+    if not wanted:
+        return []
+    fields = sorted(((name, float(cfg.get("weight", 1.0))) for name, cfg in load_field_config().items()
+                     if has_method(cfg, "bm25")), key=lambda item: -item[1])
+    found, seen = [], set()
+    for name, _weight in fields:
+        own = set(tokenize(field_text(movie, name)))
+        words = [token for token in wanted if token in own and token not in seen]
+        if words:
+            seen.update(words)
+            found.append({"field": name, "label": FIELD_LABELS.get(name, name), "words": words})
+    return found
+
+
+def why(uid, ranks, title_match=False, live=False, searched_words=True, words=None, cosine=None):
     """Where a programme ranked in each search, as data for the page.
+
+    words:  the searched words the programme contains, per field (matched_words)
+    cosine: how close it is in meaning to the question (BGE-M3), when measured
 
     Without search words nothing was matched on words or meaning: the list is
     the programmes that meet the requirements, in catalogue order.
     """
     own = (ranks or {}).get(uid) or {} if searched_words else {}
     return {"bm25": own.get("bm25"), "dense": own.get("dense"), "title_match": bool(title_match),
-            "guide": bool(live), "requirements_only": not searched_words}
+            "guide": bool(live), "requirements_only": not searched_words,
+            "words": (words or []) if searched_words else [],
+            "cosine": None if cosine is None or not searched_words else round(float(cosine), 3)}
+
+
+def weighing(merged, ranks):
+    """How the final list splits by what found each programme: words, meaning or both."""
+    counts = {"both": 0, "words": 0, "meaning": 0, "other": 0}
+    for row in merged or []:
+        own = (ranks or {}).get(row.get("uid")) or {}
+        key = ("both" if own.get("bm25") and own.get("dense") else "words" if own.get("bm25")
+               else "meaning" if own.get("dense") else "other")
+        counts[key] += 1
+    return counts
 
 
 def branch_ranks(per_source_rankings):
@@ -301,4 +346,4 @@ def answer_metrics(answer, passed, filters):
 
 
 __all__ = ["LABELS", "answer_metrics", "constraint_rules", "filter_view", "sort_view", "branch_ranks", "checks", "constraints", "funnel", "merge_funnels",
-           "no_results_message", "wanted", "why"]
+           "matched_words", "no_results_message", "wanted", "weighing", "why"]

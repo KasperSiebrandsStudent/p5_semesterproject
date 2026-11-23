@@ -494,3 +494,48 @@ def test_a_question_is_searched_once_without_a_loop(monkeypatch):
     titles = [step['title'] for step in trace.record['steps']]
     assert titles.count('Search database') == 1
     assert titles[-1] == 'No matching programmes'
+
+
+def test_thoughts_follow_the_steps_that_have_finished():
+    from ui.pipeline import thoughts
+
+    record = {'query': 'a short German crime film', 'timing': None, 'steps': [
+        {'title': 'Understand intent', 'data': {'route': 'search'}},
+        {'title': 'Route query', 'data': {'route': {'tool': 'search_db', 'query': 'crime',
+                                                    'filters': {'audio_language': 'de', 'max_duration_minutes': 30}}}},
+    ]}
+    lines = thoughts(record)
+    assert [line['kind'] for line in lines] == ['understood']
+    assert lines[0]['text'] == 'Searching for "crime"'
+    assert lines[0]['chips'] == ['German audio', 'at most 30 min']
+
+    record['steps'] += [
+        {'title': 'Search database', 'data': {'plan': {'providers': ['ard', '3cat'], 'methods': ['BM25', 'Dense retrieval']}}},
+        {'title': 'BM25 database search', 'data': {
+            'filter_funnel': {'total': 120, 'matched': 8, 'steps': [
+                {'field': 'audio_language', 'wanted': 'German audio'},
+                {'field': 'max_duration_minutes', 'wanted': 'at most 30 min'}]},
+            'branch_ranks': {'a': {'bm25': 1, 'dense': 2}, 'b': {'dense': 1}}}},
+        {'title': 'Merge sources', 'data': {'merged': [{'uid': 'a'}, {'uid': 'b'}],
+                                            'below_relevance': [{'uid': 'c'}]}},
+        {'title': 'Write answer', 'data': {}},
+        {'title': 'Check citations', 'data': {'cited': ['a'], 'invalid': []}},
+    ]
+    texts = [line['text'] for line in thoughts(record)]
+    assert texts == [
+        'Searching for "crime"',
+        'Searched ARD and 3Cat with keyword search and meaning search',
+        'Filtered on German audio and at most 30 min: 120 → 8 programmes left',
+        'Weighed the results, kept the best 2: 1 matched your words and your meaning and '
+        '1 only the meaning (synonyms, related topics); left out 1 too far from what you asked',
+        'Writing the answer from those 2 programmes',
+        'Checked the answer: it cites 1 programme, all from the search',
+    ]
+
+
+def test_thoughts_of_a_direct_answer_say_no_search_was_needed():
+    from ui.pipeline import thoughts
+
+    record = {'steps': [{'title': 'Route query', 'data': {'route': {'tool': 'llm_answer'}}}]}
+    assert [line['kind'] for line in thoughts(record)] == ['understood']
+    assert thoughts({'steps': []}) == []

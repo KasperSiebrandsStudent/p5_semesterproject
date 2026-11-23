@@ -59,18 +59,36 @@ function cardChecks(p) {
     `${check.ok ? '✓' : check.actual == null ? '?' : '✗'} ${esc(check.wanted)}${!check.ok && check.actual ? ` <em>(${esc(check.actual)})</em>` : ''}</span>`).join('') + '</div>';
 }
 
-// on each card: why it is in the list
+// on each card: why it is in the list, split into exact word matches and matches on meaning
 function cardWhy(p) {
   const why = p.why || {};
   const parts = [];
   if (why.title_match) parts.push('its title is in your question');
   if (why.guide) parts.push('it is in the TV guide for the time you asked');
-  if (why.bm25 && why.dense) parts.push(`it matched your words (<b>#${why.bm25}</b> in keyword search) and your meaning (<b>#${why.dense}</b> in meaning search)`);
+  const words = (why.words || []).map((m) => `${m.words.map((w) => `<q>${esc(w)}</q>`).join(', ')} in the ${esc(m.label)}`);
+  if (words.length) parts.push(`<b>exact match</b>: ${listWords(words)}`);
   else if (why.bm25) parts.push(`it matched your words (<b>#${why.bm25}</b> in keyword search)`);
-  else if (why.dense) parts.push(`it matched your meaning (<b>#${why.dense}</b> in meaning search)`);
+  if (why.dense) {
+    const rank = `#${why.dense} in meaning search`;
+    parts.push(words.length || why.bm25 ? `it is also close in meaning (${rank})`
+      : `<b>match on meaning</b>: none of your words, but it is about something similar (${rank})`);
+  }
   if (why.requirements_only && !why.guide) parts.push('it meets the applied filters (with no search words, the list is in catalogue order)');
   const sim = p.similarity != null ? ` <span class="sim" title="BGE-M3 cosine of the sentence that cites it and the programme">answer ↔ programme ${Number(p.similarity).toFixed(2)}</span>` : '';
   return parts.length || sim ? `<span class="why">${parts.length ? `Why here: ${listWords(parts)}.` : ''}${sim}</span>` : '';
+}
+
+// above the answer: what the pipeline did, line by line, from the data of each step (ui/pipeline.py thoughts)
+const THOUGHT_ICONS = { understood: '?', searched: '⌕', filtered: '⧩', weighed: '⚖', answer: '✎', checked: '✓' };
+function thoughtsHtml(state) {
+  const lines = state.thoughts || [];
+  if (!lines.length) return '';
+  const running = state.status === 'running';
+  const items = lines.map((line, i) =>
+    `<li class="thought${running && i === lines.length - 1 ? ' active' : ''}"><span class="ti" aria-hidden="true">${THOUGHT_ICONS[line.kind] || '•'}</span>` +
+    `<span>${esc(line.text)}${(line.chips || []).map((c) => ` <span class="req">${esc(c)}</span>`).join('')}</span></li>`).join('');
+  const summary = running ? 'Thinking…' : `How I found this (${lines.length} step${lines.length === 1 ? '' : 's'})`;
+  return `<details class="thoughts"${running ? ' open' : ''}><summary>${summary}</summary><ol>${items}</ol></details>`;
 }
 
 function card(p, i) {
@@ -160,12 +178,13 @@ window.filterAuditHtml = filterAuditHtml;
 function replyHtml(state) {
   if (state.status === 'error') return `<p class="error">${esc(state.error || 'The question failed.')}</p>`;
   const result = state.result;
+  const thoughts = thoughtsHtml(state);
   if (!result?.answer) {
     const label = state.steps?.at(-1)?.label || 'Reading your question';
-    return `<div class="thinking">${esc(label)}…</div>`;
+    return thoughts + `<div class="thinking">${esc(label)}…</div>`;
   }
   const cards = (result.programmes || []).map(card).join('');
-  return answerText(result) + (cards ? `<div class="cards">${cards}</div>` : '') +
+  return thoughts + answerText(result) + (cards ? `<div class="cards">${cards}</div>` : '') +
     (state.status === 'complete' ? foundLine(result) : '');
 }
 

@@ -78,10 +78,12 @@ class DemoJobs:
                 active_seconds = elapsed - at
                 steps.append(dict(step, seconds=None, data={}))
             at += step['seconds']
+        from ui.pipeline import thoughts
+
         if elapsed < at:
-            return {'status': 'running', 'elapsed': round(elapsed, 2),
+            return {'status': 'running', 'elapsed': round(elapsed, 2), 'thoughts': thoughts({'steps': steps}),
                     'stages': stage_badges(steps, 'running', active_seconds), 'steps': steps}
-        state = {'status': 'complete', 'elapsed': round(at, 2), 'steps': steps,
+        state = {'status': 'complete', 'elapsed': round(at, 2), 'steps': steps, 'thoughts': thoughts({'steps': steps}),
                  'stages': stage_badges(steps, 'complete'), 'result': with_explanation(run)}
         if run['question'].casefold() != _question.casefold():
             # say which recorded question is shown, so the answer is not mistaken for this one

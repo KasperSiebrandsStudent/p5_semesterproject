@@ -172,8 +172,86 @@ class Jobs:
             state.update(status='complete', result=result(job['state'], record))
         elif record.get('streamed_answer'):
             state['result'] = {'answer': record['streamed_answer'], 'programmes': []}
+        state['thoughts'] = thoughts(record)
         state['stages'] = stage_badges(state['steps'], state['status'], state.pop('active_seconds', None))
         return state
+
+
+def thoughts(record):
+    """What the pipeline did so far, as short lines for the "thoughts" above the answer.
+
+    Each line is built from data a step recorded, so it says what happened, not
+    what a model claims happened. Lines appear as the steps finish.
+    """
+    from retrieval.explain import BROADCASTERS, constraints, weighing
+
+    def data(key, kind=None):
+        values = [step['data'][key] for step in record['steps'] if key in step['data']]
+        values = [value for value in values if kind is None or isinstance(value, kind)]
+        return values[-1] if values else None
+
+    def names(items):
+        items = [str(item) for item in items if item]
+        return ' and '.join([', '.join(items[:-1]), items[-1]] if len(items) > 1 else items)
+
+    lines = []
+    route = data('route', dict)
+    if route is None:
+        return lines
+    if route.get('tool') == 'llm_answer':
+        lines.append({'kind': 'understood', 'text': 'Answered directly, no programme search was needed'})
+        return lines
+    words = search_words(route)
+    asked = [item['wanted'] for item in constraints(route.get('filters'))]
+    if route.get('programme_title'):
+        understood = f'Looking for the programme "{route["programme_title"]}"'
+    elif words:
+        understood = f'Searching for "{words}"'
+    else:
+        understood = 'Searching by requirements only, without search words'
+    lines.append({'kind': 'understood', 'text': understood, 'chips': asked})
+
+    plan = data('plan', dict)
+    if plan:
+        where = names(BROADCASTERS.get(str(p).casefold(), p) for p in plan.get('providers') or [])
+        methods = {'BM25': 'keyword search', 'Dense retrieval': 'meaning search', 'Programme guide': 'the TV guide',
+                   'Catalogue filters': 'the catalogue filters', 'Catalogue title lookup': 'a title lookup',
+                   'Guide title lookup': 'the TV guide'}
+        how = names(dict.fromkeys(methods.get(m, m) for m in plan.get('methods') or []))
+        lines.append({'kind': 'searched', 'text': f'Searched {where or "the catalogues"}' + (f' with {how}' if how else '')})
+
+    funnel = data('filter_funnel', dict)
+    if funnel and funnel.get('steps'):
+        stop = [step['wanted'] for step in funnel['steps'] if step.get('field') != 'source']
+        if stop:
+            lines.append({'kind': 'filtered', 'text': f'Filtered on {names(stop)}: {funnel["total"]} → '
+                          f'{funnel["matched"]} programme{"s" if funnel["matched"] != 1 else ""} left'})
+
+    merged = data('merged', list)
+    if merged is not None:
+        counts = weighing(merged, data('branch_ranks', dict))
+        parts = [f'{counts["both"]} matched your words and your meaning' if counts['both'] else '',
+                 f'{counts["words"]} only your exact words' if counts['words'] else '',
+                 f'{counts["meaning"]} only the meaning (synonyms, related topics)' if counts['meaning'] else '']
+        parts = [part for part in parts if part]
+        below = len(data('below_relevance', list) or [])
+        text = f'Weighed the results, kept the best {len(merged)}'
+        if parts and words:
+            text += ': ' + names(parts)
+        if below:
+            text += f'; left out {below} too far from what you asked'
+        lines.append({'kind': 'weighed', 'text': text})
+
+    titles = [step.get('title') or step.get('label') for step in record['steps']]  # recorded steps say label
+    if 'Write answer' in titles and merged is not None:
+        lines.append({'kind': 'answer', 'text': f'Writing the answer from those {len(merged)} programmes'})
+    cited = data('cited', list)
+    if 'Check citations' in titles and cited is not None:
+        invalid = data('invalid', list) or []
+        lines.append({'kind': 'checked', 'text': f'Checked the answer: it cites {len(cited)} programme'
+                      f'{"s" if len(cited) != 1 else ""}' + (f', {len(invalid)} not from the search' if invalid
+                                                           else ', all from the search')})
+    return lines
 
 
 def steps(record, fields=SHOWN):
@@ -234,7 +312,7 @@ def trace_data(record, key):
 def result(state, record):
     """The answer and the programmes it cites, for the chat message."""
     from data.psm.live import live_watch_url
-    from retrieval.explain import checks, why
+    from retrieval.explain import checks, matched_words, why
     from retrieval.fusion import title_matches_query
 
     route = state.get('route') or {}
@@ -242,6 +320,7 @@ def result(state, record):
     ranks = trace_data(record, 'branch_ranks') or {}
     query = state.get('keywords') or state.get('query')
     cited = (state.get('report') or {}).get('cited', [])
+    words = search_words(route)
     programmes = []
     for entry in state.get('entries') or []:
         movie = entry['movie']
@@ -260,7 +339,8 @@ def result(state, record):
                                'metadata_missing': movie.get('metadata_missing', []),
                                'checks': [item for item in checks(movie, filters) if item['field'] != 'source'],
                                'why': why(movie['uid'], ranks, title_matches_query(movie, query), movie.get('live'),
-                                          searched_words=bool(search_words(route)))})
+                                          searched_words=bool(words), words=matched_words(movie, words),
+                                          cosine=entry.get('cosine'))})
     plan = trace_data(record, 'plan') or {}
     similarity = {hit['uid']: hit['score'] for hit in state.get('semantic_scores') or [] if 'uid' in hit}
     for programme in programmes:

@@ -180,3 +180,33 @@ def test_sort_view_compares_the_original_rankings_with_the_final_order():
     assert [(r["uid"], r["bm25"], r["dense"], r["final"], r["cited"]) for r in view["rows"]] == [
         ("ARD:1", 2, 1, 1, True), ("ARD:2", 1, None, 2, False)]
     assert [r["uid"] for r in view["dropped"]] == ["ARD:3"]
+
+
+def test_matched_words_name_the_exact_words_per_field_best_field_first():
+    from retrieval.explain import matched_words
+
+    movie = {"title": "Der Usedom-Krimi", "description": "Ein Krimi auf der Insel Usedom", "genres": ["Krimi"]}
+    found = matched_words(movie, "krimi usedom de")
+    # each word once, in the highest weighted field that has it; "de" is too short to explain anything
+    assert found == [{"field": "title", "label": "title", "words": ["krimi", "usedom"]}]
+    assert matched_words(movie, "space opera") == []
+    assert matched_words(movie, "") == []
+
+
+def test_why_carries_the_words_and_meaning_and_drops_them_without_search_words():
+    from retrieval.explain import why
+
+    words = [{"field": "title", "label": "title", "words": ["krimi"]}]
+    ranks = {"ARD:1": {"bm25": 2, "dense": 5}}
+    found = why("ARD:1", ranks, words=words, cosine=0.71234)
+    assert found["words"] == words and found["cosine"] == 0.712 and found["bm25"] == 2
+    filters_only = why("ARD:1", ranks, searched_words=False, words=words, cosine=0.7)
+    assert filters_only["words"] == [] and filters_only["cosine"] is None and filters_only["requirements_only"]
+
+
+def test_weighing_splits_the_final_list_by_what_found_each_programme():
+    from retrieval.explain import weighing
+
+    ranks = {"a": {"bm25": 1, "dense": 3}, "b": {"bm25": 2}, "c": {"dense": 1}}
+    merged = [{"uid": "a"}, {"uid": "b"}, {"uid": "c"}, {"uid": "d"}]
+    assert weighing(merged, ranks) == {"both": 1, "words": 1, "meaning": 1, "other": 1}
