@@ -1,6 +1,24 @@
 # Fælles projektstatus
 
-Senest opdateret: 16. oktober 2026.
+Senest opdateret: 23. november 2026.
+
+## Katalogbaseret evaluering — 23. november 2026
+
+På separat branch `evaluation/catalogue-100-bilingual`, baseret på main
+`67c2f94`, ligger nu 100 spørgsmål (50 dansk-engelske par) med 25 dokumenterede
+ARD-film og 25 3Cat-programmer. JSON-facit og kompatibel benchmark-CSV ligger i
+`eval/cases/catalogue_bilingual_100_v1.*`. Rene kontrolfunktioner, forklaring og
+første kørselsrapport ligger i `eval/catalogue_metrics/`.
+
+100 FunctionGemma-kald gennemført mod clusteret. Read-only BM25-genafspilning
+på worker2 mod 6.847 poster: kendt mål i top 5 ved 15/50 danske og 18/50 engelske
+spørgsmål. Alle 50 mål er verificeret; der er ikke kørt hybrid eller genereret
+LLM-svar. Emnebevarelse afventer manuel vurdering. Egne tests + den nye
+benchmarklæser består med 22 tests. Ti allerede eksisterende schema/rating/merge-
+fejl blev reproduceret på ren main-baseline og er ikke ændret her. Se rapporten
+`eval/catalogue_metrics/reports/2026-11-23.md` for scope og konkrete fund.
+
+Denne branch ændrer ikke fælles routing, UI, database, modeller eller Jenkins.
 
 ## Projekt og mål
 
