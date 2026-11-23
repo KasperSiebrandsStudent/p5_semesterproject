@@ -129,6 +129,7 @@ function card(p, i) {
   const audio = (p.audio_languages || []).map((l) => LANGUAGES[l] || l).join(', ');
   const subtitles = (p.subtitle_languages || []).map((l) => LANGUAGES[l] || l).join(', ');
   const facts = [p.channel, p.year, p.duration && Math.round(p.duration / 60) + ' min',
+    p.season_number != null && 'Season ' + p.season_number, p.episode_number != null && 'Episode ' + p.episode_number,
     audio && audio + ' audio', subtitles && subtitles + ' subtitles', p.age_rating && 'Age ' + p.age_rating,
     p.start_time && 'On air ' + when(p.start_time) + (p.end_time ? '–' + when(p.end_time, true) : ''),
     p.available_until && 'Available until ' + when(p.available_until),
@@ -137,10 +138,9 @@ function card(p, i) {
     p.publication_region && 'Publication region: ' + ({world: 'Worldwide', ES: 'Spain', DE: 'Germany (assumed)'}[p.publication_region] || p.publication_region)].filter(Boolean);
   const url = p.url || p.live_url || '';
   const link = /^https?:\/\//.test(url) ? `<a href="${esc(url)}" target="_blank" rel="noopener">${p.url ? 'Watch' : 'Live channel'} ↗</a>` : '';
-  const missing = p.metadata_missing?.length ? `<span class="why">Not given by the broadcaster: ${esc(p.metadata_missing.join(', '))}.</span>` : '';
   return `<article class="card"><span class="n">${i + 1}</span><span class="t">${esc(p.title)}</span>` +
     `<span class="meta"><span class="badge">${esc(broadcaster(p.source))}</span>${esc(facts.join(' · '))}${link}</span>` +
-    cardChecks(p) + (p.description ? `<span class="about">${esc(p.description)}</span>` : '') + cardWhy(p) + missing + '</article>';
+    cardChecks(p) + (p.description ? `<span class="about">${esc(p.description)}</span>` : '') + cardWhy(p) + '</article>';
 }
 
 // the line under an answer: what was searched, the outcome, and the inspector button

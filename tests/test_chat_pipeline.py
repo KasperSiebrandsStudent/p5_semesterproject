@@ -61,6 +61,16 @@ def test_answer_context_formats_programme_durations_in_minutes():
     assert '5600' not in context
 
 
+def test_answer_context_includes_available_episode_details_without_missing_field_list():
+    entries = [
+        {'movie': {'uid': 'ARD:1', 'title': 'Film', 'metadata_missing': ['season_number', 'episode_number']}},
+        {'movie': {'uid': 'ARD:2', 'title': 'Series', 'season_number': 2, 'episode_number': 5}},
+    ]
+    context = format_for_llm(entries)
+    assert 'Unavailable metadata:' not in context
+    assert 'Season: 2' in context and 'Episode: 5' in context
+
+
 def test_follow_up_routes_with_previous_programme_context(monkeypatch):
     history = [('I want to watch football tonight', 'There is football on Esport3.')]
     question = 'What about tomorrow?'
