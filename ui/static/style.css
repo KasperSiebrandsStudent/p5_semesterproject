@@ -169,13 +169,15 @@ q { quotes: "“" "”"; }
 .why b { color: var(--text); font-weight: 600; }
 
 /* ---------------------------------------------------------------- composer */
-.composer { display: flex; align-items: flex-end; gap: 8px; margin: 0 max(20px, calc((100% - 780px) / 2)) 18px; padding: 8px 8px 8px 16px;
+.composer { display: flex; align-items: flex-end; gap: 8px; margin: 0 max(20px, calc((100% - 780px) / 2)) 6px; padding: 8px 8px 8px 16px;
   border: 1px solid var(--line-strong); border-radius: 16px; background: var(--surface); box-shadow: var(--shadow); }
 .composer:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px rgba(23, 59, 90, .08), 0 12px 32px rgba(23, 59, 90, .13); }
 .composer textarea { flex: 1; resize: none; border: 0; outline: 0; background: transparent; padding: 7px 0; max-height: 160px; }
 .composer button { flex: none; width: 38px; height: 38px; border: 0; border-radius: 11px; display: grid; place-items: center;
   background: var(--accent); color: #ffffff; box-shadow: 0 3px 8px rgba(23, 59, 90, .22); }
 .composer button:disabled { opacity: .45; cursor: default; }
+/* under the question box: the answers are written by a model */
+.ai-note { margin: 0 max(20px, calc((100% - 780px) / 2)) 12px; text-align: center; font-size: 12px; line-height: 1.4; color: var(--muted); }
 
 /* ---------------------------------------------------------------- inspector */
 .inspector { min-height: 0; overflow-y: auto; border-left: 1px solid #bdcdd7; background: #edf2f5; padding: 20px 20px 28px; }
