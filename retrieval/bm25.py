@@ -714,6 +714,7 @@ class BM25Search:
         channel_values = [value for spec, value in searchable if spec.get("field") == "channel"]
         wanted = resolve_channels(channel_values) if channel_values else None
         search_text = " ".join(value for spec, value in searchable if spec.get("mode") == "search")
+        semantic_text = search_text
         football = FOOTBALL_TOPIC.search(search_text)
         if football:
             search_text += " football soccer futbol fútbol fußball fussball fodbold"
@@ -759,7 +760,6 @@ class BM25Search:
                     if (not wanted or (psm, record["channel"]) in wanted)
                     and on_air(record, when, now)
                     and all(matches(record, spec, value) for spec, value in filters)
-                    and (not football or FOOTBALL_TOPIC.search(record.get("title") or ""))
                 ]
                 if window_end is None:  # next: the first programme to start on each channel
                     first = {}
@@ -777,8 +777,21 @@ class BM25Search:
                     # the text ranks what is on air; it does not remove the rest, so
                     # "something on ARD at 20:00" still lists ARD at 20:00
                     matched = BM25(hits, field_config=load_metadata_mapping()).search(search_text, limit=len(hits))
-                    first = {id(record) for _, record in matched}
-                    ranked = matched if topic_only else matched + [pair for pair in ranked if id(pair[1]) not in first]
+                    if getattr(self, "dense", False) and hits:
+                        # The guide changes regularly: index the already time- and
+                        # channel-filtered airings in memory, never a stale disk cache.
+                        encoder = self.dense_indexes[name]._load_encoder()
+                        dense = BGERetriever(
+                            hits, model_name=self.dense_model or DEFAULT_MODEL, encoder=encoder
+                        ).search(semantic_text)
+                        if topic_only:
+                            dense = [pair for pair in dense if pair[0] >= MERGE["min_similarity"]]
+                        ranked = reciprocal_rank_fusion(
+                            matched, dense, k=RRF_K, weights=[mode_weights("live")["bm25"], mode_weights("live")["dense"]], query=search_text
+                        )
+                    else:
+                        first = {id(record) for _, record in matched}
+                        ranked = matched if topic_only else matched + [pair for pair in ranked if id(pair[1]) not in first]
                 results[name] = ranked[:limit_per_source]
                 event.update(candidates=len(guide), matched=len(ranked))
                 search_results(event, results[name])

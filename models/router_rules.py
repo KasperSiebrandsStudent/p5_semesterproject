@@ -332,6 +332,10 @@ def apply_scope(decision, question, *, use_guide=True):
     if not guide_intent and not grounded and not (
         (channel and (period or clock or date or proposed)) or ("source" in filters and proposed)
     ):
+        # A model-produced canonical time may come from a language not covered
+        # by the hand-written phrase list. Keep valid values in that case.
+        if proposed and live_window(proposed) is not None:
+            filters["live"] = normalize_live_time(proposed)
         return
 
     if date:

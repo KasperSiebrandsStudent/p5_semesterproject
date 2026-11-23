@@ -21,10 +21,10 @@ merge:
 # filled in; "query" is its free-text search. A search with only filters
 # (cast, genres, rating, ...) uses default. "live" is FunctionGemma's live
 # constraint ("what is on ARD now?"): it searches the programme guide
-# (data/psm/live.py), not the catalogue. The guide is not embedded, so only
-# BM25 ranks it, and only when there is search text.
+# (data/psm/live.py), not the catalogue. Guide text is embedded on demand
+# after time, channel and other constraints are applied.
 mode_weights:
-  live:        {bm25: 1.0, dense: 0.0}   # what is on TV now, next, tonight ...
+  live:        {bm25: 0.5, dense: 1.0}   # multilingual guide topic search
   title:       {bm25: 1.0, dense: 0.5}   # a named programme: exact words matter
   description: {bm25: 0.5, dense: 1.0}   # a plot: meaning matters, across languages
   keywords:    {bm25: 0.5, dense: 1.0}   # a theme

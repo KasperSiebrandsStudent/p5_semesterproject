@@ -20,8 +20,7 @@ from dotenv import load_dotenv
 from eval.tracing import operation, record_usage
 from models.llm import KEEP_ALIVE, client
 from models.query_builder import load_template
-from models.router_rules import (ROUTER_SYSTEM_PROMPT, _clean, apply_rules, apply_scope, has_explicit_schedule,
-                                 is_result_question)
+from models.router_rules import (ROUTER_SYSTEM_PROMPT, _clean, apply_scope)
 from models.tool import FINETUNED_PROMPT, LLM_ANSWER, SEARCH_DB, TOOL_NAMES, TOOLS
 from retrieval.fusion import search_mode
 from config import load_yaml
@@ -178,7 +177,7 @@ class DecisionModel:
           {"tool": "search_db", "query": "<keywords>", "filters": {...}}
 
         Both routers validate source, channel and schedule against the question.
-        The baseline also applies the catalogue rules for titles, ratings and actors.
+        The model selects the route without keyword-based routing overrides.
         """
         # Open the step before the model runs, so its time is measured.
         if trace is not None:
@@ -189,36 +188,12 @@ class DecisionModel:
         parsed_ok = decision is not None
 
         overridden = False
-        if not self.finetuned:
-            decision, parsed_ok, overridden = apply_rules(decision, query)
-        elif decision is None:
+        if decision is None:
             decision = {"tool": LLM_ANSWER}
 
-        watch = WATCH_TITLE.search(query)
-        matchday = LIVE_MATCHDAY.search(query)
-        if watch:
-            title = watch.group(1).strip()
-            decision = {"tool": SEARCH_DB, "query": "", "filters": {"title": title}, "programme_title": title}
-        elif matchday:
-            from data.psm.live import resolve_channels
-
-            round_number = matchday.group(1)
-            if not resolve_channels(f"J{round_number}"):
-                decision = {
-                    "tool": LLM_ANSWER,
-                    "answer": f"J{round_number} means matchday {int(round_number)} in that sports title. "
-                              "Which channel or match would you like to look up?",
-                }
-        elif MIXED_AVAILABILITY.search(query) and decision["tool"] == SEARCH_DB:
+        if MIXED_AVAILABILITY.search(query) and decision["tool"] == SEARCH_DB:
             decision["filters"].pop("live", None)
             decision["include_live"] = True
-
-        if (
-            decision["tool"] == LLM_ANSWER and "answer" not in decision
-            and has_explicit_schedule(query) and not is_result_question(query)
-        ):
-            decision = {"tool": SEARCH_DB, "query": query.strip(), "filters": {}}
-            overridden = True
 
         # The mode decides which retriever counts most in the fusion
         # (mode_weights in config/fusion.yaml).
@@ -226,7 +201,7 @@ class DecisionModel:
             filters = decision["filters"]
             for key in filters.keys() - self.template.keys():
                 del filters[key]
-            apply_scope(decision, query, use_guide=not decision.get("include_live") and not watch)
+            apply_scope(decision, query, use_guide=not decision.get("include_live"))
             # A pronoun alone drops the subject needed for retrieval. Recover a
             # stated "fan of" subject, or retain the standalone question so the
             # search has its context instead of guessing an entity.

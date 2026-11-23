@@ -47,7 +47,7 @@ def _search_properties():
         }
         for attribute, schema_key in (("minimum", "minimum"), ("maximum", "maximum")):
             value = spec.get(attribute)
-            if value is not None:
+            if value is not None and schema["type"] in ("number", "integer"):
                 schema[schema_key] = float(value)
                 if schema["type"] == "integer":
                     schema[schema_key] = int(value)
