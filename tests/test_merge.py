@@ -58,3 +58,17 @@ def test_on_tv_tonight_searches_the_tv_guide():
     plain = {"tool": "search_db", "query": "night", "filters": {"live": "tonight"}}
     apply_scope(plain, "documentaries about the night")
     assert "live" not in plain["filters"]  # no time named: the proposal is not grounded
+
+
+def test_at_channel_tonight_keeps_the_requested_channel():
+    decision = {"tool": "search_db", "query": "", "filters": {}}
+    apply_scope(decision, "what is live tonight at sx3?")
+    assert decision["filters"] == {"channel": "SX3", "live": "tonight"}
+
+
+def test_channel_name_is_detected_without_language_specific_preposition():
+    from data.psm.live import channel_in_question
+
+    assert channel_in_question("¿Qué hay esta noche en SX3?") == "SX3"
+    assert channel_in_question("SX3 今晚有什么节目？") == "SX3"
+    assert channel_in_question("one sport tonight") is None
