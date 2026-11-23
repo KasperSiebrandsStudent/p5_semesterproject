@@ -74,7 +74,7 @@ class LocalRouter:
 
 def evaluate(router, name, rows):
     totals = defaultdict(lambda: defaultdict(float))
-    failures, pairs, started = [], [], time.time()
+    failures, pairs, answers, started = [], [], [], time.time()
     from tqdm import tqdm
 
     progress = tqdm(rows, desc=name, unit="question", dynamic_ncols=True)
@@ -82,6 +82,9 @@ def evaluate(router, name, rows):
         got = router(row["question"])
         result = score(row["call"], got)
         pairs.append((row["call"], got))
+        # every question with its call and score, for the before/after report (finetune/benchmark.py)
+        answers.append({"question": row["question"], "kind": row["kind"], "language": row["language"],
+                        "expected": row["call"], "got": got, **result})
         for group in ("all", f"kind:{row['kind']}", f"language:{row['language']}"):
             totals[group]["n"] += 1
             for key, value in result.items():
@@ -99,7 +102,7 @@ def evaluate(router, name, rows):
     confusion = [{"expected": expected, "got": got, "count": count}
                  for (expected, got), count in sorted(tool_confusion(pairs).items(), key=str)]
     return {"model": name, "scores": report, "confusion": confusion,
-            "seconds": round(time.time() - started, 1), "failures": failures[:200]}
+            "seconds": round(time.time() - started, 1), "failures": failures[:200], "answers": answers}
 
 
 def main():

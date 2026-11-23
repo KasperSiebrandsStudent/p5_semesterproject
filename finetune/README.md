@@ -28,3 +28,13 @@ python -m finetune.benchmark
 ```
 
 Evaluation reports tool choice, exact calls and argument F1 by intent and language. The benchmark compares the configured baseline and fine-tuned models on the same questions, with the same prompt and tools. Both default to the test split and save results under `finetune/output/`.
+
+The benchmark also writes `finetune/output/before_after_test.json` for the before/after tables in the report. It has one row per group in `summary` (all questions, each language, each kind of question) with base, fine-tuned and change for parsed, tool, exact, precision, recall and F1. It also counts the questions fine-tuning fixed or broke in `outcomes`, has the tool confusion and speed of both models, and lists every question with both calls in `questions`. `meta` records the models, dataset seed, git commit and date. Load the summary as one flat table with:
+
+```python
+import json, pandas as pd
+report = json.load(open("finetune/output/before_after_test.json"))
+table = pd.json_normalize(report["summary"])
+```
+
+`finetune/output/` is not committed. Use `--output` to write the reports elsewhere, for example a folder you commit with the report.
