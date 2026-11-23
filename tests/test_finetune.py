@@ -181,3 +181,34 @@ def test_questions_about_shown_results_train_the_direct_answer_in_every_language
         result = [r for r in rows(split_name) if r["kind"] == "result"]
         assert {r["language"] for r in result} == {"en", "da", "de", "ca"}
         assert all(r["call"] == {"name": "llm_answer", "arguments": {}} for r in result)
+
+
+def test_before_after_report_lays_out_both_models_for_tables():
+    from finetune.benchmark import before_after
+    from finetune.evaluate import evaluate
+
+    rows_ = [
+        {"question": "hej", "kind": "chat", "language": "da", "call": {"name": "llm_answer", "arguments": {}}},
+        {"question": "film med Tom Hanks", "kind": "cast", "language": "da",
+         "call": {"name": "search_db", "arguments": {"cast": "Tom Hanks"}}},
+        {"question": "movies with Tom Hanks", "kind": "cast", "language": "en",
+         "call": {"name": "search_db", "arguments": {"cast": "Tom Hanks"}}},
+    ]
+    # the base model searches everything; the fine-tuned one gets all right but misses one argument
+    base = evaluate(lambda q: {"name": "search_db", "arguments": {"query": q}}, "base", rows_)
+    tuned = {"hej": {"name": "llm_answer", "arguments": {}},
+             "film med Tom Hanks": {"name": "search_db", "arguments": {"cast": "Tom Hanks"}},
+             "movies with Tom Hanks": {"name": "search_db", "arguments": {}}}
+    finetuned = evaluate(lambda q: tuned[q], "tuned", rows_)
+
+    report = before_after("test", base, finetuned, seed=7, commit="abc", created="2026-11-23T10:00:00+00:00")
+    assert report["meta"]["questions"] == 3 and report["meta"]["base_model"] == "base"
+    first = report["summary"][0]
+    assert first["group"] == "all" and first["n"] == 3
+    assert first["base"]["exact"] == 0 and first["finetuned"]["exact"] == round(2 / 3, 4)
+    assert first["change"]["tool"] == round(1 - 2 / 3, 4)
+    assert [row["group"] for row in report["summary"]][:3] == ["all", "language:da", "language:en"]
+    assert report["outcomes"] == {"fixed": 2, "broken": 0, "both_right": 0, "both_wrong": 1}
+    question = report["questions"][0]
+    assert question["outcome"] == "fixed" and question["base"]["got"]["name"] == "search_db"
+    assert report["speed"]["base"]["per_question"] is not None

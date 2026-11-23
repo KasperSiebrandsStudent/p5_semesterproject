@@ -27,7 +27,18 @@ The models run on the school cluster, so this needs the school network or VPN.
 pip install -r requirements.txt
 python -m orchestrator.main        # chat in the terminal
 python -m ui.server                # chat in the browser, http://127.0.0.1:8765
+python -m eval.benchmark           # the questions in eval/cases/benchmark.csv, scored
 ```
+
+The benchmark runs every question of a CSV through the same graph as the chat
+and scores the routing (tool, search words, filters), the programmes found and
+shown, the answer (words it must contain, meaning similarity to a reference
+answer, valid citations), the time per step and the tokens. Copy
+`eval/cases/benchmark.csv` and fill in your own questions; an empty cell is not
+checked, and rows with the same `conversation` run as one chat. Add
+`--router both` to compare FunctionGemma with the LLM as router, and
+`--repeats 3` for steadier times. The columns are described at the top of
+`eval/benchmark.py`. Results go to `eval/results/` as JSON and CSV.
 
 The programmes of 3Cat and ARD are kept in a Qdrant database in `data/qdrant/`.
 `config/psm.yaml` says where each broadcaster is fetched from and which of its

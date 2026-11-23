@@ -134,6 +134,7 @@ def answer_query(graph, query, history=None, history_summary="", viewer_country=
         "viewer_country": viewer_country,
     })
     trace.record["answer"] = state.get("answer")
+    trace.state = state  # the final state, for eval/benchmark.py
     trace.history_summary = state.get("history_summary", "")
 
     trace.finish()
