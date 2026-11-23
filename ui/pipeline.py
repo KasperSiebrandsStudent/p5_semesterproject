@@ -365,6 +365,7 @@ def result(state, record):
                                'availability_status': movie.get('availability_status', 'unknown'),
                                'start_time': movie.get('start_time'), 'end_time': movie.get('end_time'),
                                'running_state': movie.get('running_state'),
+                               'season_number': movie.get('season_number'), 'episode_number': movie.get('episode_number'),
                                'metadata_missing': movie.get('metadata_missing', []),
                                'checks': [item for item in checks(movie, filters) if item['field'] != 'source'],
                                'why': why(movie['uid'], ranks, title_matches_query(movie, query), movie.get('live'),

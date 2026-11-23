@@ -43,8 +43,10 @@ ANSWER_PROMPT = (
     "then a numbered list with EVERY database record provided, one record per item, "
     "in the order they are given; never skip, merge or reorder records, also when "
     "they fit the question poorly. Each item is the bold title, its uid in square "
-    "brackets, and one short sentence on what it is, plus channel and local "
-    "start/end time for a guide airing. "
+    "brackets, and one short sentence on what it is, plus any available channel "
+    "and local start/end time for a guide airing. Omit unavailable fields rather "
+    "than writing N/A, unknown, or a list of missing metadata. If the user explicitly "
+    "asks for a missing fact, say that it is not available. "
     "For live TV, treat each channel airing as a separate item, even when the "
     "programme title is identical on two channels; cite each airing's own uid. "
     "Put a blank line before and after the list. "
@@ -268,6 +270,9 @@ def format_for_llm(entries, search_query=None, filters=None):
             f"  Programme URL: {movie.get('programme_url') or 'not provided'}\n"
             f"  {movie.get('description') or 'No description available.'}"
         )
+        for field, label in (("season_number", "Season"), ("episode_number", "Episode")):
+            if movie.get(field) is not None:
+                lines.append(f"  {label}: {movie[field]}")
         if movie.get("live"):
             schedule = f"  Broadcast on {movie.get('channel') or 'unknown channel'}"
             for field, label in (("start_time", "starts"), ("end_time", "ends")):
@@ -288,12 +293,6 @@ def format_for_llm(entries, search_query=None, filters=None):
                 lines.append(f"  Live channel page: {url}")
         else:
             lines.append("  Listing type: on-demand catalogue")
-        if movie.get("metadata_missing"):
-            lines.append(
-                "  Unavailable metadata: "
-                + ", ".join(movie["metadata_missing"])
-            )
-
     return "\n".join(lines)
 
 
