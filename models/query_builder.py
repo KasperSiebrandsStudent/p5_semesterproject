@@ -235,9 +235,26 @@ def on_air(movie, when="now", now=None):
     return start < window_end and end > window_start
 
 
+def availability_status(movie, country, now=None):
+    """Return available, unavailable, or unknown from the recorded evidence."""
+    region = movie.get("publication_region")
+    end_raw = movie.get("available_until")
+    end = to_time(end_raw) if end_raw else None
+    if region and region != "world" and region != str(country).upper():
+        return "unavailable"
+    if end is not None and end <= (now or datetime.now(timezone.utc)):
+        return "unavailable"
+    if not region or not end:
+        return "unknown"
+    return "available"
+
+
 def matches(movie, spec, value):
     mode = spec.get("mode")
     data = movie.get(spec.get("field"))
+
+    if mode == "availability":
+        return availability_status(movie, value) != "unavailable"
 
     if mode == "live":
         return on_air(movie, value)

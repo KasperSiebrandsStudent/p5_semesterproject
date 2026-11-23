@@ -32,6 +32,7 @@ def pick(question):
 def with_explanation(run):
     """Older recordings have no explanation; build the part the recorded route gives."""
     result = dict(run['result'])
+    result['availability_unfiltered_demo'] = True
     if 'explanation' not in result:
         from ui.pipeline import explanation
 

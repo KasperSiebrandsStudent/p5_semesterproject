@@ -26,11 +26,36 @@ The mapping uses [EBUCorePlus 2.1.0](https://github.com/ebu/ebucoreplus/releases
 | `age_rating` | `ec:hasRating` → `ec:ratingValue` with the broadcaster's rating label |
 | `programme_url` | `rdfs:seeAlso` links to the broadcaster's watch page |
 | `available_until` | `ec:hasPublicationHistory` → `ec:hasPublicationEvent` → `time:hasEnd` for a timestamp with a time zone |
+| `publication_region` | `ec:hasPublicationHistory` → `ec:hasPublicationEvent` → `ec:hasPublicationRegion` → `ec:name` |
 
 Language concepts carry the normalized code in `skos:notation`. The catalogue
 provides language lists, so track counts and track IDs are unknown. Missing
 values are omitted from the JSON-LD. Live schedule records are handled by the
 programme-guide cache.
+
+### Geographic availability
+
+The flat Qdrant payload also retains source-specific geographic signals:
+`source_geo` comes from 3Cat's media response (`media.geo` inside the media
+API response), and `source_geoblocked` comes from the ARD player widget's
+`geoblocked` field. These raw signals are retained alongside the shared
+`publication_region`: 3Cat `TOTS` maps to `world`, `ESPANYA` to `ES`, and
+ARD `geoblocked: true` maps to `DE` and `false` to `world` under the project's
+interpretation of that flag. Missing fields and unrecognized codes leave the
+region unknown.
+The region is shown in results and supplied to the answer model. The chat asks
+for the viewer's country and filters out programmes whose known region does not
+match, as well as those whose known availability end has passed. Programmes
+with unknown region or expiry stay in the results and are marked unverified.
+Guide entries commonly lack region metadata. Playback can depend on other factors.
+
+In live samples, 3Cat returned `TOTS` alongside `Geolocalització: món`
+(world) and `ESPANYA` alongside `Geolocalització: Espanya` (Spain). Other
+codes have not been validated. ARD's boolean may depend on the location of the
+request; both ARD mappings are interpretations, not a country list supplied by
+ARD. Playback may also depend on time, rights and other factors.
+Existing records are not automatically refreshed by an incremental build;
+they need a re-fetch to acquire these fields.
 
 ## 3Cat
 

@@ -10,7 +10,7 @@ Run from the repo root:
 
 from data.psm import normalize
 from data.psm.fetch import PSM
-from data.psm.mapping import clean, map_record
+from data.psm.mapping import clean, map_record, mark_missing, publication_region
 
 # one programme as fetch_3cat flattens it (DVB-I XML + media API)
 RAW_3CAT = {
@@ -54,6 +54,21 @@ RAW_ARD = {
         }
     },
 }
+
+
+def test_source_geographic_signals_remain_distinct_from_missing():
+    cat = dict(RAW_3CAT, media={**RAW_3CAT["media"], "media": {"geo": "TOTS"}})
+    assert map_record(cat, PSM["3cat"]["fields"])["source_geo"] == "TOTS"
+    ard = mark_missing(map_record(dict(RAW_ARD, geoblocked=False), PSM["ard"]["fields"]))
+    assert ard["source_geoblocked"] is False
+    absent = mark_missing(map_record(RAW_ARD, PSM["ard"]["fields"]))
+    assert absent["source_geoblocked"] is None
+    assert publication_region("3cat", {"source_geo": "TOTS"}) == "world"
+    assert publication_region("3cat", {"source_geo": "ESPANYA"}) == "ES"
+    assert publication_region("3cat", {"source_geo": "OTHER"}) is None
+    assert publication_region("ard", {"source_geoblocked": True}) == "DE"
+    assert publication_region("ard", ard) == "world"
+    assert publication_region("ard", absent) is None
 
 
 def test_map_3cat():

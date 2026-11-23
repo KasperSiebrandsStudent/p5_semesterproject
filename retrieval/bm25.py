@@ -59,6 +59,7 @@ ANSWER_PROMPT = (
     "when those fields are supplied. Express runtimes in minutes. "
     "Never invent missing fields, live status, "
     "broadcast schedules, or facts from memory. "
+    "When availability is unknown, clearly say it is unverified; a matching publication region is not proof of playback. "
     "For viewing questions, distinguish a guide airing from an on-demand listing. "
     "Report the channel and local times from the guide. Confirm replay availability only from catalogue evidence. "
     "For a live match request, only cite a programme as a match when its metadata identifies a match broadcast. "
@@ -261,6 +262,9 @@ def format_for_llm(entries, search_query=None, filters=None):
             f"Subtitles: {movie.get('subtitle_languages') or 'unknown'}\n"
             f"  Age rating: {movie.get('age_rating') or 'unknown'}; "
             f"Available until: {movie.get('available_until') or 'unknown'}\n"
+            f"  Publication region: {movie.get('publication_region') or 'unknown'} "
+            f"(ARD region is inferred from its geo-block flag)\n"
+            f"  Availability: {movie.get('availability_status') or 'unknown'}\n"
             f"  Programme URL: {movie.get('programme_url') or 'not provided'}\n"
             f"  {movie.get('description') or 'No description available.'}"
         )
@@ -522,7 +526,8 @@ class BM25Search:
         show_promos = include_promotional_clips(" ".join([search_text, str(programme_title or "")]))
 
         if programme_title:
-            return self._programme_rankings(programme_title, limit_per_source, requested_sources, show_promos=show_promos)
+            return self._programme_rankings(programme_title, limit_per_source, requested_sources, show_promos=show_promos,
+                                            filters=[item for item in filters if item[0].get("mode") == "availability"])
 
         if any(spec.get("mode") == "live" for spec, _ in searchable):
             live = self._search_live(searchable, limit_per_source, requested_sources)
@@ -640,7 +645,7 @@ class BM25Search:
             result[name] = funnel(records, filters, label)
         return result
 
-    def _programme_rankings(self, title, limit, requested_sources, *, show_promos=False):
+    def _programme_rankings(self, title, limit, requested_sources, *, show_promos=False, filters=()):
         from data.psm.live import GUIDE
 
         requested = programme_title_variants(title) - {""}
@@ -663,7 +668,8 @@ class BM25Search:
                 with operation("search", "Catalogue title lookup", provider=name, query=title,
                                limit=limit) as event:
                     catalogue = [(1.0, movie) for movie in index.movies
-                                 if matches_title(movie) and (show_promos or not is_promotional_clip(movie))]
+                                 if matches_title(movie) and (show_promos or not is_promotional_clip(movie))
+                                 and all(matches(movie, spec, value) for spec, value in filters)]
                     event.update(candidates=len(index.movies), matched=len(catalogue))
                     search_results(event, catalogue[:limit])
                 psm = SOURCES[name].get("psm")
@@ -675,6 +681,7 @@ class BM25Search:
                         airings = [
                             (1.0, dict(movie, uid=f"{name}:live-{number}"))
                             for number, movie in enumerate(guide, start=1) if matches_title(movie)
+                            and all(matches(movie, spec, value) for spec, value in filters)
                         ]
                         airings.sort(key=airing_order)
                         event.update(candidates=len(guide), matched=len(airings))

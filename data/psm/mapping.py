@@ -35,6 +35,7 @@ CLEAN = {
 OPTIONAL_METADATA = (
     "description", "duration", "genres", "audio_languages", "subtitle_languages",
     "age_rating", "programme_url", "available_until", "season_number", "episode_number",
+    "publication_region",
 )
 LIST_METADATA = {"genres", "audio_languages", "subtitle_languages"}
 EPISODE_CODE = re.compile(r"(?i)(?:^|\b)T(\d+)\s*[x×]\s*C(\d+)\b")
@@ -101,6 +102,22 @@ def clean(record):
     return record
 
 
+def publication_region(source, record):
+    """Return a known publication area; do not interpret unknown source values."""
+    if source == "3cat":
+        geo = record.get("source_geo")
+        if isinstance(geo, list):
+            geo = geo[0] if len(set(geo)) == 1 else None
+        return {"TOTS": "world", "ESPANYA": "ES"}.get(geo)
+    # Project policy: ARD's flag means Germany-only if true, worldwide if false.
+    if source == "ard":
+        if record.get("source_geoblocked") is True:
+            return "DE"
+        if record.get("source_geoblocked") is False:
+            return "world"
+    return None
+
+
 def mark_missing(record):
     """Fill absent shared metadata with an empty value and list it explicitly."""
     for field in OPTIONAL_METADATA:
@@ -134,7 +151,9 @@ def records(source, limit=None, known=(), skipped_groups=None):
     ):
         ids.append(programme_id)
         if raw is not None:
-            record = mark_missing(clean(map_record(raw, PSM[source]["fields"])))
+            record = clean(map_record(raw, PSM[source]["fields"]))
+            record["publication_region"] = publication_region(source, record)
+            record = mark_missing(record)
             if source == "ard" and is_promotional_clip(record):
                 continue
             record["uid"] = f"{source}:{record['id']}"

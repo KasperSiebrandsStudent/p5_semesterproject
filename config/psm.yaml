@@ -6,7 +6,7 @@
 # below, a folder that config/sources.yaml reads them from.
 database: data/qdrant
 collection: programmes
-limit: null                  # total limit across all sources (e.g. 100 = 50 per source); null for whole catalogue
+limit: 50                  # total limit across all sources (e.g. 100 = 50 per source); null for whole catalogue
 limit_per_source: null          # alternatively, explicit limit per source
 fetch_workers: 12                # max concurrent programme-detail requests during catalogue extraction
 # Live TV is read from each broadcaster's programme guide (EPG), not stored in
@@ -47,6 +47,7 @@ sources:
       age_rating: media.informacio.codi_etic.id
       programme_url: media.informacio.permalink
       available_until: EndOfAvailability
+      source_geo: media.media.geo
   ard:
     query_aliases: [ARD, "Das Erste", DasErste, tagesschau24, "tagesschau 24", "ARD One"]
     url: https://api.ardmediathek.de/page-gateway/pages/ard/compilation/alle-rubriken?embedded=true
@@ -84,3 +85,4 @@ sources:
       subtitle_languages: mediaCollection.embedded.subtitles.languageCode
       age_rating: maturityContentRating
       available_until: availableTo
+      source_geoblocked: geoblocked
