@@ -2,6 +2,25 @@
 
 Senest opdateret: 23. november 2026.
 
+## Benchmark-målinger — 23. november 2026
+
+På separat branch `fix/benchmark-scoring` fra main `ff21c71` er to målefejl
+rettet i `eval/benchmark/scores.py`. Numeriske filtre bevarer deres operator,
+så `>3` og `<3` ikke tæller som et match. Ens decimaltal kan stadig matche på
+tværs af formatering. Titelfacit får højst point én gang; gentagelser optager
+stadig deres placering uden ekstra gain. Recall, viste titler og manglende
+titler bruger samme tildeling, også ved overlappende titellabels.
+
+De oprindelige fejl er reproduceret før rettelsen. Efter: 64 relevante tests
+består, inklusive 1.024 kombinationer med gentagelser/overlap/cutoffs. Kontrollen
+med `rating >3` mod `<3` går fra 100 % til 0 % filtermatch; serieeksemplets nDCG
+går fra 1,63093 til 1,0. Metrikkens titellabel-politik og begrænsninger er
+beskrevet i `eval/benchmark/README.md`. Tidligere resultatfiler er ikke omskrevet.
+
+Ændringen er isoleret til evaluering, tests og dokumentation. Ingen ændring af
+routing, søgning, UI, modeller, Jenkins eller databasen. Endnu ikke merget til
+main eller udrullet.
+
 ## UI-svarsprog — 23. november 2026
 
 Separat branch `ui/ip-answer-language` fra main `d1b5311` indeholder automatisk
