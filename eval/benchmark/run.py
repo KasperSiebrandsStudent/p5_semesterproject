@@ -1,0 +1,114 @@
+"""Run one question through the graph and collect what happened.
+
+Nothing is scored here (that is scores.py): this module only turns the
+finished trace and state into a plain dict, the "observation", so the scoring
+can be tested without any model.
+"""
+
+import time
+
+
+def observe(graph, question, history):
+    """Run the question and return (observation, history turn for the next question of the chat).
+
+    history is a list of (question, reply) pairs, where the reply of a search
+    carries its search details, exactly as the chat page sends them.
+    """
+    from orchestrator.graph import answer_query
+
+    started = time.time()
+    try:
+        trace = answer_query(graph, question, history=list(history))
+    except Exception as error:  # one failing question must not stop the whole benchmark
+        return {"error": repr(error), "timing": {"total_seconds": round(time.time() - started, 3)}}, None
+
+    observation = collect(trace.record, getattr(trace, "state", None) or {})
+    # the next turn gets this answer with its search details, as the chat page sends it
+    answer, details = observation["answer"], observation.pop("details", None)
+    reply = f"{answer[:3000]}\n\n{details}" if details else answer[:3000]
+    return observation, (question, reply)
+
+
+def collect(record, state):
+    """Everything the scores need, from one finished trace and its final state."""
+    from eval.executions import STEP_FIELDS, snapshot
+    from ui.pipeline import result as page_result, steps, trace_data
+
+    errors = []
+    try:
+        # the same data the chat page gets: cards, metrics, search details
+        page = page_result(state, record)
+    except Exception as error:
+        page, errors = {}, [f"page: {error!r}"]
+    try:
+        # the same numbers as the "Runs and traces" dashboard: searches, tokens per step
+        measured = snapshot(record["query"], steps(record, fields=STEP_FIELDS), "complete",
+                            record["timing"]["total_seconds"], operations=list(record.get("operations", [])),
+                            recorded=True)["metrics"]
+    except Exception as error:
+        measured, errors = {}, errors + [f"metrics: {error!r}"]
+
+    route = state.get("route") or {}
+    entries = state.get("entries") or []
+    metrics = page.get("metrics") or {}
+    calls = [event for event in record.get("operations", []) if event.get("kind") == "call"]
+
+    def programme(movie):
+        return {"uid": movie.get("uid"), "title": movie.get("title"),
+                "source": movie.get("source") or str(movie.get("uid") or "").split(":")[0] or None}
+
+    # which way the question went through the graph
+    if route.get("tool") != "search_db":
+        path = "direct_answer"
+    elif not entries:
+        path = "no_results"
+    else:
+        path = "search"
+
+    return {
+        "answer": state.get("answer") or record.get("answer") or "",
+        "route": {key: route.get(key) for key in ("tool", "query", "filters", "programme_title", "mode")},
+        "path": path,
+        "resolved_query": state.get("resolved_query"),
+        "rewritten": bool(state.get("resolved_query")) and state.get("resolved_query") != record["query"],
+        # the programmes given to the answer, in order (what the LLM saw)
+        "found": [programme(entry["movie"]) for entry in entries],
+        # the programmes the answer cited (the cards the user saw)
+        "shown": [{"uid": p.get("uid"), "title": p.get("title"), "source": p.get("source")}
+                  for p in page.get("programmes") or []],
+        # the fused top list before the final cut, for ranking metrics at a fixed depth
+        "ranking": (trace_data(record, "retrieval_rankings") or {}).get("rrf") or [],
+        "citations": metrics.get("citations") or {},
+        "requirements_share": (metrics.get("requirements") or {}).get("share"),
+        "question_answer_similarity": metrics.get("question_answer"),
+        "answer_programmes_similarity": metrics.get("answer_programmes"),
+        "llm_calls": len(calls),
+        "searches": measured.get("searches"),
+        "input_tokens": measured.get("input_tokens"),
+        "output_tokens": measured.get("output_tokens"),
+        "token_stages": measured.get("token_stages") or {},
+        "timing": timing(record),
+        "details": page.get("details"),
+        "error": "; ".join(errors) or None,
+    }
+
+
+def timing(record):
+    """Seconds per part of the pipeline, from the finished trace."""
+    t = record.get("timing") or {}
+    steps = {step["title"]: step["seconds"] for step in t.get("steps", [])}
+    marks = t.get("marks", {})
+    called, writing = marks.get("llm_called"), marks.get("llm_start_writing")
+    return {
+        "total_seconds": t.get("total_seconds"),
+        "follow_up_seconds": steps.get("Resolve follow-up"),
+        "route_seconds": steps.get("Route query"),
+        "search_seconds": steps.get("BM25 database search"),
+        "fusion_seconds": steps.get("Merge sources", steps.get("Fuse results")),
+        "answer_seconds": next((steps[name] for name in ("Write answer", "Direct answer") if name in steps), None),
+        "check_seconds": steps.get("Check citations"),
+        # from the question until the first word of the answer streams: what the user waits
+        "first_token_seconds": writing,
+        # how long the answer model needed before its first word
+        "llm_wait_seconds": round(writing - called, 4) if called is not None and writing is not None else None,
+    }

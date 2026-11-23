@@ -1,8 +1,11 @@
-"""The CSV benchmark (eval/benchmark.py): reading the cases and scoring a run, without the models."""
+"""The CSV benchmark (eval/benchmark/): every part without the models, then one chat through the graph."""
 import pytest
 
-from eval.benchmark import (DEFAULT_CASES, conversations, parse_filters, read_cases, score_answer_text,
-                            score_route, score_titles, summarize, timing)
+from eval.benchmark import cases, scores, setups, stats, summary
+from eval.benchmark.labels import summarize_labels
+from eval.benchmark.run import timing
+
+EXAMPLE = setups.SETTINGS["cases"]
 
 
 def write(tmp_path, text):
@@ -11,81 +14,182 @@ def write(tmp_path, text):
     return path
 
 
+def case(**overrides):
+    """A case with nothing to check, and the given expectations."""
+    base = {"id": "q", "question": "q", "expected_tool": None, "expected_query": None, "expected_filters": None,
+            "expected_titles": {}, "expected_no_results": None, "expected_answer": None, "answer_must_contain": []}
+    return {**base, **overrides}
+
+
+# --- cases.py -----------------------------------------------------------------
+
 def test_the_example_csv_is_valid():
-    cases = read_cases(DEFAULT_CASES)
-    assert len(cases) >= 10
-    assert {case["expected_tool"] for case in cases} == {"search_db", "llm_answer"}
-    chat = next(chat for chat in conversations(cases) if len(chat) > 1)
-    assert [case["id"] for case in chat] == ["chat1_search", "chat1_why", "chat1_refine"]
+    rows = cases.read_cases(EXAMPLE)
+    assert {row["expected_tool"] for row in rows} == {"search_db", "llm_answer"}
+    assert next(row for row in rows if row["id"] == "usedom")["expected_titles"] == {"Usedom-Krimi": 3}
+    assert next(row for row in rows if row["id"] == "nothing")["expected_no_results"] is True
+    chat = next(chat for chat in cases.conversations(rows) if len(chat) > 1)
+    assert [row["id"] for row in chat] == ["chat1_search", "chat1_why", "chat1_refine"]
 
 
-def test_filters_are_field_value_pairs_none_or_unchecked():
-    assert parse_filters("source=ard; max_duration_minutes=30") == {"source": "ard", "max_duration_minutes": "30"}
-    assert parse_filters("none") == {}
-    assert parse_filters("") is None
-    with pytest.raises(ValueError):
-        parse_filters("source ard")
+def test_filters_and_graded_titles():
+    assert cases.parse_filters("source=ard; max_duration_minutes=30") == {"source": "ard", "max_duration_minutes": "30"}
+    assert cases.parse_filters("none") == {} and cases.parse_filters("") is None
+    assert cases.parse_titles("Tatort=3 | Polizeiruf | Mission: Impossible=2") == {
+        "Tatort": 3, "Polizeiruf": 1, "Mission: Impossible": 2}
 
 
 def test_a_bad_row_fails_before_the_models_load(tmp_path):
     with pytest.raises(ValueError, match="expected_tool"):
-        read_cases(write(tmp_path, "question,expected_tool\nhi,search\n"))
+        cases.read_cases(write(tmp_path, "question,expected_tool\nhi,search\n"))
     with pytest.raises(ValueError, match="unknown columns"):
-        read_cases(write(tmp_path, "question,expected_tol\nhi,llm_answer\n"))
-    cases = read_cases(write(tmp_path, "question,expected_titles\nhi,A | B\n,\n"))
-    assert cases == [dict(cases[0], id="line2", expected_titles=["A", "B"])]
+        cases.read_cases(write(tmp_path, "question,expected_tol\nhi,llm_answer\n"))
+    with pytest.raises(ValueError, match="line 2: filter"):
+        cases.read_cases(write(tmp_path, "question,expected_filters\nhi,source ard\n"))
+    with pytest.raises(ValueError, match="grades"):
+        cases.read_cases(write(tmp_path, "question,expected_titles\nhi,Tatort=7\n"))
 
+
+# --- setups.py ----------------------------------------------------------------
+
+def test_variants_are_every_combination_named_by_what_differs():
+    found = setups.variants(["default", "small"], ["hybrid", "bm25"], [None, 20], [None], [False])
+    assert [v["name"] for v in found] == ["default", "default|search=20", "default|bm25", "default|bm25|search=20",
+                                          "small", "small|search=20", "small|bm25", "small|bm25|search=20"]
+    small = found[4]
+    assert small["router"] == small["answer_model"] == "gemma4:e4b"
+    assert found[0]["router"] == "functiongemma" and found[0]["answer_model"] == "gpt-oss:20b"
+    assert found[0]["search_limit"] == setups.chat_defaults()["search_limit"]
+    with pytest.raises(ValueError, match="unknown setup"):
+        setups.variants(["huge"])
+
+
+def test_a_variant_changes_the_pipeline_and_puts_it_back():
+    from models import llm
+    from orchestrator import nodes
+    from retrieval import bm25 as retrieval_bm25
+    from retrieval.bm25 import BM25Search
+
+    class Router:
+        use_rules = False
+
+    search, router = BM25Search.__new__(BM25Search), Router()
+    before = (llm.MODEL, nodes.INDEX_METHOD_CONFIG["limit_per_source"], retrieval_bm25.FINAL_RESULTS)
+    variant = dict(setups.variants(["default"], ["dense"], [20], [7], [True])[0], answer_model=llm.MODEL)
+    with setups.applied(variant, search, router):
+        assert nodes.INDEX_METHOD_CONFIG["limit_per_source"] == 20 and retrieval_bm25.FINAL_RESULTS == 7
+        assert search.retrievers == ("dense",) and router.use_rules is True
+    assert (llm.MODEL, nodes.INDEX_METHOD_CONFIG["limit_per_source"], retrieval_bm25.FINAL_RESULTS) == before
+    assert search.retrievers == ("bm25", "dense") and router.use_rules is False
+
+
+# --- scores.py ----------------------------------------------------------------
 
 def test_route_scores_tool_words_and_each_filter():
-    case = {"expected_tool": "search_db", "expected_query": "crime Usedom",
-            "expected_filters": {"source": "ard", "max_duration_minutes": "30"}}
-    route = {"tool": "search_db", "query": "usedom crime film",
-             "filters": {"source": "ARD", "max_duration_minutes": 30, "audio_language": "de", "live": None}}
-    scores = score_route(case, route)
-    assert scores["tool_ok"] and not scores["query_exact"] and scores["query_f1"] == 0.8
-    assert not scores["filters_exact"] and scores["filters_recall"] == 1.0 and scores["filters_precision"] == 2 / 3
-    assert scores["filters_extra"] == ["audio_language=de"] and scores["filters_missing"] == []
-
-    unchecked = score_route({"expected_tool": None, "expected_query": None, "expected_filters": None},
-                            {"tool": "llm_answer"})
-    assert unchecked["tool_ok"] is None and unchecked["filters_f1"] is None
-    none_wanted = score_route({"expected_tool": "llm_answer", "expected_query": None, "expected_filters": {}},
-                              {"tool": "llm_answer", "filters": {}})
-    assert none_wanted["tool_ok"] and none_wanted["filters_exact"]
+    wanted = case(expected_tool="search_db", expected_query="crime Usedom",
+                  expected_filters={"source": "ard", "max_duration_minutes": "30"})
+    got = {"route": {"tool": "search_db", "query": "usedom crime film",
+                     "filters": {"source": "ARD", "max_duration_minutes": 30, "audio_language": "de", "live": None}}}
+    result = scores.score_route(wanted, got)
+    assert result["tool_ok"] and not result["query_exact"] and result["query_f1"] == 0.8
+    assert result["filters_recall"] == 1.0 and result["filters_precision"] == 2 / 3
+    assert result["filters_extra"] == ["audio_language=de"] and result["filters_missing"] == []
+    assert scores.score_route(case(), {"route": {"tool": "llm_answer"}})["tool_ok"] is None
 
 
-def test_titles_are_found_by_part_of_the_title_and_ranked():
-    case = {"expected_titles": ["Usedom-Krimi", "Tatort"]}
-    scores = score_titles(case, found=["Nikita", "Mörder unter uns – Der Usedom-Krimi"], shown=["Nikita"])
-    assert scores == {"titles_found": 0.5, "titles_shown": 0.0, "first_title_rank": 2, "titles_missing": ["Tatort"]}
+def test_search_scores_graded_titles_in_the_answer_context_and_the_top_list():
+    wanted = case(expected_titles={"Usedom-Krimi": 3, "Tatort": 1})
+    observation = {"found": [{"title": "Nikita"}, {"title": "Der Usedom-Krimi"}],
+                   "shown": [{"title": "Der Usedom-Krimi"}],
+                   "ranking": [{"title": "Der Usedom-Krimi"}, {"title": "Nikita"}, {"title": "Tatort: Murot"}]}
+    result = scores.score_search(wanted, observation)
+    assert result["found_first_rank"] == 2 and result["found_reciprocal_rank"] == 0.5
+    assert result["found_recall"] == 0.5 and result["titles_missing"] == ["Tatort"]
+    assert result["ranking_recall"] == 1.0 and result["ranking_first_rank"] == 1
+    assert 0 < result["found_ndcg"] < result["ranking_ndcg"] <= 1
+    assert result["titles_shown"] == 0.5
 
 
-def test_answer_must_contain_and_timing_from_the_trace():
-    case = {"answer_must_contain": ["Usedom", "FSK12"]}
-    assert score_answer_text(case, "A crime film on usedom.")["must_contain"] == 0.5
+def test_answer_scores_no_results_and_grounded_explanations():
+    observation = {"answer": "Nothing fits; try without the year.", "citations": {"cited": 0}, "shown": []}
+    assert scores.score_answer(case(expected_no_results=True), observation)["no_results_ok"] is True
+    details = "[Search details for this answer]\n1. Nikita (ARD): meaning search #1\n2. Krimi (ARD): meaning search #3"
+    why = {"answer": "Number 2 was #3 in the meaning search, and #9 in nothing.", "path": "direct_answer"}
+    assert scores.score_answer(case(), why, details)["explanation_grounded"] == 2 / 3
+    assert scores.score_answer(case(answer_must_contain=["usedom", "FSK12"]),
+                               {"answer": "On Usedom."})["must_contain"] == 0.5
+
+
+def test_timing_from_the_trace():
     record = {"timing": {"total_seconds": 9.0, "marks": {"llm_called": 3.0, "llm_start_writing": 4.5},
                          "steps": [{"title": "Route query", "seconds": 0.2}, {"title": "Write answer", "seconds": 5.0}]}}
-    assert timing(record)["route_seconds"] == 0.2 and timing(record)["llm_wait_seconds"] == 1.5
-    assert timing(record)["first_token_seconds"] == 4.5 and timing(record)["answer_seconds"] == 5.0
+    result = timing(record)
+    assert result["route_seconds"] == 0.2 and result["answer_seconds"] == 5.0
+    assert result["first_token_seconds"] == 4.5 and result["llm_wait_seconds"] == 1.5
 
 
-def test_summary_per_router_and_language_skips_unchecked_scores():
-    runs = [{"router": "decision_model", "language": "da", "expected_tool": "search_db", "error": None,
-             "tool_ok": True, "filters_f1": None, "total_seconds": 2.0},
-            {"router": "decision_model", "language": "en", "expected_tool": "search_db", "error": None,
-             "tool_ok": False, "filters_f1": 0.5, "total_seconds": 4.0}]
-    rows = {(row["by"], row["value"]): row for row in summarize(runs)}
-    everything = rows[("all", "all")]
-    assert everything["tool_ok"] == 0.5 and everything["filters_f1"] == 0.5 and everything["filters_f1_n"] == 1
-    assert everything["total_seconds"]["median"] == 3.0 and everything["total_seconds"]["max"] == 4.0
-    assert rows[("language", "da")]["tool_ok"] == 1.0
+# --- stats.py and summary.py --------------------------------------------------
 
+def test_spread_interval_and_mcnemar():
+    assert stats.spread([4, 1, 2, 3, None]) == {"n": 4, "mean": 2.5, "median": 2.5, "min": 1, "max": 4,
+                                                 "p95": 4, "std": 1.291}
+    low, high = stats.bootstrap_ci([0, 1] * 20)
+    assert low < 0.5 < high
+    same = stats.mcnemar([(True, True), (False, False)])
+    assert same["p_value"] == 1.0
+    better = stats.mcnemar([(False, True)] * 10 + [(True, True)] * 5)
+    assert better["only_second_right"] == 10 and better["p_value"] < 0.01
+
+
+def runs_of_two_setups():
+    def run(variant, id_, ok, language, seconds, found):
+        return {"variant": variant, "id": id_, "repeat": 1, "turn": 1, "language": language, "tool_ok": ok,
+                "total_seconds": seconds, "found": found, "shown": found[:1],
+                "token_stages": {"Route": {"input_tokens": 10}}}
+    ard, cat = {"source": "ARD", "title": "a"}, {"source": "3Cat", "title": "b"}
+    return [run("default", "q1", True, "da", 2.0, [ard, cat]), run("default", "q2", False, "en", 4.0, [cat]),
+            run("small", "q1", False, "da", 1.0, [ard]), run("small", "q2", False, "en", 1.5, [])]
+
+
+def test_summary_per_variant_and_group():
+    rows = {(row["variant"], row["by"], row["value"]): row for row in summary.summarize(runs_of_two_setups(), 200)}
+    everything = rows[("default", "all", "all")]
+    assert everything["tool_ok"] == 0.5 and everything["tool_ok_n"] == 2
+    assert everything["total_seconds"]["median"] == 3.0
+    assert everything["tokens_per_stage"]["Route"]["mean"] == 10
+    assert rows[("default", "language", "da")]["tool_ok"] == 1.0
+    assert rows[("small", "turn", "first")]["runs"] == 2
+
+
+def test_broadcaster_exposure_and_comparison():
+    exposure = summary.broadcasters(runs_of_two_setups())
+    ard = next(row for row in exposure["broadcasters"] if row["variant"] == "default" and row["broadcaster"] == "ARD")
+    assert ard["found"] == 1 and ard["shown"] == 1 and ard["mean_position"] == 1 and ard["share_of_found"] == 0.3333
+    cat = next(row for row in exposure["broadcasters"] if row["variant"] == "default" and row["broadcaster"] == "3Cat")
+    assert cat["found"] == 2 and cat["mean_position"] == 1.5 and cat["questions"] == 2
+    pair = summary.compare(runs_of_two_setups())[0]
+    assert pair["first"] == "default" and pair["second"] == "small" and pair["questions"] == 2
+    assert pair["tool_ok"]["only_first_right"] == 1 and pair["total_seconds_difference"] == -1.75
+
+
+# --- labels.py ----------------------------------------------------------------
+
+def test_hand_labels_give_shares_and_agreement_with_similarity():
+    rows = [{"variant": "default", "human_label": "correct", "failure_category": "", "question_answer_similarity": "0.9"},
+            {"variant": "default", "human_label": "wrong", "failure_category": "title", "question_answer_similarity": "0.4"},
+            {"variant": "default", "human_label": "", "failure_category": "", "question_answer_similarity": "0.1"}]
+    result = summarize_labels(rows)
+    assert result["labelled"] == 2
+    assert result["variants"][0]["correct_share"] == 0.5 and result["variants"][0]["failure_categories"] == {"title": 1}
+    assert result["agreement"]["question_answer_similarity"] == {"pairs": 2, "roc_auc": 1.0}
+
+
+# --- the whole chain, through the real graph with stand-in models ------------
 
 def test_a_chat_runs_through_the_graph_and_the_next_turn_gets_the_search_details(monkeypatch):
-    from eval.benchmark import run_case
+    from eval.benchmark.__main__ import run_all
     from models.decision import DecisionModel
     from models.query_builder import load_template
-    from orchestrator.graph import build_graph
     from retrieval.bm25 import BM25Search
     from retrieval.bm25_core import BM25
     from tests.test_executions import FILM, LONG_FILM, FixtureDenseIndex
@@ -103,31 +207,68 @@ def test_a_chat_runs_through_the_graph_and_the_next_turn_gets_the_search_details
 
     def direct(**kwargs):
         seen["history"] = kwargs["history"]
-        return "It was first in the meaning search."
+        return "Number 1 was #1 in the meaning search."
 
     monkeypatch.setattr("orchestrator.nodes.write_answer", write_answer)
     monkeypatch.setattr("orchestrator.nodes.generate_llm_answer", direct)
     monkeypatch.setattr("orchestrator.nodes.ask_llm", lambda **kwargs: kwargs["user_input"])  # follow-up unchanged
     monkeypatch.setattr("retrieval.bm25.score_answer", lambda *_, **__: [])
+    monkeypatch.setattr("models.llm.ensure_model", lambda: None)
     search = BM25Search.__new__(BM25Search)
     search.dense = True
     search.indexes = {"ARD": BM25([FILM, LONG_FILM])}
     search.dense_indexes = {"ARD": FixtureDenseIndex()}
-    graph = build_graph(search, router)
 
-    first = {"question": "a film under 30 minutes", "expected_tool": "search_db", "expected_query": "film",
-             "expected_filters": {"max_duration_minutes": "30"}, "expected_titles": ["Test film"],
-             "expected_answer": None, "answer_must_contain": ["Test film"]}
-    run, turn = run_case(graph, first, [], encoder=None)
-    assert run["error"] is None, run["error"]
-    assert run["tool_ok"] and run["query_exact"] and run["filters_exact"]
-    assert run["titles_found"] == 1.0 and run["titles_shown"] == 1.0 and run["first_title_rank"] == 1
-    assert run["must_contain"] == 1.0 and run["citations_valid"] == 1.0
-    assert run["route_seconds"] is not None and run["total_seconds"] is not None
-    assert "[Search details for this answer" in turn[1]
+    class Routers:
+        def get(self, name, think=None):
+            return router
 
-    why = {"question": "why is number 1 first?", "expected_tool": "llm_answer", "expected_query": None,
-           "expected_filters": {}, "expected_titles": [], "expected_answer": None, "answer_must_contain": ["meaning"]}
-    run, _turn = run_case(graph, why, [turn], encoder=None)
-    assert run["tool_ok"] and run["must_contain"] == 1.0
+    chat = [
+        case(id="first", question="a film under 30 minutes", conversation="c", expected_tool="search_db",
+             expected_query="film", expected_filters={"max_duration_minutes": "30"},
+             expected_titles={"Test film": 3}, answer_must_contain=["Test film"]),
+        case(id="why", question="why is number 1 first?", conversation="c", expected_tool="llm_answer",
+             expected_filters={}),
+    ]
+    for row in chat:
+        row.update(language="en", category=None, human_label=None, failure_category=None, notes=None)
+    variant = setups.variants(["default"])[0]
+    runs = run_all(chat, [variant], search, Routers(), 1, lambda first, second: None)
+
+    first, why = runs
+    assert first["error"] is None, first["error"]
+    assert first["tool_ok"] and first["query_exact"] and first["filters_exact"] and first["path"] == "search"
+    assert first["found_recall"] == 1.0 and first["found_first_rank"] == 1 and first["titles_shown"] == 1.0
+    assert first["must_contain"] == 1.0 and first["citations_valid"] == 1.0
+    assert first["route_seconds"] is not None and first["searches"] == 2
+    assert first["found"][0]["source"] == "ARD"
+    assert why["tool_ok"] and why["path"] == "direct_answer" and why["turn"] == 2
+    assert why["explanation_grounded"] == 1.0
     assert "1. Test film" in seen["history"][0][1]  # the direct answer saw the numbered order of turn 1
+
+
+def test_the_ablation_switches_one_search_off():
+    from retrieval.bm25 import BM25Search
+    from retrieval.bm25_core import BM25
+    from tests.test_executions import FixtureDenseIndex
+
+    keyword_hit = {"uid": "ARD:1", "title": "Boat film", "description": "boat"}
+    meaning_hit = {"uid": "ARD:2", "title": "Sea story"}
+    search = BM25Search.__new__(BM25Search)
+    search.dense = True
+    search.indexes = {"ARD": BM25([keyword_hit, meaning_hit])}
+
+    class Dense(FixtureDenseIndex):
+        def search(self, query, limit):
+            return [(0.9, meaning_hit), (0.2, keyword_hit)]
+
+    search.dense_indexes = {"ARD": Dense()}
+    words = [({"mode": "search"}, "boat")]
+
+    def ranked(retrievers):
+        search.retrievers = retrievers
+        return [movie["uid"] for _score, movie in search.search_rankings(words, limit_per_source=10)["ARD"]["rrf"]]
+
+    assert ranked(("bm25",)) == ["ARD:1"]                  # keyword search only: the meaning hit is not found
+    assert ranked(("dense",)) == ["ARD:2", "ARD:1"]        # meaning search only, in its own order
+    assert set(ranked(("bm25", "dense"))) == {"ARD:1", "ARD:2"}

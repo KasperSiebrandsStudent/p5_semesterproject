@@ -1,0 +1,16 @@
+"""Benchmark of the whole chat pipeline, driven by a CSV of questions.
+
+    python -m eval.benchmark                       # see eval/benchmark/README.md for every experiment
+
+The package is split by job, in the order a benchmark runs:
+
+    cases.py     reads the CSV of questions and what is expected of each
+    setups.py    the setups to compare: router, answer model, searches, limits, rules
+    run.py       runs one question through the graph and collects what happened
+    scores.py    scores one run against what the CSV expected
+    stats.py     spread, confidence intervals and the McNemar test
+    summary.py   the tables: per setup and group, broadcasters, setup against setup
+    report.py    writes the JSON and the CSV, with the settings that produced them
+    labels.py    reads the CSV back after the team has labelled answers by hand
+    __main__.py  the command line
+"""

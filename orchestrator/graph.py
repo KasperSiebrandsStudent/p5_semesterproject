@@ -128,11 +128,13 @@ def answer_query(graph, query, history=None, history_summary="", viewer_country=
     # Create the trace first so total timing includes routing.
     trace = Trace(query)
 
-    state = graph.invoke({
-        "query": query, "trace": trace, "history": history or [],
-        "history_summary": history_summary,
-        "viewer_country": viewer_country,
-    })
+    # capture: record the model calls and searches (tokens, timings) in this trace
+    with trace.capture():
+        state = graph.invoke({
+            "query": query, "trace": trace, "history": history or [],
+            "history_summary": history_summary,
+            "viewer_country": viewer_country,
+        })
     trace.record["answer"] = state.get("answer")
     trace.state = state  # the final state, for eval/benchmark.py
     trace.history_summary = state.get("history_summary", "")
