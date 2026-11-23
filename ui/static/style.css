@@ -505,8 +505,7 @@ q { quotes: "“" "”"; }
 .country-setting select { max-width: 100%; }
 .country-setting small { color: var(--muted); }
 
-/* Reply language remains visible when the history sidebar is collapsed. */
-.reply-language-setting { display: flex; align-items: center; flex-wrap: wrap; gap: 6px 10px;
-  margin: 8px max(20px, calc((100% - 780px) / 2)); font-size: 12px; }
-.reply-language-setting select { max-width: 230px; padding: 5px 8px; }
-.reply-language-setting small { flex-basis: 100%; color: var(--muted); }
+/* Reply language sits with playback country in the lower-left sidebar. */
+.reply-language-setting { display: flex; flex-direction: column; align-items: stretch; gap: .4rem;
+  margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
+.reply-language-setting select { width: 100%; }

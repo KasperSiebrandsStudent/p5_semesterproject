@@ -2,8 +2,8 @@
 
 Branch: `ui/ip-answer-language`, based on main `d1b5311`.
 
-The English UI now has a **Reply language** dropdown immediately above the
-question box. Its default is Automatic; choosing one of the 14 supported
+The English UI now has a **Reply language** dropdown at the bottom of the left
+history sidebar, below the playback-country selector. Its default is Automatic; choosing one of the 14 supported
 languages overrides the suggestion and is saved in the current browser.
 Choosing Automatic removes that saved override.
 
@@ -74,5 +74,5 @@ node --test tests/ui_reply_language.test.cjs
 ```
 
 No new dependency, model download, database/index rebuild or Jenkins change is
-required. Deployment uses the existing app build; these changes have not been
-rolled out to the shared cluster UI.
+required. Deployment uses the existing app build; reply-language support was deployed
+to the shared cluster UI by Jenkins build 99. Layout updates use the same pipeline.
