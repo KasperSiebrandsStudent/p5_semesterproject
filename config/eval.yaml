@@ -5,3 +5,18 @@ dcg_k: 10
 benchmark_router:
   num_predict: 512
   think: low
+
+# python -m eval.benchmark (eval/benchmark/README.md)
+benchmark:
+  cases: eval/cases/benchmark.csv
+  # The pipelines to compare. router: "functiongemma" is the router of the chat
+  # (config/decision.yaml); any other name is an Ollama model with tool calling,
+  # given the long router prompt. answer: the Ollama model that writes the answer.
+  # router_think: thinking effort when the router is a thinking model (gpt-oss).
+  # Check that each model is on the Ollama server (ollama list) before a run.
+  setups:
+    default:  {router: functiongemma, answer: gpt-oss:20b}                     # the chat as it runs today
+    gpt_oss:  {router: gpt-oss:20b,   answer: gpt-oss:20b, router_think: low}  # the LLM does both jobs
+    small:    {router: gemma4:e4b,    answer: gemma4:e4b}                      # a small language model does both jobs
+  llm_router_num_predict: 512   # output cap for a router that is a general LLM
+  bootstrap_samples: 1000   # for the 95% confidence intervals

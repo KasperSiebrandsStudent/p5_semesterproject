@@ -20,7 +20,7 @@ from dotenv import load_dotenv
 from eval.tracing import operation, record_usage
 from models.llm import KEEP_ALIVE, client
 from models.query_builder import load_template
-from models.router_rules import (ROUTER_SYSTEM_PROMPT, _clean, apply_scope)
+from models.router_rules import ROUTER_SYSTEM_PROMPT, _clean, apply_rules, apply_scope
 from models.tool import FINETUNED_PROMPT, LLM_ANSWER, SEARCH_DB, TOOL_NAMES, TOOLS
 from retrieval.fusion import search_mode
 from config import load_yaml
@@ -63,6 +63,10 @@ class DecisionModel:
     """
 
     finetuned = False
+    # The chat routes on the model alone. The rules in models/router_rules.py
+    # (keyword overrides, ratings, actors, titles) are only switched on by
+    # eval/benchmark, to measure what they would add.
+    use_rules = False
 
     def __init__(self, template=None, model=FUNCTIONGEMMA_MODEL, num_predict=96, think=None, fallback=True):
         self.template = template if template is not None else load_template()
@@ -188,6 +192,8 @@ class DecisionModel:
         parsed_ok = decision is not None
 
         overridden = False
+        if self.use_rules:
+            decision, parsed_ok, overridden = apply_rules(decision, query)
         if decision is None:
             decision = {"tool": LLM_ANSWER}
 

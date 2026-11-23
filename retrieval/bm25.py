@@ -381,6 +381,11 @@ def show_summary(report, semantic_scores, entries, trace):
 class BM25Search:
     """Hybrid BM25 and BGE-M3 search over the PSM sources."""
 
+    # Which searches rank the programmes. The chat uses both; eval/benchmark
+    # switches one off for the ablation: ("bm25",) is keyword search only and
+    # ("dense",) is meaning search only. Filters apply in every case.
+    retrievers = ("bm25", "dense")
+
     def _load_or_build_index(self, name):
         """Load an existing BM25 index or build a new one."""
 
@@ -516,7 +521,7 @@ class BM25Search:
                 if not show_promos:
                     lexical = [(score, movie) for score, movie in lexical if not is_promotional_clip(movie)]
                 search_results(event, lexical[:limit_per_source])
-            if not self.dense:
+            if not self.dense or "dense" not in self.retrievers:
                 results[name] = {
                     "bm25": lexical[:limit_per_source],
                     "dense": [],
@@ -543,6 +548,9 @@ class BM25Search:
                     weights=[weights["bm25"], weights["dense"]], query=search_text,
                 )
                 search_results(event, hybrid)
+            if "bm25" not in self.retrievers and search_text:
+                # meaning search only: keyword search does not rank, it only applied the filters
+                hybrid = dense_hits[:limit_per_source]
             results[name] = {
                 "bm25": lexical[:limit_per_source],
                 "dense": dense_hits[:limit_per_source],
