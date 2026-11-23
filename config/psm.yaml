@@ -47,6 +47,7 @@ sources:
       age_rating: media.informacio.codi_etic.id
       programme_url: media.informacio.permalink
       available_until: EndOfAvailability
+      source_geo: media.media.geo
   ard:
     query_aliases: [ARD, "Das Erste", DasErste, tagesschau24, "tagesschau 24", "ARD One"]
     url: https://api.ardmediathek.de/page-gateway/pages/ard/compilation/alle-rubriken?embedded=true
@@ -84,3 +85,4 @@ sources:
       subtitle_languages: mediaCollection.embedded.subtitles.languageCode
       age_rating: maturityContentRating
       available_until: availableTo
+      source_geoblocked: geoblocked

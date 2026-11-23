@@ -19,6 +19,7 @@ class OrchestratorState(TypedDict, total=False):
     query: str
     history: list[tuple[str, str]]
     history_summary: str
+    viewer_country: str
     resolved_query: str
     trace: Any            # eval.tracing.Trace for this query
 

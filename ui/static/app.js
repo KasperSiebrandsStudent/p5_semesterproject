@@ -7,6 +7,40 @@
 
 const $ = (id) => document.getElementById(id);
 const log = $('log'), form = $('composer'), input = $('question'), send = $('send');
+const country = $('viewer-country');
+const countryNames = new Intl.DisplayNames(['en'], { type: 'region' });
+const countryOptions = [];
+for (let a = 65; a <= 90; a++) for (let b = 65; b <= 90; b++) {
+  const code = String.fromCharCode(a, b), name = countryNames.of(code);
+  if (name && name !== code) countryOptions.push([code, name]);
+}
+countryOptions.sort((a, b) => a[1].localeCompare(b[1]));
+for (const [code, name] of countryOptions) country.add(new Option(name, code));
+try { country.value = localStorage.getItem('echo-viewer-country') || ''; } catch (_) {}
+const countryNote = $('country-note');
+let countryChosen = Boolean(country.value);
+country.addEventListener('change', () => {
+  countryChosen = Boolean(country.value);
+  countryNote.textContent = country.value ? 'Country selected manually. Change it when you travel.' : 'Select the country where you are watching.';
+  try { localStorage.setItem('echo-viewer-country', country.value); } catch (_) {}
+});
+async function detectCountry() {
+  if (countryChosen) { countryNote.textContent = 'Country selected manually. Change it when you travel.'; return; }
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 5000);
+  try {
+    const response = await fetch('https://ipwho.is/', { signal: controller.signal, credentials: 'omit', referrerPolicy: 'no-referrer' });
+    const location = await response.json();
+    if (!response.ok || location.success === false || !countryOptions.some(([code]) => code === location.country_code)) throw new Error('Country unavailable');
+    if (!countryChosen) {
+      country.value = location.country_code;
+      countryNote.textContent = 'Detected from your IP by ipwho.is. You can change it.';
+    }
+  } catch (_) {
+    if (!countryChosen) countryNote.textContent = 'Could not detect your country. Please select it.';
+  } finally { clearTimeout(timer); }
+}
+detectCountry();
 
 const LANGUAGES = { de: 'German', ca: 'Catalan', en: 'English', da: 'Danish', es: 'Spanish', fr: 'French' };
 const BROADCASTERS = { ard: 'ARD', '3cat': '3Cat', psm1: 'Movies 1', psm2: 'Movies 2' };
@@ -97,7 +131,10 @@ function card(p, i) {
   const facts = [p.channel, p.year, p.duration && Math.round(p.duration / 60) + ' min',
     audio && audio + ' audio', subtitles && subtitles + ' subtitles', p.age_rating && 'Age ' + p.age_rating,
     p.start_time && 'On air ' + when(p.start_time) + (p.end_time ? '–' + when(p.end_time, true) : ''),
-    p.available_until && 'Available until ' + when(p.available_until)].filter(Boolean);
+    p.available_until && 'Available until ' + when(p.available_until),
+    p.availability_status === 'unknown' && 'Availability unverified',
+    p.availability_status === 'available' && 'Region and end date match',
+    p.publication_region && 'Publication region: ' + ({world: 'Worldwide', ES: 'Spain', DE: 'Germany (assumed)'}[p.publication_region] || p.publication_region)].filter(Boolean);
   const url = p.url || p.live_url || '';
   const link = /^https?:\/\//.test(url) ? `<a href="${esc(url)}" target="_blank" rel="noopener">${p.url ? 'Watch' : 'Live channel'} ↗</a>` : '';
   const missing = p.metadata_missing?.length ? `<span class="why">Not given by the broadcaster: ${esc(p.metadata_missing.join(', '))}.</span>` : '';
@@ -137,7 +174,7 @@ function metricStrip(m) {
     m.seconds != null && ['Time', `${Number(m.seconds).toFixed(1)} s`, 'Response time', 'Time from submitting the question to the checked answer.'],
     m.input_tokens != null && ['Tokens', number((m.input_tokens || 0) + (m.output_tokens || 0)),
       'Tokens used', `Text processed by the models: ${number(m.input_tokens || 0)} input and ${number(m.output_tokens || 0)} output tokens.`],
-    m.calls != null && ['Model calls', number(m.calls), 'Model calls', `Number of requests made to language models${m.models?.length ? ': ' + m.models.join(', ') : ''}.`],
+    m.calls != null && ['Model calls', number(m.calls), 'Model calls', `Number of requests sent to language models. The same model can be called more than once; for example, a follow-up may need an extra call to understand the conversation. Models used${m.models?.length ? ': ' + m.models.join(', ') : ' are not available'}.`],
     m.question_answer != null && ['Question ↔ answer', Number(m.question_answer).toFixed(2),
       'Question–answer semantic similarity', 'How closely the question and answer relate in meaning, measured with BGE-M3 cosine similarity (−1 to 1). A higher score does not guarantee correctness.'],
     m.answer_programmes != null && ['Answer ↔ programmes', Number(m.answer_programmes).toFixed(2),
@@ -185,7 +222,7 @@ function replyHtml(state) {
     return thoughts + `<div class="thinking">${esc(label)}…</div>`;
   }
   const cards = (result.programmes || []).map(card).join('');
-  return thoughts + answerText(result) + (cards ? `<div class="cards">${cards}</div>` : '') +
+  return (result.availability_unfiltered_demo ? '<p class="replay">Demo recording: results were not filtered for your country.</p>' : '') + thoughts + answerText(result) + (cards ? `<div class="cards">${cards}</div>` : '') +
     (state.status === 'complete' ? foundLine(result) + followUpsHtml(state) : '');
 }
 
@@ -399,6 +436,7 @@ const scrollToTurn = (turn) => { log.scrollTo({ top: turnTop(turn) }); };
 
 async function ask(question) {
   if (send.disabled) return;
+  if (!country.value) { document.body.classList.add('history-open'); country.focus(); country.reportValidity(); return; }
   send.disabled = true;
   renderChatList();
   $('empty')?.remove();
@@ -421,7 +459,7 @@ async function ask(question) {
     const history = historyWindow
       ? conversation.slice(-historyWindow).map(([q, reply]) => [q, reply.slice(0, 3000)]) : [];
     const response = await fetch('/api/questions', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ question, history, history_summary: historySummary }) });
+      body: JSON.stringify({ question, history, history_summary: historySummary, viewer_country: country.value }) });
     const job = await response.json();
     if (!response.ok) throw new Error(job.error || 'The question could not be sent.');
     historyWindow = job.history_window || 0;
@@ -466,6 +504,7 @@ form.addEventListener('submit', (event) => {
   event.preventDefault();
   const question = input.value.trim();
   if (!question || send.disabled) return;
+  if (!country.value) { document.body.classList.add('history-open'); country.focus(); country.reportValidity(); return; }
   input.value = '';
   input.style.height = '';
   ask(question);

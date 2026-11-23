@@ -13,7 +13,7 @@ from time import perf_counter
 from config import load_yaml
 from data.psm.normalize import programme_display_title
 from models.generation import ask_llm, generate_llm_answer
-from models.query_builder import LOCAL, to_time
+from models.query_builder import LOCAL, to_time, availability_status
 from models.tool import LLM_ANSWER
 from retrieval.explain import branch_ranks, filter_view, merge_funnels, no_results_message
 from retrieval.fusion import DEFAULT_MODE, mode_weights, reciprocal_rank_fusion
@@ -138,6 +138,8 @@ class Nodes:
         )
 
         filled = self.decision_model.build_filled(keywords, filters)
+        if state.get("viewer_country"):
+            filled.append(({"mode": "availability", "field": "publication_region"}, state["viewer_country"]))
         route = state["route"]
         if route.get("programme_title"):
             methods = ["Catalogue title lookup", "Guide title lookup"]
@@ -187,7 +189,9 @@ class Nodes:
         # Keep retrieval rankings intact, but make date-only episode titles
         # understandable wherever candidates are shown or sent to the writer.
         per_source_rankings = {
-            source: {branch: [(score, dict(movie, title=programme_display_title(movie)))
+            source: {branch: [(score, dict(movie, title=programme_display_title(movie),
+                                           availability_status=availability_status(movie, state['viewer_country'])
+                                           if state.get('viewer_country') else 'unknown'))
                               for score, movie in hits] if isinstance(hits, list) else hits
                      for branch, hits in branches.items()}  # "relevance" is a dict, not a list of hits
             for source, branches in per_source_rankings.items()
@@ -300,6 +304,9 @@ class Nodes:
         state["trace"].step("No matching programmes")
         # say which requirement removed everything, and what dropping one would give
         answer = no_results_message(state.get("filter_funnel"), state.get("keywords"))
+        if state.get("viewer_country"):
+            answer += (f" The search excluded programmes known to be unavailable in {state['viewer_country']} "
+                       "or expired; programmes with unknown availability were retained.")
         print(f"\n{answer}")
         state["trace"].add(route="search_db", answer=answer, result="no hits")
         return {"answer": answer}

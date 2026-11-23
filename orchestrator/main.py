@@ -5,6 +5,8 @@ Run from the project root:
     python -m orchestrator.main
 """
 
+import re
+
 from config import load_yaml
 from data.downloader import download_and_prepare
 from models.decision import DecisionModel, load_decision_model
@@ -128,6 +130,7 @@ def main():
     print("Ready. Type 'exit' to quit.")
     history = []
     history_summary = ""
+    viewer_country = None
 
     while True:
         query = input("\nYou: ").strip()
@@ -141,9 +144,18 @@ def main():
             run_benchmark(query, llm_graph, decision_graph)
             continue
 
+        if viewer_country is None or query.lower() == "country":
+            while True:
+                viewer_country = input("Country where you are watching (two-letter code, e.g. DK): ").strip().upper()
+                if re.fullmatch(r"[A-Z]{2}", viewer_country):
+                    break
+                print("Please enter a two-letter country code.")
+            if query.lower() == "country":
+                continue
+
         recent = [(question[:1500], reply[:3000])
                   for question, reply in history[-(RECENT_CHAT_TURNS + 1):]]
-        trace = answer_query(decision_graph, query, recent, history_summary)
+        trace = answer_query(decision_graph, query, recent, history_summary, viewer_country=viewer_country)
         if response := trace.record["answer"]:
             history.append((query, response))
             history_summary = trace.history_summary

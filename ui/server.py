@@ -6,6 +6,7 @@
 import argparse
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 import json
+import re
 from pathlib import Path
 from urllib.parse import urlsplit
 
@@ -24,7 +25,7 @@ FILES = {'/': ('index.html', 'text/html'),
          '/brand/echo-inverse.svg': ('brand/echo-inverse.svg', 'image/svg+xml'),
          '/brand/Poppins-Regular.woff2': ('brand/Poppins-Regular.woff2', 'font/woff2'),
          '/brand/Poppins-SemiBold.woff2': ('brand/Poppins-SemiBold.woff2', 'font/woff2')}
-POLICY = ("default-src 'self'; img-src 'self' data: https://upload.wikimedia.org; frame-ancestors 'none'; "
+POLICY = ("default-src 'self'; connect-src 'self' https://ipwho.is; img-src 'self' data: https://upload.wikimedia.org; frame-ancestors 'none'; "
           "base-uri 'none'; form-action 'self'")
 
 
@@ -113,10 +114,13 @@ class Handler(BaseHTTPRequestHandler):
             history_summary = payload.get('history_summary', '')
             if not isinstance(history_summary, str) or len(history_summary) > MAX_HISTORY_SUMMARY_CHARS:
                 return self.send(400, {'error': 'Invalid conversation summary.'})
+            viewer_country = payload.get('viewer_country')
+            if viewer_country is not None and (not isinstance(viewer_country, str) or not re.fullmatch(r'[A-Z]{2}', viewer_country)):
+                return self.send(400, {'error': 'Select a country using its two-letter code.'})
             identifier = (
                 self.server.jobs.start(question.strip())
                 if self.server.demo else self.server.jobs.start(
-                    question.strip(), history=history, history_summary=history_summary,
+                    question.strip(), history=history, history_summary=history_summary, viewer_country=viewer_country,
                 )
             )
             if identifier is None:

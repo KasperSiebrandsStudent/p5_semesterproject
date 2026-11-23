@@ -91,13 +91,14 @@ class Jobs:
             self.evaluation_runs.pop(str(evaluation_id), None)
         return {"metrics": row["metrics"], "dashboard": dashboard_data()}
 
-    def start(self, question, history=None, history_summary=''):
+    def start(self, question, history=None, history_summary='', viewer_country=None):
         """Start a question in the background, or return None if one is running."""
         if not self.busy.acquire(blocking=False):
             return None
         identifier = uuid4().hex
         self.jobs[identifier] = {'trace': Trace(question), 'history': history or [],
                                  'history_summary': history_summary,
+                                 'viewer_country': viewer_country,
                                  'state': None, 'error': None}
         if len(self.jobs) > 50:
             self.jobs.pop(next(iter(self.jobs)))
@@ -111,6 +112,7 @@ class Jobs:
                 job['state'] = self.graph.invoke({
                     'query': job['trace'].record['query'], 'trace': job['trace'], 'history': job['history'],
                     'history_summary': job['history_summary'],
+                    'viewer_country': job['viewer_country'],
                 })
                 state = job['state']
                 if (state.get('route') or {}).get('tool') == 'search_db':
@@ -355,6 +357,8 @@ def result(state, record):
                                'age_rating': movie.get('age_rating'),
                                'subtitle_languages': movie.get('subtitle_languages'),
                                'available_until': movie.get('available_until'),
+                               'publication_region': movie.get('publication_region'),
+                               'availability_status': movie.get('availability_status', 'unknown'),
                                'start_time': movie.get('start_time'), 'end_time': movie.get('end_time'),
                                'running_state': movie.get('running_state'),
                                'metadata_missing': movie.get('metadata_missing', []),

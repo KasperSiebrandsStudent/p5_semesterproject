@@ -66,6 +66,18 @@ fields:
     type: date and time
     description: When the programme stops being available (ISO 8601)
     example: 2026-12-13T04:30:00Z
+  publication_region:
+    type: text
+    description: Geographic publication area (world or ISO 3166-1 alpha-2 country code); unknown if not established
+    example: ES
+  source_geo:
+    type: text or list of text
+    description: Raw 3Cat media region labels; interpretation depends on the broadcaster's response
+    example: TOTS
+  source_geoblocked:
+    type: boolean
+    description: Raw ARD geo-blocking response, potentially specific to the request location
+    example: false
   channel:
     type: text
     description: Linear broadcast channel name or number

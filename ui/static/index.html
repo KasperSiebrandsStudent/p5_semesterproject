@@ -43,6 +43,11 @@
       <button class="new-chat" id="new-chat" type="button"><span aria-hidden="true">＋</span> New chat</button>
       <div class="chat-history-head"><h2>History</h2><button type="button" id="clear-chats">Clear all</button></div>
       <div class="chat-list" id="chat-list" aria-label="Saved chats"></div>
+      <div class="country-setting">
+        <label for="viewer-country" id="country-label">You are watching from:</label>
+        <select id="viewer-country" required aria-describedby="country-note"><option value="">Select your country</option></select>
+        <small id="country-note" aria-live="polite">Detecting country from your IP address…</small>
+      </div>
       <p class="chat-storage-note" id="chat-storage-note">Chats are saved in this browser.</p>
     </aside>
     <main class="conversation" id="chat-view" aria-label="Conversation">

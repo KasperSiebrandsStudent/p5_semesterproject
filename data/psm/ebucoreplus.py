@@ -58,20 +58,23 @@ def editorial_object(programme):
         }
     if programme.get("programme_url"):
         metadata["rdfs:seeAlso"] = {"@id": programme["programme_url"]}
+    event = {"@type": "ec:PublicationEvent"}
+    if programme.get("publication_region"):
+        event["ec:hasPublicationRegion"] = {
+            "@type": "ec:Location", "ec:name": programme["publication_region"],
+        }
     if programme.get("available_until"):
         try:
             end = datetime.fromisoformat(programme["available_until"])
         except (TypeError, ValueError):
             end = None
         if end is not None and end.tzinfo is not None:
-            metadata["ec:hasPublicationHistory"] = {
-                "@type": "ec:PublicationHistory",
-                "ec:hasPublicationEvent": {
-                    "@type": "ec:PublicationEvent",
-                    "time:hasEnd": {
-                        "@type": "time:Instant",
-                        "time:inXSDDateTimeStamp": end.isoformat(),
-                    },
-                },
+            event["time:hasEnd"] = {
+                "@type": "time:Instant",
+                "time:inXSDDateTimeStamp": end.isoformat(),
             }
+    if len(event) > 1:
+        metadata["ec:hasPublicationHistory"] = {
+            "@type": "ec:PublicationHistory", "ec:hasPublicationEvent": event,
+        }
     return metadata
