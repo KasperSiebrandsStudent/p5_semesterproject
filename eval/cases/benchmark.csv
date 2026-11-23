@@ -1,0 +1,13 @@
+id,question,language,conversation,expected_tool,expected_query,expected_filters,expected_titles,expected_answer,answer_must_contain,notes
+greeting,hi,en,,llm_answer,,none,,,,Small talk: no search
+who,who are you?,en,,llm_answer,,none,,,ECHO,
+usedom,Is there a crime film from Usedom?,en,,search_db,crime usedom,,Usedom-Krimi,"Yes, there is a crime film set on Usedom: Mörder unter uns, an episode of Der Usedom-Krimi.",Usedom,
+dream,Find the film Dream Scenario and tell me what it is about,en,,search_db,,title=Dream Scenario,Dream Scenario,Dream Scenario is a film about a professor who suddenly appears in other people's dreams.,dream,A named title
+ard_short,short German films from ARD under 100 minutes,en,,search_db,,source=ard; audio_language=de; max_duration_minutes=100,,,,Three filters at once
+ard_now,what is on ARD right now?,en,,search_db,,source=ard; live=now,,,,Live TV guide
+da_crime,jeg vil gerne se en krimi,da,,search_db,krimi,,,,,Danish question
+de_doku,eine Dokumentation über die Natur,de,,search_db,natur,genres=dokumentation,,,,German question
+ca_comedy,stand-up comedy de 3Cat,ca,,search_db,stand-up comedy,source=3cat,,,,Catalan question
+chat1_search,a crime film from Usedom,en,chat1,search_db,crime usedom,,Usedom-Krimi,,,Turn 1 of a chat
+chat1_why,why is number 2 in the list not the first?,en,chat1,llm_answer,,none,,,meaning,Turn 2: a question about the results of turn 1
+chat1_refine,only the ones shorter than 60 minutes,en,chat1,search_db,,max_duration_minutes=60,,,,Turn 3: a follow-up that is a new search
