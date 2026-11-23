@@ -116,7 +116,7 @@ class Jobs:
                 job['state'] = self.graph.invoke({
                     'query': job['trace'].record['query'], 'trace': job['trace'], 'history': job['history'],
                     'history_summary': job['history_summary'],
-                    'viewer_country': job['viewer_country'],
+                    'viewer_country': job.get('viewer_country'),
                 })
                 state = job['state']
                 if (state.get('route') or {}).get('tool') == 'search_db':
