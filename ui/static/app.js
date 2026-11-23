@@ -429,7 +429,7 @@ function inspect(turn, { open = true } = {}) {
   inspected = turn;
   turns.forEach((t) => t.element.classList.toggle('inspected', t === turn));
   window.inspector.render(turn);
-  if (open) document.body.classList.add('inspecting');
+  if (open) { setInspectorCollapsed(false); document.body.classList.add('inspecting'); }
 }
 
 function drawTurn(turn) {
@@ -452,9 +452,29 @@ const turnTop = (turn) => log.scrollTop + turn.element.getBoundingClientRect().t
 const followTurn = (turn) => { log.scrollTop = Math.min(log.scrollHeight, turnTop(turn)); };
 const scrollToTurn = (turn) => { log.scrollTo({ top: turnTop(turn) }); };
 
+function setSidebarCollapsed(collapsed) {
+  $('chat-history').classList.toggle('collapsed', collapsed);
+  const button = $('sidebar-collapse');
+  const label = collapsed ? 'Expand chat history' : 'Collapse chat history';
+  button.setAttribute('aria-expanded', String(!collapsed));
+  button.setAttribute('aria-label', label);
+  button.title = label;
+  button.textContent = collapsed ? '→' : '←';
+}
+
+function setInspectorCollapsed(collapsed) {
+  $('inspector').classList.toggle('collapsed', collapsed);
+  const button = $('inspector-collapse');
+  const label = collapsed ? 'Expand answer details' : 'Collapse answer details';
+  button.setAttribute('aria-expanded', String(!collapsed));
+  button.setAttribute('aria-label', label);
+  button.title = label;
+  button.textContent = collapsed ? '←' : '→';
+}
+
 async function ask(question) {
   if (send.disabled) return;
-  if (!country.value) { document.body.classList.add('history-open'); country.focus(); country.reportValidity(); return; }
+  if (!country.value) { setSidebarCollapsed(false); document.body.classList.add('history-open'); country.focus(); country.reportValidity(); return; }
   send.disabled = true;
   renderChatList();
   $('empty')?.remove();
@@ -524,7 +544,7 @@ form.addEventListener('submit', (event) => {
   event.preventDefault();
   const question = input.value.trim();
   if (!question || send.disabled) return;
-  if (!country.value) { document.body.classList.add('history-open'); country.focus(); country.reportValidity(); return; }
+  if (!country.value) { setSidebarCollapsed(false); document.body.classList.add('history-open'); country.focus(); country.reportValidity(); return; }
   input.value = '';
   input.style.height = '';
   ask(question);
@@ -551,6 +571,8 @@ $('history-toggle').addEventListener('click', () => {
   const open = document.body.classList.toggle('history-open');
   $('history-toggle').setAttribute('aria-expanded', String(open));
 });
+$('sidebar-collapse').addEventListener('click', () => setSidebarCollapsed(!$('chat-history').classList.contains('collapsed')));
+$('inspector-collapse').addEventListener('click', () => setInspectorCollapsed(!$('inspector').classList.contains('collapsed')));
 
 try {
   const saved = JSON.parse(localStorage.getItem(STORAGE_KEY) || '{}');

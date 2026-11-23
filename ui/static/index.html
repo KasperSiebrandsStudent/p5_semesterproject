@@ -40,6 +40,7 @@
 
   <div class="app" id="workspace">
     <aside class="chat-sidebar" id="chat-history" aria-label="Chat history">
+      <button class="sidebar-collapse" id="sidebar-collapse" type="button" aria-controls="chat-history" aria-expanded="true" aria-label="Collapse chat history" title="Collapse chat history">←</button>
       <button class="new-chat" id="new-chat" type="button"><span aria-hidden="true">＋</span> New chat</button>
       <div class="chat-history-head"><h2>History</h2><button type="button" id="clear-chats">Clear all</button></div>
       <div class="chat-list" id="chat-list" aria-label="Saved chats"></div>
@@ -78,6 +79,7 @@
     </main>
 
     <aside class="inspector" id="inspector" aria-labelledby="inspector-title">
+      <button class="sidebar-collapse inspector-collapse" id="inspector-collapse" type="button" aria-controls="inspector" aria-expanded="true" aria-label="Collapse answer details" title="Collapse answer details">→</button>
       <header class="inspector-head">
         <div>
           <p class="eyebrow">How this answer was made</p>
