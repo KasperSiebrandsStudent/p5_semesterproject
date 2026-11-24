@@ -36,7 +36,8 @@ def test_equivalent_canonical_filter_values_still_match(wanted, actual):
 
 def test_a_series_title_label_is_credited_only_once():
     result = ranking_scores(['Tatort: Episode 1', 'Tatort: Episode 2'], {'Tatort': 3}, 5)
-    assert result == {'ndcg': 1.0, 'recall': 1.0, 'reciprocal_rank': 1.0, 'first_rank': 1}
+    # the repeated episode gets no gain, so only 1 of the 5 places counts as a hit for precision@5
+    assert result == {'precision': 0.2, 'hit': 1.0, 'ndcg': 1.0, 'recall': 1.0, 'reciprocal_rank': 1.0, 'first_rank': 1}
 
 
 def test_duplicate_hits_keep_their_rank_positions_without_gaining_extra_credit():
