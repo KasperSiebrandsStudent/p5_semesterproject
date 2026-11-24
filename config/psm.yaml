@@ -59,7 +59,6 @@ sources:
   zdf:
     # DVB-I box-set endpoints advertised by the German service list.
     program_url: https://int-dvbi.zdf.de/contentguide/program/
-    web_page_url: https://www.zdf.de/
     group_urls:
       - https://int-dvbi.zdf.de/contentguide/groups/zdf/
       - https://int-dvbi.zdf.de/contentguide/groups/zdfinfo/

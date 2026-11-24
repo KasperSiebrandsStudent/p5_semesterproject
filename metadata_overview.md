@@ -36,7 +36,7 @@ programme-guide cache.
 
 ### Geographic availability
 
-The flat Qdrant payload also retains source-specific geographic signals: ZDF `source_geo` comes from the default media on an exactly matched public programme page; NONE, DE and DACH are interpreted as world, Germany and Germany/Austria/Switzerland, respectively. Unknown codes remain unknown. The public page can also supply ZDF season, episode and content-type values; if unavailable or unmatched they are left empty. 3Cat content type is its raw `tipus_contingut` code.
+ZDF programme pages are not used for metadata enrichment; cast, director, geography and other values absent from its DVB-I feed remain unknown.
 
 Other source signals are:
 `source_geo` comes from 3Cat's media response (`media.geo` inside the media

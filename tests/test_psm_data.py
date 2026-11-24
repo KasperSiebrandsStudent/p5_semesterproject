@@ -678,6 +678,7 @@ def test_zdf_detail_extracts_metadata_and_explicit_public_link(monkeypatch):
       </ProgramInformation><OnDemandProgram><Program crid="crid://zdf.de/test"/>
       <ProgramURL contentType="application/vnd.dvb.ait+xml">https://int-dvbi.zdf.de/ait</ProgramURL>
       <AudioLanguage>de</AudioLanguage><SubtitleLanguage>de</SubtitleLanguage><PublishedDuration>PT45M</PublishedDuration>
+      <SeasonNumber>2</SeasonNumber><EpisodeNumber>3</EpisodeNumber>
       </OnDemandProgram></ProgramDescription></TVAMain>'''
     ait = b'''<ServiceDiscovery><Application><OtherApp>application/vnd.hbbtv.xhtml+xml</OtherApp>
       <URLBase>https://new-hbbtv.zdf.de/</URLBase><applicationLocation>video/tv</applicationLocation></Application>
@@ -685,7 +686,10 @@ def test_zdf_detail_extracts_metadata_and_explicit_public_link(monkeypatch):
       <applicationLocation>video/series/example</applicationLocation></Application></ServiceDiscovery>'''
     class Response:
         def __init__(self, content): self.content, self.text = content, ''
-    monkeypatch.setattr(fetch, 'get', lambda url, params=None: Response(detail if params else ait))
+    def get_feed(url, params=None):
+        assert url.startswith('https://int-dvbi.zdf.de/')
+        return Response(detail if params else ait)
+    monkeypatch.setattr(fetch, 'get', get_feed)
     raw = fetch.zdf_detail({'program_url': 'https://int-dvbi.zdf.de/contentguide/program/'}, crid, {})
     assert raw['web_url'] == 'https://www.zdf.de/video/series/example'
     assert raw['MinimumAge'] == '12' and raw['SubtitleLanguage'] == 'de'
@@ -693,74 +697,16 @@ def test_zdf_detail_extracts_metadata_and_explicit_public_link(monkeypatch):
     assert mapped['programme_url'] == raw['web_url']
     assert mapped['audio_languages'] == ['de'] and mapped['subtitle_languages'] == ['de']
     assert mapped['duration'] == 2700
+    assert (mapped['season_number'], mapped['episode_number']) == (2, 3)
     assert publication_region('zdf', mapped) is None
 
 
-def test_zdf_website_metadata_matches_identifier_and_resolves_media():
-    import json
-    from data.psm.fetch import zdf_web_metadata
-    from models.query_builder import availability_status
-    uid = '25996b37-92a0-4c96-a5be-b4a79bff74d1'
-    crid = f'crid://zdf.de/metadata/broadcast_item/1/SCMS_{uid}/'
-    url = 'https://www.zdf.de/video/show/example'
-    media = {'nodes': [{'vodMediaType': 'DGS', 'geoLocation': 'NONE'},
-                       {'vodMediaType': 'DEFAULT', 'geoLocation': 'DACH'}]}
-    video = {'__typename': 'Video', 'id': uid, 'sharingUrl': url,
-             'contentType': 'EPISODE', 'episodeInfo': {'seasonNumber': 3, 'episodeNumber': 7},
-             'currentMedia': '$e5:props:children:0:props:video:currentMedia'}
-    component = ['$', 'x', None, {'children': [['$', 'x', None, {'video': {'currentMedia': media}}]]}]
-    payload = 'e5:' + json.dumps(component) + '\ne9:' + json.dumps(video) + '\n'
-    html = '<script>self.__next_f.push(' + json.dumps([1, payload]) + ')</script>'
-    raw = zdf_web_metadata(html, crid, url)
-    assert raw['episodeInfo'] == {'seasonNumber': 3, 'episodeNumber': 7}
-    assert raw['contentType'] == 'EPISODE' and raw['geoLocation'] == 'DACH'
-    assert zdf_web_metadata(html, crid.replace(uid, '00000000-0000-0000-0000-000000000000'), url) == {}
-    mapped = clean(map_record({'web_metadata': raw}, PSM['zdf']['fields']))
-    mapped['publication_region'] = publication_region('zdf', mapped)
-    assert (mapped['season_number'], mapped['episode_number'], mapped['publication_region']) == (3, 7, 'DACH')
-    mapped['available_until'] = '2099-01-01T00:00:00Z'
-    assert availability_status(mapped, 'AT') == 'available'
-    assert availability_status(mapped, 'DK') == 'unavailable'
-
-
-def test_zdf_movie_page_enriches_only_exact_match(monkeypatch):
-    import json
-    from types import SimpleNamespace
-    from data.psm import fetch
-
-    uid = '50695fe7-0719-45fd-847d-5cd17070dad5'
-    crid = f'crid://zdf.de/metadata/broadcast_item/1/SCMS_{uid}/'
-    url = 'https://www.zdf.de/video/filme/example/movie'
-    movie = {
-        'collectionType': 'MOVIE',
-        'heroVideo': {'__typename': 'Video', 'id': uid, 'tracking': {
-            'piano': {'click': {'target_url': url}},
-        }, 'streamingOptions': {'fskMetaCollection': {'title': 'FSK 6'}}},
-        'video': {'currentMedia': {'nodes': [
-            {'vodMediaType': 'DEFAULT', 'geoLocation': 'DACH'},
-        ]}},
-        'longInfoText': {'items': [{'paragraph': [
-            {'style': 'h2', 'text': 'Darsteller'},
-            {'text': '<ul><li>Lead - Ada &amp; Co</li><li>und andere - </li></ul>'},
-            {'style': 'h2', 'text': 'Stab'},
-            {'text': '<ul><li>Regie - Bea Director</li><li>Autor - Other Name</li></ul>'},
-        ]}]},
-    }
-    payload = '1:' + json.dumps({'collection': movie}) + '\n'
-    html = '<script>self.__next_f.push(' + json.dumps([1, payload]) + ')</script>'
-    assert fetch.zdf_web_metadata(html, crid, url + '-other') == {}
-    assert fetch.zdf_web_metadata(html, crid.replace(uid, '0' * 36), url) == {}
-
-    detail = f'<root><ProgramInformation programId="{crid}"/><OnDemandProgram><Program crid="{crid}"/></OnDemandProgram></root>'
-    monkeypatch.setattr(fetch, 'get', lambda url, params=None: SimpleNamespace(
-        content=detail.encode(), text=html))
-    raw = fetch.zdf_detail({'program_url': 'https://int-dvbi.zdf.de/program'}, crid, {'web_url': url})
-    record = clean(map_record(raw, PSM['zdf']['fields']))
-    assert record['content_type'] == 'MOVIE'
-    assert record['cast'] == ['Ada & Co']
-    assert record['director'] == ['Bea Director']
-    assert record['age_rating'] == 'FSK 6'
-    assert publication_region('zdf', record) == 'DACH'
+def test_zdf_external_page_metadata_is_not_mapped():
+    raw = {"web_metadata": {"cast": ["Actor"], "director": ["Director"],
+                            "geoLocation": "DE", "contentType": "MOVIE"}}
+    record = mark_missing(clean(map_record(raw, PSM["zdf"]["fields"])))
+    assert record["cast"] == [] and record["director"] == []
+    assert record["publication_region"] is None and record["content_type"] is None
 
 
 def test_3cat_content_type_is_preserved_as_broadcaster_code():

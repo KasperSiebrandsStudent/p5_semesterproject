@@ -1,7 +1,6 @@
 # On-demand mappings: canonical field -> raw source path. All sources use the
 # same order. null means no direct mapping; fields marked derived are filled
 # by code when evidence exists. Dots traverse nested dictionaries/lists.
-# web_metadata is from a ZDF page matched to the exact programme ID.
 sources:
   3cat:
     title: Title
@@ -66,13 +65,13 @@ sources:
   zdf:
     title: Title
     id: programId
-    cast: web_metadata.cast
-    director: web_metadata.director
-    keywords: web_metadata.seo.keywords
+    cast: null
+    director: null
+    keywords: null
     description: Synopsis
-    content_type: web_metadata.contentType
-    season_number: web_metadata.episodeInfo.seasonNumber
-    episode_number: web_metadata.episodeInfo.episodeNumber
+    content_type: null
+    season_number: SeasonNumber
+    episode_number: EpisodeNumber
     duration: PublishedDuration
     genres: category
     audio_languages: AudioLanguage
@@ -87,7 +86,7 @@ sources:
     generated_text: null  # set by the ingestion pipeline
     available_until: EndOfAvailability
     publication_region: null  # derived from the geographic signal below
-    source_geo: web_metadata.geoLocation
+    source_geo: null
     source_geoblocked: null
     channel: null  # live only
     start_time: null  # live only

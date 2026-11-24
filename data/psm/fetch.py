@@ -7,7 +7,6 @@ source uses. data/psm/mapping.py turns them into our records.
 from concurrent.futures import ThreadPoolExecutor
 import inspect
 from itertools import islice
-import json
 import re
 import time
 from urllib.parse import parse_qs, urljoin, urlsplit
@@ -17,7 +16,6 @@ import requests
 from requests.adapters import HTTPAdapter
 
 from config import load_yaml
-from data.psm.normalize import text as clean_text
 
 _psm_config = load_yaml("psm.yaml")
 PSM = _psm_config["sources"]
@@ -339,122 +337,6 @@ def zdf_pages(url, params=None):
         url, params = (next_urls[0] if next_urls else None), None
 
 
-def zdf_credits(info):
-    """Read the labelled cast and crew lists from a matched movie page."""
-    if not isinstance(info, dict):
-        return {}
-    credits = {}
-    for item in info.get("items") or []:
-        section = None
-        for paragraph in item.get("paragraph") or []:
-            value = paragraph.get("text")
-            if not isinstance(value, str):
-                continue
-            if re.fullmatch(r"h[1-6]", paragraph.get("style") or ""):
-                section = {"darsteller": "cast", "stab": "director"}.get(value.casefold().strip())
-                continue
-            if section is None:
-                continue
-            for entry in re.findall(r"<li(?:\s[^>]*)?>(.*?)</li>", value, re.I | re.S):
-                role, separator, name = (clean_text(entry) or "").partition(" - ")
-                if separator and name and (section == "cast" or role.casefold() == "regie"):
-                    names = credits.setdefault(section, [])
-                    if name not in names:
-                        names.append(name)
-    return credits
-
-
-def zdf_web_metadata(text, crid, url):
-    """Read matching video metadata from ZDF's public Next.js page, if present."""
-    match = re.search(r"/SCMS_([0-9a-fA-F-]{36})/", crid)
-    if not match:
-        return {}
-    chunks = {}
-    for script in re.findall(r"self\.__next_f\.push\((.*?)\)</script>", text, re.S):
-        try:
-            data = json.loads(script)
-            payload = data[1] if isinstance(data, list) and len(data) > 1 else None
-            if not isinstance(payload, str):
-                continue
-            for line in payload.splitlines():
-                key, separator, value = line.partition(":")
-                if separator:
-                    try:
-                        chunks[key] = json.loads(value)
-                    except (ValueError, TypeError):
-                        pass
-        except (ValueError, TypeError):
-            continue
-
-    def walk(value):
-        if isinstance(value, dict):
-            yield value
-            for child in value.values():
-                yield from walk(child)
-        elif isinstance(value, list):
-            for child in value:
-                yield from walk(child)
-
-    def resolve(value):
-        if not isinstance(value, str) or not re.fullmatch(r"\$[0-9a-f]+(?::[A-Za-z0-9_]+)*", value):
-            return value
-        parts = value[1:].split(":")
-        result = chunks.get(parts[0])
-        try:
-            for part in parts[1:]:
-                if isinstance(result, list):
-                    result = result[3] if part == "props" else result[int(part)]
-                else:
-                    result = result[part]
-            return result
-        except (KeyError, IndexError, TypeError, ValueError):
-            return None
-
-    def matches(video, link):
-        return (isinstance(video, dict) and video.get("__typename") == "Video"
-                and isinstance(video.get("id"), str) and video["id"].lower() == match.group(1).lower()
-                and isinstance(link, str) and link.rstrip("/") == url.rstrip("/"))
-
-    candidates = []
-    for chunk in chunks.values():
-        for item in walk(chunk):
-            if matches(item, item.get("sharingUrl")):
-                candidates.append((item, None))
-            if item.get("collectionType") == "MOVIE":
-                hero = resolve(item.get("heroVideo"))
-                tracking = resolve(hero.get("tracking")) if isinstance(hero, dict) else None
-                if isinstance(tracking, dict) and matches(
-                    hero, ((tracking.get("piano") or {}).get("click") or {}).get("target_url")
-                ):
-                    candidates.append((hero, item))
-    if len(candidates) != 1:
-        return {}
-    video, movie = candidates[0]
-    result = {key: resolve(video[key]) for key in ("contentType", "episodeInfo", "seo") if key in video}
-    media_video = video
-    if movie is not None:
-        result["contentType"] = movie["collectionType"]
-        if "seo" in movie:
-            result["seo"] = resolve(movie["seo"])
-        result.update(zdf_credits(resolve(movie.get("longInfoText"))))
-        player_video = resolve(movie.get("video"))
-        if isinstance(player_video, dict):
-            media_video = player_video
-    options = resolve(video.get("streamingOptions"))
-    rating = resolve(options.get("fskMetaCollection")) if isinstance(options, dict) else None
-    label = rating.get("title") if isinstance(rating, dict) else None
-    if isinstance(label, str) and re.fullmatch(r"FSK\s*(?:0|6|12|16|18)", label.strip(), re.I):
-        result["ageRating"] = label.strip()
-    media = resolve(media_video.get("currentMedia"))
-    nodes = (media.get("nodes") or []) if isinstance(media, dict) else []
-    defaults = [node for node in nodes if isinstance(node, dict) and node.get("vodMediaType") == "DEFAULT"]
-    if len(defaults) == 1:
-        code = defaults[0].get("geoLocation")
-        if isinstance(code, str) and code:
-            result["geoLocation"] = code
-    return result
-
-
 def zdf_detail(config, crid, raw):
     """Enrich a box-set item with programme detail and its public website link."""
     response = get(config["program_url"], {"pid": crid})
@@ -471,7 +353,7 @@ def zdf_detail(config, crid, raw):
         raise CatalogueUnavailable(f"programme detail missing on-demand metadata: {crid}")
     detail = flatten(info, locations[0])
     # Keep group fields when the detail endpoint does not supply a value.
-    for key in ("MinimumAge", "AudioLanguage", "SubtitleLanguage", "PublishedDuration", "StartOfAvailability", "EndOfAvailability"):
+    for key in ("MinimumAge", "AudioLanguage", "SubtitleLanguage", "PublishedDuration", "StartOfAvailability", "EndOfAvailability", "SeasonNumber", "EpisodeNumber"):
         if detail.get(key):
             raw[key] = detail[key]
     ait = locations[0].find("{*}ProgramURL")
@@ -495,16 +377,6 @@ def zdf_detail(config, crid, raw):
             if location and parsed.scheme == "https" and parsed.hostname == "www.zdf.de":
                 raw["web_url"] = candidate
                 break
-    if raw.get("web_url"):
-        try:
-            page = get(raw["web_url"])
-            if page is not None:
-                raw["web_metadata"] = zdf_web_metadata(page.text, crid, raw["web_url"])
-                if not raw.get("MinimumAge") and raw["web_metadata"].get("ageRating"):
-                    raw["MinimumAge"] = raw["web_metadata"]["ageRating"]
-        except (requests.RequestException, ValueError):
-            # Website metadata is optional; the DVB-I record remains useful.
-            pass
     return raw
 
 
