@@ -27,7 +27,8 @@ def test_selected_reply_language_overrides_question_language_and_preserves_ident
     with pytest.raises(ValueError): response_prompt('prompt', 'unsupported')
 
 
-def test_selected_language_reaches_direct_answer_but_not_router(monkeypatch):
+@pytest.mark.parametrize(('language', 'name'), [('da', 'Danish'), ('en', 'English'), ('de', 'German')])
+def test_selected_language_reaches_direct_answer_but_not_router(monkeypatch, language, name):
     routed, calls = [], []
     class Router:
         def route(self, query, trace):
@@ -36,11 +37,11 @@ def test_selected_language_reaches_direct_answer_but_not_router(monkeypatch):
             return {'tool': 'llm_answer'}
     monkeypatch.setattr('orchestrator.nodes.generate_llm_answer', lambda **kw: calls.append(kw) or 'Hej!')
     graph = build_graph(None, Router())
-    trace = answer_query(graph, 'Hello', response_language='da')
+    trace = answer_query(graph, 'Hello', response_language=language)
     assert trace.state['answer'] == 'Hej!' and routed == ['Hello']
-    assert 'Danish (da)' in calls[0]['system_prompt']
+    assert f'{name} ({language})' in calls[0]['system_prompt']
     assert calls[0]['user_input'] == 'Hello'
-    assert trace.record['steps'][0]['data']['response_language'] == 'da'
+    assert trace.record['steps'][0]['data']['response_language'] == language
 
 
 def test_catalogue_answer_uses_requested_language_without_changing_query_or_context(monkeypatch):
@@ -110,10 +111,13 @@ def test_api_passes_valid_language_separately_from_viewer_country(api):
     with urlopen(url + '/api/response-languages') as response:
         settings = json.load(response)
     assert settings['languages'] == LANGUAGES
+    assert set(settings['languages']) == {'da', 'en', 'de'}
+    with urlopen(url + '/i18n.js') as response:
+        assert response.status == 200 and 'text/javascript' in response.headers['Content-Type']
     assert settings['country_languages']['DK'] == ['da']
 
 
-@pytest.mark.parametrize('language', ['auto', 'unsupported', 'Danish', 12, [], {'code': 'da'}])
+@pytest.mark.parametrize('language', ['auto', 'unsupported', 'Danish', 'ca', 'fr', 12, [], {'code': 'da'}])
 def test_api_rejects_invalid_language_before_starting_job(api, language):
     url, calls = api
     status, body = post(url, {'question': 'hello', 'response_language': language})

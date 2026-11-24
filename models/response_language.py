@@ -1,29 +1,19 @@
 """Reply-language preference, separate from catalogue audio/subtitle filters."""
 
 LANGUAGES = {
-    'ca': 'Catalan', 'da': 'Danish', 'nl': 'Dutch', 'en': 'English',
-    'fi': 'Finnish', 'fr': 'French', 'de': 'German', 'it': 'Italian',
-    'no': 'Norwegian', 'pl': 'Polish', 'pt': 'Portuguese', 'es': 'Spanish',
-    'sv': 'Swedish', 'uk': 'Ukrainian',
+    'da': 'Danish', 'en': 'English', 'de': 'German',
 }
 # IP geolocation gives a country, not an individual's language. In multilingual
 # countries the browser preference can break ties; the first entry is the default.
 COUNTRY_LANGUAGES = {
-    'AD': ['ca'], 'AT': ['de'], 'AU': ['en'], 'BE': ['nl', 'fr', 'de'],
-    'BR': ['pt'], 'CA': ['en', 'fr'], 'CH': ['de', 'fr', 'it'], 'DE': ['de'],
-    'DK': ['da'], 'ES': ['es', 'ca'], 'FI': ['fi', 'sv'], 'FR': ['fr'],
-    'GB': ['en'], 'IE': ['en'], 'IT': ['it'], 'LI': ['de'], 'LU': ['fr', 'de'],
-    'MC': ['fr'], 'NL': ['nl'], 'NO': ['no'], 'NZ': ['en'], 'PL': ['pl'],
-    'PT': ['pt'], 'SE': ['sv'], 'SM': ['it'], 'UA': ['uk'], 'US': ['en'],
+    'AT': ['de'], 'AU': ['en'], 'CA': ['en'], 'CH': ['de'], 'DE': ['de'],
+    'DK': ['da'], 'GB': ['en'], 'IE': ['en'], 'LI': ['de'], 'NZ': ['en'],
+    'US': ['en'],
 }
 
 
 ALL_RESULTS_HEADINGS = {
-    'ca': 'Tots els resultats', 'da': 'Alle resultater', 'nl': 'Alle resultaten',
-    'en': 'All results', 'fi': 'Kaikki tulokset', 'fr': 'Tous les résultats',
-    'de': 'Alle Ergebnisse', 'it': 'Tutti i risultati', 'no': 'Alle resultater',
-    'pl': 'Wszystkie wyniki', 'pt': 'Todos os resultados', 'es': 'Todos los resultados',
-    'sv': 'Alla resultat', 'uk': 'Усі результати',
+    'da': 'Alle resultater', 'en': 'All results', 'de': 'Alle Ergebnisse',
 }
 
 

@@ -53,7 +53,7 @@ def test_browser_renderer_handles_absent_gold_unknown_counts_and_html():
     renderer = code[code.index('function filterAuditHtml('):code.index('window.filterAuditHtml =')]
     payload = {'scope': '<img src=x>', 'applied': {'status': 'evaluated', 'verified_share': 1,
                'counts': {'match': 1, 'violation': 0, 'unknown': 1}}, 'expected': {'status': 'not_evaluated'}}
-    script = "const assert=require('node:assert/strict'); const esc=s=>String(s??'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])); const number=String;\n" + renderer
+    script = "const assert=require('node:assert/strict'); const esc=s=>String(s??'').replace(/[&<>]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;'}[c])); const number=String;const window={uiText:{locale:()=>'en'}};const tr=(s,...v)=>s.replace(/\\{(\\d+)\\}/g,(_,i)=>v[i]);\n" + renderer
     script += '\nconst html=filterAuditHtml(' + json.dumps(payload) + ');'
     script += "assert(html.includes('Not evaluated'));assert(html.includes('1 unknown'));assert(html.includes('&lt;img'));assert(!html.includes('<img'));"
     subprocess.run([node, '-e', script], check=True, capture_output=True, text=True)

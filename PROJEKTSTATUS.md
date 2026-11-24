@@ -1,6 +1,27 @@
 # Fælles projektstatus
 
-Senest opdateret: 23. november 2026.
+Senest opdateret: 24. november 2026.
+
+## UI og svar på tre sprog — 24. november 2026
+
+Separat branch `ui/three-language-menu` fra main `c88e1ea`. Dansk, engelsk og
+tysk deler nu ét sprogvalg for chatmenuer og nye modelsvar. Automatisk valg følger
+IP-land, derefter et understøttet browsersprog og til sidst engelsk. Manuelt valg
+gemmes og har førsteprioritet. Afspilningsland og lyd-/undertekstfiltre er fortsat
+uafhængige af UI-sproget. ECHO/EBU-topbar og tekniske faner bevares; knappen
+Overall results og dialogoverskriften oversættes. Ingen CSS-/farveændring.
+
+Fast UI-tekst og lokale opfølgningssvar oversættes uden modelkald. Originale
+programtitler, kildemetadata, URL'er, citation-ID'er og tidligere modelsvar
+bevares. UI/API understøtter nu kun da/en/de. Gamle gemte sprogvalg uden for disse
+ignoreres. Dokumentation: `docs/REPLY_LANGUAGE.md`.
+
+Verificeret: 56 Python-tests og 17 JavaScript-tests. Browserkontrol af alle tre
+sprog, gemt valg, Enter, programhandlinger og lokale forklaringer. Tre reelle
+korte direkte svar gennem graphen på clusterets eksisterende gpt-oss-model gav
+dansk/engelsk/tysk. IP-opslag var utilgængeligt i browserkontrollen; fallback var
+observeret, og IP-prioritet dækkes af mocks. Ingen routing-, database-, model-,
+Jenkins- eller clusterkonfiguration ændret. Ikke udrullet til fælles UI.
 
 ## Benchmark-målinger — 23. november 2026
 
