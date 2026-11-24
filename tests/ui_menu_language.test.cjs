@@ -44,11 +44,12 @@ test('changing language rerenders UI around an answer without translating the re
   const html = run(`replyHtml({status:'complete',result:{answer:'Original answer [ARD:1]',programmes:[{uid:'ARD:1',title:'Dream Scenario',source:'ARD'}],explanation:{tool:'search_db',source:'ard',text:'Dream Scenario',found:1}}})`);
   assert.match(html, /Original answer/); assert.match(html, /Wie hast du gesucht\?/); assert.match(html, /Wie ist das entstanden/);
 });
-test('branding, collaboration and technical dashboard tabs are not localization targets', () => {
+test('branding stays unchanged while dashboard tabs have translation markers', () => {
   const html = read('index.html');
-  for (const text of ['Shared Content Discovery','In collaboration with','Graded rankings','Runs and traces','Router']) {
+  for (const text of ['Shared Content Discovery','In collaboration with']) {
     assert.ok(html.includes('>'+text+'<'));
     assert.ok(!html.includes('data-i18n="'+text+'"'));
   }
   assert.match(html, /id="open-overall" data-i18n="Overall results"/);
+  for (const label of ['Graded rankings', 'Runs and traces', 'Router']) assert.ok(html.includes('data-i18n="'+label+'"'));
 });

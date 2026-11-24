@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
-  <title>ECHO — Programme finder</title>
+  <title data-i18n="ECHO — Programme finder">ECHO — Programme finder</title>
   <link rel="icon" href="/brand/echo.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/style.css">
   <link rel="stylesheet" href="/dashboard.css">
@@ -119,45 +119,42 @@
       <header class="evaluation-head">
         <div>
           <h1 id="overall-title" data-i18n="Overall results">Overall results</h1>
-          <p>Across all questions: the graded rankings, every run, and how well the router routes.</p>
+          <p data-i18n="Across all questions: the graded rankings, every run, and how well the router routes.">Across all questions: the graded rankings, every run, and how well the router routes.</p>
         </div>
         <button type="button" class="icon-button" id="close-overall" aria-label="Close" data-i18n-aria-label="Close"><svg><use href="#i-close"/></svg></button>
       </header>
-      <nav class="tabs" aria-label="Overall results">
-        <button type="button" aria-pressed="true" data-dashboard-view="relevance-panel">Graded rankings</button>
-        <button type="button" aria-pressed="false" data-dashboard-view="analytics-panel">Runs and traces</button>
-        <button type="button" aria-pressed="false" data-dashboard-view="router-panel">Router</button>
+      <nav class="tabs" aria-label="Overall results" data-i18n-aria-label="Overall results">
+        <button type="button" aria-pressed="true" data-dashboard-view="relevance-panel" data-i18n="Graded rankings">Graded rankings</button>
+        <button type="button" aria-pressed="false" data-dashboard-view="analytics-panel" data-i18n="Runs and traces">Runs and traces</button>
+        <button type="button" aria-pressed="false" data-dashboard-view="router-panel" data-i18n="Router">Router</button>
       </nav>
 
       <div id="analytics-panel" class="evaluation-body" hidden>
         <section class="panel">
           <div class="panel-head">
-            <h2>Runs</h2>
-            <label class="scope">Show
-              <select id="execution-scope"><option value="">All questions</option></select>
+            <h2 data-i18n="Runs">Runs</h2>
+            <label class="scope"><span data-i18n="Show">Show</span>
+              <select id="execution-scope"><option value="" data-i18n="All questions">All questions</option></select>
             </label>
           </div>
-          <div id="execution-overview" aria-live="polite"><p class="note">Loading…</p></div>
+          <div id="execution-overview" aria-live="polite"><p class="note" data-i18n="Loading…">Loading…</p></div>
         </section>
         <section class="panel">
-          <h2>Recent questions</h2>
+          <h2 data-i18n="Recent questions">Recent questions</h2>
           <div id="execution-history" class="history"></div>
         </section>
       </div>
 
       <div id="router-panel" class="evaluation-body" hidden>
         <section class="panel">
-          <h2>Router: does the question go the right way?</h2>
-          <p class="note">Each model answers the same held-out test questions, and its tool call is compared with the
-            expected one (finetune/evaluate.py). <b>Tool</b>: the right choice between searching and answering directly.
-            <b>Exact</b>: the right tool and exactly the right search words and requirements. <b>Precision</b> is low
-            when it adds requirements nobody asked for, <b>recall</b> when it misses some.</p>
-          <div id="router-compare" aria-live="polite"><p class="note">Loading…</p></div>
+          <h2 data-i18n="Router: does the question go the right way?">Router: does the question go the right way?</h2>
+          <p class="note"><span data-i18n="Each model answers the same held-out test questions, and its tool call is compared with the expected one (finetune/evaluate.py).">Each model answers the same held-out test questions, and its tool call is compared with the expected one (finetune/evaluate.py).</span> <b data-i18n="Tool">Tool</b>: <span data-i18n="the right choice between searching and answering directly.">the right choice between searching and answering directly.</span> <b data-i18n="Exact">Exact</b>: <span data-i18n="the right tool and exactly the right search words and requirements.">the right tool and exactly the right search words and requirements.</span> <b data-i18n="Precision">Precision</b> <span data-i18n="is low when it adds requirements nobody asked for,">is low when it adds requirements nobody asked for,</span> <b data-i18n="recall">recall</b> <span data-i18n="when it misses some.">when it misses some.</span></p>
+          <div id="router-compare" aria-live="polite"><p class="note" data-i18n="Loading…">Loading…</p></div>
         </section>
         <section class="panel">
           <div class="panel-head">
-            <h2>One model in detail</h2>
-            <label class="scope">Model <select id="router-model"></select></label>
+            <h2 data-i18n="One model in detail">One model in detail</h2>
+            <label class="scope"><span data-i18n="Model">Model</span> <select id="router-model"></select></label>
           </div>
           <div id="router-detail"></div>
         </section>
@@ -165,20 +162,20 @@
 
       <div id="relevance-panel" class="evaluation-body">
         <section class="panel">
-          <h2>Ranking quality</h2>
-          <p class="note">You grade each programme a search returned, from 0 (not relevant) to 3 (exactly right).
+          <h2 data-i18n="Ranking quality">Ranking quality</h2>
+          <p class="note" data-i18n="You grade each programme a search returned, from 0 (not relevant) to 3 (exactly right). nDCG, MRR, recall and DCG (eval/metrics.py) then score how high the good programmes stand in each ranking: keyword search (BM25), meaning search (BGE-M3) and the combined list the chat uses (RRF). A full title named in the question is put first in the combined list.">You grade each programme a search returned, from 0 (not relevant) to 3 (exactly right).
             nDCG, MRR, recall and DCG (eval/metrics.py) then score how high the good programmes stand in each ranking:
             keyword search (BM25), meaning search (BGE-M3) and the combined list the chat uses (RRF).
             A full title named in the question is put first in the combined list.</p>
           <div class="metric-table" id="metric-grid" aria-live="polite"></div>
         </section>
         <section class="panel">
-          <h2>Grade the latest search</h2>
+          <h2 data-i18n="Grade the latest search">Grade the latest search</h2>
           <p class="note" id="eval-message" role="status">Ask a question in the chat, then grade its results here.</p>
           <div id="judgment-area"></div>
         </section>
         <section class="panel">
-          <h2>Graded questions</h2>
+          <h2 data-i18n="Graded questions">Graded questions</h2>
           <div id="history" class="history"></div>
         </section>
       </div>

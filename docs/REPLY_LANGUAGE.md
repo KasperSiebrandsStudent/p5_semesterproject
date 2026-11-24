@@ -45,10 +45,22 @@ six stages, explanatory copy, status text and flowchart follow the same language
 An idle inspector and an already running/completed question both refresh when
 the language changes. The current question remains the inspector title.
 
-ECHO/EBU branding, the collaboration line and dashboard tabs retain their
-existing text. Recorded trace keys, raw model output, metadata values, queries
-and source identifiers are not translated. Technical detail tables preserve
-their diagnostic field labels. Colours and CSS layout are unchanged.
+The Overall results dashboard is also localized: tabs, introductions, grading
+options and actions, metric explanations, run summaries, router comparison,
+confusion-matrix captions and empty/loading/save messages. Friendly captions in
+technical-detail tables follow the language too. The browser-tab title is localized.
+
+ECHO/EBU branding and the collaboration line retain their existing text.
+Recorded trace keys, raw model output, metadata values, queries, source/tool
+identifiers and model names are not translated. Metric acronyms such as nDCG,
+MRR, BM25 and RRF remain recognizable. Colours and CSS layout are unchanged.
+
+A dashboard language change redraws cached data without refetching it or
+recomputing/saving grades. Current numeric grades, active retrieval method,
+selected dashboard tab, selected run and router model stay selected. An
+in-flight save stays disabled even if its button is recreated; failed saves
+retain the grades for retry. The saved IDs, numeric grades and metrics are
+unchanged by the language selection.
 
 Questions, original programme titles, catalogue descriptions, URLs and citation
 IDs are not rewritten by the UI. Source descriptions on programme cards remain
@@ -78,20 +90,30 @@ question so the same replay is selected.
 ## Verification — 24 November 2026
 
 - 56 Python tests passed: language/API, chat pipeline, demo and filter audit UI.
-- 24 JavaScript tests passed: IP/browser/fallback precedence, persistence, exactly
+- 33 JavaScript tests passed: IP/browser/fallback precedence, persistence, exactly
   three menu languages, translated renderers, escaping and preserved source data.
   Pipeline-specific cases cover all three overview languages, idle and running
   language changes, retained query values, flowchart labels and script order.
+  Dashboard cases cover translated grading controls, retained grades/method and
+  exact save payload, disabled in-flight save, failed-save recovery, preserved
+  raw model/tool identifiers and selected run/tab without new requests.
 - After pipeline localization, the 33 chat-pipeline/demo Python tests passed again.
 - Browser checked all three menus, German persistence after reload, Enter
   submission, translated programme actions and local explanations, and preserved
-  branding/technical tabs. Manual playback country survived a language change.
+  branding. The final check also covered the translated dashboard tabs. Manual
+  playback country survived a language change.
 - Three real direct-answer calls through the graph on the existing cluster model
   (gpt-oss:20b) answered the same English request in Danish, English and German.
   These are language smoke checks, not a retrieval-quality benchmark. The router
   was fixed to direct-answer for this check; no catalogue/index was changed.
-- Actual browser IP lookup was unavailable in this check; browser/manual fallback
-  was observed. IP precedence and delayed IP responses were checked with mocks.
+- The earlier browser check used the fallback after an unavailable IP lookup.
+  In the final dashboard check the real lookup succeeded and Automatic (Dansk)
+  was observed for IP country Denmark. IP precedence/delayed responses are also
+  covered with mocks.
+- Browser dashboard verification used disposable, in-memory fixtures on a
+  loopback-only server: Danish/German/English views, keeping a grade and the
+  BGE-M3 tab across a language change, and a successful local test save. This
+  did not write to shared evaluation results or call cluster models.
 
 From the repository root, using the p5 environment:
 
@@ -99,7 +121,7 @@ From the repository root, using the p5 environment:
 python -m pytest tests/test_response_language.py tests/test_chat_demo.py \
   tests/test_chat_pipeline.py tests/test_filter_audit_ui.py -q
 node --test tests/ui_reply_language.test.cjs tests/ui_menu_language.test.cjs \
-  tests/ui_pipeline_language.test.cjs
+  tests/ui_pipeline_language.test.cjs tests/ui_dashboard_language.test.cjs
 python -m ui.server --demo --port 8773
 ```
 

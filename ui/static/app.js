@@ -129,7 +129,7 @@ function cardWhy(p) {
       : `<b>${tr('match on meaning')}</b>: ${tr('none of your words, but it is about something similar ({0})', rank)}`);
   }
   if (why.requirements_only && !why.guide) parts.push(tr("it meets the applied filters (with no search words, the list is in catalogue order)"));
-  const sim = p.similarity != null ? ` <span class="sim" title="BGE-M3 cosine of the sentence that cites it and the programme">${tr('answer ↔ programme')} ${Number(p.similarity).toFixed(2)}</span>` : '';
+  const sim = p.similarity != null ? ` <span class="sim" title="${tr('BGE-M3 cosine of the sentence that cites it and the programme')}">${tr('answer ↔ programme')} ${Number(p.similarity).toFixed(2)}</span>` : '';
   return parts.length || sim ? `<span class="why">${parts.length ? tr('Why here: {0}.', listWords(parts)) : ''}${sim}</span>` : '';
 }
 
@@ -204,8 +204,8 @@ function metricStrip(m) {
     m.answer_programmes != null && [tr("Answer ↔ programmes"), Number(m.answer_programmes).toFixed(2),
       tr("Answer–programme semantic similarity"), tr("Average BGE-M3 cosine similarity between each cited sentence and its programme (−1 to 1). A higher score does not guarantee factual accuracy.")],
     m.citations?.valid != null && [tr("Valid citations"), pct(m.citations.valid), tr("Valid citation rate"), tr("Share of citations that point to a programme provided to the answer model.")],
-    !m.filter_audit && m.requirements?.share != null && ['Applied filters (legacy)', pct(m.requirements.share),
-      'Applied filters', `Legacy binary check of ${m.requirements.checked} context programmes against router filters, not independent user requirements.`],
+    !m.filter_audit && m.requirements?.share != null && [tr('Applied filters (legacy)'), pct(m.requirements.share),
+      tr('Applied filters'), tr('Legacy binary check of {0} context programmes against router filters, not independent user requirements.', m.requirements.checked)],
   ].filter(Boolean);
   return '<dl class="metric-strip">' + items.map(([label, value, name, about]) =>
     `<div tabindex="0" aria-label="${esc(name)}: ${esc(value)}. ${esc(about)}"><dt>${esc(label)}</dt><dd>${esc(value)}</dd>` +

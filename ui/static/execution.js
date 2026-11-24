@@ -69,16 +69,16 @@
     });
     const { rank, score: raw, uid, title, description, duration, ...metadata } = hit;
     const label = `<span class="execution-rank">${rank}</span> ${safe(title || uid)}` +
-      (cosine != null ? ` <small>cosine ${score(cosine)}</small>` : '') + (cited ? ' <small>cited</small>' : '');
+      (cosine != null ? ` <small>cosine ${score(cosine)}</small>` : '') + (cited ? ` <small>${tr('cited')}</small>` : '');
     return detail(uid, label, (description ? `<p>${safe(description)}</p>` : '') + sheet({
-      Source: operation.provider, ID: uid, 'Rank in this list': rank, 'Ranking score': score(raw),
-      'Query → result': cosine != null ? `${score(cosine)} cosine · ${dense?.model}` : 'Unavailable',
-      'Answer → result': related ? `${score(related.score)} cosine · ${execution.semantic_model}` : 'Unavailable',
-      'Other recorded ranks': branches,
-      'Selected for answer': finalRank >= 0 ? `Yes · final rank ${finalRank + 1}` : 'No',
-      'Cited in answer': execution.status === 'running' ? 'Pending' : cited ? 'Yes' : 'No',
-      ...(related ? { 'Cited text': related.claim } : {}),
-      ...(duration != null ? { Runtime: `${Math.round(duration / 60)} min` } : {}),
+      [tr('Source')]: operation.provider, ID: uid, [tr('Rank in this list')]: rank, [tr('Ranking score')]: score(raw),
+      [tr('Query → result')]: cosine != null ? `${score(cosine)} cosine · ${dense?.model}` : tr('Unavailable'),
+      [tr('Answer → result')]: related ? `${score(related.score)} cosine · ${execution.semantic_model}` : tr('Unavailable'),
+      [tr('Other recorded ranks')]: branches,
+      [tr('Selected for answer')]: finalRank >= 0 ? tr('Yes · final rank {0}', finalRank + 1) : tr('No'),
+      [tr('Cited in answer')]: execution.status === 'running' ? tr('Pending') : cited ? tr('Yes') : tr('No'),
+      ...(related ? { [tr('Cited text')]: related.claim } : {}),
+      ...(duration != null ? { [tr('Runtime')]: `${Math.round(duration / 60)} min` } : {}),
       ...metadata,
     }));
   }
@@ -86,15 +86,15 @@
   function searchDetails(events, execution) {
     return events.map((event) => {
       const results = event.results || [];
-      const facts = sheet({ Query: event.query || 'Filters only', Parameters: event.filters,
-        Model: event.model, 'Score scale': event.similarity ? 'Cosine, −1 to 1' : 'Method-specific ranking score',
-        'Result limit': event.limit, 'Started at': seconds(event.start), 'Window starts': event.window_start,
-        'Window ends': event.window_end, 'RRF weights': event.weights, 'RRF k': event.k,
-        'Candidates before filters': event.candidates, 'Matches after filters': event.matched,
-        'Returned in this ranking': event.returned, Error: event.error });
-      const list = results.length ? detail('results', `Results · ${results.length}`,
+      const facts = sheet({ [tr('Query')]: event.query || tr('Filters only'), [tr('Parameters')]: event.filters,
+        [tr('Model')]: event.model, [tr('Score scale')]: event.similarity ? tr('Cosine, −1 to 1') : tr('Method-specific ranking score'),
+        [tr('Result limit')]: event.limit, [tr('Started at')]: seconds(event.start), [tr('Window starts')]: event.window_start,
+        [tr('Window ends')]: event.window_end, [tr('RRF weights')]: event.weights, 'RRF k': event.k,
+        [tr('Candidates before filters')]: event.candidates, [tr('Matches after filters')]: event.matched,
+        [tr('Returned in this ranking')]: event.returned, [tr('Error')]: event.error });
+      const list = results.length ? detail('results', tr('Results · {0}', results.length),
         results.map((hit) => pickedResult(hit, execution, event)).join('')) :
-        `<p class="note">${event.status === 'running' ? 'Waiting for results…' : 'No results recorded.'}</p>`;
+        `<p class="note">${event.status === 'running' ? tr('Waiting for results…') : tr('No results recorded.')}</p>`;
       return detail(event.start + '-' + event.name, `${safe(event.provider)} · ${safe(event.name)}` +
         ` <small>${safe(event.status)} · ${seconds(event.seconds)}</small>`, facts + list);
     }).join('');
@@ -102,10 +102,10 @@
 
   function callsTable(calls) {
     if (!calls.length) return '';
-    return detail('calls', `Model calls · ${calls.length}`, calls.map((call) => sheet({
-      Operation: call.name, Model: call.model, Status: call.status, Duration: seconds(call.seconds),
-      'Input tokens': call.input_tokens, 'Output tokens': call.output_tokens,
-      'Started at': seconds(call.start), 'Embedding batch size': call.batch_size, Error: call.error,
+    return detail('calls', tr('Model calls · {0}', calls.length), calls.map((call) => sheet({
+      [tr('Operation')]: call.name, [tr('Model')]: call.model, [tr('Status')]: call.status, [tr('Duration')]: seconds(call.seconds),
+      [tr('Input tokens')]: call.input_tokens, [tr('Output tokens')]: call.output_tokens,
+      [tr('Started at')]: seconds(call.start), [tr('Embedding batch size')]: call.batch_size, [tr('Error')]: call.error,
     })).join(''));
   }
 
@@ -118,41 +118,41 @@
     const route = stage?.steps.find((step) => step.label === 'Route query')?.data;
     const usage = execution.metrics.token_stages?.[name];
     const parts = [];
-    if (usage) parts.push(sheet({ 'Input tokens': usage.input_tokens, 'Output tokens': usage.output_tokens }));
+    if (usage) parts.push(sheet({ [tr('Input tokens')]: usage.input_tokens, [tr('Output tokens')]: usage.output_tokens }));
     if (name === 'Plan' && execution.plan) parts.push(sheet({
-      'Planned query': execution.plan.query, 'Planned methods': execution.plan.methods,
-      Providers: execution.plan.providers, Filters: execution.plan.filters,
-      'Limit per provider': execution.plan.limit_per_provider, 'Ranking mode': execution.plan.ranking_mode,
+      [tr('Planned query')]: execution.plan.query, [tr('Planned methods')]: execution.plan.methods,
+      [tr('Providers')]: execution.plan.providers, [tr('Filters')]: execution.plan.filters,
+      [tr('Limit per provider')]: execution.plan.limit_per_provider, [tr('Ranking mode')]: execution.plan.ranking_mode,
     }));
     if (route) parts.push(sheet({
-      Route: route.route?.tool || route.route, 'Interpreted query': route.route?.query,
-      Filters: route.route?.filters, 'Ranking mode': route.route?.mode,
-      'Router output parsed': route.parsed, 'Routing rule applied': route.overridden,
-      'Raw router output': route.router_raw,
+      [tr('Route')]: route.route?.tool || route.route, [tr('Interpreted query')]: route.route?.query,
+      [tr('Filters')]: route.route?.filters, [tr('Ranking mode')]: route.route?.mode,
+      [tr('Router output parsed')]: route.parsed, [tr('Routing rule applied')]: route.overridden,
+      [tr('Raw router output')]: route.router_raw,
     }));
     if (events.length) parts.push(searchDetails(events, execution));
     if ((name === 'Rank') && execution.selected.length) {
-      parts.push(detail('selected', 'Passed to the answer', '<ol class="mini-list">' + execution.selected.map((hit) =>
-        `<li>${safe(hit.title)} <small>RRF ${score(hit.rrf)}${execution.cited.includes(hit.uid) ? ' · cited' : ''}</small></li>`).join('') + '</ol>'));
+      parts.push(detail('selected', tr('Passed to the answer'), '<ol class="mini-list">' + execution.selected.map((hit) =>
+        `<li>${safe(hit.title)} <small>RRF ${score(hit.rrf)}${execution.cited.includes(hit.uid) ? ` · ${tr('cited')}` : ''}</small></li>`).join('') + '</ol>'));
     }
     if (name === 'Analyze' && execution.semantic_scores.length) parts.push(sheet({
-      'Embedding model': execution.semantic_model, Scale: 'Cosine, −1 to 1',
-      'Question → answer': score(execution.metrics.similarity.query_answer[0]),
+      [tr('Embedding model')]: execution.semantic_model, [tr('Scale')]: tr('Cosine, −1 to 1'),
+      [tr('Question → answer')]: score(execution.metrics.similarity.query_answer[0]),
       ...Object.fromEntries(execution.semantic_scores.map((hit) => [hit.title, score(hit.score)])),
     }));
     parts.push(callsTable(calls));
     const steps = stage?.steps.map((step) => {
       const { results_per_source, entries_count, context_length, invalid, result, resolved_query } = step.data;
-      const facts = Object.fromEntries(Object.entries({ Results: results_per_source, Selected: entries_count,
-        'Context characters': context_length, 'Invalid citations': invalid?.length ? invalid : undefined,
-        Outcome: result, 'Resolved follow-up': resolved_query }).filter(([, v]) => v != null));
-      return `<div class="execution-step"><span>${safe(step.label)}</span><small>${step.seconds == null ? 'running' : seconds(step.seconds)}</small></div>` +
+      const facts = Object.fromEntries(Object.entries({ [tr('Results')]: results_per_source, [tr('Selected')]: entries_count,
+        [tr('Context characters')]: context_length, [tr('Invalid citations')]: invalid?.length ? invalid : undefined,
+        [tr('Outcome')]: result, [tr('Resolved follow-up')]: resolved_query }).filter(([, v]) => v != null));
+      return `<div class="execution-step"><span>${safe(step.label)}</span><small>${step.seconds == null ? tr('running') : seconds(step.seconds)}</small></div>` +
         (Object.keys(facts).length ? sheet(facts) : '');
     }).join('');
-    if (steps) parts.push(detail('steps', 'Recorded trace steps', steps));
-    if (execution.recording) parts.push('<p class="note">A replay holds only what its recording captured.</p>');
+    if (steps) parts.push(detail('steps', tr('Recorded trace steps'), steps));
+    if (execution.recording) parts.push(`<p class="note">${tr('A replay holds only what its recording captured.')}</p>`);
     if (execution.error && stage?.status === 'failed') parts.unshift(`<p class="error">${safe(execution.error)}</p>`);
-    return parts.filter(Boolean).join('') || '<p class="note">Nothing recorded for this step.</p>';
+    return parts.filter(Boolean).join('') || `<p class="note">${tr('Nothing recorded for this step.')}</p>`;
   }
 
   // the evaluation view shows one execution's stages with this
@@ -403,17 +403,17 @@
       if (step.id === 'filter') {
         const funnel = turn.state.result?.explanation?.funnel || recorded(turn.state, 'filter_funnel');
         target.innerHTML = funnel ? sheet({
-          'Programmes checked': funnel.total,
-          ...Object.fromEntries(funnel.steps.map((s) => [`After “${s.wanted}”`, s.remaining])),
-          ...Object.fromEntries(funnel.relax.map((r) => [`Fail only “${r.wanted}”`, r.would_match])),
-          'Per broadcaster': funnel.sources,
-        }) + '<p class="note">The search step below filters with the same requirements.</p>' + technical(data, step.stage)
+          [tr('Programmes checked')]: funnel.total,
+          ...Object.fromEntries(funnel.steps.map((s) => [tr('After “{0}”', s.wanted), s.remaining])),
+          ...Object.fromEntries(funnel.relax.map((r) => [tr('Fail only “{0}”', r.wanted), r.would_match])),
+          [tr('Per broadcaster')]: funnel.sources,
+        }) + `<p class="note">${tr('The search step below filters with the same requirements.')}</p>` + technical(data, step.stage)
           : technical(data, step.stage);
       } else {
         target.innerHTML = technical(data, step.stage);
       }
     } catch (error) {
-      target.innerHTML = `<p class="note">${safe(error.message)}</p>`;
+      target.innerHTML = `<p class="note">${safe(tr(error.message))}</p>`;
     }
   }
 

@@ -8,10 +8,13 @@ Separat branch `ui/three-language-menu` fra main `c88e1ea`. Dansk, engelsk og
 tysk deler nu ét sprogvalg for chatmenuer og nye modelsvar. Automatisk valg følger
 IP-land, derefter et understøttet browsersprog og til sidst engelsk. Manuelt valg
 gemmes og har førsteprioritet. Afspilningsland og lyd-/undertekstfiltre er fortsat
-uafhængige af UI-sproget. ECHO/EBU-topbar og tekniske faner bevares; knappen
+uafhængige af UI-sproget. ECHO/EBU-branding i topbaren bevares; knappen
 Overall results og dialogoverskriften oversættes. Ingen CSS-/farveændring.
 Pipelinepanelets overskrift, introduktion, knapper, seks trin, forklaringer,
-status og flowdiagram oversættes nu også. Visningen opdateres ved sprogskift,
+status og flowdiagram oversættes nu også. Samlede resultater har nu også
+oversatte faner, bedømmelsesvalg, gemmeknapper, metrikforklaringer, kørsler og
+routervisning. Feltnavne i tekniske tabeller oversættes; rå data bevares.
+Visningen opdateres ved sprogskift,
 både før og under/efter et spørgsmål; rå trace-nøgler og inputdata bevares.
 
 Fast UI-tekst og lokale opfølgningssvar oversættes uden modelkald. Originale
@@ -19,12 +22,16 @@ programtitler, kildemetadata, URL'er, citation-ID'er og tidligere modelsvar
 bevares. UI/API understøtter nu kun da/en/de. Gamle gemte sprogvalg uden for disse
 ignoreres. Dokumentation: `docs/REPLY_LANGUAGE.md`.
 
-Verificeret: 56 Python-tests og nu 24 JavaScript-tests. Efter udvidelsen er
-de 33 relevante pipeline-/demotests desuden kørt igen med succes. Browserkontrol af alle tre
+Verificeret: 56 Python-tests og 33 JavaScript-tests. Browserkontrol af alle tre
 sprog, gemt valg, Enter, programhandlinger og lokale forklaringer. Tre reelle
 korte direkte svar gennem graphen på clusterets eksisterende gpt-oss-model gav
-dansk/engelsk/tysk. IP-opslag var utilgængeligt i browserkontrollen; fallback var
-observeret, og IP-prioritet dækkes af mocks. Ingen routing-, database-, model-,
+dansk/engelsk/tysk. Første IP-kontrol brugte fallback; ved den sidste kontrol
+svarede det faktiske opslag med dansk standardvalg for IP-land Danmark.
+Dashboard er kontrolleret med lokale testdata i hukommelsen: bedømmelse og valgt
+BGE-M3-fane bevares under sprogskift, og testgemning virker. Ingen fælles
+bedømmelser er skrevet. Cache/genoptegning bevarer også igangværende gemning,
+valgt kørsel og model; gemte ID'er og numeriske værdier er uændrede.
+Ingen routing-, database-, model-,
 Jenkins- eller clusterkonfiguration ændret. Ikke udrullet til fælles UI.
 
 ## Benchmark-målinger — 23. november 2026
