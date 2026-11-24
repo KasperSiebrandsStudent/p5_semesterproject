@@ -4,6 +4,7 @@ import os
 from ollama import Client
 from config import load_yaml
 from eval.tracing import operation, record_usage
+from models.response_language import response_instruction
 
 LLM_CONFIG = load_yaml("llm.yaml")
 
@@ -44,7 +45,7 @@ def ensure_model():
 
 
 def ask_llm(system_prompt, user_input, llm_rewrite=None, db_output=None, think_effort=False,
-            quiet=False, show_thinking=False, trace=None, history=(), history_summary=""):
+            quiet=False, show_thinking=False, trace=None, history=(), history_summary="", response_language=None):
     # quiet=True: do not print, only return the text (used for internal steps)
     # show_thinking=True: also print the model's reasoning
 
@@ -59,11 +60,17 @@ def ask_llm(system_prompt, user_input, llm_rewrite=None, db_output=None, think_e
     if history_summary:
         prompt_parts.append(f"Summary of earlier chat turns (for context):\n{history_summary}")
 
+    # Put the selected presentation language after source text and history too.
+    # Otherwise the answer model may imitate the language of the last metadata.
+    if response_language:
+        prompt_parts.append(response_instruction(response_language))
+
     prompt = "\n\n".join(prompt_parts)
 
     if trace is not None:
         trace.mark("llm_called")
-    with operation("call", "Ollama chat", model=MODEL) as event:
+    with operation("call", "Ollama chat", model=MODEL,
+                   **({"response_language": response_language} if response_language else {})) as event:
         stream = client.chat(
             model=MODEL,
             messages=[

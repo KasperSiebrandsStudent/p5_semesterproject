@@ -40,6 +40,7 @@ def test_selected_language_reaches_direct_answer_but_not_router(monkeypatch, lan
     trace = answer_query(graph, 'Hello', response_language=language)
     assert trace.state['answer'] == 'Hej!' and routed == ['Hello']
     assert f'{name} ({language})' in calls[0]['system_prompt']
+    assert calls[0]['response_language'] == language
     assert calls[0]['user_input'] == 'Hello'
     assert trace.record['steps'][0]['data']['response_language'] == language
 
@@ -54,6 +55,7 @@ def test_catalogue_answer_uses_requested_language_without_changing_query_or_cont
     assert 'All results' not in calls[0]['system_prompt']
     assert calls[0]['user_input'] == 'Find Dream Scenario'
     assert calls[0]['db_output'] == 'Original German catalogue text [ARD:1]'
+    assert calls[0]['response_language'] == 'da'
 
 
 def test_no_results_are_localized_and_output_language_never_becomes_an_audio_filter(monkeypatch):
@@ -128,3 +130,54 @@ def test_api_keeps_older_clients_without_language_working(api):
     url, calls = api
     assert post(url, {'question': 'hello'})[0] == 202
     assert calls[0][1]['response_language'] is None
+
+
+@pytest.mark.parametrize(('language', 'opening'), [('da', 'Svar kun på dansk.'), ('en', 'Reply only in English.'), ('de', 'Antworte ausschließlich auf Deutsch.')])
+def test_language_reminder_follows_source_text_and_history_in_actual_model_payload(monkeypatch, language, opening):
+    from models import llm
+    captured = []
+    def chat(**kwargs):
+        captured.append(kwargs)
+        return iter([{'message': {'content': 'Answer [ARD:31]'}, 'done': True,
+                      'prompt_eval_count': 100, 'eval_count': 10}])
+    monkeypatch.setattr(llm.client, 'chat', chat)
+    history = [('Original question', 'Dieser Film handelt von Träumen [ARD:31].')]
+    query = 'Find Dream Scenario'
+    context = '[ARD:31] Dream Scenario\nBeschreibung: Ein Professor erscheint in fremden Träumen.'
+    summary = 'Frühere Antworten waren auf Deutsch.'
+    trace = Trace(query)
+    trace.step('Write answer')
+    with trace.capture():
+        answer = llm.ask_llm(response_prompt('Use only the source facts.', language), query,
+                             db_output=context, history=history, history_summary=summary,
+                             response_language=language, trace=trace, quiet=True)
+    request = captured[0]
+    assert request['messages'][0]['content'].startswith(opening)
+    assert request['messages'][1:3] == [{'role': 'user', 'content': history[0][0]}, {'role': 'assistant', 'content': history[0][1]}]
+    user = request['messages'][-1]['content']
+    assert user.startswith('User input:\n' + query)
+    assert context in user and summary in user
+    assert user.rfind(opening) > user.index(summary) > user.index(context)
+    assert user.split('\n\n')[-1].startswith(opening)
+    assert answer == 'Answer [ARD:31]'
+    assert len(captured) == 1
+    assert trace.record['operations'][0]['response_language'] == language
+    assert trace.record['operations'][0]['input_tokens'] == 100
+
+
+def test_omitted_language_keeps_model_payload_unchanged(monkeypatch):
+    from models import llm
+    requests = []
+    monkeypatch.setattr(llm.client, 'chat', lambda **kwargs: requests.append(kwargs) or iter([]))
+    assert llm.ask_llm('Existing system', 'Original query', db_output='Original context', quiet=True) == ''
+    assert requests[0]['messages'] == [{'role': 'system', 'content': 'Existing system'},
+                                      {'role': 'user', 'content': 'User input:\nOriginal query\n\nDatabase results:\nOriginal context'}]
+
+
+def test_invalid_language_is_rejected_before_any_model_request(monkeypatch):
+    from models import llm
+    requests = []
+    monkeypatch.setattr(llm.client, 'chat', lambda **kwargs: requests.append(kwargs))
+    with pytest.raises(ValueError, match='Unsupported reply language'):
+        llm.ask_llm('System', 'Question', response_language='auto', quiet=True)
+    assert not requests

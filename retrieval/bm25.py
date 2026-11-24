@@ -277,6 +277,7 @@ def write_answer(query, context, trace, feedback="", history=(), history_summary
         trace=trace,
         history=history,
         history_summary=history_summary,
+        **({"response_language": response_language} if response_language else {}),
     )
 
     trace.add(answer=answer)

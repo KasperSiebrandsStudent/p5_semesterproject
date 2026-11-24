@@ -10,7 +10,7 @@ from models.llm import ask_llm, start_llm
 
 
 def generate_llm_answer(system_prompt, user_input, db_output=None, trace=None, history=(),
-                        history_summary=""):
+                        history_summary="", response_language=None):
     """Return an LLM answer.
 
     Parameters
@@ -30,6 +30,7 @@ def generate_llm_answer(system_prompt, user_input, db_output=None, trace=None, h
         trace=trace,
         history=history,
         history_summary=history_summary,
+        **({"response_language": response_language} if response_language else {}),
     )
 
 

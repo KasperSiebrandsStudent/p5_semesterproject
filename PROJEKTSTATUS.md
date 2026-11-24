@@ -2,6 +2,40 @@
 
 Senest opdateret: 24. november 2026.
 
+## Svarsprog ved fremmedsprogede kilder — 24. november 2026
+
+På `fix/answer-language-context` fra main `40fc927` er en bekræftet fejl med
+`gemma4:e4b` undersøgt. Live-job `bf04ebd4d1634a23ad219bf6d656d383` havde
+`response_language=da`, men svaret var hovedsageligt tysk med dansk
+resultatoverskrift. Sprogvalget var altså nået frem; det var ikke en demo eller
+et tabt dropdown-valg.
+
+Rettelsen tilføjer en instruktion på det valgte sprog først i systemprompten
+og sidst i den aktuelle brugermeddelelse, efter katalogtekst og eventuel
+historikopsummering. Den gælder katalogsvar, direkte svar og lokalisering af
+kodens standardsvar. Modeloperationen registrerer nu også `response_language`.
+Originalt spørgsmål, søgefiltre, kildetekst og gemt historik ændres ikke. Der
+indføres ingen ekstra modelkald, sprogdetektor, modeludskiftning eller
+UI-/databaseændring. Kald uden eksplicit sprog beholder tidligere payload.
+
+125 relevante Python-tests består, herunder tests af den faktiske
+Ollama-payload for da/en/de med tyske kilder og tidligere tyske svar.
+Kontrollerede kald mod den eksisterende model med samme fem programkort:
+begge baselinekald gav overvejende tysk ved dansk valg; de ni rettede prøver
+fulgte overordnet det valgte sprog, også ved sprogskift og fremmedsproget
+historik. Alle ni beholdt samme sæt af fem kilde-ID'er. Det er en afgrænset
+sprogprøve, ikke et kvalitetsbenchmark eller garanti for fejlfri oversættelse.
+Der ses stadig fx “Spielfilm”/“spiefilm” i enkelte danske svar, spørgsmålstegn
+ved ukendte år og usikre tilgængelighedspåstande. Disse begrænsninger er noteret
+uden at erklære dem løst.
+
+Separat fund: den konkrete Dream Scenario-forespørgsel blev routet som
+`description`, ikke titelopslag. Det forklarer, at andre programmer kommer med;
+den rettelse kræver særskilt routingarbejde og er ikke del af sprogændringen.
+
+Lokal rettelse; ikke pushet, merget eller udrullet. Fælles UI er fortsat
+Jenkins build 119. Se `docs/ANSWER_LANGUAGE_CONTEXT.md`.
+
 ## Demo-/filtersprog — 24. november 2026
 
 På separat branch `fix/ui-recording-language` fra nyeste main `5f3afe1` er en
