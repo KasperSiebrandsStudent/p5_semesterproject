@@ -52,5 +52,7 @@ The original request was routed as a description search rather than an exact
 title lookup. That is a separate routing issue; this patch preserves retrieval
 behaviour and therefore does not remove unrelated retrieved programmes.
 
-The patch is prepared on `fix/answer-language-context`. It has not been pushed
-or deployed; the shared UI remains Jenkins build 119.
+The patch is prepared on `fix/answer-language-context`. Deployment was
+authorized on 24 November: push/merge to main, let Jenkins deploy without a
+database rebuild or model reload, then verify the running image and a fresh
+Danish Dream Scenario response.

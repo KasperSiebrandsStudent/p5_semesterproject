@@ -33,8 +33,9 @@ Separat fund: den konkrete Dream Scenario-forespørgsel blev routet som
 `description`, ikke titelopslag. Det forklarer, at andre programmer kommer med;
 den rettelse kræver særskilt routingarbejde og er ikke del af sprogændringen.
 
-Lokal rettelse; ikke pushet, merget eller udrullet. Fælles UI er fortsat
-Jenkins build 119. Se `docs/ANSWER_LANGUAGE_CONTEXT.md`.
+Brugeren har godkendt udrulning. Rettelsen pusher og merger til main via
+Jenkins; den aktuelle container og et nyt dansk Dream Scenario-svar kontrolleres
+efter udrulning. Se `docs/ANSWER_LANGUAGE_CONTEXT.md`.
 
 ## Demo-/filtersprog — 24. november 2026
 
