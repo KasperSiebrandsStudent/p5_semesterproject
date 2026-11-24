@@ -42,7 +42,7 @@
 
   <div class="app" id="workspace">
     <button class="sidebar-collapse" id="sidebar-collapse" type="button" aria-controls="chat-history" aria-expanded="true" aria-label="Collapse chat history" data-i18n-aria-label="Collapse chat history" title="Collapse chat history" data-i18n-title="Collapse chat history">←</button>
-    <button class="sidebar-collapse inspector-collapse" id="inspector-collapse" type="button" aria-controls="inspector" aria-expanded="true" aria-label="Collapse answer details" data-i18n-aria-label="Collapse answer details" title="Collapse answer details" data-i18n-title="Collapse answer details">→</button>
+    <button class="sidebar-collapse inspector-collapse" id="inspector-collapse" type="button" aria-controls="inspector" aria-expanded="false" aria-label="Expand answer details" data-i18n-aria-label="Expand answer details" title="Expand answer details" data-i18n-title="Expand answer details">←</button>
     <aside class="chat-sidebar" id="chat-history" aria-label="Chat history" data-i18n-aria-label="Chat history">
       <button class="new-chat" id="new-chat" type="button"><span aria-hidden="true">＋</span> <span data-i18n="New chat">New chat</span></button>
       <div class="chat-history-head"><h2 data-i18n="History">History</h2><button type="button" id="clear-chats" data-i18n="Clear all">Clear all</button></div>
@@ -88,7 +88,7 @@
       <p class="ai-note" id="ai-note" data-i18n="ECHO is an AI assistant and can make mistakes. Check important details, such as air times and availability, with the broadcaster.">ECHO is an AI assistant and can make mistakes. Check important details, such as air times and availability, with the broadcaster.</p>
     </main>
 
-    <aside class="inspector" id="inspector" aria-labelledby="inspector-title">
+    <aside class="inspector collapsed" id="inspector" aria-labelledby="inspector-title">
       <header class="inspector-head">
         <div>
           <p class="eyebrow" data-i18n="How this answer was made">How this answer was made</p>
