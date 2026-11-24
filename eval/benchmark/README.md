@@ -122,19 +122,50 @@ individual episodes, give them distinct full titles. Avoid ambiguous overlapping
 labels. Earlier benchmark files retain their original scores; rerun the scoring
 before comparing results made with the old and corrected metric definitions.
 
-## Manual fact check
+## Grading by hand: 1 good, 2 partly, 3 bad
 
-Open the `.csv` of a run, fill in `human_label` (`correct`, `partial`, `wrong`)
-and `failure_category` for the answers you check, then:
+Start the chat server (`python -m ui.server`, or `--demo` if you only grade)
+and open `http://127.0.0.1:8765/grade` (also linked under Overall results).
+Pick a benchmark run, write your name and click 1, 2 or 3. Every click is saved
+at once, in `eval/results/grades/<run>/<your name>.json`, so graders never
+overwrite each other and you can stop and go on later.
 
-```sh
-python -m eval.benchmark.labels eval/results/benchmark_<time>.csv
-```
+For every answer you grade:
 
-It prints the share of correct answers per variant, the failure categories,
-and how well each similarity score separates correct answers from the rest
-(ROC AUC). That shows whether mean semantic similarity can stand in for
-fact checking.
+| Row | 1 good | 2 partly | 3 bad |
+|---|---|---|---|
+| Correct | every fact is in the programme data | a small error or a guess | invented or wrong facts |
+| Relevant | gives what the question asked for | partly, or with noise | off topic, or recommends something when nothing fits |
+| Clear | the user's language, short, easy to follow | understandable but clumsy or long | wrong language or hard to understand |
+| Explanation (result questions only) | matches the search details | vague or partly right | invents a reason |
+| Each programme given to the answer | fits the question | right topic, misses a requirement | does not fit |
+
+With a 2 or 3, choose where it first went wrong (routing, filter, synonym,
+ranking, invented facts …). The page hides which setup wrote the answer and
+shuffles the order per grader, so you grade blind; "Show the setup" reveals
+it. Keys: 1 2 3 grade the next open row, arrow keys move between answers.
+
+How to do it:
+
+1. Two people grade the same first 20 answers, each on their own.
+2. Open Summary: look at "Do the graders agree?". With a kappa below about 0.6,
+   talk through the answers you disagree on, sharpen the rules above, and grade
+   again.
+3. Then split the rest between you (30-50 answers per setup is enough).
+
+The Summary tab, and `python -m eval.benchmark.grading eval/results/benchmark_<time>.json`
+(which also saves `benchmark_<time>_grades.json`), give per setup:
+
+| Result | Meaning |
+|---|---|
+| mean grade, share graded 1 | per row; lower mean is better |
+| human nDCG, fitting | the order and share of fitting programmes, from your programme grades (1 -> gain 2, 2 -> 1, 3 -> 0) |
+| agreement | same grade and weighted Cohen's kappa between graders |
+| similarity ROC AUC | whether the automatic similarity scores separate answers graded 1 for Correct from the rest; if high (about 0.75 or more), the automatic score can stand in for the hand check on the rest |
+| failures | how often each failure category was chosen |
+
+`human_label` in the CSV with `python -m eval.benchmark.labels` still works
+for a quick check in a spreadsheet.
 
 ## The code
 
@@ -147,5 +178,6 @@ fact checking.
 | `stats.py` | spread, confidence intervals, McNemar |
 | `summary.py` | the tables |
 | `report.py` | writes the JSON and CSV with the settings |
-| `labels.py` | reads the hand labels back |
+| `grading.py` | the grading page's data: answers to grade, saved grades, summary and agreement |
+| `labels.py` | reads the hand labels from the CSV back |
 | `__main__.py` | the command line |

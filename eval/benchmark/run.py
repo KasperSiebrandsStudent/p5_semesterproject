@@ -54,8 +54,13 @@ def collect(record, state):
     calls = [event for event in record.get("operations", []) if event.get("kind") == "call"]
 
     def programme(movie):
+        # the facts a grader needs to check the answer against (eval/benchmark/grading.py)
         return {"uid": movie.get("uid"), "title": movie.get("title"),
-                "source": movie.get("source") or str(movie.get("uid") or "").split(":")[0] or None}
+                "source": movie.get("source") or str(movie.get("uid") or "").split(":")[0] or None,
+                "description": (movie.get("description") or "")[:600] or None,
+                "genres": movie.get("genres"), "duration": movie.get("duration"),
+                "year": (movie.get("releaseDate") or "")[:4] or None,
+                "audio_languages": movie.get("audio_languages")}
 
     # which way the question went through the graph
     if route.get("tool") != "search_db":

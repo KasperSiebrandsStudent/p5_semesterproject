@@ -1,0 +1,59 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Grade answers</title>
+  <link rel="icon" href="/brand/echo.svg">
+  <link rel="stylesheet" href="/style.css">
+  <link rel="stylesheet" href="/grade.css">
+</head>
+<body class="grade-page">
+  <header class="grade-top">
+    <div class="grade-title">
+      <h1>Grade answers</h1>
+      <p>1 good, 2 partly, 3 bad. Each click is saved straight away.</p>
+    </div>
+    <form class="grade-start" id="start">
+      <label>Benchmark run
+        <select id="file" required></select>
+      </label>
+      <label>Your name
+        <input id="grader" autocomplete="name" maxlength="40" required placeholder="e.g. katrine">
+      </label>
+      <button type="submit" class="primary">Start</button>
+    </form>
+    <nav class="tabs" aria-label="View">
+      <button type="button" aria-pressed="true" data-view="grading">Grade</button>
+      <button type="button" aria-pressed="false" data-view="summary">Summary</button>
+    </nav>
+  </header>
+
+  <main class="grade-main">
+    <p class="grade-empty" id="empty">Pick a benchmark run and write your name to start.</p>
+
+    <section id="grading" hidden>
+      <div class="grade-bar">
+        <span id="position"></span>
+        <progress id="progress" max="1" value="0"></progress>
+        <span id="graded"></span>
+        <label class="grade-toggle"><input type="checkbox" id="reveal"> Show the setup</label>
+      </div>
+
+      <article class="grade-card" id="card"></article>
+
+      <div class="grade-nav">
+        <button type="button" id="previous">Previous</button>
+        <span class="grade-keys">Keys: 1 2 3 grade the next open row, arrows move between answers</span>
+        <button type="button" id="next-open">Next ungraded</button>
+        <button type="button" id="next" class="primary">Next</button>
+      </div>
+    </section>
+
+    <section id="summary" hidden></section>
+  </main>
+
+  <p class="grade-status" id="status" role="status" aria-live="polite"></p>
+  <script src="/grade.js"></script>
+</body>
+</html>
