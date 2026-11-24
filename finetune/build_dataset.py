@@ -34,7 +34,7 @@ WEIGHTS = {
     "title_source_duration": 4, "live_source_duration": 4, "live_source_audio_duration": 4,
 }
 
-SOURCE_NAMES = {"3cat": ["3Cat", "3cat", "3 Cat"], "ard": ["ARD", "ard"]}
+SOURCE_NAMES = {"3cat": ["3Cat", "3cat", "3 Cat"], "ard": ["ARD", "ard"], "zdf": ["ZDF", "zdf"]}
 
 
 def split(values, every):
@@ -132,9 +132,11 @@ def example(kind, lang, values, rng):
         rating = rng.choice([2, 2.5, 3, 3.5, 4])
         slots["rating"], args["rating"] = f"{rating:g}", rating
     if "{source}" in template:
-        # Only the 3Cat DVB-I guide supplies audio language metadata.
-        source = "3cat" if kind == "live_source_audio_duration" else rng.choice(list(SOURCE_NAMES))
-        slots["source"], args["source"] = rng.choice(SOURCE_NAMES[source]), source
+        names = SOURCE_NAMES
+        # ARD guide entries do not provide audio metadata.
+        choices = ["3cat", "zdf"] if kind == "live_source_audio_duration" else list(names)
+        source = rng.choice(choices)
+        slots["source"], args["source"] = rng.choice(names[source]), source
     if "{channel}" in template:
         slots["channel"] = args["channel"] = rng.choice(values.channels)
     if "{when}" in template:

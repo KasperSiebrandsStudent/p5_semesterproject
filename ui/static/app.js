@@ -47,7 +47,7 @@ async function detectCountry() {
 const countryDetection = detectCountry();
 
 const LANGUAGES = { de: 'German', ca: 'Catalan', en: 'English', da: 'Danish', es: 'Spanish', fr: 'French' };
-const BROADCASTERS = { ard: 'ARD', '3cat': '3Cat', psm1: 'Movies 1', psm2: 'Movies 2' };
+const BROADCASTERS = { zdf: 'ZDF', ard: 'ARD', '3cat': '3Cat', psm1: 'Movies 1', psm2: 'Movies 2' };
 const broadcaster = (name) => BROADCASTERS[String(name).toLowerCase()] || name;
 const esc = (text) => String(text ?? '').replace(/[&<>"']/g, (c) =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -137,8 +137,9 @@ function card(p, i) {
     ? `No geo-block indicated for ${viewerCountry}` : null;
   const facts = [p.channel, p.year, p.duration && Math.round(p.duration / 60) + ' min',
     p.season_number != null && 'Season ' + p.season_number, p.episode_number != null && 'Episode ' + p.episode_number,
-    audio && audio + ' audio', subtitles && subtitles + ' subtitles', p.age_rating && 'Age ' + p.age_rating,
+    audio && audio + ' audio', subtitles ? subtitles + ' subtitles' : (p.subtitles_available && 'Subtitles available'), p.age_rating && 'Age ' + p.age_rating,
     p.start_time && 'On air ' + when(p.start_time) + (p.end_time ? '–' + when(p.end_time, true) : ''),
+    p.available_from && 'Available from ' + when(p.available_from),
     p.available_until && 'Available until ' + when(p.available_until),
     p.availability_status === 'unknown' && 'Availability unverified',
     p.weaker_match && 'Weaker match',
@@ -179,8 +180,8 @@ function metricStrip(m) {
   const pct = (v) => `${Math.round(100 * v)}%`;
   const items = [
     m.seconds != null && ['Time', `${Number(m.seconds).toFixed(1)} s`, 'Response time', 'Time from submitting the question to the checked answer.'],
-    m.input_tokens != null && ['Tokens', number((m.input_tokens || 0) + (m.output_tokens || 0)),
-      'Tokens used', `Text processed by the models: ${number(m.input_tokens || 0)} input and ${number(m.output_tokens || 0)} output tokens.`],
+    (m.total_tokens != null || m.input_tokens != null || m.output_tokens != null) && ['Tokens', number(m.total_tokens ?? ((m.input_tokens || 0) + (m.output_tokens || 0))),
+      'Tokens used', `Input: ${m.input_tokens == null ? 'Unavailable' : number(m.input_tokens)}; cached input: ${m.cached_input_tokens == null ? 'Unavailable' : number(m.cached_input_tokens)} (included in input); output/reasoning: ${m.output_tokens == null ? 'Unavailable' : number(m.output_tokens)}.`],
     m.calls != null && ['Model calls', number(m.calls), 'Model calls', `Number of requests sent to language models. The same model can be called more than once; for example, a follow-up may need an extra call to understand the conversation. Models used${m.models?.length ? ': ' + m.models.join(', ') : ' are not available'}.`],
     m.question_answer != null && ['Question ↔ answer', Number(m.question_answer).toFixed(2),
       'Question–answer semantic similarity', 'How closely the question and answer relate in meaning, measured with BGE-M3 cosine similarity (−1 to 1). A higher score does not guarantee correctness.'],

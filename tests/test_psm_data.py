@@ -103,6 +103,14 @@ def test_3cat_episode_numbering_is_separate_metadata():
     assert record["episode_number"] == 5
 
 
+def test_3cat_uses_explicit_media_season_without_title_code():
+    raw = dict(RAW_3CAT, Title=["Example"], media={"informacio": {
+        "temporada": {"idName": "PUTEMP_3", "id": 50954}, "capitol": "2",
+    }})
+    record = clean(map_record(raw, PSM["3cat"]["fields"]))
+    assert (record["season_number"], record["episode_number"]) == (3, 2)
+
+
 def test_map_ard():
     record = clean(map_record(RAW_ARD, PSM["ard"]["fields"]))
     assert record["title"] == "Dream Scenario"
@@ -112,7 +120,7 @@ def test_map_ard():
     assert record["audio_languages"] == ["de", "en"]
     assert record["subtitle_languages"] == ["de"]
     assert record["age_rating"] == "FSK12"
-    assert "programme_url" not in record
+    assert record["programme_url"] is None
 
 
 def test_ard_trailers_are_excluded_and_identified():
@@ -215,14 +223,14 @@ def test_every_mapping_uses_only_our_standard_fields():
 
     for source in PSM:
         check(source)
-    PSM["ard"]["fields"]["director"] = "director"
+    PSM["ard"]["fields"]["not_a_field"] = "director"
     try:
         check("ard")
         assert False, "a field outside config/fields.yaml was accepted"
     except ValueError as error:
-        assert "director" in str(error)
+        assert "not_a_field" in str(error)
     finally:
-        del PSM["ard"]["fields"]["director"]
+        del PSM["ard"]["fields"]["not_a_field"]
 
 
 def test_an_update_only_fetches_new_programmes_and_keeps_the_numbers(monkeypatch, tmp_path):
@@ -250,6 +258,7 @@ def test_an_update_only_fetches_new_programmes_and_keeps_the_numbers(monkeypatch
                 yield title, None if title in known else dict(RAW_ARD, id=title, title=title)
         monkeypatch.setitem(fetch.FETCHERS, "ard", fetch_ard)
         monkeypatch.setitem(fetch.FETCHERS, "3cat", lambda config, known: iter([]))
+        monkeypatch.setitem(fetch.FETCHERS, "zdf", lambda config, known: iter([]))
 
     catalogue("A", "B")
     build_database.main()
@@ -547,6 +556,7 @@ def test_ard_skips_failed_category_and_continues(monkeypatch):
     skipped = []
     results = list(fetch.fetch_ard(fetch.PSM['ard'], set(), skipped_groups=skipped))
     assert [item_id for item_id, _ in results] == ['123']
+    assert results[0][1]['web_url'] == 'https://www.ardmediathek.de/video/123'
     assert len(skipped) == 1 and bad in skipped[0]
 
 
@@ -586,3 +596,332 @@ def test_source_update_and_fresh_preserve_other_broadcasters(monkeypatch, tmp_pa
     monkeypatch.setattr(sys, 'argv', ['build_database', '--source', '3cat', '--fresh', '--unlimited'])
     build_database.main()
     assert {(p.payload['source'], p.payload['id']) for p in database.read(client)} == {('3cat', 'new'), ('ard', 'keep')}
+
+
+def test_zdf_dvbi_schedule_maps_programmes_and_audio(monkeypatch):
+    from datetime import datetime, timezone
+    from data.psm import live
+
+    class Response:
+        content = b"""<TVAMain xmlns="urn:tva:metadata:2024"><ProgramDescription>
+          <ProgramInformationTable><ProgramInformation programId="crid://zdf.de/1">
+          <BasicDescription><Title>Test programme</Title><Synopsis>Story</Synopsis><SeasonNumber>2</SeasonNumber><EpisodeNumber>7</EpisodeNumber><ParentalGuidance><MinimumAge>12</MinimumAge></ParentalGuidance></BasicDescription>
+          </ProgramInformation></ProgramInformationTable><ProgramLocationTable><Schedule>
+          <ScheduleEvent><Program crid="crid://zdf.de/1"/><InstanceDescription><AVAttributes>
+          <AudioAttributes><AudioLanguage>de</AudioLanguage></AudioAttributes><SubtitleLanguage>de</SubtitleLanguage></AVAttributes></InstanceDescription>
+          <PublishedStartTime>2026-11-24T20:15:00Z</PublishedStartTime><PublishedDuration>PT45M</PublishedDuration>
+          </ScheduleEvent></Schedule></ProgramLocationTable></ProgramDescription></TVAMain>"""
+
+    calls = []
+    monkeypatch.setattr(live, "get", lambda url, params: calls.append((url, params)) or Response())
+    start = datetime(2026, 11, 24, tzinfo=timezone.utc)
+    records = live.dvbi_channel("zdf", "ZDF", "tag:zdf.de,2020:zdf", start, start)
+    assert calls[0][1]["sid"] == "tag:zdf.de,2020:zdf"
+    assert len(records) == 1
+    assert (records[0]["source"], records[0]["title"], records[0]["duration"], records[0]["audio_languages"]) == (
+        "zdf", "Test programme", 2700, ["de"])
+    assert records[0]["subtitle_languages"] == ["de"]
+    assert records[0]["age_rating"] == "12"
+    assert (records[0]["season_number"], records[0]["episode_number"]) == (2, 7)
+    assert records[0]["publication_region"] is None and records[0]["content_type"] is None
+
+
+def test_zdf_catalogue_pagination_joins_on_demand_and_deduplicates(monkeypatch):
+    from data.psm import fetch
+
+    base = 'https://int-dvbi.zdf.de/contentguide/groups/zdf/'
+    category = 'crid://category'
+    group = 'crid://group'
+    next_url = base + 'contents?page=1'
+    def document(body):
+        return ('<TVAMain><ProgramDescription>' + body + '</ProgramDescription></TVAMain>').encode()
+    def item(crid, title):
+        return (f'<ProgramInformation programId="{crid}"><Title>{title}</Title></ProgramInformation>'
+                f'<OnDemandProgram><Program crid="{crid}"/><PublishedDuration>PT30M</PublishedDuration>'
+                '<InstanceDescription><AudioLanguage>de</AudioLanguage></InstanceDescription></OnDemandProgram>')
+    responses = {
+        base + 'categories': document(f'<GroupInformation groupId="{category}"><Title>News</Title><MemberOf crid="root"/></GroupInformation>'),
+        base: document(f'<GroupInformation groupId="{group}"><MemberOf crid="{category}"/></GroupInformation>'),
+        base + 'contents': document(item('crid://one', 'One') + '<ProgramInformation programId="crid://linear"><Title>Linear</Title></ProgramInformation>'
+            + f'<GroupInformation><BasicDescription><RelatedMaterial><HowRelated href="urn:fvc:pagination:next"/><MediaUri>{next_url}</MediaUri></RelatedMaterial></BasicDescription></GroupInformation>'),
+        next_url: document(item('crid://one', 'One') + item('crid://two', 'Two')),
+    }
+    class Response:
+        def __init__(self, content): self.content = content
+    monkeypatch.setattr(fetch, 'get', lambda url, params=None: Response(responses[url]))
+    monkeypatch.setattr(fetch, 'zdf_detail', lambda config, crid, raw: raw)
+    skipped = []
+    records = list(fetch.fetch_zdf({'group_urls': [base]}, {'crid://one'}, skipped_groups=skipped))
+    assert [row[0] for row in records] == ['crid://one', 'crid://two']
+    assert records[0][1] is None
+    assert records[1][1]['category'] == 'News'
+    assert records[1][1]['AudioLanguage'] == 'de'
+    assert not skipped
+
+
+def test_zdf_pagination_failure_is_reported_as_incomplete(monkeypatch):
+    from data.psm import fetch
+    base = 'https://int-dvbi.zdf.de/contentguide/groups/zdf/'
+    class Response:
+        content = b'<TVAMain><ProgramDescription><GroupInformation groupId="c"><MemberOf crid="root"/></GroupInformation></ProgramDescription></TVAMain>'
+    monkeypatch.setattr(fetch, 'get', lambda url, params=None: Response() if url.endswith('categories') else None)
+    skipped = []
+    assert list(fetch.fetch_zdf({'group_urls': [base]}, set(), skipped_groups=skipped)) == []
+    assert skipped == ['ZDF c']
+
+
+def test_zdf_detail_extracts_metadata_and_explicit_public_link(monkeypatch):
+    from data.psm import fetch
+    crid = "crid://zdf.de/test"
+    detail = b'''<TVAMain><ProgramDescription><ProgramInformation programId="crid://zdf.de/test">
+      <BasicDescription><ParentalGuidance><MinimumAge>12</MinimumAge></ParentalGuidance></BasicDescription>
+      </ProgramInformation><OnDemandProgram><Program crid="crid://zdf.de/test"/>
+      <ProgramURL contentType="application/vnd.dvb.ait+xml">https://int-dvbi.zdf.de/ait</ProgramURL>
+      <AudioLanguage>de</AudioLanguage><SubtitleLanguage>de</SubtitleLanguage><PublishedDuration>PT45M</PublishedDuration>
+      </OnDemandProgram></ProgramDescription></TVAMain>'''
+    ait = b'''<ServiceDiscovery><Application><OtherApp>application/vnd.hbbtv.xhtml+xml</OtherApp>
+      <URLBase>https://new-hbbtv.zdf.de/</URLBase><applicationLocation>video/tv</applicationLocation></Application>
+      <Application><OtherApp>application/xhtml+xml</OtherApp><URLBase>https://www.zdf.de/</URLBase>
+      <applicationLocation>video/series/example</applicationLocation></Application></ServiceDiscovery>'''
+    class Response:
+        def __init__(self, content): self.content, self.text = content, ''
+    monkeypatch.setattr(fetch, 'get', lambda url, params=None: Response(detail if params else ait))
+    raw = fetch.zdf_detail({'program_url': 'https://int-dvbi.zdf.de/contentguide/program/'}, crid, {})
+    assert raw['web_url'] == 'https://www.zdf.de/video/series/example'
+    assert raw['MinimumAge'] == '12' and raw['SubtitleLanguage'] == 'de'
+    mapped = clean(map_record(dict(raw, programId=crid, Title='Example'), PSM['zdf']['fields']))
+    assert mapped['programme_url'] == raw['web_url']
+    assert mapped['audio_languages'] == ['de'] and mapped['subtitle_languages'] == ['de']
+    assert mapped['duration'] == 2700
+    assert publication_region('zdf', mapped) is None
+
+
+def test_zdf_website_metadata_matches_identifier_and_resolves_media():
+    import json
+    from data.psm.fetch import zdf_web_metadata
+    from models.query_builder import availability_status
+    uid = '25996b37-92a0-4c96-a5be-b4a79bff74d1'
+    crid = f'crid://zdf.de/metadata/broadcast_item/1/SCMS_{uid}/'
+    url = 'https://www.zdf.de/video/show/example'
+    media = {'nodes': [{'vodMediaType': 'DGS', 'geoLocation': 'NONE'},
+                       {'vodMediaType': 'DEFAULT', 'geoLocation': 'DACH'}]}
+    video = {'__typename': 'Video', 'id': uid, 'sharingUrl': url,
+             'contentType': 'EPISODE', 'episodeInfo': {'seasonNumber': 3, 'episodeNumber': 7},
+             'currentMedia': '$e5:props:children:0:props:video:currentMedia'}
+    component = ['$', 'x', None, {'children': [['$', 'x', None, {'video': {'currentMedia': media}}]]}]
+    payload = 'e5:' + json.dumps(component) + '\ne9:' + json.dumps(video) + '\n'
+    html = '<script>self.__next_f.push(' + json.dumps([1, payload]) + ')</script>'
+    raw = zdf_web_metadata(html, crid, url)
+    assert raw['episodeInfo'] == {'seasonNumber': 3, 'episodeNumber': 7}
+    assert raw['contentType'] == 'EPISODE' and raw['geoLocation'] == 'DACH'
+    assert zdf_web_metadata(html, crid.replace(uid, '00000000-0000-0000-0000-000000000000'), url) == {}
+    mapped = clean(map_record({'web_metadata': raw}, PSM['zdf']['fields']))
+    mapped['publication_region'] = publication_region('zdf', mapped)
+    assert (mapped['season_number'], mapped['episode_number'], mapped['publication_region']) == (3, 7, 'DACH')
+    mapped['available_until'] = '2099-01-01T00:00:00Z'
+    assert availability_status(mapped, 'AT') == 'available'
+    assert availability_status(mapped, 'DK') == 'unavailable'
+
+
+def test_zdf_movie_page_enriches_only_exact_match(monkeypatch):
+    import json
+    from types import SimpleNamespace
+    from data.psm import fetch
+
+    uid = '50695fe7-0719-45fd-847d-5cd17070dad5'
+    crid = f'crid://zdf.de/metadata/broadcast_item/1/SCMS_{uid}/'
+    url = 'https://www.zdf.de/video/filme/example/movie'
+    movie = {
+        'collectionType': 'MOVIE',
+        'heroVideo': {'__typename': 'Video', 'id': uid, 'tracking': {
+            'piano': {'click': {'target_url': url}},
+        }, 'streamingOptions': {'fskMetaCollection': {'title': 'FSK 6'}}},
+        'video': {'currentMedia': {'nodes': [
+            {'vodMediaType': 'DEFAULT', 'geoLocation': 'DACH'},
+        ]}},
+        'longInfoText': {'items': [{'paragraph': [
+            {'style': 'h2', 'text': 'Darsteller'},
+            {'text': '<ul><li>Lead - Ada &amp; Co</li><li>und andere - </li></ul>'},
+            {'style': 'h2', 'text': 'Stab'},
+            {'text': '<ul><li>Regie - Bea Director</li><li>Autor - Other Name</li></ul>'},
+        ]}]},
+    }
+    payload = '1:' + json.dumps({'collection': movie}) + '\n'
+    html = '<script>self.__next_f.push(' + json.dumps([1, payload]) + ')</script>'
+    assert fetch.zdf_web_metadata(html, crid, url + '-other') == {}
+    assert fetch.zdf_web_metadata(html, crid.replace(uid, '0' * 36), url) == {}
+
+    detail = f'<root><ProgramInformation programId="{crid}"/><OnDemandProgram><Program crid="{crid}"/></OnDemandProgram></root>'
+    monkeypatch.setattr(fetch, 'get', lambda url, params=None: SimpleNamespace(
+        content=detail.encode(), text=html))
+    raw = fetch.zdf_detail({'program_url': 'https://int-dvbi.zdf.de/program'}, crid, {'web_url': url})
+    record = clean(map_record(raw, PSM['zdf']['fields']))
+    assert record['content_type'] == 'MOVIE'
+    assert record['cast'] == ['Ada & Co']
+    assert record['director'] == ['Bea Director']
+    assert record['age_rating'] == 'FSK 6'
+    assert publication_region('zdf', record) == 'DACH'
+
+
+def test_3cat_content_type_is_preserved_as_broadcaster_code():
+    raw = dict(RAW_3CAT, media={**RAW_3CAT['media'],
+                                'informacio': {**RAW_3CAT['media']['informacio'], 'tipus_contingut': 'PPD'}})
+    assert map_record(raw, PSM['3cat']['fields'])['content_type'] == 'PPD'
+
+
+def test_live_mappings_name_all_broadcasters():
+    from config import load_yaml
+    mappings = load_yaml('psm_live_mappings.yaml')['sources']
+    assert set(mappings) == {'3cat', 'ard', 'zdf'}
+    assert mappings['3cat']['audio_languages'] == mappings['zdf']['audio_languages']
+
+
+def test_ard_live_subtitle_presence_does_not_guess_language(monkeypatch):
+    from datetime import date
+    from data.psm import live
+    class Response:
+        def json(self):
+            return {'channels': [{'id': 'daserste', 'timeSlots': [[{
+                'id': '1', 'title': 'Programme', 'broadcastedOn': '2026-11-24T20:00:00Z',
+                'broadcastEnd': '2026-11-24T21:00:00Z', 'binaryFeatures': ['UT'],
+            }]]}]}
+    monkeypatch.setattr(live, 'get', lambda *args, **kwargs: Response())
+    programme = live.ard_day('ard', date(2026, 11, 24))[0]
+    assert programme['subtitles_available'] is True
+    assert programme['subtitle_languages'] == []
+    assert programme['publication_region'] is None
+
+
+def test_3cat_and_zdf_live_use_shared_dvbi_fields(monkeypatch):
+    from datetime import datetime, timezone
+    from data.psm import live
+    class Response:
+        content = b'''<TVAMain><ProgramInformation programId="item"><Title>Example</Title>
+        <MinimumAge>12</MinimumAge></ProgramInformation><ScheduleEvent><Program crid="item"/>
+        <AudioLanguage>de</AudioLanguage><SubtitleAttributes><SubtitleLanguage>de</SubtitleLanguage>
+        </SubtitleAttributes><PublishedStartTime>2026-11-24T20:00:00Z</PublishedStartTime>
+        <PublishedDuration>PT30M</PublishedDuration></ScheduleEvent></TVAMain>'''
+    monkeypatch.setattr(live, 'get', lambda *args, **kwargs: Response())
+    start = datetime(2026, 11, 24, tzinfo=timezone.utc)
+    for source in ('3cat', 'zdf'):
+        programme = live.dvbi_channel(source, 'channel', 'sid', start, start)[0]
+        assert programme['audio_languages'] == ['de']
+        assert programme['subtitle_languages'] == ['de']
+        assert programme['subtitles_available'] is True
+        assert programme['age_rating'] == '12'
+
+
+def test_3cat_channel_33_maps_now_next_metadata(monkeypatch):
+    import json
+    from data.psm import live
+    event = {'codi_canal': 'c33', 'id_programa': '9', 'titol_programa': 'Example',
+             'start_time': '2026-11-24T08:00:00Z', 'end_time': '2026-11-24T08:40:00Z',
+             'sinopsi': 'A description', 'capitol': '9', 'codi_etic': 'TP', 'subtitulat_catala': 'yes'}
+    page = {'props': {'pageProps': {'layout': {'ara_fem': event}}}}
+    class Response:
+        text = '<script id="__NEXT_DATA__" type="application/json">' + json.dumps(page) + '</script>'
+    monkeypatch.setattr(live, 'get', lambda *args, **kwargs: Response())
+    record = live.page_now_next('3cat', '33', 'c33')[0]
+    assert record['description'] == 'A description' and record['episode_number'] == 9
+    assert record['duration'] == 2400 and record['age_rating'] == 'TP'
+    assert record['subtitle_languages'] == ['ca'] and record['subtitles_available'] is True
+    assert record['publication_region'] is None
+
+
+def test_mapping_tables_use_the_same_field_order_and_null_means_unmapped():
+    from config import load_yaml
+    from data.psm.mapping import map_record
+    on_demand = load_yaml('psm_ondemand_mappings.yaml')['sources']
+    live = load_yaml('psm_live_mappings.yaml')
+    expected = list(on_demand['3cat'])
+    assert expected[:2] == ['title', 'id']
+    assert set(expected) == set(load_yaml('fields.yaml')['fields'])
+    for mapping in [*on_demand.values(), *live['sources'].values(), *live['now_next'].values()]:
+        assert list(mapping) == expected
+    assert map_record({'title': 'Example'}, {'title': 'title', 'content_type': None}) == {'title': 'Example'}
+
+
+def test_new_database_timestamp_is_preserved_across_replacement():
+    import numpy as np
+    from qdrant_client import QdrantClient
+    from data.psm import database
+    client = QdrantClient(':memory:')
+    record = {'id': '1', 'source': 'zdf', 'title': 'Programme'}
+    database.update(client, [record], np.ones((1, 4)), [])
+    first = database.read(client)[0]
+    timestamp = first.payload['added_to_db']
+    assert timestamp and timestamp.endswith('+00:00')
+    database.update(client, [dict(record, title='Updated')], np.ones((1, 4)), [first.id])
+    replacement = database.read(client)[0]
+    assert replacement.payload['added_to_db'] == timestamp
+    client.delete_payload(database.CONFIG['collection'], ['added_to_db'], points=[replacement.id])
+    database.update(client, [record], np.ones((1, 4)), [replacement.id])
+    assert database.read(client)[0].payload['added_to_db'] is None
+    client.close()
+
+
+def test_records_capture_source_values_and_observation_time(monkeypatch):
+    from data.psm import mapping
+    raw = dict(RAW_3CAT, StartOfAvailability='2026-01-01T00:00:00Z')
+    monkeypatch.setattr(mapping, 'fetch', lambda *args, **kwargs: iter([('a', raw)]))
+    _, rows = mapping.records('3cat')
+    record = rows[0]
+    assert record['available_from'] == '2026-01-01T00:00:00Z'
+    assert record['source_values']['title'] == RAW_3CAT['Title']
+    assert record['source_values']['available_from'] == raw['StartOfAvailability']
+    assert record['observed_at'].endswith('+00:00') and record['generated_text'] is False
+
+
+def test_stored_credits_and_keywords_reach_both_search_paths(monkeypatch):
+    import numpy as np
+    from qdrant_client import QdrantClient
+    from data.psm import database
+    from eval import sources
+    from retrieval.bm25_core import BM25
+    from retrieval.dense import movie_text
+    client = QdrantClient(':memory:')
+    monkeypatch.setattr(database, 'connect', lambda: client)
+    monkeypatch.setattr(client, 'close', lambda: None)
+    programme = {'id': '1', 'source': 'ard', 'title': 'Example', 'genres': [],
+                 'cast': ['Ada Actor'], 'director': ['Bea Director'], 'keywords': ['harbour'],
+                 'content_type': 'episode'}
+    database.update(client, [programme], np.ones((1, 4)), [])
+    rows = sources.load_source('ARD')
+    assert rows[0]['castList'] == ['Ada Actor']
+    index = BM25(rows)
+    for term in ('Ada', 'Bea', 'harbour', 'episode'):
+        assert index.search(term)[0][1]['title'] == 'Example'
+        assert term.casefold() in movie_text(rows[0]).casefold()
+
+
+def test_ebucoreplus_includes_both_availability_boundaries():
+    from data.psm.ebucoreplus import editorial_object
+    result = editorial_object({'title': 'Example', 'available_from': '2026-11-24T00:00:00Z',
+                               'available_until': '2026-12-24T00:00:00Z'})
+    event = result['ec:hasPublicationHistory']['ec:hasPublicationEvent']
+    assert event['time:hasBeginning']['time:inXSDDateTimeStamp'].startswith('2026-11-24')
+    assert event['time:hasEnd']['time:inXSDDateTimeStamp'].startswith('2026-12-24')
+
+
+def test_ard_and_3cat_source_labels_are_searchable_keywords():
+    from retrieval.bm25_core import BM25
+    from retrieval.dense import movie_text
+    cat = dict(RAW_3CAT, media={**RAW_3CAT['media'], 'informacio': {
+        **RAW_3CAT['media']['informacio'], 'tematica': {'text': 'Entreteniment', 'id': '50588'}}})
+    ard = dict(RAW_ARD, show={'title': 'Mordach Blutiger Schnee'})
+    rows = [clean(map_record(cat, PSM['3cat']['fields'])), clean(map_record(ard, PSM['ard']['fields']))]
+    assert rows[0]['keywords'] == ['Entreteniment']
+    assert rows[1]['keywords'] == ['Mordach Blutiger Schnee']
+    index = BM25(rows)
+    for word, row in [('Entreteniment', rows[0]), ('Mordach', rows[1])]:
+        assert any(hit is row for _, hit in index.search(word, limit=2))
+        assert word in movie_text(row)
+
+
+def test_ard_broadcast_date_is_not_assumed_to_be_availability_start():
+    raw = dict(RAW_ARD, broadcastedOn='2026-11-21T19:15:00Z')
+    raw['mediaCollection'] = {'embedded': {**RAW_ARD['mediaCollection']['embedded'], 'meta': {
+        **RAW_ARD['mediaCollection']['embedded']['meta'], 'broadcastedOnDateTime': '2026-11-20T04:30:00Z'}}}
+    record = mark_missing(clean(map_record(raw, PSM['ard']['fields'])))
+    assert record['available_from'] is None
+    assert 'available_from' in record['metadata_missing']

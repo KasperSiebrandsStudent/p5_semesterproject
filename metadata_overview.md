@@ -4,7 +4,7 @@ This document shows representative metadata records from **3Cat** and
 **ARD**, both before and after normalization.
 
 The source mappings are defined in
-[`config/psm.yaml`](config/psm.yaml). The examples are covered by
+[`config/psm_ondemand_mappings.yaml`](config/psm_ondemand_mappings.yaml). The examples are covered by
 [`tests/test_psm_data.py`](tests/test_psm_data.py).
 
 ## EBUCorePlus in Qdrant
@@ -25,6 +25,7 @@ The mapping uses [EBUCorePlus 2.1.0](https://github.com/ebu/ebucoreplus/releases
 | `subtitle_languages` | `ec:hasSubtitling` → `ec:hasLanguage` |
 | `age_rating` | `ec:hasRating` → `ec:ratingValue` with the broadcaster's rating label |
 | `programme_url` | `rdfs:seeAlso` links to the broadcaster's watch page |
+| `available_from` | `ec:hasPublicationHistory` → `ec:hasPublicationEvent` → `time:hasBeginning` for a timestamp with a time zone |
 | `available_until` | `ec:hasPublicationHistory` → `ec:hasPublicationEvent` → `time:hasEnd` for a timestamp with a time zone |
 | `publication_region` | `ec:hasPublicationHistory` → `ec:hasPublicationEvent` → `ec:hasPublicationRegion` → `ec:name` |
 
@@ -35,7 +36,9 @@ programme-guide cache.
 
 ### Geographic availability
 
-The flat Qdrant payload also retains source-specific geographic signals:
+The flat Qdrant payload also retains source-specific geographic signals: ZDF `source_geo` comes from the default media on an exactly matched public programme page; NONE, DE and DACH are interpreted as world, Germany and Germany/Austria/Switzerland, respectively. Unknown codes remain unknown. The public page can also supply ZDF season, episode and content-type values; if unavailable or unmatched they are left empty. 3Cat content type is its raw `tipus_contingut` code.
+
+Other source signals are:
 `source_geo` comes from 3Cat's media response (`media.geo` inside the media
 API response), and `source_geoblocked` comes from the ARD player widget's
 `geoblocked` field. These raw signals are retained alongside the shared
@@ -184,7 +187,9 @@ and `&amp;` becomes `&`.
 
 ## Related implementation
 
-- [`config/psm.yaml`](config/psm.yaml): source URLs and field mappings
+- [`config/psm.yaml`](config/psm.yaml): source URLs and channels
+- [`config/psm_ondemand_mappings.yaml`](config/psm_ondemand_mappings.yaml): on-demand field and geographic mappings
+- [`config/psm_live_mappings.yaml`](config/psm_live_mappings.yaml): live guide field mappings
 - [`data/psm/normalize.py`](data/psm/normalize.py): normalization helpers
 - [`data/psm/mapping.py`](data/psm/mapping.py): source-to-canonical mapping
 - [`tests/test_psm_data.py`](tests/test_psm_data.py): offline examples and assertions

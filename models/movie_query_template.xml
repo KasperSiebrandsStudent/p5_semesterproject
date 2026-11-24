@@ -14,5 +14,5 @@
     <cast mode="contains" field="cast" type="string" format="actor or actress name" hint="Actor or actress name"/>
     <channel mode="contains" field="channel" type="string" format="TV channel name, e.g. Das Erste, tagesschau24 or ONE" hint="Linear TV channel the user names"/>
     <live mode="live" field="start_time" type="string" format="now, next, today, tonight, tomorrow, a time such as 20:00, or a date such as 2026-11-20" hint="When the user asks what is on TV: the moment or period they ask about"/>
-    <source mode="source" field="source" type="string" format="configured broadcaster/source name" hint="Restrict the search to one explicitly requested broadcaster, such as 3Cat or ARD"/>
+    <source mode="source" field="source" type="string" format="configured broadcaster/source name" hint="Restrict the search to one explicitly requested broadcaster, such as 3Cat, ARD or ZDF"/>
 </movieQueryTemplate>

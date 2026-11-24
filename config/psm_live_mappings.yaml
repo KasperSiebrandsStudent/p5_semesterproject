@@ -1,0 +1,133 @@
+# Live mappings: canonical field -> source path, in the same order as the
+# on-demand file. null means no direct mapping; adapter/derived fields are
+# identified below. `info` and `event` are the joined DVB-I XML elements.
+# Live region/rights are not inferred from the on-demand programme.
+sources:
+  3cat:
+    title: null  # adapter
+    id: null  # adapter
+    cast: null
+    director: null
+    keywords: null
+    description: null  # adapter
+    content_type: null
+    season_number: info.SeasonNumber
+    episode_number: info.EpisodeNumber
+    duration: null  # adapter
+    genres: null
+    audio_languages: event.AudioLanguage
+    subtitle_languages: event.SubtitleLanguage
+    subtitles_available: null  # derived from subtitle metadata
+    age_rating: info.MinimumAge
+    programme_url: null  # on-demand only
+    available_from: null
+    observed_at: null  # set when source data is read
+    added_to_db: null  # set on first database insertion
+    source_values: null  # mapped source values before normalization
+    generated_text: null  # set by the ingestion pipeline
+    available_until: null  # on-demand only
+    publication_region: null
+    source_geo: null
+    source_geoblocked: null
+    channel: null  # adapter
+    start_time: null  # adapter
+    end_time: null  # adapter
+    running_state: null
+  ard:
+    title: null  # adapter
+    id: null  # adapter
+    cast: null
+    director: null
+    keywords: null
+    description: synopsis
+    content_type: null
+    season_number: seasonNumber
+    episode_number: episodeNumber
+    duration: null  # adapter
+    genres: null
+    audio_languages: null
+    subtitle_languages: null
+    subtitles_available: null  # derived from subtitle metadata
+    age_rating: maturityContentRating
+    programme_url: null  # on-demand only
+    available_from: null
+    observed_at: null  # set when source data is read
+    added_to_db: null  # set on first database insertion
+    source_values: null  # mapped source values before normalization
+    generated_text: null  # set by the ingestion pipeline
+    available_until: null  # on-demand only
+    publication_region: null
+    source_geo: null
+    source_geoblocked: null
+    channel: null  # adapter
+    start_time: null  # adapter
+    end_time: null  # adapter
+    running_state: null
+  zdf:
+    title: null  # adapter
+    id: null  # adapter
+    cast: null
+    director: null
+    keywords: null
+    description: null  # adapter
+    content_type: null
+    season_number: info.SeasonNumber
+    episode_number: info.EpisodeNumber
+    duration: null  # adapter
+    genres: null
+    audio_languages: event.AudioLanguage
+    subtitle_languages: event.SubtitleLanguage
+    subtitles_available: null  # derived from subtitle metadata
+    age_rating: info.MinimumAge
+    programme_url: null  # on-demand only
+    available_from: null
+    observed_at: null  # set when source data is read
+    added_to_db: null  # set on first database insertion
+    source_values: null  # mapped source values before normalization
+    generated_text: null  # set by the ingestion pipeline
+    available_until: null  # on-demand only
+    publication_region: null
+    source_geo: null
+    source_geoblocked: null
+    channel: null  # adapter
+    start_time: null  # adapter
+    end_time: null  # adapter
+    running_state: null
+
+# 3Cat channel 33 now/next webpage (different from its DVB-I guide).
+now_next:
+  3cat:
+    title: null  # adapter
+    id: null  # adapter
+    cast: null
+    director: null
+    keywords: null
+    description: sinopsi
+    content_type: null
+    season_number: null
+    episode_number: capitol
+    duration: null  # adapter
+    genres: null
+    audio_languages: null
+    subtitle_languages: null
+    subtitles_available: null
+    age_rating: codi_etic
+    programme_url: null
+    available_from: null
+    observed_at: null  # set when source data is read
+    added_to_db: null  # set on first database insertion
+    source_values: null  # mapped source values before normalization
+    generated_text: null  # set by the ingestion pipeline
+    available_until: null
+    publication_region: null
+    source_geo: null
+    source_geoblocked: null
+    channel: null  # adapter
+    start_time: null  # adapter
+    end_time: null  # adapter
+    running_state: null
+
+# A "yes" flag explicitly identifies the subtitle language for channel 33.
+subtitle_language_flags:
+  3cat:
+    subtitulat_catala: ca

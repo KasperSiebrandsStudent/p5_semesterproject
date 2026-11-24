@@ -5,6 +5,8 @@ sources:
     psm: 3cat
   ARD:
     psm: ard
+  ZDF:
+    psm: zdf
 
 # The keys on the left are the project's canonical fields. The values on the
 # right are paths in that source's XML record. For another source, a mapping

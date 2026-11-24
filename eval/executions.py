@@ -75,17 +75,19 @@ def snapshot(query, steps, status, elapsed, *, operations=(), error=None, record
             continue
         stage_name = STAGE_FOR_STEP.get(steps[step - 1]["label"])
         if stage_name:
-            for field in ("input_tokens", "output_tokens"):
+            for field in ("input_tokens", "cached_input_tokens", "output_tokens"):
                 if field in call:
                     stage = token_stages.setdefault(stage_name, {})
                     stage[field] = stage.get(field, 0) + call[field]
     token_totals = {}
-    for field in ("input_tokens", "output_tokens"):
+    for field in ("input_tokens", "cached_input_tokens", "output_tokens"):
         values = [call[field] for call in calls if field in call]
         token_totals[field] = sum(values) if values else None
+    if any("input_tokens" in call and "cached_input_tokens" not in call for call in calls):
+        token_totals["cached_input_tokens"] = None
     token_totals["total_tokens"] = (
-        sum(value for value in token_totals.values() if value is not None)
-        if any(value is not None for value in token_totals.values()) else None
+        sum(token_totals[field] or 0 for field in ("input_tokens", "output_tokens"))
+        if any(token_totals[field] is not None for field in ("input_tokens", "output_tokens")) else None
     )
     dense_scores = [hit["score"] for event in searches if event.get("similarity") == "cosine"
                     for hit in event.get("results", [])]

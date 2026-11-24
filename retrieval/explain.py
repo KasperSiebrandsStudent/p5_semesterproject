@@ -28,7 +28,7 @@ LABELS = {
     "live": "on air",
 }
 LANGUAGES = {"de": "German", "ca": "Catalan", "en": "English", "da": "Danish", "es": "Spanish", "fr": "French"}
-BROADCASTERS = {"ard": "ARD", "3cat": "3Cat"}
+BROADCASTERS = {"zdf": "ZDF", "ard": "ARD", "3cat": "3Cat"}
 
 
 def wanted(field, value):
