@@ -14,6 +14,7 @@ from eval.metrics import evaluate_rankings
 from eval.tracing import Trace
 from models.decision import load_decision_model
 from models.generation import start_llm
+from models.catalogue_presentation import release_year, title_presentation
 from orchestrator.graph import build_graph
 from retrieval.bm25 import BM25Search
 
@@ -354,10 +355,11 @@ def result(state, record):
     for entry in state.get('entries') or []:
         movie = entry['movie']
         if movie['uid'] in cited:
-            programmes.append({'uid': movie['uid'], 'title': movie['title'], 'source': movie['uid'].split(':')[0],
+            programmes.append({'uid': movie['uid'], **title_presentation(movie, state.get('response_language')),
+                               'source': movie['uid'].split(':')[0],
                                'description': movie.get('description'), 'duration': movie.get('duration'),
                                'audio_languages': movie.get('audio_languages'),
-                               'year': (movie.get('releaseDate') or '')[:4], 'url': movie.get('programme_url'),
+                               'year': release_year(movie) or '', 'url': movie.get('programme_url'),
                                'channel': movie.get('channel'), 'live_url': live_watch_url(movie),
                                'live': bool(movie.get('live')),
                                'age_rating': movie.get('age_rating'),

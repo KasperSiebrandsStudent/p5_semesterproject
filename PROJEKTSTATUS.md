@@ -2,6 +2,23 @@
 
 Senest opdateret: 24. november 2026.
 
+## Godkendt udrulning: kun årstal og episodekoder — 24. november 2026
+
+Branchen `fix/catalogue-title-year` er baseret på nyeste main `005618f` og
+indeholder kun de to bruger-godkendte rettelser fra den lokale prototype:
+formatteringen tilføjer ikke `(?)` ved ukendt år, og rene 3Cat-episodekoder
+vises som en lokaliseret markering for manglende titel. Kildeoplyste navne
+efter en kode bevares. Originale titler og andre metadata ændres ikke i lageret.
+
+Kategorioversættelsen fra `fix/catalogue-presentation` er udskilt: ingen
+kategoritabel, ændring af genre-kontekst eller nye kategorifelter i API'et er
+med. Modelvalg, retrieval, ranking, database og Jenkins-konfiguration er uændrede.
+
+140 relevante Python-tests og 50 JavaScript-tests består. En regressionstest
+bekræfter også, at genren `cuines` fortsat gives videre som før. Brugeren har
+godkendt push/merge og udrulning af disse to ændringer. Kørende image og nye
+resultater verificeres efter Jenkins. Se `docs/CATALOGUE_TITLE_YEAR.md`.
+
 ## Svarsprog ved fremmedsprogede kilder — 24. november 2026
 
 På `fix/answer-language-context` fra main `40fc927` er en bekræftet fejl med

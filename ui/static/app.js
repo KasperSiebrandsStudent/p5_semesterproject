@@ -72,6 +72,13 @@ const esc = (text) => String(text ?? '').replace(/[&<>"']/g, (c) =>
 const number = (n) => Number(n).toLocaleString(window.uiText.locale());
 const listWords = (items) => items.length < 2 ? items.join('') : items.slice(0, -1).join(', ') + tr(' and ') + items.at(-1);
 
+// Missing-title labels follow the menu language; actual programme names stay intact.
+const cardTitle = (p) => p.title_is_placeholder
+  ? p.title_season_number != null && p.title_episode_number != null
+    ? tr('Programme title unavailable — season {0}, episode {1}', p.title_season_number, p.title_episode_number)
+    : tr('Programme title unavailable')
+  : p.title;
+
 // An ISO time as the viewer's local time: "Wed 19 Nov, 20:15", or only "21:00"
 function when(iso, timeOnly = false) {
   const date = new Date(iso);
@@ -164,7 +171,7 @@ function card(p, i) {
     geo].filter(Boolean);
   const url = p.url || p.live_url || '';
   const link = /^https?:\/\//.test(url) ? `<a href="${esc(url)}" target="_blank" rel="noopener">${p.url ? tr("Watch") : tr("Live channel")} ↗</a>` : '';
-  return `<article class="card"><span class="n">${i + 1}</span><span class="t">${esc(p.title)}</span>` +
+  return `<article class="card"><span class="n">${i + 1}</span><span class="t">${esc(cardTitle(p))}</span>` +
     `<span class="meta"><span class="badge">${esc(broadcaster(p.source))}</span>${esc(facts.join(' · '))}${link}</span>` +
     cardChecks(p) + (p.description ? `<span class="about">${esc(p.description)}</span>` : '') + cardWhy(p) + '</article>';
 }
