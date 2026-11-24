@@ -1,5 +1,6 @@
 """The Qdrant database with the programmes, a folder given in config/psm.yaml."""
 from qdrant_client import QdrantClient, models
+from datetime import datetime, timezone
 
 from config import load_yaml, project_path
 from data.psm.ebucoreplus import PROFILE, editorial_object
@@ -32,6 +33,9 @@ def update(client, programmes, vectors, gone):
         for point in existing
         if point.payload.get("live") and point.payload.get("uid")
     }
+    previous = {(point.payload.get("source"), point.payload.get("id")): point.payload
+                for point in existing if not point.payload.get("live")}
+    inserted_at = datetime.now(timezone.utc).isoformat()
     if gone:
         client.delete(collection, points_selector=models.PointIdsList(points=gone))
     removed = set(gone)
@@ -52,7 +56,12 @@ def update(client, programmes, vectors, gone):
         if point_id is None:
             point_id = next_id
             next_id += 1
-        payload = programme if programme.get("live") else {**programme, **ebucoreplus_payload(programme)}
+        if programme.get("live"):
+            payload = programme
+        else:
+            key = (programme.get("source"), programme.get("id"))
+            added_at = previous[key].get("added_to_db") if key in previous else inserted_at
+            payload = {**programme, "added_to_db": added_at, **ebucoreplus_payload(programme)}
         points.append(models.PointStruct(id=point_id, vector=vector.tolist(), payload=payload))
     for start in range(0, len(points), 256):
         client.upsert(collection, points[start:start + 256])

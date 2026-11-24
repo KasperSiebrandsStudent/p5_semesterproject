@@ -7,6 +7,7 @@ from zoneinfo import ZoneInfo
 from config import load_yaml
 
 TEMPLATE_FILE = Path(__file__).parent / "movie_query_template.xml"
+REGION_GROUPS = load_yaml("psm_ondemand_mappings.yaml").get("region_groups", {})
 
 
 def load_template(path=TEMPLATE_FILE):
@@ -226,9 +227,14 @@ def on_air(movie, when="now", now=None):
 def availability_status(movie, country, now=None):
     """Return available, unavailable, or unknown from the recorded evidence."""
     region = movie.get("publication_region")
+    start_raw = movie.get("available_from")
+    start = to_time(start_raw) if start_raw else None
     end_raw = movie.get("available_until")
     end = to_time(end_raw) if end_raw else None
-    if region and region != "world" and region != str(country).upper():
+    allowed = REGION_GROUPS.get(region, [region])
+    if region and region != "world" and str(country).upper() not in allowed:
+        return "unavailable"
+    if start is not None and start > (now or datetime.now(timezone.utc)):
         return "unavailable"
     if end is not None and end <= (now or datetime.now(timezone.utc)):
         return "unavailable"

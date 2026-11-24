@@ -1,4 +1,4 @@
-"""Harvest raw programme records from 3Cat and ARD Mediathek.
+"""Harvest raw programme records from 3Cat, ARD and ZDF.
 
 Each fetcher yields one plain dict per programme, with the field names the
 source uses. data/psm/mapping.py turns them into our records.
@@ -7,8 +7,9 @@ source uses. data/psm/mapping.py turns them into our records.
 from concurrent.futures import ThreadPoolExecutor
 import inspect
 from itertools import islice
+import re
 import time
-from urllib.parse import parse_qs, urlsplit
+from urllib.parse import parse_qs, urljoin, urlsplit
 from xml.etree import ElementTree as ET
 
 import requests
@@ -18,6 +19,8 @@ from config import load_yaml
 
 _psm_config = load_yaml("psm.yaml")
 PSM = _psm_config["sources"]
+for _name, _fields in load_yaml("psm_ondemand_mappings.yaml")["sources"].items():
+    PSM[_name]["fields"] = _fields
 FETCH_WORKERS = _psm_config.get("fetch_workers", 8)
 if type(FETCH_WORKERS) is not int or FETCH_WORKERS < 1:
     raise ValueError("fetch_workers in config/psm.yaml must be a positive integer")
@@ -26,7 +29,7 @@ if type(FETCH_WORKERS) is not int or FETCH_WORKERS < 1:
 HOSTS = {
     urlsplit(source[key]).hostname
     for source in PSM.values()
-    for key in ("url", "media_url", "epg_url", "live_page_url")
+    for key in ("url", "media_url", "epg_url", "live_page_url", "web_page_url")
     if key in source
 }
 HEADERS = {"User-Agent": "AAU-P5-student-project/1.0 (programme metadata)"}
@@ -298,13 +301,155 @@ def fetch_ard(config, known, limit=None, skipped_groups=None):
                             record = None
                     if record:
                         record["category"] = category
+                        # ARD's public /video/<id> route accepts its URL-safe item IDs.
+                        if re.fullmatch(r"[A-Za-z0-9_-]+={0,2}", item_id):
+                            record["web_url"] = f"https://www.ardmediathek.de/video/{item_id}"
                         yield item_id, record
                         yielded += 1
                         if limit is not None and yielded >= limit:
                             return
 
 
-FETCHERS = {"3cat": fetch_3cat, "ard": fetch_ard}
+def zdf_pages(url, params=None):
+    """Follow the DVB-I pagination links, rejecting loops and foreign hosts."""
+    origin = urlsplit(url).hostname
+    visited = set()
+    while url:
+        if url in visited or urlsplit(url).hostname != origin:
+            raise CatalogueUnavailable(f"Invalid ZDF pagination link: {url}")
+        visited.add(url)
+        response = get(url, params)
+        if response is None:
+            raise CatalogueUnavailable(f"ZDF request failed: {url}")
+        try:
+            root = ET.fromstring(response.content)
+        except ET.ParseError as exc:
+            raise CatalogueUnavailable(f"Invalid ZDF XML: {url}") from exc
+        if root.find("{*}ProgramDescription") is None:
+            raise CatalogueUnavailable(f"Missing ZDF programme description: {url}")
+        yield root
+        next_urls = [material.findtext(".//{*}MediaUri")
+                     for material in root.findall(".//{*}GroupInformation/{*}BasicDescription/{*}RelatedMaterial")
+                     if (material.find("{*}HowRelated") is not None and
+                         (material.find("{*}HowRelated").get("href") or "").endswith(":pagination:next"))]
+        if len(next_urls) > 1 or (next_urls and not next_urls[0]):
+            raise CatalogueUnavailable(f"Invalid ZDF pagination: {url}")
+        url, params = (next_urls[0] if next_urls else None), None
+
+
+def zdf_detail(config, crid, raw):
+    """Enrich a box-set item with programme detail and its public website link."""
+    response = get(config["program_url"], {"pid": crid})
+    if response is None:
+        raise CatalogueUnavailable(f"programme detail unavailable: {crid}")
+    try:
+        root = ET.fromstring(response.content)
+    except ET.ParseError as exc:
+        raise CatalogueUnavailable(f"invalid programme detail: {crid}") from exc
+    info = next((n for n in root.findall(".//{*}ProgramInformation") if n.get("programId") == crid), None)
+    locations = [n for n in root.findall(".//{*}OnDemandProgram")
+                 if n.find("{*}Program") is not None and n.find("{*}Program").get("crid") == crid]
+    if info is None or not locations:
+        raise CatalogueUnavailable(f"programme detail missing on-demand metadata: {crid}")
+    detail = flatten(info, locations[0])
+    # Keep group fields when the detail endpoint does not supply a value.
+    for key in ("MinimumAge", "AudioLanguage", "SubtitleLanguage", "PublishedDuration", "StartOfAvailability", "EndOfAvailability", "SeasonNumber", "EpisodeNumber"):
+        if detail.get(key):
+            raw[key] = detail[key]
+    ait = locations[0].find("{*}ProgramURL")
+    ait_url = (ait.text or "").strip() if ait is not None else ""
+    if ait_url and ait.get("contentType") == "application/vnd.dvb.ait+xml":
+        if urlsplit(ait_url).hostname != urlsplit(config["program_url"]).hostname:
+            raise CatalogueUnavailable(f"unexpected ZDF application descriptor host: {ait_url}")
+        response = get(ait_url)
+        if response is None:
+            raise CatalogueUnavailable(f"application descriptor unavailable: {crid}")
+        try:
+            descriptor = ET.fromstring(response.content)
+        except ET.ParseError as exc:
+            raise CatalogueUnavailable(f"invalid application descriptor: {crid}") from exc
+        for app in descriptor.findall(".//{*}Application"):
+            if app.findtext(".//{*}OtherApp") != "application/xhtml+xml":
+                continue
+            base, location = app.findtext(".//{*}URLBase"), app.findtext("{*}applicationLocation")
+            candidate = urljoin(base or "", location or "")
+            parsed = urlsplit(candidate)
+            if location and parsed.scheme == "https" and parsed.hostname == "www.zdf.de":
+                raw["web_url"] = candidate
+                break
+    return raw
+
+
+def fetch_zdf(config, known, limit=None, skipped_groups=None):
+    """Collect available on-demand programmes from ZDF DVB-I box sets."""
+    seen, yielded = set(), 0
+
+    def incomplete(label, exc):
+        if skipped_groups is not None:
+            skipped_groups.append(f"ZDF {label}")
+        print(f"WARNING: Skipping ZDF {label}: {exc}", flush=True)
+
+    for base in config["group_urls"]:
+        try:
+            categories = list(zdf_pages(base + "categories"))
+            category_nodes = [node for page in categories for node in members(page)]
+            if not category_nodes:
+                raise CatalogueUnavailable("no category groups returned")
+        except (CatalogueUnavailable, ValueError, requests.RequestException) as exc:
+            incomplete(base, exc)
+            continue
+        for category in category_nodes:
+            category_id = category.get("groupId")
+            category_name = category.findtext(".//{*}Title")
+            try:
+                if not category_id:
+                    raise CatalogueUnavailable("category has no group ID")
+                pages = list(zdf_pages(base, {"groupId": category_id}))
+                groups = [g.get("groupId") for page in pages for g in members(page, category_id)]
+                if any(not group for group in groups):
+                    raise CatalogueUnavailable("box set has no group ID")
+            except (CatalogueUnavailable, ValueError, requests.RequestException) as exc:
+                incomplete(category_id or base, exc)
+                continue
+            for group in groups:
+                try:
+                    for page in zdf_pages(base + "contents", {"groupId": group, "type": "ondemand"}):
+                        information = {p.get("programId"): p for p in page.findall(".//{*}ProgramInformation")}
+                        candidates = []
+                        for location in page.findall(".//{*}OnDemandProgram"):
+                            program = location.find("{*}Program")
+                            crid = program.get("crid") if program is not None else None
+                            if not crid or crid not in information:
+                                raise CatalogueUnavailable("on-demand location has no matching programme")
+                            if crid in seen:
+                                continue
+                            seen.add(crid)
+                            if crid in known:
+                                candidates.append((crid, None))
+                            else:
+                                record = flatten(information[crid], location)
+                                record["category"] = category_name
+                                candidates.append((crid, record))
+                            if limit is not None and yielded + len(candidates) >= limit:
+                                break
+                        with ThreadPoolExecutor(max_workers=min(FETCH_WORKERS, max(1, len(candidates)))) as pool:
+                            futures = [(crid, pool.submit(zdf_detail, config, crid, raw) if raw else None)
+                                       for crid, raw in candidates]
+                            for crid, future in futures:
+                                try:
+                                    record = future.result() if future else None
+                                except (CatalogueUnavailable, ValueError, requests.RequestException) as exc:
+                                    incomplete(crid, exc)
+                                    continue
+                                yield crid, record
+                                yielded += 1
+                                if limit is not None and yielded >= limit:
+                                    return
+                except (CatalogueUnavailable, ValueError, requests.RequestException) as exc:
+                    incomplete(group, exc)
+
+
+FETCHERS = {"3cat": fetch_3cat, "ard": fetch_ard, "zdf": fetch_zdf}
 
 
 def fetch(source, limit=None, known=(), skipped_groups=None):

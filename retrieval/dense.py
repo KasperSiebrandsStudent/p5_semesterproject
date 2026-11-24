@@ -20,12 +20,13 @@ MAPPING_PATH = project_path("config/index_method_settings.yaml")
 
 def movie_text(movie, mapping_path=MAPPING_PATH):
     """Build the text indexed by BGE-M3 from the same fields as BM25."""
-    fields = ("title", "description", "director", "genres", "keywords", "cast")
+    fields = ("title", "description", "director", "genres", "keywords", "cast", "content_type")
     with open(mapping_path, encoding="utf-8") as stream:
         mapping = yaml.safe_load(stream) or {}
         mapping = mapping.get("search_fields", mapping)
     return " ".join(
-        str(movie.get(field) or "")
+        (" ".join(str(item) for item in movie[field]) if isinstance(movie.get(field), (list, tuple))
+         else str(movie.get(field) or ""))
         for field in fields
         if _has_method(mapping.get(field, {}), "dense")
     ).strip()

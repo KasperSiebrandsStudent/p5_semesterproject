@@ -212,3 +212,11 @@ def test_before_after_report_lays_out_both_models_for_tables():
     question = report["questions"][0]
     assert question["outcome"] == "fixed" and question["base"]["got"]["name"] == "search_db"
     assert report["speed"]["base"]["per_question"] is not None
+
+
+def test_dataset_includes_zdf_catalogue_and_live_examples():
+    for split in ("train", "test"):
+        zdf = [r for r in rows(split) if r["call"]["arguments"].get("source") == "zdf"]
+        assert any("live" in r["call"]["arguments"] for r in zdf)
+        assert any("live" not in r["call"]["arguments"] for r in zdf)
+        assert any("audio_language" in r["call"]["arguments"] for r in zdf)

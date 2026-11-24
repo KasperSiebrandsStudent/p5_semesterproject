@@ -10,7 +10,7 @@ from orchestrator.graph import build_graph
 from orchestrator.state import RECENT_CHAT_TURNS
 from retrieval.bm25 import BM25Search, format_for_llm
 from retrieval.bm25_core import BM25
-from ui.pipeline import result, steps
+from ui.pipeline import result, search_details, steps
 
 
 RECORD = {
@@ -143,6 +143,58 @@ def test_follow_up_resolver_gets_full_recent_history_for_corrections_and_constra
     assert state['route']['filters']['source'] == 'ard'
     assert state['route']['filters']['live'] == 'tonight'
     assert state['route']['filters']['max_duration_minutes'] == '30'
+
+
+def test_watch_follow_up_uses_the_discussed_programme_without_inventing_a_link(monkeypatch):
+    details = search_details({
+        'explanation': {'tool': 'search_db'},
+        'programmes': [
+            {'uid': 'ARD:1', 'title': 'Dream Scenario', 'source': 'ARD'},
+            {'uid': 'ARD:2', 'title': 'American Dream', 'source': 'ARD'},
+        ],
+    })
+    history = [
+        ('Find Dream Scenario', f'Dream Scenario was first. American Dream was second.\n\n{details}'),
+        ('Why is American Dream not number one?', 'American Dream ranked behind Dream Scenario.'),
+    ]
+    question = 'okay, but i would like to watch that one, where can i watch it?'
+    resolved = 'okay, but i would like to watch American Dream, where can i watch American Dream?'
+    answer = 'American Dream [ARD:2] is listed by ARD, but the results provide no watch link.'
+
+    def resolve_follow_up(**kwargs):
+        raise AssertionError('The previous question and numbered cards identify the programme.')
+
+    def generate(query):
+        assert query == resolved
+        return 'call:search_db{title:<escape>American Dream<escape>}'
+
+    def answer_from_records(**kwargs):
+        assert kwargs['user_input'] == resolved
+        assert 'If it has no applicable link' in kwargs['system_prompt']
+        assert 'Availability: unknown' in kwargs['db_output']
+        assert 'Programme URL: not provided' in kwargs['db_output']
+        return answer
+
+    monkeypatch.setattr('orchestrator.nodes.ask_llm', resolve_follow_up)
+    monkeypatch.setattr('retrieval.bm25.ask_llm', answer_from_records)
+    monkeypatch.setattr('retrieval.bm25.score_answer', lambda *args, **kwargs: [])
+    router = DecisionModel.__new__(DecisionModel)
+    router.template = load_template()
+    router.finetuned = True
+    router._generate = generate
+    search = BM25Search.__new__(BM25Search)
+    search.dense = False
+    search.indexes = {'ARD': BM25([
+        {'uid': 'ARD:1', 'title': 'Dream Scenario'},
+        {'uid': 'ARD:2', 'title': 'American Dream'},
+    ])}
+    trace = Trace(question)
+    state = build_graph(search, router).invoke({
+        'query': question, 'trace': trace, 'history': history, 'viewer_country': 'DK',
+    })
+    assert state['route']['filters']['title'] == 'American Dream'
+    assert state['answer'] == answer
+    assert state['report']['cited'] == ['ARD:2']
 
 
 def test_catalogue_filter_search_accepts_programmes_without_ratings():

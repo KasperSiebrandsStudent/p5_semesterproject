@@ -8,24 +8,37 @@
 const $ = (id) => document.getElementById(id);
 const log = $('log'), form = $('composer'), input = $('question'), send = $('send');
 const country = $('viewer-country');
-const countryNames = new Intl.DisplayNames(['en'], { type: 'region' });
+const tr = (...args) => window.uiText.t(...args);
+let countryNames;
 const countryOptions = [];
-for (let a = 65; a <= 90; a++) for (let b = 65; b <= 90; b++) {
-  const code = String.fromCharCode(a, b), name = countryNames.of(code);
-  if (name && name !== code) countryOptions.push([code, name]);
+function localizeCountries() {
+  const selected = country.value;
+  countryNames = new Intl.DisplayNames([window.uiText.locale()], { type: 'region' });
+  countryOptions.length = 0;
+  for (let a = 65; a <= 90; a++) for (let b = 65; b <= 90; b++) {
+    const code = String.fromCharCode(a, b), name = countryNames.of(code);
+    if (name && name !== code) countryOptions.push([code, name]);
+  }
+  countryOptions.sort((a, b) => a[1].localeCompare(b[1], window.uiText.locale()));
+  country.options.length = 1;
+  for (const [code, name] of countryOptions) country.add(new Option(name, code));
+  country.value = selected;
 }
-countryOptions.sort((a, b) => a[1].localeCompare(b[1]));
-for (const [code, name] of countryOptions) country.add(new Option(name, code));
+localizeCountries();
 try { country.value = localStorage.getItem('echo-viewer-country') || ''; } catch (_) {}
 const countryNote = $('country-note');
+function countryStatus(text) {
+  countryNote.dataset.i18n = text;
+  countryNote.textContent = tr(text);
+}
 let countryChosen = Boolean(country.value);
 country.addEventListener('change', () => {
   countryChosen = Boolean(country.value);
-  countryNote.textContent = country.value ? 'Country selected manually. Change it when you travel.' : 'Select the country where you are watching.';
+  countryStatus(country.value ? 'Country selected manually. Change it when you travel.' : 'Select the country where you are watching.');
   try { localStorage.setItem('echo-viewer-country', country.value); } catch (_) {}
 });
 async function detectCountry() {
-  if (countryChosen) countryNote.textContent = 'Country selected manually. Change it when you travel.';
+  if (countryChosen) countryStatus('Country selected manually. Change it when you travel.');
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), 5000);
   try {
@@ -36,30 +49,34 @@ async function detectCountry() {
     window.replyLanguage.setCountry(location.country_code);
     if (!countryChosen) {
       country.value = location.country_code;
-      countryNote.textContent = 'Detected from your IP by ipwho.is. You can change it.';
+      countryStatus('Detected from your IP by ipwho.is. You can change it.');
     }
   } catch (error) {
     window.replyLanguage.setCountry(null);
-    if (!countryChosen) countryNote.textContent = error.message.startsWith('IP lookup rate limit')
-      ? error.message : 'Could not detect your country. Please select it.';
+    if (!countryChosen) countryStatus(error.message.startsWith('IP lookup rate limit')
+      ? error.message : 'Could not detect your country. Please select it.');
   } finally { clearTimeout(timer); }
 }
 const countryDetection = detectCountry();
 
 const LANGUAGES = { de: 'German', ca: 'Catalan', en: 'English', da: 'Danish', es: 'Spanish', fr: 'French' };
-const BROADCASTERS = { ard: 'ARD', '3cat': '3Cat', psm1: 'Movies 1', psm2: 'Movies 2' };
+const languageName = (code) => {
+  try { return new Intl.DisplayNames([window.uiText.locale()], { type: 'language' }).of(code); }
+  catch (_) { return LANGUAGES[code] || code; }
+};
+const BROADCASTERS = { zdf: 'ZDF', ard: 'ARD', '3cat': '3Cat', psm1: 'Movies 1', psm2: 'Movies 2' };
 const broadcaster = (name) => BROADCASTERS[String(name).toLowerCase()] || name;
 const esc = (text) => String(text ?? '').replace(/[&<>"']/g, (c) =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
-const number = (n) => Number(n).toLocaleString('en');
-const listWords = (items) => items.length < 2 ? items.join('') : items.slice(0, -1).join(', ') + ' and ' + items.at(-1);
+const number = (n) => Number(n).toLocaleString(window.uiText.locale());
+const listWords = (items) => items.length < 2 ? items.join('') : items.slice(0, -1).join(', ') + tr(' and ') + items.at(-1);
 
 // An ISO time as the viewer's local time: "Wed 19 Nov, 20:15", or only "21:00"
 function when(iso, timeOnly = false) {
   const date = new Date(iso);
   if (Number.isNaN(date.getTime())) return String(iso);
-  const time = date.toLocaleTimeString('en-GB', { hour: '2-digit', minute: '2-digit' });
-  return timeOnly ? time : date.toLocaleDateString('en-GB', { weekday: 'short', day: 'numeric', month: 'short' }) + ', ' + time;
+  const time = date.toLocaleTimeString(window.uiText.locale(), { hour: '2-digit', minute: '2-digit' });
+  return timeOnly ? time : date.toLocaleDateString(window.uiText.locale(), { weekday: 'short', day: 'numeric', month: 'short' }) + ', ' + time;
 }
 
 // ---------------------------------------------------------------------------
@@ -73,7 +90,7 @@ function answerText(result) {
     const i = programmes.findIndex((p) => p.uid === uid);
     return i < 0 ? '' : `<sup>${i + 1}</sup>`;
   };
-  const text = esc(result.answer || 'No answer was written.')
+  const text = esc(result.answer || tr("No answer was written."))
     .replace(/\*\*(.+?)\*\*/g, '<strong>$1</strong>')
     .replace(/\[([^\]\s]+)\]/g, (_, uid) => cite(uid));
   return text.split(/\n{2,}/).map((block) => {
@@ -93,7 +110,7 @@ function cardChecks(p) {
   const checks = p.checks || [];
   if (!checks.length) return '';
   return '<div class="checks">' + checks.map((check) =>
-    `<span class="check ${check.ok ? 'ok' : check.actual == null ? '' : 'no'}" title="${check.ok ? 'Meets applied filter' : check.actual == null ? 'Metadata unknown' : 'Does not meet applied filter'}: ${esc(check.wanted)}">` +
+    `<span class="check ${check.ok ? 'ok' : check.actual == null ? '' : 'no'}" title="${check.ok ? tr("Meets applied filter") : check.actual == null ? tr("Metadata unknown") : tr("Does not meet applied filter")}: ${esc(check.wanted)}">` +
     `${check.ok ? '✓' : check.actual == null ? '?' : '✗'} ${esc(check.wanted)}${!check.ok && check.actual ? ` <em>(${esc(check.actual)})</em>` : ''}</span>`).join('') + '</div>';
 }
 
@@ -101,19 +118,19 @@ function cardChecks(p) {
 function cardWhy(p) {
   const why = p.why || {};
   const parts = [];
-  if (why.title_match) parts.push('its title is in your question');
-  if (why.guide) parts.push('it is in the TV guide for the time you asked');
-  const words = (why.words || []).map((m) => `${m.words.map((w) => `<q>${esc(w)}</q>`).join(', ')} in the ${esc(m.label)}`);
-  if (words.length) parts.push(`<b>exact match</b>: ${listWords(words)}`);
-  else if (why.bm25) parts.push(`it matched your words (<b>#${why.bm25}</b> in keyword search)`);
+  if (why.title_match) parts.push(tr("its title is in your question"));
+  if (why.guide) parts.push(tr("it is in the TV guide for the time you asked"));
+  const words = (why.words || []).map((m) => tr('{0} in the {1}', m.words.map((w) => `<q>${esc(w)}</q>`).join(', '), esc(tr(m.label))));
+  if (words.length) parts.push(`<b>${tr('exact match')}</b>: ${listWords(words)}`);
+  else if (why.bm25) parts.push(tr('it matched your words (<b>#{0}</b> in keyword search)', why.bm25));
   if (why.dense) {
-    const rank = `#${why.dense} in meaning search`;
-    parts.push(words.length || why.bm25 ? `it is also close in meaning (${rank})`
-      : `<b>match on meaning</b>: none of your words, but it is about something similar (${rank})`);
+    const rank = tr('#{0} in meaning search', why.dense);
+    parts.push(words.length || why.bm25 ? tr('it is also close in meaning ({0})', rank)
+      : `<b>${tr('match on meaning')}</b>: ${tr('none of your words, but it is about something similar ({0})', rank)}`);
   }
-  if (why.requirements_only && !why.guide) parts.push('it meets the applied filters (with no search words, the list is in catalogue order)');
-  const sim = p.similarity != null ? ` <span class="sim" title="BGE-M3 cosine of the sentence that cites it and the programme">answer ↔ programme ${Number(p.similarity).toFixed(2)}</span>` : '';
-  return parts.length || sim ? `<span class="why">${parts.length ? `Why here: ${listWords(parts)}.` : ''}${sim}</span>` : '';
+  if (why.requirements_only && !why.guide) parts.push(tr("it meets the applied filters (with no search words, the list is in catalogue order)"));
+  const sim = p.similarity != null ? ` <span class="sim" title="${tr('BGE-M3 cosine of the sentence that cites it and the programme')}">${tr('answer ↔ programme')} ${Number(p.similarity).toFixed(2)}</span>` : '';
+  return parts.length || sim ? `<span class="why">${parts.length ? tr('Why here: {0}.', listWords(parts)) : ''}${sim}</span>` : '';
 }
 
 // above the answer: what the pipeline did, line by line, from the data of each step (ui/pipeline.py thoughts)
@@ -125,26 +142,27 @@ function thoughtsHtml(state) {
   const items = lines.map((line, i) =>
     `<li class="thought${running && i === lines.length - 1 ? ' active' : ''}"><span class="ti" aria-hidden="true">${THOUGHT_ICONS[line.kind] || '•'}</span>` +
     `<span>${esc(line.text)}${(line.chips || []).map((c) => ` <span class="req">${esc(c)}</span>`).join('')}</span></li>`).join('');
-  const summary = running ? 'Working on it…' : 'Show how I found this';
+  const summary = running ? tr("Working on it…") : tr("Show how I found this");
   return `<details class="thoughts"${running ? ' open' : ''}><summary>${summary}</summary><ol>${items}</ol></details>`;
 }
 
 function card(p, i) {
-  const audio = (p.audio_languages || []).map((l) => LANGUAGES[l] || l).join(', ');
-  const subtitles = (p.subtitle_languages || []).map((l) => LANGUAGES[l] || l).join(', ');
+  const audio = (p.audio_languages || []).map(languageName).join(', ');
+  const subtitles = (p.subtitle_languages || []).map(languageName).join(', ');
   const viewerCountry = p.viewer_country ? countryNames.of(p.viewer_country) : null;
   const geo = viewerCountry && (p.publication_region === 'world' || p.publication_region === p.viewer_country)
-    ? `No geo-block indicated for ${viewerCountry}` : null;
+    ? tr('No geo-block indicated for {0}', viewerCountry) : null;
   const facts = [p.channel, p.year, p.duration && Math.round(p.duration / 60) + ' min',
-    p.season_number != null && 'Season ' + p.season_number, p.episode_number != null && 'Episode ' + p.episode_number,
-    audio && audio + ' audio', subtitles && subtitles + ' subtitles', p.age_rating && 'Age ' + p.age_rating,
-    p.start_time && 'On air ' + when(p.start_time) + (p.end_time ? '–' + when(p.end_time, true) : ''),
-    p.available_until && 'Available until ' + when(p.available_until),
-    p.availability_status === 'unknown' && 'Availability unverified',
-    p.weaker_match && 'Weaker match',
+    p.season_number != null && tr('Season {0}', p.season_number), p.episode_number != null && tr('Episode {0}', p.episode_number),
+    audio && tr('{0} audio', audio), subtitles ? tr('{0} subtitles', subtitles) : (p.subtitles_available && tr('Subtitles available (language unknown)')), p.age_rating && tr('Age {0}', p.age_rating),
+    p.start_time && tr('On air {0}', when(p.start_time) + (p.end_time ? '–' + when(p.end_time, true) : '')),
+    p.available_from && tr('Available from {0}', when(p.available_from)),
+    p.available_until && tr('Available until {0}', when(p.available_until)),
+    p.availability_status === 'unknown' && tr("Availability unverified"),
+    p.weaker_match && tr("Weaker match"),
     geo].filter(Boolean);
   const url = p.url || p.live_url || '';
-  const link = /^https?:\/\//.test(url) ? `<a href="${esc(url)}" target="_blank" rel="noopener">${p.url ? 'Watch' : 'Live channel'} ↗</a>` : '';
+  const link = /^https?:\/\//.test(url) ? `<a href="${esc(url)}" target="_blank" rel="noopener">${p.url ? tr("Watch") : tr("Live channel")} ↗</a>` : '';
   return `<article class="card"><span class="n">${i + 1}</span><span class="t">${esc(p.title)}</span>` +
     `<span class="meta"><span class="badge">${esc(broadcaster(p.source))}</span>${esc(facts.join(' · '))}${link}</span>` +
     cardChecks(p) + (p.description ? `<span class="about">${esc(p.description)}</span>` : '') + cardWhy(p) + '</article>';
@@ -156,21 +174,21 @@ function foundLine(result) {
   if (!ex) return '';
   let what, verdict = '';
   if (ex.tool === 'llm_answer') {
-    what = 'Answered directly, without a programme search.';
+    what = tr("Answered directly, without a programme search.");
   } else {
-    const where = ex.source ? broadcaster(ex.source) : listWords((ex.searched || []).map(broadcaster)) || 'the catalogues';
-    what = ex.title_lookup ? `Looked up <q>${esc(ex.text)}</q> in ${esc(where)}.`
-      : ex.live ? `Searched the TV guide of ${esc(where)}${ex.text ? ` for <q>${esc(ex.text)}</q>` : ''}.`
-        : ex.text ? `Searched ${esc(where)} for <q>${esc(ex.text)}</q>.` : `Searched ${esc(where)} using the applied filters.`;
+    const where = ex.source ? broadcaster(ex.source) : listWords((ex.searched || []).map(broadcaster)) || tr("the catalogues");
+    what = ex.title_lookup ? tr('Looked up <q>{0}</q> in {1}.', esc(ex.text), esc(where))
+      : ex.live ? tr('Searched the TV guide of {0}{1}.', esc(where), ex.text ? tr(' for <q>{0}</q>', esc(ex.text)) : '')
+        : ex.text ? tr('Searched {0} for <q>{1}</q>.', esc(where), esc(ex.text)) : tr('Searched {0} using the applied filters.', esc(where));
     const unmet = (result.programmes || []).some((p) => (p.checks || []).some((check) => !check.ok));
-    if (!ex.found) verdict = '<span class="verdict warn">No results for this search</span>';
-    else if (unmet) verdict = '<span class="verdict warn">Some applied filters are unmet or unverified</span>';
-    else if (ex.constraints?.length) verdict = '<span class="verdict">Applied filters shown below</span>';
+    if (!ex.found) verdict = `<span class="verdict warn">${tr('No results for this search')}</span>`;
+    else if (unmet) verdict = `<span class="verdict warn">${tr('Some applied filters are unmet or unverified')}</span>`;
+    else if (ex.constraints?.length) verdict = `<span class="verdict">${tr('Applied filters shown below')}</span>`;
   }
   const asks = (ex.constraints || []).map((c) => `<span class="req">${esc(c.wanted)}</span>`).join('');
   return `<div class="found"><span>${what}</span>${asks ? `<span class="reqs">${asks}</span>` : ''}${verdict}</div>` +
     metricStrip(result.metrics) +
-    '<div class="answer-actions"><button type="button" class="inspect">How was this made? →</button></div>';
+    `<div class="answer-actions"><button type="button" class="inspect">${tr('How was this made? →')}</button></div>`;
 }
 
 // The numbers of one answer (ui/pipeline.py run_metrics), each with what it means on hover
@@ -178,17 +196,17 @@ function metricStrip(m) {
   if (!m) return '';
   const pct = (v) => `${Math.round(100 * v)}%`;
   const items = [
-    m.seconds != null && ['Time', `${Number(m.seconds).toFixed(1)} s`, 'Response time', 'Time from submitting the question to the checked answer.'],
-    m.input_tokens != null && ['Tokens', number((m.input_tokens || 0) + (m.output_tokens || 0)),
-      'Tokens used', `Text processed by the models: ${number(m.input_tokens || 0)} input and ${number(m.output_tokens || 0)} output tokens.`],
-    m.calls != null && ['Model calls', number(m.calls), 'Model calls', `Number of requests sent to language models. The same model can be called more than once; for example, a follow-up may need an extra call to understand the conversation. Models used${m.models?.length ? ': ' + m.models.join(', ') : ' are not available'}.`],
-    m.question_answer != null && ['Question ↔ answer', Number(m.question_answer).toFixed(2),
-      'Question–answer semantic similarity', 'How closely the question and answer relate in meaning, measured with BGE-M3 cosine similarity (−1 to 1). A higher score does not guarantee correctness.'],
-    m.answer_programmes != null && ['Answer ↔ programmes', Number(m.answer_programmes).toFixed(2),
-      'Answer–programme semantic similarity', 'Average BGE-M3 cosine similarity between each cited sentence and its programme (−1 to 1). A higher score does not guarantee factual accuracy.'],
-    m.citations?.valid != null && ['Valid citations', pct(m.citations.valid), 'Valid citation rate', 'Share of citations that point to a programme provided to the answer model.'],
-    !m.filter_audit && m.requirements?.share != null && ['Applied filters (legacy)', pct(m.requirements.share),
-      'Applied filters', `Legacy binary check of ${m.requirements.checked} context programmes against router filters, not independent user requirements.`],
+    m.seconds != null && [tr("Time"), `${Number(m.seconds).toFixed(1)} s`, tr("Response time"), tr("Time from submitting the question to the checked answer.")],
+    (m.total_tokens != null || m.input_tokens != null || m.output_tokens != null) && [tr("Tokens"), number(m.total_tokens ?? ((m.input_tokens || 0) + (m.output_tokens || 0))),
+      tr("Tokens used"), tr('Input: {0}; cached input: {1} (included in input); output/reasoning: {2}.', m.input_tokens == null ? tr('Unavailable') : number(m.input_tokens), m.cached_input_tokens == null ? tr('Unavailable') : number(m.cached_input_tokens), m.output_tokens == null ? tr('Unavailable') : number(m.output_tokens))],
+    m.calls != null && [tr("Model calls"), number(m.calls), tr("Model calls"), tr('Number of requests sent to language models. The same model can be called more than once; for example, a follow-up may need an extra call to understand the conversation. Models used: {0}.', m.models?.length ? m.models.join(', ') : tr('unavailable'))],
+    m.question_answer != null && [tr("Question ↔ answer"), Number(m.question_answer).toFixed(2),
+      tr("Question–answer semantic similarity"), tr("How closely the question and answer relate in meaning, measured with BGE-M3 cosine similarity (−1 to 1). A higher score does not guarantee correctness.")],
+    m.answer_programmes != null && [tr("Answer ↔ programmes"), Number(m.answer_programmes).toFixed(2),
+      tr("Answer–programme semantic similarity"), tr("Average BGE-M3 cosine similarity between each cited sentence and its programme (−1 to 1). A higher score does not guarantee factual accuracy.")],
+    m.citations?.valid != null && [tr("Valid citations"), pct(m.citations.valid), tr("Valid citation rate"), tr("Share of citations that point to a programme provided to the answer model.")],
+    !m.filter_audit && m.requirements?.share != null && [tr('Applied filters (legacy)'), pct(m.requirements.share),
+      tr('Applied filters'), tr('Legacy binary check of {0} context programmes against router filters, not independent user requirements.', m.requirements.checked)],
   ].filter(Boolean);
   return '<dl class="metric-strip">' + items.map(([label, value, name, about]) =>
     `<div tabindex="0" aria-label="${esc(name)}: ${esc(value)}. ${esc(about)}"><dt>${esc(label)}</dt><dd>${esc(value)}</dd>` +
@@ -197,115 +215,108 @@ function metricStrip(m) {
 
 function filterAuditHtml(audit) {
   if (!audit) return '';
-  const labels = { evaluated: 'Evaluated', empty_results: 'No programmes to check',
-    not_evaluated: 'Not evaluated — no independent expected requirements',
-    not_applicable: 'Not applicable — no filter requirements', invalid_filters: 'Invalid filter arguments' };
+  const labels = { evaluated: tr('Evaluated'), empty_results: tr('No programmes to check'),
+    not_evaluated: tr('Not evaluated — no independent expected requirements'),
+    not_applicable: tr('Not applicable — no filter requirements'), invalid_filters: tr('Invalid filter arguments') };
   const summary = (name, data) => {
     if (!data) return '';
-    const share = data.verified_share == null ? '' : ` · ${(100 * data.verified_share).toFixed(2)}% verified`;
-    const counts = data.counts ? `<p>${number(data.counts.match)} match · ${number(data.counts.violation)} mismatch · ${number(data.counts.unknown)} unknown</p>` : '';
-    const unsupported = data.unsupported_fields?.length ? `<p>Not checked by this audit: ${esc(data.unsupported_fields.join(', '))}</p>` : '';
+    const share = data.verified_share == null ? '' : ` · ${tr('{0}% verified', (100 * data.verified_share).toLocaleString(window.uiText.locale(), { minimumFractionDigits: 2, maximumFractionDigits: 2 }))}`;
+    const counts = data.counts ? `<p>${tr('{0} match · {1} mismatch · {2} unknown', number(data.counts.match), number(data.counts.violation), number(data.counts.unknown))}</p>` : '';
+    const unsupported = data.unsupported_fields?.length ? `<p>${tr('Not checked by this audit: {0}', esc(data.unsupported_fields.join(', ')))}</p>` : '';
     return `<div><strong>${name}${share}</strong><p>${esc(labels[data.status] || data.status)}</p>${counts}${unsupported}</div>`;
   };
   const changes = audit.filter_changes;
-  const fieldNames = { source: 'Broadcaster', audio_language: 'Audio language', subtitle_language: 'Subtitle language', max_duration_minutes: 'Maximum duration' };
+  const fieldNames = { source: tr('Broadcaster'), audio_language: tr('Audio language'), subtitle_language: tr('Subtitle language'), max_duration_minutes: tr('Maximum duration') };
   const changed = changes && ['missing', 'changed', 'extra'].map((key) => Object.keys(changes[key] || {}).length
-    ? `<p>${esc(key)} filters: ${esc(Object.keys(changes[key]).map((field) => fieldNames[field] || field).join(', '))}</p>` : '').join('');
-  const scope = { llm_context: 'Programmes supplied to the answer model', cited_programmes: 'Programmes cited in this answer', cited_programmes_replay: 'Cited programmes in this recorded replay' };
-  return `<section class="filter-audit"><h4>Filter checks</h4><p>${esc(scope[audit.scope] || audit.scope)}. Evidence refers to recorded metadata.</p>` +
-    summary('Applied filters', audit.applied) + summary('User requirements', audit.expected) +
-    (changed || '') + '<p>Unknown metadata does not prove that a feature is absent. These checks do not verify the answer’s factual claims.</p></section>';
+    ? `<p>${tr('{0} filters: {1}', esc(tr(key)), esc(Object.keys(changes[key]).map((field) => fieldNames[field] || field).join(', ')))}</p>` : '').join('');
+  const scope = { llm_context: tr('Programmes supplied to the answer model'), cited_programmes: tr('Programmes cited in this answer'), cited_programmes_replay: tr('Cited programmes in this recorded replay') };
+  return `<section class="filter-audit"><h4>${tr('Filter checks')}</h4><p>${esc(scope[audit.scope] || audit.scope)}. ${tr('Evidence refers to recorded metadata.')}</p>` +
+    summary(tr('Applied filters'), audit.applied) + summary(tr('User requirements'), audit.expected) +
+    (changed || '') + `<p>${tr('Unknown metadata does not prove that a feature is absent. These checks do not verify the answer’s factual claims.')}</p></section>`;
 }
 
 window.filterAuditHtml = filterAuditHtml;
 window.echoUi = { setSidebarCollapsed: (c) => setSidebarCollapsed(c), setInspectorCollapsed: (c) => setInspectorCollapsed(c) };
 
 function replyHtml(state) {
-  if (state.status === 'error') return `<p class="error">${esc(state.error || 'The question failed.')}</p>`;
-  if (state.local) return `<div class="explainer">${state.html}</div>`;
+  if (state.status === 'error') return `<p class="error">${esc(tr(state.error || "The question failed."))}</p>`;
+  if (state.local) return `<div class="explainer">${state.follow_kind && EXPLAINERS[state.follow_kind] ? EXPLAINERS[state.follow_kind](state.follow_result) : state.html}</div>`;
   const result = state.result;
   const thoughts = thoughtsHtml(state);
   if (!result?.answer) {
-    const label = state.steps?.at(-1)?.label || 'Reading your question';
+    const label = state.steps?.at(-1)?.label || tr("Reading your question");
     return thoughts + `<div class="thinking">${esc(label)}…</div>`;
   }
   const cards = (result.programmes || []).map(card).join('');
-  return (result.availability_unfiltered_demo ? '<p class="replay">Demo recording: results were not filtered for your country.</p>' : '') + thoughts + answerText(result) + (cards ? `<div class="cards">${cards}</div>` : '') +
+  return (result.availability_unfiltered_demo ? `<p class="replay">${tr('Demo recording: results were not filtered for your country.')}</p>` : '') + thoughts + answerText(result) + (cards ? `<div class="cards">${cards}</div>` : '') +
     (state.status === 'complete' ? foundLine(result) + followUpsHtml(state) : '');
 }
 
 // After an answer: questions about how it was found, answered from the pipeline's own data
 const FOLLOW_UPS = [
-  ['search', 'How did you search?'],
-  ['filters', 'What did your filters remove?'],
-  ['order', 'Why are they in this order?'],
+  ['search', "How did you search?"],
+  ['filters', "What did your filters remove?"],
+  ['order', "Why are they in this order?"],
 ];
 
 function followUpsHtml(state) {
   if (state.status !== 'complete' || state.local || state.result?.explanation?.tool !== 'search_db') return '';
-  return '<div class="followups"><span>Want to know more?</span>' +
-    FOLLOW_UPS.map(([kind, label]) => `<button type="button" data-follow="${kind}">${esc(label)}</button>`).join('') + '</div>';
+  return `<div class="followups"><span>${tr('Want to know more?')}</span>` +
+    FOLLOW_UPS.map(([kind, label]) => `<button type="button" data-follow="${kind}">${esc(tr(label))}</button>`).join('') + '</div>';
 }
 
-const rankWords = (row) => listWords([row.bm25 && `#${row.bm25} for your exact words`,
-  row.dense && `#${row.dense} for meaning`].filter(Boolean)) || 'found by your filters only';
+const rankWords = (row) => listWords([row.bm25 && tr('#{0} for your exact words', row.bm25),
+  row.dense && tr('#{0} for meaning', row.dense)].filter(Boolean)) || tr('found by your filters only');
 
 function explainSearch(result) {
   const ex = result.explanation || {}, search = result.story?.search || {};
-  const where = listWords((search.sources?.length ? search.sources : ex.searched || []).map(broadcaster)) || 'the catalogues';
-  const methods = search.methods || [];
-  const programmes = result.programmes || [];
-  const rows = result.story?.sort?.rows || [];
-  if (search.title) return `<p>You asked about one programme, so I looked up the title <q>${esc(search.title)}</q> in ${esc(where)}.</p>`;
-  if (!ex.text) return `<p>You gave no topic, so I did not search for words. I went through ${esc(where)} and kept every programme that fits your wishes.</p>`;
-
+  const where = esc(listWords((search.sources?.length ? search.sources : ex.searched || []).map(broadcaster)) || tr('the catalogues'));
+  const methods = search.methods || [], programmes = result.programmes || [], rows = result.story?.sort?.rows || [];
+  const paragraph = (text) => `<p>${text}</p>`;
+  if (search.title) return paragraph(tr('You asked about one programme, so I looked up the title <q>{0}</q> in {1}.', esc(search.title), where));
+  if (!ex.text) return paragraph(tr('You gave no topic, so I did not search for words. I went through {0} and kept every programme that fits your wishes.', where));
   const text = `<q>${esc(ex.text)}</q>`;
-  const parts = [`<p>I looked for ${text} in ${esc(where)}. I did it as <b>two separate searches</b>, because each one finds things the other misses:</p>`];
-  // what each search found among the programmes in the answer
-  const exact = programmes.filter((p) => p.why?.words?.length);
-  const meaningOnly = programmes.filter((p) => p.why?.dense && !p.why?.bm25);
+  const parts = [paragraph(tr('I looked for {0} in {1}. I did it as <b>two separate searches</b>, because each one finds things the other misses:', text, where))];
+  const exact = programmes.filter((p) => p.why?.words?.length), meaningOnly = programmes.filter((p) => p.why?.dense && !p.why?.bm25);
   const example = exact[0]?.why.words[0];
-  parts.push('<div class="two-searches">' +
-    `<div><b>Search 1: your exact words</b><p>Looks for programmes that contain the words ${text} in the title, description, genre or cast. A word in the title counts the most.</p>` +
-    (example ? `<p class="small">Example: <b>${esc(exact[0].title)}</b> has <q>${esc(example.words.join('</q>, <q>'))}</q> in its ${esc(example.label)}.</p>` : '') + '</div>' +
-    (methods.includes('Dense retrieval') ? `<div><b>Search 2: what you mean</b><p>Looks for programmes <i>about</i> the same thing, even when they use other words or another language. Asking for <q>crime</q> can find a German <q>Krimi</q> or a <q>detective</q> story.</p>` +
-      (meaningOnly[0] ? `<p class="small">Example: <b>${esc(meaningOnly[0].title)}</b> does not contain your words, but it is about the same thing.</p>` : '') + '</div>' : '') +
-    '</div>');
+  parts.push('<div class="two-searches"><div><b>' + tr('Search 1: your exact words') + '</b>' +
+    paragraph(tr('Looks for programmes that contain the words {0} in the title, description, genre or cast. A word in the title counts the most.', text)) +
+    (example ? paragraph(tr('Example: <b>{0}</b> has <q>{1}</q> in its {2}.', esc(exact[0].title), esc(example.words.join(', ')), esc(tr(example.label)))) : '') + '</div>' +
+    (methods.includes('Dense retrieval') ? '<div><b>' + tr('Search 2: what you mean') + '</b>' +
+      paragraph(tr('Looks for programmes <i>about</i> the same thing, even when they use other words or another language. Asking for <q>crime</q> can find a German <q>Krimi</q> or a <q>detective</q> story.')) +
+      (meaningOnly[0] ? paragraph(tr('Example: <b>{0}</b> does not contain your words, but it is about the same thing.', esc(meaningOnly[0].title))) : '') + '</div>' : '') + '</div>');
   if (methods.includes('Dense retrieval')) {
-    parts.push('<p><b>Then I combined the two lists.</b> A programme that is high in both lists comes first.</p>');
+    parts.push(paragraph(tr('<b>Then I combined the two lists.</b> A programme that is high in both lists comes first.')));
     if (rows.some((r) => r.bm25 || r.dense)) {
       const count = (test) => rows.filter(test).length;
       const split = [[count((r) => r.bm25 && r.dense), 'by both searches'], [count((r) => r.bm25 && !r.dense), 'only by your exact words'],
         [count((r) => r.dense && !r.bm25), 'only by what you mean']].filter(([n]) => n);
-      parts.push(`<p>Of the ${rows.length} programmes I kept, ${listWords(split.map(([n, how]) => `${n} ${n === 1 ? 'was' : 'were'} found ${how}`))}.</p>`);
+      parts.push(paragraph(tr('Of the {0} programmes I kept: {1}.', rows.length, listWords(split.map(([n, how]) => `${n} ${tr(how)}`)))));
     }
   }
-  if (search.live || methods.includes('Programme guide')) parts.push('<p>I also checked the TV guide for what is on at the time you asked about.</p>');
+  if (search.live || methods.includes('Programme guide')) parts.push(paragraph(tr('I also checked the TV guide for what is on at the time you asked about.')));
   return parts.join('');
 }
 
 function explainFilters(result) {
   const ex = result.explanation || {}, funnel = ex.funnel, view = result.story?.filter;
   const wishes = (ex.constraints || []).map((c) => c.wanted);
-  if (!wishes.length) {
-    return '<p>Your question had no wishes like language, length, age rating or broadcaster, so I did not remove anything. ' +
-      'You can add one, for example <q>only German audio</q> or <q>shorter than 30 minutes</q>.</p>';
-  }
-  const parts = [`<p>You asked for: ${wishes.map((w) => `<span class="req">${esc(w)}</span>`).join(' ')}</p>`];
+  if (!wishes.length) return '<p>' + tr('Your question had no wishes like language, length, age rating or broadcaster, so I did not remove anything. You can add one, for example <q>only German audio</q> or <q>shorter than 30 minutes</q>.') + '</p>';
+  const parts = ['<p>' + tr('You asked for: {0}', wishes.map((w) => `<span class="req">${esc(w)}</span>`).join(' ')) + '</p>'];
   if (funnel?.steps?.length) {
     let before = funnel.total;
     const steps = funnel.steps.filter((step) => step.field !== 'source').map((step) => {
-      const line = `<li>${esc(step.wanted)}: ${before} → <b>${step.remaining}</b> programmes</li>`;
+      const line = `<li>${esc(step.wanted)}: ${tr('{0} → <b>{1}</b> programmes', before, step.remaining)}</li>`;
       before = step.remaining;
       return line;
     });
-    parts.push(`<p>Out of ${funnel.total} programmes, this is how many were left after each wish:</p><ul>${steps.join('')}</ul>`);
+    parts.push('<p>' + tr('Out of {0} programmes, this is how many were left after each wish:', funnel.total) + `</p><ul>${steps.join('')}</ul>`);
     const relax = (funnel.relax || []).filter((r) => r.would_match).sort((a, b) => b.would_match - a.would_match)[0];
-    if (relax) parts.push(`<p>The strictest wish was <q>${esc(relax.wanted)}</q>: without it, ${relax.would_match} more programme${relax.would_match === 1 ? '' : 's'} would fit.</p>`);
+    if (relax) parts.push('<p>' + tr('The strictest wish was <q>{0}</q>: without it, {1} more programmes would fit.', esc(relax.wanted), relax.would_match) + '</p>');
   }
   const removed = (view?.before || []).filter((row) => !row.kept && row.fails?.length).slice(0, 3);
-  if (removed.length) parts.push('<p>Some good matches for your words were removed because they did not fit:</p><ul>' +
-    removed.map((row) => `<li><b>${esc(row.title)}</b>: ${listWords(row.fails.map((f) => `not ${esc(f.wanted)}${f.actual ? ` (it is ${esc(f.actual)})` : ''}`))}</li>`).join('') + '</ul>');
+  if (removed.length) parts.push('<p>' + tr('Some good matches for your words were removed because they did not fit:') + '</p><ul>' +
+    removed.map((row) => `<li><b>${esc(row.title)}</b>: ${listWords(row.fails.map((f) => tr('not {0}', esc(f.wanted)) + (f.actual ? tr(' (it is {0})', esc(f.actual)) : '')))}</li>`).join('') + '</ul>');
   return parts.join('');
 }
 
@@ -313,18 +324,12 @@ function explainOrder(result) {
   const sort = result.story?.sort, programmes = result.programmes || [];
   const rows = sort?.rows?.length ? sort.rows.filter((row) => row.cited || !programmes.length).slice(0, 5)
     : programmes.map((p, i) => ({ title: p.title, bm25: p.why?.bm25, dense: p.why?.dense, final: i + 1 }));
-  if (!result.explanation?.text) {
-    return '<p>You gave no topic, only wishes, so there was nothing to compare the programmes with. ' +
-      'They are in the order the broadcaster lists them, and every one of them fits your wishes.</p>' +
-      (programmes.length ? '<ol>' + programmes.map((p) => `<li>${esc(p.title)}</li>`).join('') + '</ol>' : '') +
-      '<p>Add a topic, for example <q>a funny film</q>, and I can sort them by how well they match it.</p>';
-  }
-  const parts = ['<p>A programme comes higher when it is near the top in <b>both</b> searches: the one for your exact words and the one for meaning. ' +
-    'A programme whose title is in your question always comes first.</p>'];
-  if (rows.length) parts.push('<p>The programmes in my answer:</p><ol>' +
-    rows.map((row) => `<li><b>${esc(row.title)}</b>: ${rankWords(row)}</li>`).join('') + '</ol>');
-  if (sort?.dropped?.length) parts.push('<p>Close, but not good enough to make the list:</p><ul>' +
-    sort.dropped.map((row) => `<li>${esc(row.title)}: ${rankWords(row)}</li>`).join('') + '</ul>');
+  if (!result.explanation?.text) return '<p>' + tr('You gave no topic, only wishes, so there was nothing to compare the programmes with. They are in the order the broadcaster lists them, and every one of them fits your wishes.') + '</p>' +
+    (programmes.length ? '<ol>' + programmes.map((p) => `<li>${esc(p.title)}</li>`).join('') + '</ol>' : '') +
+    '<p>' + tr('Add a topic, for example <q>a funny film</q>, and I can sort them by how well they match it.') + '</p>';
+  const parts = ['<p>' + tr('A programme comes higher when it is near the top in <b>both</b> searches: the one for your exact words and the one for meaning. A programme whose title is in your question always comes first.') + '</p>'];
+  if (rows.length) parts.push('<p>' + tr('The programmes in my answer:') + '</p><ol>' + rows.map((row) => `<li><b>${esc(row.title)}</b>: ${rankWords(row)}</li>`).join('') + '</ol>');
+  if (sort?.dropped?.length) parts.push('<p>' + tr('Close, but not good enough to make the list:') + '</p><ul>' + sort.dropped.map((row) => `<li>${esc(row.title)}: ${rankWords(row)}</li>`).join('') + '</ul>');
   return parts.join('');
 }
 
@@ -332,14 +337,14 @@ const EXPLAINERS = { search: explainSearch, filters: explainFilters, order: expl
 
 function followUp(turn, kind) {
   if (send.disabled || !turn.state.result) return;
-  const label = FOLLOW_UPS.find(([k]) => k === kind)?.[1];
+  const label = tr(FOLLOW_UPS.find(([k]) => k === kind)?.[1] || '');
   const html = EXPLAINERS[kind](turn.state.result);
   const element = document.createElement('section');
   element.className = 'turn';
   element.innerHTML = `<div class="ask">${esc(label)}</div><div class="reply"></div>`;
   log.append(element);
   const local = { key: `${activeChat.id}:${turns.length}`, question: label, element, reply: element.querySelector('.reply'),
-    state: { status: 'complete', local: true, html } };
+    state: { status: 'complete', local: true, html, follow_kind: kind, follow_result: turn.state.result } };
   turns.push(local);
   drawTurn(local);
   syncChat();
@@ -366,9 +371,11 @@ function newChatRecord() {
 function saveChats() {
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify({ chats, activeId: activeChat?.id }));
-    $('chat-storage-note').textContent = 'Chats are saved in this browser.';
+    $('chat-storage-note').dataset.i18n = 'Chats are saved in this browser.';
+    $('chat-storage-note').textContent = tr('Chats are saved in this browser.');
   } catch (_) {
-    $('chat-storage-note').textContent = 'Unable to save chats in this browser.';
+    $('chat-storage-note').dataset.i18n = 'Unable to save chats in this browser.';
+    $('chat-storage-note').textContent = tr('Unable to save chats in this browser.');
   }
 }
 
@@ -388,7 +395,7 @@ function renderChatList() {
   list.innerHTML = chats.length ? chats.map((chat) =>
     `<button type="button" class="chat-item${chat.id === activeChat?.id ? ' selected' : ''}" data-chat-id="${esc(chat.id)}"` +
     `${chat.id === activeChat?.id ? ' aria-current="page"' : ''} title="${esc(chat.title)}">${esc(chat.title)}</button>`).join('')
-    : '<p class="chat-empty">Your chats will appear here.</p>';
+    : `<p class="chat-empty">${tr('Your chats will appear here.')}</p>`;
   $('clear-chats').disabled = !chats.length || send.disabled;
   $('new-chat').disabled = send.disabled;
   list.querySelectorAll('button').forEach((button) => { button.disabled = send.disabled; });
@@ -406,20 +413,20 @@ function showChat(chat) {
   window.flowchart?.reset();
   document.body.classList.remove('inspecting', 'history-open');
   $('history-toggle').setAttribute('aria-expanded', 'false');
-  if (!chat.turns.length) log.append(welcome);
+  if (!chat.turns.length) { log.append(welcome); window.uiText.apply(welcome); }
   for (const saved of chat.turns) {
     const element = document.createElement('section');
     element.className = 'turn';
     element.innerHTML = `<div class="ask">${esc(saved.question)}</div><div class="reply"></div>`;
     log.append(element);
     const state = saved.state.status === 'running'
-      ? { ...saved.state, status: 'error', error: 'This question was interrupted. Please ask again.' } : saved.state;
+      ? { ...saved.state, status: 'error', error: tr("This question was interrupted. Please ask again.") } : saved.state;
     const turn = { key: `${chat.id}:${turns.length}`, question: saved.question, id: saved.id,
       state, element, reply: element.querySelector('.reply') };
     turns.push(turn);
     drawTurn(turn);
     if (state.replay_of) turn.reply.insertAdjacentHTML('beforebegin',
-      `<p class="replay">Demo: no recording of this question, so this replays <q>${esc(state.replay_of)}</q>.</p>`);
+      `<p class="replay">${tr('Demo: no recording of this question, so this replays <q>{0}</q>.', esc(state.replay_of))}</p>`);
   }
   const lastAnswer = turns.findLast((t) => !t.state.local);
   if (lastAnswer) inspect(lastAnswer, { open: false });
@@ -462,7 +469,10 @@ const scrollToTurn = (turn) => { log.scrollTo({ top: turnTop(turn) }); };
 function setSidebarCollapsed(collapsed) {
   $('chat-history').classList.toggle('collapsed', collapsed);
   const button = $('sidebar-collapse');
-  const label = collapsed ? 'Expand chat history' : 'Collapse chat history';
+  const key = collapsed ? 'Expand chat history' : 'Collapse chat history';
+  const label = tr(key);
+  button.dataset.i18nAriaLabel = key;
+  button.dataset.i18nTitle = key;
   button.setAttribute('aria-expanded', String(!collapsed));
   button.setAttribute('aria-label', label);
   button.title = label;
@@ -472,7 +482,10 @@ function setSidebarCollapsed(collapsed) {
 function setInspectorCollapsed(collapsed) {
   $('inspector').classList.toggle('collapsed', collapsed);
   const button = $('inspector-collapse');
-  const label = collapsed ? 'Expand answer details' : 'Collapse answer details';
+  const key = collapsed ? 'Expand answer details' : 'Collapse answer details';
+  const label = tr(key);
+  button.dataset.i18nAriaLabel = key;
+  button.dataset.i18nTitle = key;
   button.setAttribute('aria-expanded', String(!collapsed));
   button.setAttribute('aria-label', label);
   button.title = label;
@@ -528,14 +541,14 @@ async function ask(question) {
     const response = await fetch('/api/questions', { method: 'POST', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ question, history, history_summary: historySummary, viewer_country: country.value, response_language: responseLanguage }) });
     const job = await response.json();
-    if (!response.ok) throw new Error(job.error || 'The question could not be sent.');
+    if (!response.ok) throw new Error(job.error || tr("The question could not be sent."));
     historyWindow = job.history_window || 0;
     turn.id = job.id;
     while (turn.state.status === 'running') {
       await new Promise((resolve) => setTimeout(resolve, 400));
       const poll = await fetch('/api/jobs/' + job.id);
       const state = await poll.json();
-      if (!poll.ok) throw new Error(state.error || 'The status of the question is unavailable.');
+      if (!poll.ok) throw new Error(state.error || tr("The status of the question is unavailable."));
       if (state.evaluation) window.showEvaluationRun?.(state.evaluation);
       const follow = nearLatest();
       turn.state = state;
@@ -543,10 +556,10 @@ async function ask(question) {
       if (follow) followTurn(turn);
     }
     scrollToTurn(turn);
-    if (turn.state.status !== 'complete') throw new Error(turn.state.error || 'The question failed.');
+    if (turn.state.status !== 'complete') throw new Error(turn.state.error || tr("The question failed."));
     if (turn.state.replay_of) {
       turn.reply.insertAdjacentHTML('beforebegin',
-        `<p class="replay">Demo: no recording of this question, so this replays <q>${esc(turn.state.replay_of)}</q>.</p>`);
+        `<p class="replay">${tr('Demo: no recording of this question, so this replays <q>{0}</q>.', esc(turn.state.replay_of))}</p>`);
     }
     if (!turn.state.evaluation) window.showEvaluationUnavailable?.();
     if (turn.state.result?.answer) {
@@ -581,7 +594,7 @@ input.addEventListener('keydown', (event) => {
   if (event.key === 'Enter' && !event.shiftKey) { event.preventDefault(); form.requestSubmit(); }
 });
 input.addEventListener('input', () => { input.style.height = ''; input.style.height = input.scrollHeight + 'px'; });
-welcome.querySelector('#examples').addEventListener('click', (event) => { if (event.target.tagName === 'BUTTON') ask(event.target.textContent); });
+welcome.querySelector('#examples').addEventListener('click', (event) => { if (event.target.tagName === 'BUTTON') ask(event.target.dataset.recordedQuestion || event.target.textContent); });
 
 $('new-chat').addEventListener('click', () => { if (!send.disabled) { showChat(newChatRecord()); input.focus(); } });
 $('chat-list').addEventListener('click', (event) => {
@@ -590,7 +603,7 @@ $('chat-list').addEventListener('click', (event) => {
   if (chat && !send.disabled) showChat(chat);
 });
 $('clear-chats').addEventListener('click', () => {
-  if (send.disabled || !chats.length || !window.confirm('Clear all saved chats from this browser?')) return;
+  if (send.disabled || !chats.length || !window.confirm(tr("Clear all saved chats from this browser?"))) return;
   chats = [];
   showChat(newChatRecord());
 });
@@ -638,6 +651,14 @@ document.addEventListener('keydown', (event) => {
 fetch('/api/status').then((response) => response.json()).then((status) => {
   if (!status.demo || !status.examples?.length) return;
   const examples = welcome.querySelector('#examples');
-  examples.innerHTML = [...status.examples, window.tour.QUESTION].map((question) => `<button type="button">${esc(question)}</button>`).join('');
-  examples.insertAdjacentHTML('afterend', '<p class="demo-note">Demo mode: recorded examples and labelled synthetic fixtures. No models are called; recorded replies keep their original language.</p>');
+  examples.innerHTML = [...status.examples, window.tour.QUESTION].map((question) => `<button type="button" data-recorded-question="${esc(question)}" data-i18n="${esc(question)}">${esc(tr(question))}</button>`).join('');
+  examples.insertAdjacentHTML('afterend', `<p class="demo-note" data-i18n="Demo mode: recorded examples and labelled synthetic fixtures. No models are called; recorded replies keep their original language.">${tr('Demo mode: recorded examples and labelled synthetic fixtures. No models are called; recorded replies keep their original language.')}</p>`);
 }).catch(() => {});
+
+window.addEventListener('echo-language-change', () => {
+  localizeCountries();
+  renderChatList();
+  setSidebarCollapsed($('chat-history').classList.contains('collapsed'));
+  setInspectorCollapsed($('inspector').classList.contains('collapsed'));
+  turns.forEach(drawTurn);
+});

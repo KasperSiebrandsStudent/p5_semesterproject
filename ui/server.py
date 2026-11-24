@@ -18,6 +18,7 @@ MAX_QUESTION_BYTES = max(65536, 1024 + 6 * (1500 + MAX_HISTORY_SUMMARY_CHARS + H
 
 STATIC = Path(__file__).parent / 'static'
 FILES = {'/': ('index.html', 'text/html'),
+         '/i18n.js': ('i18n.js', 'text/javascript'),
          '/app.js': ('app.js', 'text/javascript'), '/language.js': ('language.js', 'text/javascript'), '/dashboard.js': ('dashboard.js', 'text/javascript'),
          '/execution.js': ('execution.js', 'text/javascript'), '/flowchart.js': ('flowchart.js', 'text/javascript'),
          '/tour.js': ('tour.js', 'text/javascript'),

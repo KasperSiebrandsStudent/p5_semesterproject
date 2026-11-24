@@ -32,7 +32,8 @@ def operation(kind, name, **details):
 
 
 def record_usage(event, response):
-    for key, field in (("input_tokens", "prompt_eval_count"), ("output_tokens", "eval_count")):
+    for key, field in (("input_tokens", "prompt_eval_count"), ("output_tokens", "eval_count"),
+                       ("cached_input_tokens", "cached_input_tokens")):
         value = response.get(field) if isinstance(response, dict) else getattr(response, field, None)
         if isinstance(value, int):
             event[key] = value

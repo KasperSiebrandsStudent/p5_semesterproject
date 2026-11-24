@@ -1,6 +1,80 @@
 # Fælles projektstatus
 
-Senest opdateret: 23. november 2026.
+Senest opdateret: 24. november 2026.
+
+## Samlet UI- og ZDF-integration — 24. november 2026
+
+På `ui/three-language-menu` er Kaspers `main` til og med `1ec1822`
+(`9f898dc`: ZDF/metadata og `1ec1822`: hele kataloget) integreret med vores
+UI-oversættelser. Konflikten i `app.js` er løst, så ZDF, tilgængelig-fra,
+underteksttilstedeværelse med ukendt sprog og cachet input er bevaret sammen
+med dansk/engelsk/tysk visning. Cachede tokens tælles ikke dobbelt, og
+output-only tokenrapporter vises stadig. Databasen genopbygges ikke af denne
+ændring; `config/psm.yaml` beholder `limit: null` fra main.
+
+Verifikation af kombinationen: 127 Python-tests og 44 JavaScript-tests består,
+inklusive ZDF/mapping, tilgængelighed, tokenregnskab, finetune-datasæt,
+chat/API og oversatte UI-visninger. `git diff --check` består. Den allerede
+færdige fulde høst er bekræftet i Jenkins build 112 med SUCCESS. Push/merge
+er godkendt af brugeren; udrulning verificeres særskilt efter main-push.
+
+## UI og svar på tre sprog — 24. november 2026
+
+Separat branch `ui/three-language-menu` fra main `c88e1ea`. Dansk, engelsk og
+tysk deler nu ét sprogvalg for chatmenuer og nye modelsvar. Automatisk valg følger
+IP-land, derefter et understøttet browsersprog og til sidst engelsk. Manuelt valg
+gemmes og har førsteprioritet. Afspilningsland og lyd-/undertekstfiltre er fortsat
+uafhængige af UI-sproget. ECHO/EBU-branding i topbaren bevares; knappen
+Overall results og dialogoverskriften oversættes. Ingen CSS-/farveændring.
+Pipelinepanelets overskrift, introduktion, knapper, seks trin, forklaringer,
+status og flowdiagram oversættes nu også. Samlede resultater har nu også
+oversatte faner, bedømmelsesvalg, gemmeknapper, metrikforklaringer, kørsler og
+routervisning. Feltnavne i tekniske tabeller oversættes; rå data bevares.
+Visningen opdateres ved sprogskift,
+både før og under/efter et spørgsmål; rå trace-nøgler og inputdata bevares.
+
+Fast UI-tekst og lokale opfølgningssvar oversættes uden modelkald. Originale
+programtitler, kildemetadata, URL'er, citation-ID'er og tidligere modelsvar
+bevares. UI/API understøtter nu kun da/en/de. Gamle gemte sprogvalg uden for disse
+ignoreres. Dokumentation: `docs/REPLY_LANGUAGE.md`.
+
+Seneste sprogkontrol: 39 Python-tests og 41 JavaScript-tests. Browserkontrol af alle tre
+sprog, gemt valg, Enter, programhandlinger og lokale forklaringer. Tre reelle
+korte direkte svar gennem graphen på clusterets eksisterende gpt-oss-model gav
+dansk/engelsk/tysk. Første IP-kontrol brugte fallback; ved den sidste kontrol
+svarede det faktiske opslag med dansk standardvalg for IP-land Danmark.
+Dashboard er kontrolleret med lokale testdata i hukommelsen: bedømmelse og valgt
+BGE-M3-fane bevares under sprogskift, og testgemning virker. Ingen fælles
+bedømmelser er skrevet. Cache/genoptegning bevarer også igangværende gemning,
+valgt kørsel og model; gemte ID'er og numeriske værdier er uændrede.
+Ingen routing-, database-, model-,
+Jenkins- eller clusterkonfiguration ændret. Ikke udrullet til fælles UI.
+
+Efter sprogreview er de oprindelige 577 danske/tyske tekstpar gennemgået, bl.a.
+Messi-eksemplet, ordrette formuleringer og ental/flertal. De udfoldede tekniske
+detaljer oversætter nu også de registrerede trin- og handlingsnavne. Rå engelske
+nøgler og programdata bevares. Nye kontroller dækker alle backend-trin og faste
+UI-nøgler, tekstparametre og markup. Den lokale UI på port 8773 viser rettelserne
+efter genindlæsning. Kaspers efterfølgende main-ændringer er siden integreret; se statusafsnittet øverst.
+
+## Benchmark-målinger — 23. november 2026
+
+På separat branch `fix/benchmark-scoring` fra main `ff21c71` er to målefejl
+rettet i `eval/benchmark/scores.py`. Numeriske filtre bevarer deres operator,
+så `>3` og `<3` ikke tæller som et match. Ens decimaltal kan stadig matche på
+tværs af formatering. Titelfacit får højst point én gang; gentagelser optager
+stadig deres placering uden ekstra gain. Recall, viste titler og manglende
+titler bruger samme tildeling, også ved overlappende titellabels.
+
+De oprindelige fejl er reproduceret før rettelsen. Efter: 64 relevante tests
+består, inklusive 1.024 kombinationer med gentagelser/overlap/cutoffs. Kontrollen
+med `rating >3` mod `<3` går fra 100 % til 0 % filtermatch; serieeksemplets nDCG
+går fra 1,63093 til 1,0. Metrikkens titellabel-politik og begrænsninger er
+beskrevet i `eval/benchmark/README.md`. Tidligere resultatfiler er ikke omskrevet.
+
+Ændringen er isoleret til evaluering, tests og dokumentation. Ingen ændring af
+routing, søgning, UI, modeller, Jenkins eller databasen. Endnu ikke merget til
+main eller udrullet.
 
 ## UI-svarsprog — 23. november 2026
 
@@ -12,7 +86,8 @@ lyd/undertekstfiltre. 14 sprog, gemt browservalg og reservevalg fra browsersprog
 dansk/engelsk svarvalg og oversatte svaroverskrifter. Visuel kontrol bruger mock
 DK, da ipwho.is aktuelt giver HTTP 429; fallback er dokumenteret.
 Svarsprog er udrullet i Jenkins build 99. Den efterfølgende layoutændring flytter
-“Reply language” nederst i venstre sidebar ved landevalget.
+“Reply language” nederst i venstre sidebar ved landevalget. De to dropdowns er
+samlet i én kompakt blok med én fælles hjælpetekst.
 Se `docs/REPLY_LANGUAGE.md`.
 
 ## Katalogbaseret evaluering — 23. november 2026

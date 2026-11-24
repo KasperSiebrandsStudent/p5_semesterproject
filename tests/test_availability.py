@@ -24,3 +24,11 @@ def test_country_filter_applied_before_limit():
     index = BM25(records, field_config={})
     results = run_query(index, [({"mode": "availability", "field": "publication_region"}, "DK")], limit=1)
     assert [movie for _, movie in results] == [records[1]]
+
+
+def test_programme_is_unavailable_before_start():
+    from datetime import datetime, timezone
+    record = {'publication_region': 'world', 'available_from': '2026-11-25T12:00:00Z',
+              'available_until': '2026-12-01T12:00:00Z'}
+    assert availability_status(record, 'DK', now=datetime(2026, 11, 24, tzinfo=timezone.utc)) == 'unavailable'
+    assert availability_status(record, 'DK', now=datetime(2026, 11, 26, tzinfo=timezone.utc)) == 'available'

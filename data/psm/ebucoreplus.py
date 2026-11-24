@@ -63,15 +63,17 @@ def editorial_object(programme):
         event["ec:hasPublicationRegion"] = {
             "@type": "ec:Location", "ec:name": programme["publication_region"],
         }
-    if programme.get("available_until"):
+    for field, property_name in (("available_from", "time:hasBeginning"), ("available_until", "time:hasEnd")):
+        if not programme.get(field):
+            continue
         try:
-            end = datetime.fromisoformat(programme["available_until"])
+            moment = datetime.fromisoformat(programme[field])
         except (TypeError, ValueError):
-            end = None
-        if end is not None and end.tzinfo is not None:
-            event["time:hasEnd"] = {
+            moment = None
+        if moment is not None and moment.tzinfo is not None:
+            event[property_name] = {
                 "@type": "time:Instant",
-                "time:inXSDDateTimeStamp": end.isoformat(),
+                "time:inXSDDateTimeStamp": moment.isoformat(),
             }
     if len(event) > 1:
         metadata["ec:hasPublicationHistory"] = {

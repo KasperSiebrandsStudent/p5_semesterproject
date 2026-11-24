@@ -1,0 +1,109 @@
+# On-demand mappings: canonical field -> raw source path. All sources use the
+# same order. null means no direct mapping; fields marked derived are filled
+# by code when evidence exists. Dots traverse nested dictionaries/lists.
+sources:
+  3cat:
+    title: Title
+    id: programId
+    cast: null
+    director: null
+    keywords: media.informacio.tematica.text  # broadcaster topic label; not an editorial keyword list
+    description: media.informacio.descripcio
+    content_type: media.informacio.tipus_contingut
+    season_number: media.informacio.temporada.idName  # falls back to the episode title code
+    episode_number: media.informacio.capitol
+    duration: PublishedDuration
+    genres: category
+    audio_languages: media.idiomes.id
+    subtitle_languages: media.subtitols.iso
+    subtitles_available: null  # derived from known subtitle languages
+    age_rating: media.informacio.codi_etic.id
+    programme_url: media.informacio.permalink
+    available_from: StartOfAvailability
+    observed_at: null  # set when source data is read
+    added_to_db: null  # set on first database insertion
+    source_values: null  # mapped source values before normalization
+    generated_text: null  # set by the ingestion pipeline
+    available_until: EndOfAvailability
+    publication_region: null  # derived from the geographic signal below
+    source_geo: media.media.geo
+    source_geoblocked: null
+    channel: null  # live only
+    start_time: null  # live only
+    end_time: null  # live only
+    running_state: null  # live only
+  ard:
+    title: title
+    id: id
+    cast: null
+    director: null
+    keywords: show.title  # broadcaster series/programme label; not an editorial keyword list
+    description: synopsis
+    content_type: type
+    season_number: seasonNumber
+    episode_number: episodeNumber
+    duration: mediaCollection.embedded.meta.durationSeconds
+    genres: category
+    audio_languages: mediaCollection.embedded.streams.media.audios.languageCode
+    subtitle_languages: mediaCollection.embedded.subtitles.languageCode
+    subtitles_available: null  # derived from known subtitle languages
+    age_rating: maturityContentRating
+    programme_url: web_url
+    available_from: null
+    observed_at: null  # set when source data is read
+    added_to_db: null  # set on first database insertion
+    source_values: null  # mapped source values before normalization
+    generated_text: null  # set by the ingestion pipeline
+    available_until: availableTo
+    publication_region: null  # derived from the geographic signal below
+    source_geo: null
+    source_geoblocked: geoblocked
+    channel: null  # live only
+    start_time: null  # live only
+    end_time: null  # live only
+    running_state: null  # live only
+  zdf:
+    title: Title
+    id: programId
+    cast: null
+    director: null
+    keywords: null
+    description: Synopsis
+    content_type: null
+    season_number: SeasonNumber
+    episode_number: EpisodeNumber
+    duration: PublishedDuration
+    genres: category
+    audio_languages: AudioLanguage
+    subtitle_languages: SubtitleLanguage
+    subtitles_available: null  # derived from known subtitle languages
+    age_rating: MinimumAge
+    programme_url: web_url
+    available_from: StartOfAvailability
+    observed_at: null  # set when source data is read
+    added_to_db: null  # set on first database insertion
+    source_values: null  # mapped source values before normalization
+    generated_text: null  # set by the ingestion pipeline
+    available_until: EndOfAvailability
+    publication_region: null  # derived from the geographic signal below
+    source_geo: null
+    source_geoblocked: null
+    channel: null  # live only
+    start_time: null  # live only
+    end_time: null  # live only
+    running_state: null  # live only
+
+# Raw source values -> shared region. Unlisted values remain unknown.
+# DACH is expanded to its countries when availability is checked.
+regions:
+  3cat:
+    field: source_geo
+    values: {TOTS: world, ESPANYA: ES}
+  ard:
+    field: source_geoblocked
+    values: {true: DE, false: world}
+  zdf:
+    field: source_geo
+    values: {NONE: world, DE: DE, DACH: DACH}
+region_groups:
+  DACH: [DE, AT, CH]

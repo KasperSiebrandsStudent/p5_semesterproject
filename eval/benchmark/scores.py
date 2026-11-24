@@ -6,17 +6,20 @@ summary only averages what was checked.
 """
 
 import re
+from decimal import Decimal
 
 from eval.metrics import dcg
 
 
 def norm(value):
-    """Compare filter values loosely: "ARD" = "ard", 30 = "30" = "30.0"."""
-    text = str(value).strip().casefold()
-    try:
-        return f"{float(text):g}"
-    except ValueError:
-        return " ".join(re.findall(r"\w+", text)) or text
+    """Normalize canonical numbers and case while preserving comparison operators."""
+    text = " ".join(str(value).strip().casefold().split())
+    number = re.fullmatch(r"(>=|<=|>|<)?\s*(\d+(?:[.,]\d+)?)", text)
+    if number:
+        operator = number.group(1) or ""
+        value = Decimal(number.group(2).replace(",", "."))
+        return operator + format(value.normalize(), "f")
+    return text
 
 
 def words(text):
@@ -68,19 +71,31 @@ def score_route(case, observation):
 # Search: were the expected programmes found, and how high?
 # ---------------------------------------------------------------------------
 
-def grade_of(title, expected):
-    """The relevance of a found programme: the highest grade of an expected title that is part of it."""
-    title = str(title or "").casefold()
-    return max((grade for wanted, grade in expected.items() if wanted.casefold() in title), default=0)
+def judged_titles(titles, expected, k):
+    """Credit each expected title once, without removing repeated ranking positions.
+
+    One result gets one label: highest grade, then longest matching label.
+    A repeated match to that label gets zero gain, not a second label's credit.
+    These are title-label judgments, not exhaustive programme-ID judgments.
+    """
+    gains, credited = [], set()
+    for title in titles[:k]:
+        title = str(title or "").casefold()
+        candidates = [wanted for wanted in expected if wanted.casefold() in title]
+        wanted = max(candidates, key=lambda name: (expected[name], len(name), name.casefold())) if candidates else None
+        gain = expected[wanted] if wanted is not None and wanted not in credited else 0
+        gains.append(gain)
+        if wanted is not None:
+            credited.add(wanted)
+    return gains, credited
 
 
 def ranking_scores(titles, expected, k):
     """nDCG@k, Recall@k and reciprocal rank of a ranked list of titles against the graded expected titles."""
-    gains = [grade_of(title, expected) for title in titles[:k]]
+    gains, credited = judged_titles(titles, expected, k)
     ideal = dcg(sorted(expected.values(), reverse=True), k)
     relevant = [wanted for wanted, grade in expected.items() if grade > 0]
-    found = [wanted for wanted in relevant
-             if any(wanted.casefold() in str(title or "").casefold() for title in titles[:k])]
+    found = [wanted for wanted in relevant if wanted in credited]
     first = next((rank for rank, gain in enumerate(gains, start=1) if gain > 0), None)
     return {"ndcg": dcg(gains, k) / ideal if ideal else None,
             "recall": len(found) / len(relevant) if relevant else None,
@@ -109,9 +124,10 @@ def score_search(case, observation, depth=10):
     for prefix, titles, k in (("found", found, max(len(found), 1)), ("ranking", ranking, depth)):
         scores.update({f"{prefix}_{key}": value for key, value in ranking_scores(titles, expected, k).items()})
     relevant = [wanted for wanted, grade in expected.items() if grade > 0]
-    scores["titles_shown"] = (sum(any(w.casefold() in str(t).casefold() for t in shown) for w in relevant)
-                              / len(relevant)) if relevant else None
-    scores["titles_missing"] = [w for w in relevant if not any(w.casefold() in str(t).casefold() for t in found)]
+    _, shown_labels = judged_titles(shown, expected, len(shown))
+    _, found_labels = judged_titles(found, expected, len(found))
+    scores["titles_shown"] = (sum(w in shown_labels for w in relevant) / len(relevant)) if relevant else None
+    scores["titles_missing"] = [w for w in relevant if w not in found_labels]
     return scores
 
 

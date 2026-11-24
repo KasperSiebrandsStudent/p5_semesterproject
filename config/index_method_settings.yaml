@@ -18,6 +18,9 @@ search_fields:
   keywords:
     method: [bm25, dense]
     weight: 1.5
+  content_type:
+    method: [bm25, dense]
+    weight: 0.5
   description:
     method: [bm25, dense]
     weight: 1.0

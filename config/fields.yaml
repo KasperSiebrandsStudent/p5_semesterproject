@@ -1,4 +1,4 @@
-# Shared search fields. config/psm.yaml maps each broadcaster to these names.
+# Shared search fields. config/psm_ondemand_mappings.yaml maps each broadcaster to these names.
 # data/psm/ebucoreplus.py maps catalogue fields to the JSON-LD saved in Qdrant.
 ebucoreplus:
   version: "2.1.0"
@@ -22,9 +22,18 @@ fields:
     type: text
     description: Title of the programme or the episode
     example: Dream Scenario
+  cast:
+    type: list of text
+    description: Source-provided performer names
+  director:
+    type: list of text
+    description: Source-provided director names
+  keywords:
+    type: list of text
+    description: Source-provided keywords or labelled programme topic/series used as search terms
   content_type:
     type: text
-    description: Broadcaster-provided editorial type, used to distinguish programmes from promotional clips
+    description: Broadcaster-provided content-type code; codes are source-specific
     example: trailer
   season_number:
     type: integer
@@ -54,6 +63,10 @@ fields:
     type: list of language codes
     description: Subtitle languages as two-letter ISO 639-1 codes
     example: [de]
+  subtitles_available:
+    type: boolean
+    description: Whether the broadcaster explicitly indicates subtitles; absent when unknown
+    example: true
   age_rating:
     type: text
     description: Age rating as the broadcaster writes it
@@ -62,17 +75,32 @@ fields:
     type: url
     description: Public web page where the programme can be watched
     example: https://www.3cat.cat/3cat/12-punts/video/5802238/
+  available_from:
+    type: date and time
+    description: When on-demand availability begins (ISO 8601)
+  observed_at:
+    type: date and time
+    description: When this source record was fetched (UTC)
+  added_to_db:
+    type: date and time
+    description: When this catalogue record was first inserted; unknown for old records without a timestamp
+  source_values:
+    type: object
+    description: Source values used by the field mappings before normalization
+  generated_text:
+    type: boolean
+    description: Whether this pipeline generated the record's descriptive text
   available_until:
     type: date and time
     description: When the programme stops being available (ISO 8601)
     example: 2026-12-13T04:30:00Z
   publication_region:
     type: text
-    description: Geographic publication area (world or ISO 3166-1 alpha-2 country code); unknown if not established
+    description: Geographic publication area (world, a country code, or a configured region group); unknown if not established
     example: ES
   source_geo:
     type: text or list of text
-    description: Raw 3Cat media region labels; interpretation depends on the broadcaster's response
+    description: Raw broadcaster region label; interpretation depends on the source
     example: TOTS
   source_geoblocked:
     type: boolean

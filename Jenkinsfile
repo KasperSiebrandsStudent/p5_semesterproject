@@ -12,7 +12,7 @@ pipeline {
         booleanParam(name: 'CODE_TEST', defaultValue: true, description: 'Run the unit tests in the container')
         booleanParam(name: 'LOAD_MODELS', defaultValue: false, description: 'Start Ollama on GPU Worker 3 and pull the models')
         booleanParam(name: 'DATABASE', defaultValue: false, description: 'Update the database with the new programmes of 3Cat and ARD')
-        choice(name: 'DATABASE_SOURCE', choices: ['all', '3cat', 'ard'], description: 'Broadcaster to update when DATABASE is selected')
+        choice(name: 'DATABASE_SOURCE', choices: ['all', '3cat', 'ard', 'zdf'], description: 'Broadcaster to update when DATABASE is selected')
         booleanParam(name: 'RESET_DATABASE', defaultValue: false, description: 'With DATABASE: clear the current catalogue and rebuild using config/psm.yaml limits')
         booleanParam(name: 'HOST_UI', defaultValue: true, description: 'Start the chat with this commit')
         booleanParam(name: 'RUN_TEST', defaultValue: true, description: 'Ask the running chat two questions')
@@ -81,7 +81,7 @@ pipeline {
             steps {
                 script {
                     env.RESET = params.RESET_DATABASE ? '--fresh' : ''
-                    if (!(params.DATABASE_SOURCE in ['all', '3cat', 'ard'])) { error('Invalid database source') }
+                    if (!(params.DATABASE_SOURCE in ['all', '3cat', 'ard', 'zdf'])) { error('Invalid database source') }
                     // Timer builds always refresh every source.
                     env.DB_SOURCE = (currentBuild.getBuildCauses('hudson.triggers.TimerTrigger$TimerTriggerCause').size() > 0 || params.DATABASE_SOURCE == 'all') ? '' : "--source ${params.DATABASE_SOURCE}"
                 }

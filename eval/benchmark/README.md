@@ -102,6 +102,26 @@ Times: `total_seconds`, `follow_up_seconds`, `route_seconds`, `search_seconds`,
 (what the user waits for), `llm_wait_seconds`. Counts: `llm_calls`,
 `searches`, `input_tokens`, `output_tokens`, `token_stages`.
 
+### Filter comparison and title judgments
+
+Filter scoring preserves the comparison operator: `>3`, `>=3`, `<3` and `<=3`
+are distinct requirements. Canonical decimal formatting is ignored, so `>=3`
+and `>= 3.00` match; a missing operator is not inferred. Text filters retain
+their punctuation, with case and whitespace normalized.
+
+Each entry in `expected_titles` is one judged target and receives credit at
+most once. If several retrieved episodes match `Tatort=3`, only the first
+match earns gain. Repeats keep their positions with zero additional gain, so
+they can still push another target below the cutoff. A result matching multiple
+labels is assigned to the highest-graded label; ties prefer the longest label.
+Recall, shown-title coverage and missing titles use this same assignment.
+
+These scores measure discovery of the supplied title targets; they are not a
+complete relevance judgment of every programme in the catalogue. To judge
+individual episodes, give them distinct full titles. Avoid ambiguous overlapping
+labels. Earlier benchmark files retain their original scores; rerun the scoring
+before comparing results made with the old and corrected metric definitions.
+
 ## Manual fact check
 
 Open the `.csv` of a run, fill in `human_label` (`correct`, `partial`, `wrong`)
