@@ -8,9 +8,9 @@
   <link rel="icon" href="/brand/echo.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/style.css">
   <link rel="stylesheet" href="/dashboard.css">
+  <script src="/i18n.js" defer></script>
   <script src="/execution.js" defer></script>
   <script src="/flowchart.js" defer></script>
-  <script src="/i18n.js" defer></script>
   <script src="/language.js" defer></script>
   <script src="/app.js" defer></script>
   <script src="/dashboard.js" defer></script>
@@ -91,7 +91,7 @@
     <aside class="inspector" id="inspector" aria-labelledby="inspector-title">
       <header class="inspector-head">
         <div>
-          <p class="eyebrow">How this answer was made</p>
+          <p class="eyebrow" data-i18n="How this answer was made">How this answer was made</p>
           <h2 id="inspector-title">The pipeline</h2>
           <p class="inspector-status" id="inspector-status">Every question goes through these steps. Ask one to watch them run.</p>
         </div>
@@ -99,8 +99,8 @@
           <svg><use href="#i-close"/></svg>
         </button>
       </header>
-      <button type="button" class="open-flow" id="open-flow">View pipeline flowchart ↗</button>
-      <div class="mini-flow" id="mini-flow" aria-label="Pipeline stages"></div>
+      <button type="button" class="open-flow" id="open-flow" data-i18n="View pipeline flowchart ↗">View pipeline flowchart ↗</button>
+      <div class="mini-flow" id="mini-flow" aria-label="Pipeline stages" data-i18n-aria-label="Pipeline stages"></div>
       <ol class="timeline" id="timeline"></ol>
     </aside>
 
@@ -108,8 +108,8 @@
 
   <div class="flow" id="flow" hidden>
     <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="flow-title">
-      <header class="flow-top"><div><h2 id="flow-title">Pipeline</h2><p id="flow-status">Waiting for a question</p></div>
-        <button type="button" class="close" id="close-flow" aria-label="Close the pipeline"><svg><use href="#i-close"/></svg></button></header>
+      <header class="flow-top"><div><h2 id="flow-title" data-i18n="Pipeline">Pipeline</h2><p id="flow-status">Waiting for a question</p></div>
+        <button type="button" class="close" id="close-flow" aria-label="Close the pipeline" data-i18n-aria-label="Close the pipeline"><svg><use href="#i-close"/></svg></button></header>
       <div class="chart"><div class="canvas" id="canvas"></div></div>
     </section>
   </div>

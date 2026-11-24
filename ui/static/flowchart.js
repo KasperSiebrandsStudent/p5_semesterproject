@@ -1,5 +1,6 @@
 // The pipeline diagram, box for box the nodes of orchestrator/graph.py.
 (() => {
+const tr = (...args) => window.uiText.t(...args);
 const W = 1260, H = 480, TOP = 90, MID = 290;
 
 const NODES = [
@@ -47,25 +48,25 @@ const broadcaster = (name) => BROADCASTERS[String(name).toLowerCase()] || name;
 const $ = (id) => document.getElementById(id);
 const canvas = $('canvas'), flowStatus = $('flow-status');
 let started = {};
-const number = (n) => Number(n).toLocaleString('en');
+const number = (n) => Number(n).toLocaleString(window.uiText.locale());
 function esc(text) { return String(text ?? '').replace(/[&<>"']/g, (c) => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]); }
 function icon(name) { const names = {chat: 'question', gemma: 'understand', search: 'search', filter: 'filter', rank: 'sort', openai: 'write', check: 'check'}; return `<svg><use href="#i-${names[name]}"/></svg>`; }
-function filterValue(key, value) { if (key === 'source') return broadcaster(value); if (key === 'max_duration_minutes') return `${value} min`; if (key.endsWith('language')) return LANGUAGES[value] || value; return value; }
+function filterValue(key, value) { if (key === 'source') return broadcaster(value); if (key === 'max_duration_minutes') return `${value} min`; if (key.endsWith('language')) { try { return new Intl.DisplayNames([window.uiText.locale()], { type: 'language' }).of(value); } catch (_) { return value; } } return value; }
 function chipKind(key) { return key === 'source' ? 'broadcaster' : key.endsWith('language') ? 'language' : 'limit'; }
-function chips(filters) { const keys = Object.keys(filters || {}); return keys.length ? '<div class="chips">' + keys.map((key) => `<span class="chip ${chipKind(key)}"><em>${esc(FILTER_NAMES[key] || key)}</em>${esc(filterValue(key, filters[key]))}</span>`).join('') + '</div>' : '<span class="dim">No constraints</span>'; }
+function chips(filters) { const keys = Object.keys(filters || {}); return keys.length ? '<div class="chips">' + keys.map((key) => `<span class="chip ${chipKind(key)}"><em>${esc(tr(FILTER_NAMES[key] || key))}</em>${esc(filterValue(key, filters[key]))}</span>`).join('') + '</div>' : `<span class="dim">${tr("No constraints")}</span>`; }
 function drawChart() {
   const dots = (path) => [0, 0.4, 0.8].map((delay) =>
     `<circle r="4"><animateMotion dur="1.2s" begin="${delay}s" repeatCount="indefinite" path="${path}"/></circle>`).join('');
   const edges = EDGES.map((edge, i) =>
     `<path id="edge-${i}" class="edge" d="${edge.path}" marker-end="url(#arrow)"/>` +
     `<g id="dots-${i}" class="dots">${dots(edge.path)}</g>` +
-    (edge.label ? `<text id="label-${i}" class="edge-label" x="${edge.x}" y="${edge.y}" text-anchor="${edge.anchor || 'start'}">${edge.label}</text>` : '')).join('');
+    (edge.label ? `<text id="label-${i}" class="edge-label" x="${edge.x}" y="${edge.y}" text-anchor="${edge.anchor || 'start'}">${esc(tr(edge.label))}</text>` : '')).join('');
   const boxes = NODES.map((node) => {
-    const text = `<span class="text"><b>${node.name}</b><span class="by">${node.by}</span></span>`;
+    const text = `<span class="text"><b>${esc(tr(node.name))}</b><span class="by">${esc(tr(node.by))}</span></span>`;
     // the routing diamond only holds its icon, its name goes underneath
     return `<div class="node waiting" id="node-${node.id}">
         <div class="box"><span class="icon ${node.icon}">${icon(node.icon)}</span>${node.decision ? '' : text}</div>
-        ${node.decision ? `<div class="caption">${node.name} with ${node.by}</div>` : ''}
+        ${node.decision ? `<div class="caption">${esc(tr('{0} with {1}', tr(node.name), node.by))}</div>` : ''}
         <span class="time"></span>
         <div class="out"></div>
       </div>`;
@@ -116,16 +117,16 @@ function nodeOutputs(question, data) {
   const out = { input: `<div class="say">${esc(question)}</div>` };
   const route = data('Route query').route;
   if (route && route.tool === 'llm_answer') {
-    out.route = '<div class="chips"><span class="chip">No search needed</span></div>';
+    out.route = `<div class="chips"><span class="chip">${tr("No search needed")}</span></div>`;
   } else if (route) {
-    const text = route.query ? `<span class="chip"><em>Search for</em>${esc(route.query)}</span>` : '<span class="chip">Filters only</span>';
+    const text = route.query ? `<span class="chip"><em>${tr('Search for')}</em>${esc(route.query)}</span>` : `<span class="chip">${tr("Filters only")}</span>`;
     const source = route.filters?.source;
-    out.route = `<div class="chips">${text}${route.include_live ? '<span class="chip">Live and on demand</span>' : ''}</div>` + (source ? `<div class="chips"><span class="chip broadcaster"><em>Only search</em>${esc(broadcaster(source))}</span></div>` : '');
+    out.route = `<div class="chips">${text}${route.include_live ? `<span class="chip">${tr("Live and on demand")}</span>` : ''}</div>` + (source ? `<div class="chips"><span class="chip broadcaster"><em>${tr('Only search')}</em>${esc(broadcaster(source))}</span></div>` : '');
     const metadataFilters = Object.fromEntries(Object.entries(route.filters || {}).filter(([key]) => key !== 'source'));
-    out.filter = Object.keys(metadataFilters).length ? chips(metadataFilters) : '<span class="dim">No requirements</span>';
+    out.filter = Object.keys(metadataFilters).length ? chips(metadataFilters) : `<span class="dim">${tr("No requirements")}</span>`;
     const funnel = data('BM25 database search').filter_funnel;
     if (funnel?.steps?.length) {
-      out.filter += `<span class="dim">${number(funnel.total)} programmes → ${number(funnel.matched)} meet all</span>`;
+      out.filter += `<span class="dim">${tr('{0} programmes → {1} meet all', number(funnel.total), number(funnel.matched))}</span>`;
     }
   }
   const counts = data('BM25 database search').results_per_source;
@@ -134,28 +135,28 @@ function nodeOutputs(question, data) {
     const most = Math.max(1, ...Object.values(counts));
     out.search = Object.entries(counts).map(([source, n]) =>
       `<div class="bar"><span>${esc(broadcaster(source))}</span><span data-width="${Math.max(4, (n / most) * 100)}"></span><span>${n}</span></div>`
-    ).join('') || '<span class="dim">No hits</span>';
+    ).join('') || `<span class="dim">${tr("No hits")}</span>`;
   }
   const guide = data('BM25 database search').live_guide_results;
   if (guide) {
     const count = Object.values(guide).reduce((sum, rows) => sum + rows.length, 0);
-    out.search = (out.search || '') + `<span class="dim">Live guide: ${count} matching ${count === 1 ? 'programme' : 'programmes'} on air now</span>`;
-  } else if (route?.include_live) out.search = (out.search || '') + '<span class="dim">Live guide results not recorded</span>';
+    out.search = (out.search || '') + `<span class="dim">${tr('Live guide: {0} matching programmes on air now', count)}</span>`;
+  } else if (route?.include_live) out.search = (out.search || '') + `<span class="dim">${tr("Live guide results not recorded")}</span>`;
   const merged = data('Merge sources').merged;
   if (merged) {
     const titles = merged.slice(0, 3).map((p) => `<li>${esc(p.title)}</li>`).join('');
-    out.rank = '<span class="dim">Combines the word and meaning lists, then the broadcasters</span>' +
-      (titles ? `<ol class="list">${titles}</ol>` : '<span class="dim">No candidates left</span>');
+    out.rank = `<span class="dim">${tr("Combines the word and meaning lists, then the broadcasters")}</span>` +
+      (titles ? `<ol class="list">${titles}</ol>` : `<span class="dim">${tr("No candidates left")}</span>`);
   }
   const read = data('Format LLM context').context_length;
   const answer = data('Write answer').answer || data('Direct answer').answer;
-  const lines = [read && `Reads ${read} characters of programme data`, answer && `Wrote ${answer.length} characters`];
+  const lines = [read && tr('Reads {0} characters of programme data', read), answer && tr('Wrote {0} characters', answer.length)];
   if (read || answer) out.answer = lines.filter(Boolean).map((line) => `<span class="dim">${line}</span>`).join('');
-  if (data('No matching programmes').answer) out.answer = '<span class="dim">Nothing matched, so it says which requirement removed the programmes</span>';
+  if (data('No matching programmes').answer) out.answer = `<span class="dim">${tr("Nothing matched, so it says which requirement removed the programmes")}</span>`;
   const check = data('Check citations');
   if (check.cited) {
     const n = check.cited.length, wrong = (check.invalid || []).length;
-    out.check = `<span class="dim">${n} source${n === 1 ? '' : 's'} checked, ${wrong ? wrong + ' not in the results' : 'none invented'}</span>`;
+    out.check = `<span class="dim">${tr('{0} sources checked; {1} not in the results', n, wrong)}</span>`;
   }
   return out;
 }
@@ -205,10 +206,10 @@ function drawState(question, state) {
   });
 
   const active = NODES.find((node) => status[node.id] === 'active' && node.id !== 'filter');
-  const doing = active ? active.name + (active.model ? ' with ' + active.by : '') : 'Starting';
+  const doing = active ? (active.model ? tr('{0} with {1}', tr(active.name), active.by) : tr(active.name)) : tr('Starting');
   flowStatus.textContent = state.status === 'complete'
-    ? `Answered in ${(state.result?.total_seconds ?? state.elapsed ?? 0).toFixed(1)} s`
-    : state.status === 'error' ? state.error || 'Execution failed' : doing;
+    ? tr('Answered in {0} s', (state.result?.total_seconds ?? state.elapsed ?? 0).toFixed(1))
+    : state.status === 'error' ? tr(state.error || 'Execution failed') : doing;
   flowStatus.classList.toggle('running', state.status === 'running');
   return doing;
 }
@@ -225,5 +226,9 @@ $('close-flow').addEventListener('click', close);
 flow.addEventListener('click', (event) => { if (event.target === flow) close(); });
 document.addEventListener('keydown', (event) => { if (event.key === 'Escape' && !flow.hidden) { event.stopImmediatePropagation(); close(); } }, true);
 window.addEventListener('resize', fit);
-window.flowchart = { render, reset() { current = null; flowStatus.textContent = 'Waiting for a question'; flowStatus.classList.remove('running'); } };
+window.addEventListener('echo-language-change', () => {
+  if (!flow.hidden) { const previous = started; drawChart(); started = previous; if (current) drawState(current.question, current.state); }
+  if (!current) flowStatus.textContent = tr('Waiting for a question');
+});
+window.flowchart = { render, reset() { current = null; flowStatus.textContent = tr('Waiting for a question'); flowStatus.classList.remove('running'); } };
 })();

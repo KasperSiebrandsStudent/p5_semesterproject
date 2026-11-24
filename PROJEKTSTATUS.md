@@ -10,13 +10,17 @@ IP-land, derefter et understøttet browsersprog og til sidst engelsk. Manuelt va
 gemmes og har førsteprioritet. Afspilningsland og lyd-/undertekstfiltre er fortsat
 uafhængige af UI-sproget. ECHO/EBU-topbar og tekniske faner bevares; knappen
 Overall results og dialogoverskriften oversættes. Ingen CSS-/farveændring.
+Pipelinepanelets overskrift, introduktion, knapper, seks trin, forklaringer,
+status og flowdiagram oversættes nu også. Visningen opdateres ved sprogskift,
+både før og under/efter et spørgsmål; rå trace-nøgler og inputdata bevares.
 
 Fast UI-tekst og lokale opfølgningssvar oversættes uden modelkald. Originale
 programtitler, kildemetadata, URL'er, citation-ID'er og tidligere modelsvar
 bevares. UI/API understøtter nu kun da/en/de. Gamle gemte sprogvalg uden for disse
 ignoreres. Dokumentation: `docs/REPLY_LANGUAGE.md`.
 
-Verificeret: 56 Python-tests og 17 JavaScript-tests. Browserkontrol af alle tre
+Verificeret: 56 Python-tests og nu 24 JavaScript-tests. Efter udvidelsen er
+de 33 relevante pipeline-/demotests desuden kørt igen med succes. Browserkontrol af alle tre
 sprog, gemt valg, Enter, programhandlinger og lokale forklaringer. Tre reelle
 korte direkte svar gennem graphen på clusterets eksisterende gpt-oss-model gav
 dansk/engelsk/tysk. IP-opslag var utilgængeligt i browserkontrollen; fallback var

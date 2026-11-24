@@ -40,9 +40,15 @@ Translated: history controls, country/language preferences, country names,
 welcome copy and example buttons, composer, assistant notice, programme-card
 labels, search explanation/actions, local follow-up answers and filter checks.
 The header's **Overall results** button and the corresponding dialog heading
-are translated. ECHO/EBU branding, the collaboration line, technical inspector,
-flowchart, dashboard tabs and recorded trace fields retain their existing text.
-Colours and CSS layout are unchanged.
+are translated. The pipeline inspector heading, introduction, action buttons,
+six stages, explanatory copy, status text and flowchart follow the same language.
+An idle inspector and an already running/completed question both refresh when
+the language changes. The current question remains the inspector title.
+
+ECHO/EBU branding, the collaboration line and dashboard tabs retain their
+existing text. Recorded trace keys, raw model output, metadata values, queries
+and source identifiers are not translated. Technical detail tables preserve
+their diagnostic field labels. Colours and CSS layout are unchanged.
 
 Questions, original programme titles, catalogue descriptions, URLs and citation
 IDs are not rewritten by the UI. Source descriptions on programme cards remain
@@ -72,8 +78,11 @@ question so the same replay is selected.
 ## Verification — 24 November 2026
 
 - 56 Python tests passed: language/API, chat pipeline, demo and filter audit UI.
-- 17 JavaScript tests passed: IP/browser/fallback precedence, persistence, exactly
+- 24 JavaScript tests passed: IP/browser/fallback precedence, persistence, exactly
   three menu languages, translated renderers, escaping and preserved source data.
+  Pipeline-specific cases cover all three overview languages, idle and running
+  language changes, retained query values, flowchart labels and script order.
+- After pipeline localization, the 33 chat-pipeline/demo Python tests passed again.
 - Browser checked all three menus, German persistence after reload, Enter
   submission, translated programme actions and local explanations, and preserved
   branding/technical tabs. Manual playback country survived a language change.
@@ -89,7 +98,8 @@ From the repository root, using the p5 environment:
 ```sh
 python -m pytest tests/test_response_language.py tests/test_chat_demo.py \
   tests/test_chat_pipeline.py tests/test_filter_audit_ui.py -q
-node --test tests/ui_reply_language.test.cjs tests/ui_menu_language.test.cjs
+node --test tests/ui_reply_language.test.cjs tests/ui_menu_language.test.cjs \
+  tests/ui_pipeline_language.test.cjs
 python -m ui.server --demo --port 8773
 ```
 
