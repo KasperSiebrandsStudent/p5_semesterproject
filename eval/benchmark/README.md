@@ -181,3 +181,55 @@ for a quick check in a spreadsheet.
 | `grading.py` | the grading page's data: answers to grade, saved grades, summary and agreement |
 | `labels.py` | reads the hand labels from the CSV back |
 | `__main__.py` | the command line |
+
+
+## Component benchmarking and review
+
+The existing `eval/cases/benchmark.csv` is the question-and-answer file. Its
+optional reference answers, expected routes, filters and graded titles are
+checks, not labels for each model's output. Add catalogue-verified cases and
+refresh them when the catalogue changes. Live questions need time-specific
+references. Missing cells are not scored.
+
+Use `--retrievers bm25,dense,hybrid` to compare retrieval on the same cases.
+The ranking scores are TREC-style measures, not a run of the TREC dataset:
+`ranking_ndcg`, `ranking_precision`, `ranking_recall` and `ranking_hit` use
+the configured fixed `dcg_k` (10 by default). Precision divides by k, including
+empty positions. Recall is relative to the listed positive title labels, not all
+relevant programmes in the catalogue. Title substring labels can match multiple
+programmes and incomplete judgments can penalize valid results; use the dashboard's
+programme-level human judgments for a fuller retrieval evaluation. `found_*`
+uses the number of programmes passed to the answer and can have a different k.
+
+The summary's `tool_ok` is router accuracy; `tool_error_rate` is the share of
+cases with an expected tool that selected another or produced no tool, including
+failed runs. `error_rate` is the share of all runs reporting an exception either
+in the graph or while collecting page/metric data; it is not a quality error rate.
+Each score has a `_n` denominator. Filter exact/F1 and requirements share measure
+separate routing and filter outcomes.
+
+To assess generated answers, review the **output CSV**, separately for each
+variant and repeat. `human_label` is `correct`, `partial` or `wrong` against the
+question and verified reference; `answer_error_rate` counts partial and wrong
+among labeled rows. Fill `faithfulness_label` as `supported` only when every
+checkable factual claim is supported by the saved `evidence` context; use
+`unsupported` when any claim lacks support or contradicts it, and
+`not_applicable` when there are no checkable claims or no suitable retrieved
+context. Inspect uncited claims too and explain decisions in `faithfulness_notes`.
+For direct answers and follow-ups the retrieved context may be absent: use
+not_applicable unless the necessary evidence is actually recorded. The saved
+context is the programme text passed to generation, not independent proof that
+catalogue metadata is true. Reviewers should check the output and evidence, not
+copy labels from the input cases. Then run:
+
+```sh
+python -m eval.benchmark.labels eval/results/benchmark_<time>.csv
+```
+
+The resulting `_labels.json` reports correctness, error rate, supported-answer
+share and denominators by variant, plus ROC AUC of answer–programme similarity
+against supported/unsupported labels when both classes exist. AUC and human
+shares are unavailable without labels; record an unbiased review sample and its
+size. Embedding similarity and valid citations are diagnostics, not correctness
+or faithfulness judgments. The review is answer-level, so one unsupported claim
+makes an answer unsupported; it is not a claim-level faithfulness percentage.

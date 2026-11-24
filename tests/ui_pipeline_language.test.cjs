@@ -101,3 +101,16 @@ test('technical call names and statuses are translated, while IDs and original q
   assert.match(target.innerHTML,/gennemført/);
   assert.match(target.innerHTML,/functiongemma-p5:latest/);
 });
+
+test('the inspector localizes recorded funnel labels on language changes', () => {
+  const p = pipeline('da');
+  const live = {field:'live',value:'20:00',wanted:'on air at 20:00',remaining:5};
+  const state = {status:'complete',steps:[{label:'Route query',data:{route:{tool:'search_db',query:'',filters:{live:'20:00'}}}}],result:{answer:'Original answer',explanation:{funnel:{total:10,matched:5,steps:[live],relax:[]}}}};
+  const before=JSON.stringify(state);
+  p.window.inspector.render({key:'live-recording',question:'Original question',state});
+  assert.match(p.element('timeline').innerHTML,/sendes kl\. 20:00/);
+  assert.doesNotMatch(p.element('timeline').innerHTML,/on air at 20:00/);
+  p.language('de');
+  assert.match(p.element('timeline').innerHTML,/auf Sendung um 20:00/);
+  assert.equal(JSON.stringify(state),before);
+});

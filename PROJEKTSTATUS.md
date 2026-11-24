@@ -2,6 +2,68 @@
 
 Senest opdateret: 24. november 2026.
 
+## Svarsprog ved fremmedsprogede kilder — 24. november 2026
+
+På `fix/answer-language-context` fra main `40fc927` er en bekræftet fejl med
+`gemma4:e4b` undersøgt. Live-job `bf04ebd4d1634a23ad219bf6d656d383` havde
+`response_language=da`, men svaret var hovedsageligt tysk med dansk
+resultatoverskrift. Sprogvalget var altså nået frem; det var ikke en demo eller
+et tabt dropdown-valg.
+
+Rettelsen tilføjer en instruktion på det valgte sprog først i systemprompten
+og sidst i den aktuelle brugermeddelelse, efter katalogtekst og eventuel
+historikopsummering. Den gælder katalogsvar, direkte svar og lokalisering af
+kodens standardsvar. Modeloperationen registrerer nu også `response_language`.
+Originalt spørgsmål, søgefiltre, kildetekst og gemt historik ændres ikke. Der
+indføres ingen ekstra modelkald, sprogdetektor, modeludskiftning eller
+UI-/databaseændring. Kald uden eksplicit sprog beholder tidligere payload.
+
+125 relevante Python-tests består, herunder tests af den faktiske
+Ollama-payload for da/en/de med tyske kilder og tidligere tyske svar.
+Kontrollerede kald mod den eksisterende model med samme fem programkort:
+begge baselinekald gav overvejende tysk ved dansk valg; de ni rettede prøver
+fulgte overordnet det valgte sprog, også ved sprogskift og fremmedsproget
+historik. Alle ni beholdt samme sæt af fem kilde-ID'er. Det er en afgrænset
+sprogprøve, ikke et kvalitetsbenchmark eller garanti for fejlfri oversættelse.
+Der ses stadig fx “Spielfilm”/“spiefilm” i enkelte danske svar, spørgsmålstegn
+ved ukendte år og usikre tilgængelighedspåstande. Disse begrænsninger er noteret
+uden at erklære dem løst.
+
+Separat fund: den konkrete Dream Scenario-forespørgsel blev routet som
+`description`, ikke titelopslag. Det forklarer, at andre programmer kommer med;
+den rettelse kræver særskilt routingarbejde og er ikke del af sprogændringen.
+
+Brugeren har godkendt udrulning. Rettelsen pusher og merger til main via
+Jenkins; den aktuelle container og et nyt dansk Dream Scenario-svar kontrolleres
+efter udrulning. Se `docs/ANSWER_LANGUAGE_CONTEXT.md`.
+
+## Demo-/filtersprog — 24. november 2026
+
+På separat branch `fix/ui-recording-language` fra nyeste main `5f3afe1` er en
+manglende oversættelse af strukturerede filtermærker rettet. Programkort,
+filteroversigt, lokale forklaringer og inspector bruger samme præsentation af
+`field`/`value`. Fx vises `live=20:00` som “sendes kl. 20:00” eller “auf Sendung
+um 20:00”. Facit, operatorer, metadata og gemte engelske `wanted`-tekster ændres
+ikke. Dansk undertekstlabel er rettet til “Undertekster på …”.
+
+Skærmbilledets engelske svar stammer fra lokal demo på port 8773, som afspiller
+20. november-optagelsen. Hvert demosvar forklarer nu, at svarets oprindelige
+sprog bevares og sendetider er historiske. Der foretages ingen skjult
+oversættelse eller ny faktapåstand om optagelsen. Live-UI på worker2 har
+`demo=false`; samme engelske ARD-spørgsmål med `response_language=da` gav et nyt
+dansk svar på 5,11 sekunder med 24. november-sendefelter. Dette var en
+sprogkontrol, ikke en godkendelse af alle svarets faktuelle formuleringer.
+
+49 JavaScript-tests og 20 Python-tests består. Browserkontrol af samme
+optagelse bekræfter danske og tyske filtermærker samt demosvarsbeskeden.
+Udrulning er godkendt. Nyeste main `f4bc077` er integreret, inklusive
+rundvisning og 3sat/KiKA. Den nye rundvisningsknap har fået dansk/tysk label;
+rundvisningens indhold er bevaret fra main. Jenkins build 118 er i gang med
+en separat høst; den afbrydes ikke. Deploy-resultatet verificeres efter push.
+Ingen cluster-, database-,
+model- eller pipelinekonfiguration er ændret af rettelsen; Kaspers nyeste
+main-ændringer, inklusive modelvalg, er bevaret.
+
 ## Samlet UI- og ZDF-integration — 24. november 2026
 
 På `ui/three-language-menu` er Kaspers `main` til og med `1ec1822`

@@ -63,6 +63,8 @@ sources:
       - https://int-dvbi.zdf.de/contentguide/groups/zdf/
       - https://int-dvbi.zdf.de/contentguide/groups/zdfinfo/
       - https://int-dvbi.zdf.de/contentguide/groups/zdfneo/
+      - https://int-dvbi.zdf.de/contentguide/groups/3sat/
+      - https://int-dvbi.zdf.de/contentguide/groups/kika/
     query_aliases: [ZDF, ZDFinfo, "ZDF info", zdf_neo, ZDFneo]
     url: https://dvb-i-germany-sls-staging.bmt-technik.de/service-list
     epg_adapter: dvbi
@@ -71,3 +73,9 @@ sources:
       ZDF: {sid: "tag:zdf.de,2020:zdf", aliases: ["ZDF HD"], watch_url: "https://www.zdf.de/live-tv"}
       ZDFinfo: {sid: "tag:zdf.de,2020:zdfinfo", aliases: ["ZDF info"], watch_url: "https://www.zdf.de/live-tv"}
       zdf_neo: {sid: "tag:zdf.de,2020:zdfneo", aliases: [ZDFneo, "ZDF neo"], watch_url: "https://www.zdf.de/live-tv"}
+      3sat: {sid: "tag:zdf.de,2020:3sat", aliases: ["3sat HD"]}
+      KiKA: {sid: "tag:zdf.de,2020:kika", aliases: ["KiKA HD"]}
+      # Event has no content-guide reference in the advertised service list.
+      ZDF Event: {service_id: "tag:zdf.de,2026:zdf/event1", aliases: []}
+      # Its guide explicitly refers to the main ZDF schedule.
+      ZDF Preroll: {service_id: "tag:zdf.de,2020:zdf/preroll", sid: "tag:zdf.de,2020:zdf", aliases: []}

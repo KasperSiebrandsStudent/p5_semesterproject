@@ -16,7 +16,7 @@ from eval.benchmark.stats import bootstrap_ci, mcnemar, spread
 
 # scores between 0 and 1 (or True/False): averaged, with a 95% interval
 SCORES = ("tool_ok", "query_exact", "query_f1", "filters_exact", "filters_f1", "requirements_share",
-          "found_ndcg", "found_recall", "found_reciprocal_rank", "ranking_ndcg", "ranking_recall",
+          "found_ndcg", "found_precision", "found_hit", "found_recall", "found_reciprocal_rank", "ranking_ndcg", "ranking_precision", "ranking_hit", "ranking_recall",
           "ranking_reciprocal_rank", "titles_shown", "must_contain", "expected_answer_similarity",
           "citations_valid", "question_answer_similarity", "answer_programmes_similarity", "no_results_ok",
           "explanation_grounded")
@@ -47,7 +47,11 @@ def summarize(runs, samples=1000):
     rows = []
     for (variant, by, value), members in sorted(groups.items(), key=lambda g: (g[0][0], g[0][1] != "all", g[0][1:])):
         row = {"variant": variant, "by": by, "value": value, "runs": len(members),
-               "errors": sum(bool(run.get("error")) for run in members)}
+               "errors": sum(bool(run.get("error")) for run in members),
+               "error_rate": round(sum(bool(run.get("error")) for run in members) / len(members), 4),
+               "tool_error_rate": (round(sum(run["tool_ok"] is False for run in members if run.get("tool_ok") is not None) /
+                                         sum(run.get("tool_ok") is not None for run in members), 4)
+                                   if any(run.get("tool_ok") is not None for run in members) else None)}
         for key in SCORES:
             values = [float(run[key]) for run in members if run.get(key) is not None]
             row[key] = round(sum(values) / len(values), 4) if values else None

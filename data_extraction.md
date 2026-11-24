@@ -38,7 +38,7 @@ If an ARD catalogue, category, pagination or programme-detail request fails, the
 
 ### ZDF
 
-The fetcher reads categories and box sets for ZDF, ZDFinfo and zdf_neo from the DVB-I group endpoints advertised by the service list. It follows pagination and joins programme information to on-demand locations by CRID, deduplicating across groups and channels. Only explicitly available on-demand locations become catalogue records. For new records the importer requests programme details and follows the DVB application descriptor. When it explicitly lists an HTTPS ZDF website application, the application base and location form the public programme link; TV-app links are not substituted. The detail endpoint can provide audio, subtitles, age rating and availability metadata missing from a box-set page. The importer does not request the public programme page or extract metadata from it. Failed groups and pagination are marked incomplete so existing catalogue records are retained.
+The fetcher reads categories and box sets for ZDF, ZDFinfo, zdf_neo, 3sat and KiKA from the DVB-I group endpoints advertised by the service list. It follows pagination and joins programme information to on-demand locations by CRID, deduplicating across groups and channels. Only explicitly available on-demand locations become catalogue records. For new records the importer requests programme details and follows the DVB application descriptor. When it explicitly lists an HTTPS ZDF website application, the application base and location form the public programme link; TV-app links are not substituted. The detail endpoint can provide audio, subtitles, age rating and availability metadata missing from a box-set page. The importer does not request the public programme page or extract metadata from it. Failed groups and pagination are marked incomplete so existing catalogue records are retained.
 
 ### Requests and limits
 
@@ -94,7 +94,7 @@ This protection applies to failures that are actually tracked as skipped. It doe
 
 [`data/psm/live.py`](data/psm/live.py) fetches schedules independently of the database build:
 
-- **ZDF:** the DVB-I schedule supplies ZDF, ZDFinfo and zdf_neo. Schedule entries are kept separate from the on-demand catalogue; DVB-I subtitle languages and minimum ages are retained when present.
+- **ZDF:** the DVB-I schedule supplies ZDF, ZDFinfo, zdf_neo, 3sat and KiKA. ZDF Preroll uses the main ZDF schedule as specified by the service list. ZDF Event has no content-guide reference in the list, so no schedule or on-demand catalogue is fetched for it. Schedule entries are kept separate from the on-demand catalogue; DVB-I subtitle languages and minimum ages are retained when present.
 - **3Cat:** the DVB-I schedule is requested per configured channel. Channel 33 uses the live page for now/next because it has no configured DVB-I service; where provided, it maps synopsis, episode number, rating, end time and the Catalan-subtitle indicator.
 - **ARD:** the programme API is requested per day for the configured channels. Its `UT` feature marks subtitles as available without implying a language; absent `UT` is not treated as proof that subtitles are unavailable.
 

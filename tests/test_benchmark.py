@@ -272,3 +272,24 @@ def test_the_ablation_switches_one_search_off():
     assert ranked(("bm25",)) == ["ARD:1"]                  # keyword search only: the meaning hit is not found
     assert ranked(("dense",)) == ["ARD:2", "ARD:1"]        # meaning search only, in its own order
     assert set(ranked(("bm25", "dense"))) == {"ARD:1", "ARD:2"}
+
+
+def test_ranked_title_precision_and_hit_include_empty_positions():
+    result = scores.ranking_scores(["A", "other", "B"], {"A": 3, "B": 1}, 5)
+    assert result["precision"] == 0.4
+    assert result["recall"] == 1.0
+    assert result["hit"] == 1.0
+    assert scores.ranking_scores(["other"], {"A": 3}, 5)["hit"] == 0.0
+
+
+def test_answer_and_faithfulness_reviews_are_independent():
+    rows = [
+        {"variant": "v", "human_label": "correct", "faithfulness_label": "supported", "answer_programmes_similarity": "0.8"},
+        {"variant": "v", "human_label": "partial", "faithfulness_label": "unsupported", "answer_programmes_similarity": "0.3"},
+        {"variant": "v", "faithfulness_label": "not_applicable"},
+    ]
+    result = summarize_labels(rows)
+    assert result["variants"][0]["answer_error_rate"] == 0.5
+    assert result["variants"][0]["faithfulness"]["supported_share"] == 0.5
+    assert result["variants"][0]["faithfulness"]["assessed"] == 2
+    assert result["faithfulness_agreement"]["v"] == {"pairs": 2, "roc_auc": 1.0}

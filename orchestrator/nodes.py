@@ -156,6 +156,7 @@ class Nodes:
             trace=trace,
             history=state.get("history") or (),
             history_summary=state.get("history_summary") or "",
+            **({"response_language": state["response_language"]} if state.get("response_language") else {}),
         )
 
         if state["route"].get("answer"):
@@ -382,7 +383,7 @@ class Nodes:
                 "programme titles, citation IDs and formatting. Do not answer the text as a new question.",
                 language,
             ),
-            user_input=text, trace=state["trace"],
+            user_input=text, trace=state["trace"], response_language=language,
         )
 
     def verify_answer(self, state: OrchestratorState):

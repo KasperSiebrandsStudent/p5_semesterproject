@@ -60,7 +60,7 @@ def meta(args, cases_hash, variants, search, created):
 
 
 # the columns the team fills in after a run; kept first so they are easy to find
-HAND_COLUMNS = ("human_label", "failure_category")
+HAND_COLUMNS = ("human_label", "faithfulness_label", "faithfulness_notes", "failure_category")
 
 
 def flat(run):

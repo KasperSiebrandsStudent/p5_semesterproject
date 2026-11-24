@@ -58,3 +58,18 @@ test('all marked HTML text and literal UI translation keys have Danish and Germa
   }
   for(const language of ['da','de'])for(const key of keys)assert.ok(Object.hasOwn(catalogue[language],key),`${language}: missing UI text ${key}`);
 });
+
+test('structured requirements translate metadata labels while preserving operators and values',()=>{
+  const context=vm.createContext({document:{documentElement:{lang:'da'}},window:{},Intl});
+  vm.runInContext(source,context);
+  const requirement=context.window.uiText.requirement;
+  assert.equal(requirement({field:'live',value:'tonight'}),'sendes i aften');
+  assert.equal(requirement({field:'audio_language',value:'de'}),'tysk lyd');
+  assert.equal(requirement({field:'subtitle_language',value:'en'}),'Undertekster på engelsk');
+  assert.equal(requirement({field:'max_duration_minutes',value:0}),'højst 0 min');
+  assert.equal(requirement({field:'source',value:'zdf'}),'ZDF');
+  assert.equal(requirement({field:'rating',value:'>3'}),'bedømmelse >3');
+  assert.equal(requirement({field:'rating',value:'<3'}),'bedømmelse <3');
+  assert.equal(requirement({field:'director',value:'Original Name'}),'instruktør Original Name');
+  assert.equal(requirement({field:'custom',value:'x',wanted:'Original evidence'}),'Original evidence');
+});
