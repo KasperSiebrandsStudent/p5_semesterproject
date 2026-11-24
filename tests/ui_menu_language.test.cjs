@@ -75,3 +75,38 @@ test('output-only token reports remain visible and missing input stays unknown',
   assert.match(html,/<dd>12<\/dd>/);
   assert.match(html,/Eingabe: Nicht verfügbar/);
 });
+
+test('recorded live badges and filter explanations follow the UI language without changing evidence', () => {
+  const fixture = JSON.parse(fs.readFileSync(path.join(__dirname, '../ui/demo/ard-tonight-something.json'), 'utf8'));
+  const original = JSON.stringify(fixture);
+  for (const [language, label] of [['da', 'sendes kl. 20:00'], ['de', 'auf Sendung um 20:00'], ['en', 'on air at 20:00']]) {
+    const run = render(language);
+    const html = run(`replyHtml({status:'complete',result:${JSON.stringify({...fixture.result, availability_unfiltered_demo: true})}})`);
+    assert.ok(html.includes(label));
+    if (language !== 'en') assert.doesNotMatch(html, /on air at 20:00/);
+    assert.match(html, /Sure! Here are the live programmes/);
+    assert.match(html, /Tagesschau/);
+    assert.match(html, /20:00/);
+  }
+  assert.equal(JSON.stringify(fixture), original);
+});
+
+test('every displayed recording explains the original answer language and historical times', () => {
+  for (const [language, notice] of [['da', 'Sprogmenuen oversætter ikke optagelser'], ['de', 'Das Sprachmenü übersetzt keine Aufzeichnungen'], ['en', 'The language menu does not translate recordings']]) {
+    const run = render(language);
+    const recorded = run(`replyHtml({status:'complete',result:{answer:'Original answer',availability_unfiltered_demo:true}})`);
+    assert.ok(recorded.includes(notice));
+    assert.match(recorded, /historiske|Vergangenheit|historical/);
+    const fresh = run(`replyHtml({status:'complete',result:{answer:'Fresh answer'}})`);
+    assert.ok(!fresh.includes(notice));
+  }
+});
+
+test('translated structured filters escape user values and preserve unknown legacy requirements', () => {
+  const run = render('da');
+  const html = run(`cardChecks({checks:[{field:'channel',value:'<img src=x>',wanted:'on <img src=x>',ok:true},{wanted:'Custom recorded filter',ok:false,actual:null}]})`);
+  assert.match(html, /&lt;img src=x&gt;/);
+  assert.doesNotMatch(html, /<img/);
+  assert.match(html, /Custom recorded filter/);
+  assert.match(html, /Metadata ukendt/);
+});

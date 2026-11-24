@@ -2,6 +2,29 @@
 
 Senest opdateret: 24. november 2026.
 
+## Demo-/filtersprog — 24. november 2026
+
+På separat branch `fix/ui-recording-language` fra nyeste main `5f3afe1` er en
+manglende oversættelse af strukturerede filtermærker rettet. Programkort,
+filteroversigt, lokale forklaringer og inspector bruger samme præsentation af
+`field`/`value`. Fx vises `live=20:00` som “sendes kl. 20:00” eller “auf Sendung
+um 20:00”. Facit, operatorer, metadata og gemte engelske `wanted`-tekster ændres
+ikke. Dansk undertekstlabel er rettet til “Undertekster på …”.
+
+Skærmbilledets engelske svar stammer fra lokal demo på port 8773, som afspiller
+20. november-optagelsen. Hvert demosvar forklarer nu, at svarets oprindelige
+sprog bevares og sendetider er historiske. Der foretages ingen skjult
+oversættelse eller ny faktapåstand om optagelsen. Live-UI på worker2 har
+`demo=false`; samme engelske ARD-spørgsmål med `response_language=da` gav et nyt
+dansk svar på 5,11 sekunder med 24. november-sendefelter. Dette var en
+sprogkontrol, ikke en godkendelse af alle svarets faktuelle formuleringer.
+
+49 JavaScript-tests og 20 Python-tests består. Browserkontrol af samme
+optagelse bekræfter danske og tyske filtermærker samt demosvarsbeskeden.
+Rettelsen er lokal og endnu ikke pushet/udrullet. Ingen cluster-, database-,
+model- eller pipelinekonfiguration er ændret af rettelsen; Kaspers nyeste
+main-ændringer, inklusive modelvalg, er bevaret.
+
 ## Samlet UI- og ZDF-integration — 24. november 2026
 
 På `ui/three-language-menu` er Kaspers `main` til og med `1ec1822`

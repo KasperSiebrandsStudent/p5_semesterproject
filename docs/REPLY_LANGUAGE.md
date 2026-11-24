@@ -168,3 +168,23 @@ renderer regressions cover the merged programme fields, cached token totals
 and missing-input/output-only metrics. No database rebuild or model reload is
 required for the UI integration. The full-catalogue `limit: null` setting from
 main is retained.
+
+## Recorded demo clarification and dynamic filter labels
+
+The loopback demo (`--demo`, port 8773) replays stored answers. It does not run
+a model or translate a recorded answer when the language menu changes. Every
+replay now explains that its answer keeps the original language and its
+programme times are historical. Use the cluster UI at
+http://172.24.198.44:8766/ (VPN) for fresh language-controlled answers.
+
+Structured filter labels are localized from `field` and `value` through one
+shared renderer, both on programme cards and in the inspector/follow-up
+explanations. The canonical recorded `wanted` strings, comparison operators,
+unknown metadata, programme titles and source descriptions are preserved.
+Unknown legacy requirements without structured values retain their recorded
+text. This changes presentation only, not filter matching or audit results.
+
+Verified on 24 November: 49 JavaScript tests, 20 Python demo/language tests,
+Danish/German browser replay checks and one live ARD request in Danish from an
+English question (5.11 seconds). The live check confirms language handling; it
+does not establish the factual accuracy of every generated sentence.

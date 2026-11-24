@@ -65,7 +65,7 @@
     "Season {0}": "Sæson {0}",
     "Episode {0}": "Episode {0}",
     "{0} audio": "{0} lyd",
-    "{0} subtitles": "{0} undertekster",
+    "{0} subtitles": "Undertekster på {0}",
     "Age {0}": "Aldersgrænse: {0}",
     "On air {0}": "Sendes {0}",
     "Available until {0}": "Tilgængelig indtil {0}",
@@ -619,7 +619,13 @@
     "Subtitles available (language unknown)": "Undertekster tilgængelige (sprog ukendt)",
     "Available from {0}": "Tilgængelig fra {0}",
     "Input: {0}; cached input: {1} (included in input); output/reasoning: {2}.": "Input: {0}; heraf cachet input: {1} (allerede medregnet i input); output/ræsonnering: {2}.",
-    "Finds candidates in the 3Cat, ARD and ZDF catalogues, or in the TV guide for live questions.": "Finder kandidater i katalogerne fra 3Cat, ARD og ZDF eller i tv-guiden ved spørgsmål om live-tv."
+    "Finds candidates in the 3Cat, ARD and ZDF catalogues, or in the TV guide for live questions.": "Finder kandidater i katalogerne fra 3Cat, ARD og ZDF eller i tv-guiden ved spørgsmål om live-tv.",
+    "Recorded demo: this answer keeps its original language. The language menu does not translate recordings. Programme times are historical.": "Gemt demo: Svaret vises på optagelsens oprindelige sprog. Sprogmenuen oversætter ikke optagelser. Sendetiderne er historiske.",
+    "rating {0}": "bedømmelse {0}",
+    "rating at least {0}": "bedømmelse på mindst {0}",
+    "age rating {0}": "aldersgrænse {0}",
+    "director {0}": "instruktør {0}",
+    "cast {0}": "medvirkende {0}"
   },
   "de": {
     "Overall results": "Gesamtergebnisse",
@@ -1239,7 +1245,13 @@
     "Subtitles available (language unknown)": "Untertitel verfügbar (Sprache unbekannt)",
     "Available from {0}": "Verfügbar ab {0}",
     "Input: {0}; cached input: {1} (included in input); output/reasoning: {2}.": "Eingabe: {0}; davon zwischengespeicherte Eingabe: {1} (bereits in der Eingabe enthalten); Ausgabe/Reasoning: {2}.",
-    "Finds candidates in the 3Cat, ARD and ZDF catalogues, or in the TV guide for live questions.": "Findet Kandidaten in den Katalogen von 3Cat, ARD und ZDF oder bei Live-TV-Fragen im Fernsehprogramm."
+    "Finds candidates in the 3Cat, ARD and ZDF catalogues, or in the TV guide for live questions.": "Findet Kandidaten in den Katalogen von 3Cat, ARD und ZDF oder bei Live-TV-Fragen im Fernsehprogramm.",
+    "Recorded demo: this answer keeps its original language. The language menu does not translate recordings. Programme times are historical.": "Gespeicherte Demo: Die Antwort bleibt in der Originalsprache der Aufzeichnung. Das Sprachmenü übersetzt keine Aufzeichnungen. Die Sendezeiten liegen in der Vergangenheit.",
+    "rating {0}": "Bewertung {0}",
+    "rating at least {0}": "Bewertung von mindestens {0}",
+    "age rating {0}": "Altersfreigabe {0}",
+    "director {0}": "Regie: {0}",
+    "cast {0}": "Mitwirkende: {0}"
   },
   "en": {
     "i love the sport messi plays. is that on tv tonight?": "I love the sport Messi plays. Is it on TV tonight?"
@@ -1251,6 +1263,30 @@
     const copy = translations[document.documentElement.lang]?.[text] || text;
     return copy.replace(/\{(\d+)\}/g, (_, index) => String(values[index] ?? ''));
   }
+  // Display structured filter requirements; keep recorded values and evidence intact.
+  function requirement(item) {
+    if (!item?.field || item.value == null) return t(item?.wanted || '');
+    const key = item.field;
+    const text = Array.isArray(item.value) ? item.value.join(', ') : String(item.value);
+    if (key === 'source') return ({ ard: 'ARD', '3cat': '3Cat', zdf: 'ZDF' })[text.toLowerCase()] || text;
+    if (key === 'max_duration_minutes') return t('at most {0} min', text);
+    if (key === 'audio_language' || key === 'subtitle_language') {
+      let name = text;
+      try { name = new Intl.DisplayNames([locales[document.documentElement.lang] || locales.en], {type: 'language'}).of(text); } catch (_) {}
+      return t(key === 'audio_language' ? '{0} audio' : '{0} subtitles', name);
+    }
+    if (key === 'releaseDate') return t('from {0} on', text);
+    if (key === 'live') {
+      const when = { now: 'on air now', next: 'on next', today: 'on today', tonight: 'on tonight', tomorrow: 'on tomorrow' };
+      return t(when[text.toLowerCase()] || 'on air at {0}', text);
+    }
+    if (key === 'channel') return t('on {0}', text);
+    if (key === 'rating') return t(/^[<>=]/.test(text.trim()) ? 'rating {0}' : 'rating at least {0}', text);
+    if (key === 'age_rating') return t('age rating {0}', text);
+    if (key === 'director') return t('director {0}', text);
+    if (key === 'cast') return t('cast {0}', text);
+    return item.wanted || `${key.replace(/_/g, ' ')} ${text}`;
+  }
   function apply(root = document) {
     root.querySelectorAll('[data-i18n]').forEach((element) => {
       element.textContent = t(element.dataset.i18n);
@@ -1261,5 +1297,5 @@
       });
     }
   }
-  window.uiText = { t, apply, locale: () => locales[document.documentElement.lang] || locales.en };
+  window.uiText = { t, apply, requirement, locale: () => locales[document.documentElement.lang] || locales.en };
 })();

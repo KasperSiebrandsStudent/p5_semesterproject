@@ -34,25 +34,11 @@
   }
 
   // ------------------------------------------------------------------ words for requirements
-  const LANGUAGE = { de: 'German', ca: 'Catalan', en: 'English', da: 'Danish', es: 'Spanish', fr: 'French' };
   const BROADCASTER = { zdf: 'ZDF', ard: 'ARD', '3cat': '3Cat' };
   const WHEN = { now: 'on air now', next: 'on next', today: 'on today', tonight: 'on tonight', tomorrow: 'on tomorrow' };
   const SEARCH_TEXT = ['query', 'keywords', 'description', 'title', 'genres'];
-  function wanted(key, v) {
-    const text = value(v);
-    if (key === 'source') return BROADCASTER[text.toLowerCase()] || text;
-    if (key === 'max_duration_minutes') return tr('at most {0} min', text);
-    if (key === 'audio_language') return tr('{0} audio', language(text));
-    if (key === 'subtitle_language') return tr('{0} subtitles', language(text));
-    if (key === 'releaseDate') return tr('from {0} on', text);
-    if (key === 'live') return tr(WHEN[text.toLowerCase()] || 'on air at {0}', text);
-    if (key === 'channel') return tr('on {0}', text);
-    return `${key.replace(/_/g, ' ')} ${text}`;
-  }
-  const language = (code) => {
-    try { return new Intl.DisplayNames([window.uiText.locale()], { type: 'language' }).of(code); }
-    catch (_) { return LANGUAGE[code] || code; }
-  };
+  const constraint = (item) => window.uiText.requirement(item);
+  const wanted = (field, value) => constraint({field, value});
   const requirements = (filters) => Object.entries(filters || {})
     .filter(([key]) => !SEARCH_TEXT.includes(key) && key !== 'source').map(([key, v]) => wanted(key, v));
 
@@ -189,10 +175,10 @@
     const row = (label, n, zero) => `<li class="${zero ? 'zero' : ''}"><span>${safe(label)}</span><b>${number(n)}</b>` +
       `<span class="barline"><span data-width="${Math.max(n ? 2 : 0, 100 * n / total)}"></span></span></li>`;
     const rows = [row(tr('All {0}', tr(funnel.label || 'programmes searched')), funnel.total)]
-      .concat(funnel.steps.map((step) => row(step.wanted, step.remaining, !step.remaining)));
+      .concat(funnel.steps.map((step) => row(constraint(step), step.remaining, !step.remaining)));
     const relax = funnel.matched ? [] : funnel.relax.filter((r) => r.would_match).sort((a, b) => b.would_match - a.would_match);
     return `<ol class="funnel">${rows.join('')}</ol>` + (relax.length
-      ? `<p class="hint">${tr('Without <q>{0}</q>, {1} would match.', safe(relax[0].wanted), plural(relax[0].would_match, 'programme'))}</p>` : '');
+      ? `<p class="hint">${tr('Without <q>{0}</q>, {1} would match.', safe(constraint(relax[0])), plural(relax[0].would_match, 'programme'))}</p>` : '');
   }
 
   const share = (v) => v == null ? '—' : `${Math.round(100 * v)}%`;
@@ -237,7 +223,7 @@
     if (!view) return head + (funnel ? funnelHtml(funnel) : '');
     const before = view.before.map((row, i) => `<li class="${row.kept ? 'kept' : 'removed'}">` +
       `<span class="pos">${i + 1}</span><span class="name"><span class="t">${safe(row.title)}</span>` +
-      (row.kept ? '' : `<small>${row.fails.map((f) => `✗ ${safe(f.wanted)}${f.actual ? ` (${safe(f.actual)})` : ''}`).join(' · ')}</small>`) +
+      (row.kept ? '' : `<small>${row.fails.map((f) => `✗ ${safe(constraint(f))}${f.actual ? ` (${safe(f.actual)})` : ''}`).join(' · ')}</small>`) +
       `</span>${row.kept ? pill(tr('kept'), 'ok') : pill(tr('removed'), 'bad')}</li>`).join('');
     const after = view.after.map((row, i) => `<li><span class="pos">${i + 1}</span><span class="name">${safe(row.title)}</span>` +
       (row.was ? (row.was === i + 1 ? '' : pill(tr('was #{0}', row.was))) : pill(tr('new'), 'new')) + '</li>').join('');
@@ -404,8 +390,8 @@
         const funnel = turn.state.result?.explanation?.funnel || recorded(turn.state, 'filter_funnel');
         target.innerHTML = funnel ? sheet({
           [tr('Programmes checked')]: funnel.total,
-          ...Object.fromEntries(funnel.steps.map((s) => [tr('After “{0}”', s.wanted), s.remaining])),
-          ...Object.fromEntries(funnel.relax.map((r) => [tr('Fail only “{0}”', r.wanted), r.would_match])),
+          ...Object.fromEntries(funnel.steps.map((s) => [tr('After “{0}”', constraint(s)), s.remaining])),
+          ...Object.fromEntries(funnel.relax.map((r) => [tr('Fail only “{0}”', constraint(r)), r.would_match])),
           [tr('Per broadcaster')]: funnel.sources,
         }) + `<p class="note">${tr('The search step below filters with the same requirements.')}</p>` + technical(data, step.stage)
           : technical(data, step.stage);

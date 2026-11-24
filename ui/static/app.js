@@ -64,6 +64,7 @@ const languageName = (code) => {
   try { return new Intl.DisplayNames([window.uiText.locale()], { type: 'language' }).of(code); }
   catch (_) { return LANGUAGES[code] || code; }
 };
+const requirementText = (item) => window.uiText.requirement(item);
 const BROADCASTERS = { zdf: 'ZDF', ard: 'ARD', '3cat': '3Cat', psm1: 'Movies 1', psm2: 'Movies 2' };
 const broadcaster = (name) => BROADCASTERS[String(name).toLowerCase()] || name;
 const esc = (text) => String(text ?? '').replace(/[&<>"']/g, (c) =>
@@ -110,8 +111,8 @@ function cardChecks(p) {
   const checks = p.checks || [];
   if (!checks.length) return '';
   return '<div class="checks">' + checks.map((check) =>
-    `<span class="check ${check.ok ? 'ok' : check.actual == null ? '' : 'no'}" title="${check.ok ? tr("Meets applied filter") : check.actual == null ? tr("Metadata unknown") : tr("Does not meet applied filter")}: ${esc(check.wanted)}">` +
-    `${check.ok ? '✓' : check.actual == null ? '?' : '✗'} ${esc(check.wanted)}${!check.ok && check.actual ? ` <em>(${esc(check.actual)})</em>` : ''}</span>`).join('') + '</div>';
+    `<span class="check ${check.ok ? 'ok' : check.actual == null ? '' : 'no'}" title="${check.ok ? tr("Meets applied filter") : check.actual == null ? tr("Metadata unknown") : tr("Does not meet applied filter")}: ${esc(requirementText(check))}">` +
+    `${check.ok ? '✓' : check.actual == null ? '?' : '✗'} ${esc(requirementText(check))}${!check.ok && check.actual ? ` <em>(${esc(check.actual)})</em>` : ''}</span>`).join('') + '</div>';
 }
 
 // on each card: why it is in the list, split into exact word matches and matches on meaning
@@ -185,7 +186,7 @@ function foundLine(result) {
     else if (unmet) verdict = `<span class="verdict warn">${tr('Some applied filters are unmet or unverified')}</span>`;
     else if (ex.constraints?.length) verdict = `<span class="verdict">${tr('Applied filters shown below')}</span>`;
   }
-  const asks = (ex.constraints || []).map((c) => `<span class="req">${esc(c.wanted)}</span>`).join('');
+  const asks = (ex.constraints || []).map((c) => `<span class="req">${esc(requirementText(c))}</span>`).join('');
   return `<div class="found"><span>${what}</span>${asks ? `<span class="reqs">${asks}</span>` : ''}${verdict}</div>` +
     metricStrip(result.metrics) +
     `<div class="answer-actions"><button type="button" class="inspect">${tr('How was this made? →')}</button></div>`;
@@ -247,7 +248,7 @@ function replyHtml(state) {
     return thoughts + `<div class="thinking">${esc(label)}…</div>`;
   }
   const cards = (result.programmes || []).map(card).join('');
-  return (result.availability_unfiltered_demo ? `<p class="replay">${tr('Demo recording: results were not filtered for your country.')}</p>` : '') + thoughts + answerText(result) + (cards ? `<div class="cards">${cards}</div>` : '') +
+  return (result.availability_unfiltered_demo ? `<p class="replay">${tr('Recorded demo: this answer keeps its original language. The language menu does not translate recordings. Programme times are historical.')} ${tr('Demo recording: results were not filtered for your country.')}</p>` : '') + thoughts + answerText(result) + (cards ? `<div class="cards">${cards}</div>` : '') +
     (state.status === 'complete' ? foundLine(result) + followUpsHtml(state) : '');
 }
 
@@ -299,23 +300,23 @@ function explainSearch(result) {
 
 function explainFilters(result) {
   const ex = result.explanation || {}, funnel = ex.funnel, view = result.story?.filter;
-  const wishes = (ex.constraints || []).map((c) => c.wanted);
+  const wishes = (ex.constraints || []).map(requirementText);
   if (!wishes.length) return '<p>' + tr('Your question had no wishes like language, length, age rating or broadcaster, so I did not remove anything. You can add one, for example <q>only German audio</q> or <q>shorter than 30 minutes</q>.') + '</p>';
   const parts = ['<p>' + tr('You asked for: {0}', wishes.map((w) => `<span class="req">${esc(w)}</span>`).join(' ')) + '</p>'];
   if (funnel?.steps?.length) {
     let before = funnel.total;
     const steps = funnel.steps.filter((step) => step.field !== 'source').map((step) => {
-      const line = `<li>${esc(step.wanted)}: ${tr('{0} → <b>{1}</b> programmes', before, step.remaining)}</li>`;
+      const line = `<li>${esc(requirementText(step))}: ${tr('{0} → <b>{1}</b> programmes', before, step.remaining)}</li>`;
       before = step.remaining;
       return line;
     });
     parts.push('<p>' + tr('Out of {0} programmes, this is how many were left after each wish:', funnel.total) + `</p><ul>${steps.join('')}</ul>`);
     const relax = (funnel.relax || []).filter((r) => r.would_match).sort((a, b) => b.would_match - a.would_match)[0];
-    if (relax) parts.push('<p>' + tr('The strictest wish was <q>{0}</q>: without it, {1} more programmes would fit.', esc(relax.wanted), relax.would_match) + '</p>');
+    if (relax) parts.push('<p>' + tr('The strictest wish was <q>{0}</q>: without it, {1} more programmes would fit.', esc(requirementText(relax)), relax.would_match) + '</p>');
   }
   const removed = (view?.before || []).filter((row) => !row.kept && row.fails?.length).slice(0, 3);
   if (removed.length) parts.push('<p>' + tr('Some good matches for your words were removed because they did not fit:') + '</p><ul>' +
-    removed.map((row) => `<li><b>${esc(row.title)}</b>: ${listWords(row.fails.map((f) => tr('not {0}', esc(f.wanted)) + (f.actual ? tr(' (it is {0})', esc(f.actual)) : '')))}</li>`).join('') + '</ul>');
+    removed.map((row) => `<li><b>${esc(row.title)}</b>: ${listWords(row.fails.map((f) => tr('not {0}', esc(requirementText(f))) + (f.actual ? tr(' (it is {0})', esc(f.actual)) : '')))}</li>`).join('') + '</ul>');
   return parts.join('');
 }
 
