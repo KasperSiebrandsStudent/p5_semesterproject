@@ -615,7 +615,11 @@
     "succeeded": "lykkedes",
     "The programme cited by the answer was in the search results.": "Det program, som svaret henviser til, var i søgeresultaterne.",
     "{0} cited programme was not in the results: {1}.": "{0} omtalt program var ikke i resultaterne: {1}.",
-    "The highest-ranked programme goes to the answer.": "Det bedst placerede program sendes videre til svarmodellen."
+    "The highest-ranked programme goes to the answer.": "Det bedst placerede program sendes videre til svarmodellen.",
+    "Subtitles available (language unknown)": "Undertekster tilgængelige (sprog ukendt)",
+    "Available from {0}": "Tilgængelig fra {0}",
+    "Input: {0}; cached input: {1} (included in input); output/reasoning: {2}.": "Input: {0}; heraf cachet input: {1} (allerede medregnet i input); output/ræsonnering: {2}.",
+    "Finds candidates in the 3Cat, ARD and ZDF catalogues, or in the TV guide for live questions.": "Finder kandidater i katalogerne fra 3Cat, ARD og ZDF eller i tv-guiden ved spørgsmål om live-tv."
   },
   "de": {
     "Overall results": "Gesamtergebnisse",
@@ -1231,7 +1235,11 @@
     "succeeded": "erfolgreich",
     "The programme cited by the answer was in the search results.": "Die in der Antwort angeführte Sendung war in den Suchergebnissen.",
     "{0} cited programme was not in the results: {1}.": "{0} angeführte Sendung war nicht in den Ergebnissen: {1}.",
-    "The highest-ranked programme goes to the answer.": "Die höchstplatzierte Sendung wird an das Antwortmodell weitergegeben."
+    "The highest-ranked programme goes to the answer.": "Die höchstplatzierte Sendung wird an das Antwortmodell weitergegeben.",
+    "Subtitles available (language unknown)": "Untertitel verfügbar (Sprache unbekannt)",
+    "Available from {0}": "Verfügbar ab {0}",
+    "Input: {0}; cached input: {1} (included in input); output/reasoning: {2}.": "Eingabe: {0}; davon zwischengespeicherte Eingabe: {1} (bereits in der Eingabe enthalten); Ausgabe/Reasoning: {2}.",
+    "Finds candidates in the 3Cat, ARD and ZDF catalogues, or in the TV guide for live questions.": "Findet Kandidaten in den Katalogen von 3Cat, ARD und ZDF oder bei Live-TV-Fragen im Fernsehprogramm."
   },
   "en": {
     "i love the sport messi plays. is that on tv tonight?": "I love the sport Messi plays. Is it on TV tonight?"

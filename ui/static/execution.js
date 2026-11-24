@@ -35,7 +35,7 @@
 
   // ------------------------------------------------------------------ words for requirements
   const LANGUAGE = { de: 'German', ca: 'Catalan', en: 'English', da: 'Danish', es: 'Spanish', fr: 'French' };
-  const BROADCASTER = { ard: 'ARD', '3cat': '3Cat' };
+  const BROADCASTER = { zdf: 'ZDF', ard: 'ARD', '3cat': '3Cat' };
   const WHEN = { now: 'on air now', next: 'on next', today: 'on today', tonight: 'on tonight', tomorrow: 'on tomorrow' };
   const SEARCH_TEXT = ['query', 'keywords', 'description', 'title', 'genres'];
   function wanted(key, v) {
@@ -479,7 +479,7 @@
   }
   const PURPOSE = {
     understand: 'Decides whether the question needs a programme search, and turns it into search words and requirements.',
-    search: 'Finds candidates in the 3Cat and ARD catalogues, or in the TV guide for live questions.',
+    search: 'Finds candidates in the 3Cat, ARD and ZDF catalogues, or in the TV guide for live questions.',
     filter: 'Keeps only programmes that meet every requirement, such as language, length or broadcaster.',
     sort: 'Combines the keyword and meaning rankings into one list, then merges the broadcasters.',
     write: 'Writes the answer from the found programmes only, citing each one.',

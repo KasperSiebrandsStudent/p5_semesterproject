@@ -1,7 +1,5 @@
 # Programme metadata from public-service broadcasters, fetched by data/psm.
-# Under `fields`, the keys on the left are our field names (config/fields.yaml)
-# and the values on the right are paths in the raw record (dots go into nested
-# JSON and into lists).
+# Field mappings are in config/psm_ondemand_mappings.yaml and config/psm_live_mappings.yaml.
 # python -m data.psm.build_database stores the records in the Qdrant database
 # below, a folder that config/sources.yaml reads them from.
 database: data/qdrant
@@ -34,20 +32,6 @@ sources:
       "33": {page_slug: c33, aliases: [c33, "canal 5", "channel 5"]}
     media_url: https://dinamics.3cat.cat/pvideo/media.jsp
     sid: cgsid_tv3
-    fields:
-      id: programId
-      title: Title
-      season_number: Title
-      episode_number: Title
-      description: media.informacio.descripcio
-      duration: PublishedDuration
-      genres: category
-      audio_languages: media.idiomes.id
-      subtitle_languages: media.subtitols.iso
-      age_rating: media.informacio.codi_etic.id
-      programme_url: media.informacio.permalink
-      available_until: EndOfAvailability
-      source_geo: media.media.geo
   ard:
     query_aliases: [ARD, "Das Erste", DasErste, tagesschau24, "tagesschau 24", "ARD One"]
     url: https://api.ardmediathek.de/page-gateway/pages/ard/compilation/alle-rubriken?embedded=true
@@ -72,17 +56,19 @@ sources:
       KiKA: {id: kika, aliases: []}
       3sat: {id: 3sat, aliases: []}
       phoenix: {id: phoenix, aliases: []}
-    fields:
-      id: id
-      title: title
-      content_type: type
-      season_number: seasonNumber
-      episode_number: episodeNumber
-      description: synopsis
-      duration: mediaCollection.embedded.meta.durationSeconds
-      genres: category
-      audio_languages: mediaCollection.embedded.streams.media.audios.languageCode
-      subtitle_languages: mediaCollection.embedded.subtitles.languageCode
-      age_rating: maturityContentRating
-      available_until: availableTo
-      source_geoblocked: geoblocked
+  zdf:
+    # DVB-I box-set endpoints advertised by the German service list.
+    program_url: https://int-dvbi.zdf.de/contentguide/program/
+    web_page_url: https://www.zdf.de/
+    group_urls:
+      - https://int-dvbi.zdf.de/contentguide/groups/zdf/
+      - https://int-dvbi.zdf.de/contentguide/groups/zdfinfo/
+      - https://int-dvbi.zdf.de/contentguide/groups/zdfneo/
+    query_aliases: [ZDF, ZDFinfo, "ZDF info", zdf_neo, ZDFneo]
+    url: https://dvb-i-germany-sls-staging.bmt-technik.de/service-list
+    epg_adapter: dvbi
+    epg_url: https://int-dvbi.zdf.de/contentguide/schedule/
+    channels:
+      ZDF: {sid: "tag:zdf.de,2020:zdf", aliases: ["ZDF HD"], watch_url: "https://www.zdf.de/live-tv"}
+      ZDFinfo: {sid: "tag:zdf.de,2020:zdfinfo", aliases: ["ZDF info"], watch_url: "https://www.zdf.de/live-tv"}
+      zdf_neo: {sid: "tag:zdf.de,2020:zdfneo", aliases: [ZDFneo, "ZDF neo"], watch_url: "https://www.zdf.de/live-tv"}

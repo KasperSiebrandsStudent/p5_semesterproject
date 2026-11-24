@@ -1,6 +1,6 @@
-"""Turn raw broadcaster records into our records with config/psm.yaml.
+"""Turn raw broadcaster records into our records with config/psm_ondemand_mappings.yaml.
 
-The `fields` of a source say which path in the raw record becomes which of
+The YAML mappings say which path in the raw record becomes which of
 our fields. After mapping, a few fields are cleaned with data/psm/normalize.py.
 """
 
@@ -18,10 +18,13 @@ except ImportError:
                 print(f"{desc}: {count} {unit}", flush=True)
 
 import re
+from datetime import datetime, timezone
 
 from config import load_yaml
 from data.psm import normalize
 from data.psm.fetch import PSM, fetch
+
+REGIONS = load_yaml("psm_ondemand_mappings.yaml").get("regions", {})
 
 CLEAN = {
     "title": normalize.text,
@@ -30,14 +33,18 @@ CLEAN = {
     "genres": normalize.as_list,
     "audio_languages": normalize.languages,
     "subtitle_languages": normalize.languages,
+    "cast": normalize.as_list,
+    "director": normalize.as_list,
+    "keywords": normalize.as_list,
 }
 
 OPTIONAL_METADATA = (
     "description", "duration", "genres", "audio_languages", "subtitle_languages",
     "age_rating", "programme_url", "available_until", "season_number", "episode_number",
-    "publication_region",
+    "publication_region", "content_type", "subtitles_available", "available_from",
+    "cast", "director", "keywords",
 )
-LIST_METADATA = {"genres", "audio_languages", "subtitle_languages"}
+LIST_METADATA = {"genres", "audio_languages", "subtitle_languages", "cast", "director", "keywords"}
 EPISODE_CODE = re.compile(r"(?i)(?:^|\b)T(\d+)\s*[x×]\s*C(\d+)\b")
 
 
@@ -65,11 +72,14 @@ def whole_number(value):
 
 
 def map_record(raw, fields):
-    record = {field: follow(raw, path) for field, path in fields.items()}
+    # Null entries in the YAML make gaps visible without mapping the whole record.
+    record = {field: follow(raw, path) for field, path in fields.items() if path is not None}
     if "season_number" in record or "episode_number" in record:
-        # a field mapped to the title (3Cat) holds the title, not a number:
-        # keep only real numbers, and read the rest from "T2xC5" in the title
-        season = whole_number(record.get("season_number"))
+        season_value = record.get("season_number")
+        if fields.get("season_number") == "media.informacio.temporada.idName":
+            code = re.fullmatch(r"PUTEMP_(\d+)", str(season_value))
+            season_value = code.group(1) if code else None
+        season = whole_number(season_value)
         episode = whole_number(record.get("episode_number"))
         for title in normalize.as_list(record.get("title")):
             match = EPISODE_CODE.search(str(title))
@@ -99,23 +109,20 @@ def clean(record):
     for field, helper in CLEAN.items():
         if field in record:
             record[field] = helper(record[field])
+    if record.get("subtitle_languages"):
+        record["subtitles_available"] = True
     return record
 
 
 def publication_region(source, record):
     """Return a known publication area; do not interpret unknown source values."""
-    if source == "3cat":
-        geo = record.get("source_geo")
-        if isinstance(geo, list):
-            geo = geo[0] if len(set(geo)) == 1 else None
-        return {"TOTS": "world", "ESPANYA": "ES"}.get(geo)
-    # Project policy: ARD's flag means Germany-only if true, worldwide if false.
-    if source == "ard":
-        if record.get("source_geoblocked") is True:
-            return "DE"
-        if record.get("source_geoblocked") is False:
-            return "world"
-    return None
+    config = REGIONS.get(source, {})
+    geo = record.get(config.get("field"))
+    if isinstance(geo, list):
+        geo = geo[0] if geo and all(value == geo[0] for value in geo) else None
+    if geo is None or isinstance(geo, (dict, list)):
+        return None
+    return config.get("values", {}).get(geo)
 
 
 def mark_missing(record):
@@ -151,12 +158,19 @@ def records(source, limit=None, known=(), skipped_groups=None):
     ):
         ids.append(programme_id)
         if raw is not None:
-            record = clean(map_record(raw, PSM[source]["fields"]))
+            fields = PSM[source]["fields"]
+            original = map_record(raw, fields)
+            source_values = {field: value for field, path in fields.items() if path is not None
+                             and (value := follow(raw, path)) is not None}
+            record = clean(original)
             record["publication_region"] = publication_region(source, record)
             record = mark_missing(record)
             if source == "ard" and is_promotional_clip(record):
                 continue
             record["uid"] = f"{source}:{record['id']}"
             record["source"] = source
+            record["observed_at"] = datetime.now(timezone.utc).isoformat()
+            record["source_values"] = source_values
+            record["generated_text"] = False
             new.append(record)
     return ids, new

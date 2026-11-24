@@ -38,6 +38,18 @@ def run_job(graph, text):
     return jobs.execution("execution")
 
 
+def test_cached_input_is_included_in_total_only_once():
+    call = {"kind": "call", "step": 0, "status": "complete"}
+    record_usage(call, {"prompt_eval_count": 100, "cached_input_tokens": 70, "eval_count": 20})
+    metrics = executions.snapshot("query", [], "complete", 1, operations=[call], recorded=True)["metrics"]
+    assert metrics["total_tokens"] == 120
+    assert metrics["cached_input_tokens"] == 70
+    other = {"kind": "call", "step": 0, "status": "complete", "input_tokens": 10}
+    metrics = executions.snapshot("query", [], "complete", 1, operations=[call, other], recorded=True)["metrics"]
+    assert metrics["total_tokens"] == 130
+    assert metrics["cached_input_tokens"] is None
+
+
 def test_dashboard_and_drilldown_share_real_stage_metrics(monkeypatch, tmp_path):
     monkeypatch.setattr(executions, "DATABASE", tmp_path / "execution.sqlite3")
     router = DecisionModel.__new__(DecisionModel)

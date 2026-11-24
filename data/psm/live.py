@@ -35,6 +35,8 @@ from zoneinfo import ZoneInfo
 from config import load_yaml, project_path
 from data.psm import normalize
 from data.psm.fetch import PSM, get
+from data.psm.fetch import flatten
+from data.psm.mapping import map_record, clean, mark_missing
 
 CONFIG = load_yaml("psm.yaml")
 EPG_DAYS = int(CONFIG.get("epg_days", 7))
@@ -118,7 +120,7 @@ def channel_in_question(question):
 # ---------------------------------------------------------------------------
 
 def _record(source, channel, event_id, title, start, end, description=None,
-            duration=None, audio_languages=None, age_rating=None):
+            duration=None, audio_languages=None, age_rating=None, subtitle_languages=None, metadata=None):
     record = {
         "id": str(event_id),
         "title": title,
@@ -126,7 +128,7 @@ def _record(source, channel, event_id, title, start, end, description=None,
         "duration": duration,
         "genres": ["Live TV"],
         "audio_languages": audio_languages or [],
-        "subtitle_languages": [],
+        "subtitle_languages": subtitle_languages or [],
         "age_rating": age_rating,
         "programme_url": None,
         "available_until": None,
@@ -136,8 +138,12 @@ def _record(source, channel, event_id, title, start, end, description=None,
         "source": source,
         "live": True,
     }
+    if metadata:
+        record.update(metadata)
+    record = mark_missing(record)
     record["metadata_missing"] = [
-        field for field in ("description", "duration", "audio_languages", "age_rating", "end_time")
+        field for field in ("description", "duration", "audio_languages", "subtitle_languages", "subtitles_available", "content_type",
+                            "age_rating", "season_number", "episode_number", "publication_region", "end_time")
         if record.get(field) in (None, "", [])
     ]
     return record
@@ -180,6 +186,7 @@ def dvbi_channel(source, name, sid, start, end):
     if not response:
         return []
     root = ET.fromstring(response.content)
+    live_fields = load_yaml("psm_live_mappings.yaml")["sources"][source]
     information = {node.get("programId"): node for node in root.findall(".//{*}ProgramInformation")}
     records = []
     for event in root.findall(".//{*}ScheduleEvent"):
@@ -195,14 +202,13 @@ def dvbi_channel(source, name, sid, start, end):
         synopsis = info.findtext(".//{*}Synopsis")
         if synopsis and synopsis.strip().casefold() == "informació no disponible":
             synopsis = None
-        languages = sorted({
-            node.text.strip() for node in event.findall(".//{*}AudioLanguage")
-            if node.text and node.text.strip()
-        })
+        metadata = clean(map_record({"info": flatten(info), "event": flatten(event)}, live_fields))
+        if event.find(".//{*}SubtitleAttributes") is not None:
+            metadata["subtitles_available"] = True
         records.append(_record(
             source, name, crid, title, _iso(begin), _iso(finish) if finish else None,
             description=synopsis, duration=duration,
-            audio_languages=normalize.languages(languages),
+            metadata=metadata,
         ))
     return records
 
@@ -233,6 +239,7 @@ def page_now_next(source, name, slug):
 
     visit(page.get("props", {}).get("pageProps", {}).get("layout", {}))
     records = []
+    mapping = load_yaml("psm_live_mappings.yaml")
     for state in ("now", "next"):
         event = found.get(state)
         if not event:
@@ -240,12 +247,22 @@ def page_now_next(source, name, slug):
         begin = _parse_time(event["start_time"])
         if begin is None:
             continue
-        # the page gives no end; "now" ends when "next" starts
+        # Prefer the broadcaster's end; otherwise "now" ends when "next" starts.
         following = found.get("next") if state == "now" else None
-        finish = _parse_time(following["start_time"]) if following else None
+        finish = _parse_time(event.get("end_time"))
+        if finish is None and following:
+            finish = _parse_time(following["start_time"])
+        duration = int((finish - begin).total_seconds()) if finish and finish > begin else None
+        metadata = clean(map_record(event, mapping["now_next"][source]))
+        subtitles = [language for key, language in mapping["subtitle_language_flags"].get(source, {}).items()
+                     if str(event.get(key) or "").casefold() == "yes"]
+        if subtitles:
+            metadata["subtitle_languages"] = subtitles
+            metadata["subtitles_available"] = True
         records.append(_record(
             source, name, event.get("id_programa") or f"{slug}:{event['start_time']}",
             event["titol_programa"], _iso(begin), _iso(finish) if finish else None,
+            duration=duration, metadata=metadata,
         ))
     return records
 
@@ -257,6 +274,7 @@ def ard_day(source, day):
     if not response:
         return []
     records = []
+    live_fields = load_yaml("psm_live_mappings.yaml")["sources"][source]
     for channel in response.json().get("channels", []):
         name = by_id.get(channel.get("id"))
         if not name:
@@ -267,11 +285,14 @@ def ard_day(source, day):
                 if not event.get("title") or begin is None:
                     continue
                 duration = int((finish - begin).total_seconds()) if finish else None
+                metadata = clean(map_record(event, live_fields))
+                if "UT" in (event.get("binaryFeatures") or []):
+                    metadata["subtitles_available"] = True
                 records.append(_record(
                     source, name, event.get("id") or f"{channel['id']}:{event['broadcastedOn']}",
                     event["title"], _iso(begin), _iso(finish) if finish else None,
-                    description=event.get("synopsis"), duration=duration,
-                    age_rating=event.get("maturityContentRating"),
+                    duration=duration,
+                    metadata=metadata,
                 ))
     return records
 

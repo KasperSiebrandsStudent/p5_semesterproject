@@ -64,7 +64,7 @@ const languageName = (code) => {
   try { return new Intl.DisplayNames([window.uiText.locale()], { type: 'language' }).of(code); }
   catch (_) { return LANGUAGES[code] || code; }
 };
-const BROADCASTERS = { ard: 'ARD', '3cat': '3Cat', psm1: 'Movies 1', psm2: 'Movies 2' };
+const BROADCASTERS = { zdf: 'ZDF', ard: 'ARD', '3cat': '3Cat', psm1: 'Movies 1', psm2: 'Movies 2' };
 const broadcaster = (name) => BROADCASTERS[String(name).toLowerCase()] || name;
 const esc = (text) => String(text ?? '').replace(/[&<>"']/g, (c) =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);
@@ -154,8 +154,9 @@ function card(p, i) {
     ? tr('No geo-block indicated for {0}', viewerCountry) : null;
   const facts = [p.channel, p.year, p.duration && Math.round(p.duration / 60) + ' min',
     p.season_number != null && tr('Season {0}', p.season_number), p.episode_number != null && tr('Episode {0}', p.episode_number),
-    audio && tr('{0} audio', audio), subtitles && tr('{0} subtitles', subtitles), p.age_rating && tr('Age {0}', p.age_rating),
+    audio && tr('{0} audio', audio), subtitles ? tr('{0} subtitles', subtitles) : (p.subtitles_available && tr('Subtitles available (language unknown)')), p.age_rating && tr('Age {0}', p.age_rating),
     p.start_time && tr('On air {0}', when(p.start_time) + (p.end_time ? '–' + when(p.end_time, true) : '')),
+    p.available_from && tr('Available from {0}', when(p.available_from)),
     p.available_until && tr('Available until {0}', when(p.available_until)),
     p.availability_status === 'unknown' && tr("Availability unverified"),
     p.weaker_match && tr("Weaker match"),
@@ -196,8 +197,8 @@ function metricStrip(m) {
   const pct = (v) => `${Math.round(100 * v)}%`;
   const items = [
     m.seconds != null && [tr("Time"), `${Number(m.seconds).toFixed(1)} s`, tr("Response time"), tr("Time from submitting the question to the checked answer.")],
-    m.input_tokens != null && [tr("Tokens"), number((m.input_tokens || 0) + (m.output_tokens || 0)),
-      tr("Tokens used"), tr('Text processed by the models: {0} input and {1} output tokens.', number(m.input_tokens || 0), number(m.output_tokens || 0))],
+    (m.total_tokens != null || m.input_tokens != null || m.output_tokens != null) && [tr("Tokens"), number(m.total_tokens ?? ((m.input_tokens || 0) + (m.output_tokens || 0))),
+      tr("Tokens used"), tr('Input: {0}; cached input: {1} (included in input); output/reasoning: {2}.', m.input_tokens == null ? tr('Unavailable') : number(m.input_tokens), m.cached_input_tokens == null ? tr('Unavailable') : number(m.cached_input_tokens), m.output_tokens == null ? tr('Unavailable') : number(m.output_tokens))],
     m.calls != null && [tr("Model calls"), number(m.calls), tr("Model calls"), tr('Number of requests sent to language models. The same model can be called more than once; for example, a follow-up may need an extra call to understand the conversation. Models used: {0}.', m.models?.length ? m.models.join(', ') : tr('unavailable'))],
     m.question_answer != null && [tr("Question ↔ answer"), Number(m.question_answer).toFixed(2),
       tr("Question–answer semantic similarity"), tr("How closely the question and answer relate in meaning, measured with BGE-M3 cosine similarity (−1 to 1). A higher score does not guarantee correctness.")],

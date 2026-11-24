@@ -88,7 +88,7 @@ def search_results(event, hits):
         return
     fields = ("uid", "title", "description", "channel", "start_time", "end_time", "duration",
               "releaseDate", "genres", "director", "castList", "audio_languages",
-              "subtitle_languages", "age_rating", "available_until", "metadata_missing")
+              "subtitle_languages", "subtitles_available", "age_rating", "available_from", "available_until", "metadata_missing")
     event["returned"] = len(hits)
     event["results"] = [
         {"rank": rank, "score": score, **{key: movie[key] for key in fields if key in movie}}
@@ -230,8 +230,9 @@ def format_for_llm(entries, search_query=None, filters=None):
             f"  Genres: {movie.get('genres') or 'unknown'}; "
             f"Duration: {duration}\n"
             f"  Audio languages: {movie.get('audio_languages') or 'unknown'}; "
-            f"Subtitles: {movie.get('subtitle_languages') or 'unknown'}\n"
+            f"Subtitles: {movie.get('subtitle_languages') or ('available, language unknown' if movie.get('subtitles_available') else 'unknown')}\n"
             f"  Age rating: {movie.get('age_rating') or 'unknown'}; "
+            f"Available from: {movie.get('available_from') or 'unknown'}; "
             f"Available until: {movie.get('available_until') or 'unknown'}\n"
             f"  Publication region: {movie.get('publication_region') or 'unknown'} "
             f"(ARD region is inferred from its geo-block flag)\n"

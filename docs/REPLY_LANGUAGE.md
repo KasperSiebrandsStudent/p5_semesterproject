@@ -151,4 +151,20 @@ inline markup. The corrected Danish and German trace disclosures and the example
 copy were also checked in the local UI.
 
 No new dependency, model download, index rebuild or Jenkins change is required.
-This branch has not been deployed to the shared UI.
+Deployment of this combined branch is tracked in PROJEKTSTATUS.md.
+
+## Main integration — 24 November 2026
+
+Integrated main through `1ec1822`, including Kasper’s ZDF/metadata commit
+`9f898dc`. The merged card renderer retains ZDF, availability start dates and
+subtitle presence without inventing a subtitle language. New labels and the
+three-provider pipeline description have Danish and German translations.
+Token totals retain main’s cached-input accounting: cached input is already
+included in input, and output-only reports remain visible.
+
+The combined version passes 127 Python tests (PSM data, availability,
+executions, finetune, chat/API and language) and 44 JavaScript tests. Three new
+renderer regressions cover the merged programme fields, cached token totals
+and missing-input/output-only metrics. No database rebuild or model reload is
+required for the UI integration. The full-catalogue `limit: null` setting from
+main is retained.

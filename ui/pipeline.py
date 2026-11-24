@@ -362,6 +362,8 @@ def result(state, record):
                                'live': bool(movie.get('live')),
                                'age_rating': movie.get('age_rating'),
                                'subtitle_languages': movie.get('subtitle_languages'),
+                               'subtitles_available': movie.get('subtitles_available'),
+                               'available_from': movie.get('available_from'),
                                'available_until': movie.get('available_until'),
                                'publication_region': movie.get('publication_region'),
                                'viewer_country': state.get('viewer_country'),
@@ -517,7 +519,8 @@ def run_metrics(state, record, route, filters):
     result = {
         'seconds': m.get('seconds'), 'search_seconds': m.get('search_seconds'),
         'generation_seconds': m.get('generation_seconds'),
-        'input_tokens': m.get('input_tokens'), 'output_tokens': m.get('output_tokens'),
+        'input_tokens': m.get('input_tokens'), 'cached_input_tokens': m.get('cached_input_tokens'),
+        'output_tokens': m.get('output_tokens'), 'total_tokens': m.get('total_tokens'),
         'calls': len(calls), 'models': sorted({event.get('model') for event in calls if event.get('model')}),
         'question_answer': mean(m['similarity']['query_answer']) if m.get('similarity') else None,
         'answer_programmes': mean(m['similarity']['answer_result']) if m.get('similarity') else None,

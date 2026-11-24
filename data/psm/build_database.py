@@ -51,7 +51,11 @@ def main():
     parser.add_argument("--source", choices=sorted(CONFIG.get("sources", {})), help="update only this broadcaster")
     args = parser.parse_args()
 
-    num_sources = len(CONFIG.get("sources", {})) or 1
+    catalogue_sources = [name for name, config in CONFIG.get("sources", {}).items()
+                         if config.get("catalogue", True)]
+    if args.source and args.source not in catalogue_sources:
+        parser.error(f"{args.source} does not provide a catalogue")
+    num_sources = len(catalogue_sources) or 1
     if args.limit is not None:
         limit = args.limit
     elif args.unlimited:
@@ -72,7 +76,7 @@ def main():
 
     in_catalogue, new = set(), []
     skipped_groups = []
-    selected_sources = [args.source] if args.source else list(CONFIG["sources"])
+    selected_sources = [args.source] if args.source else catalogue_sources
     for source in selected_sources:
         print(f"Fetching {source} (limit {limit})...", flush=True)
         known = [] if args.fresh else [programme_id for psm, programme_id in stored if psm == source]

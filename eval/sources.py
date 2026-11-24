@@ -37,7 +37,7 @@ def load_from_database(name):
         if programme.get("live"):  # stored by an older build; live TV comes from the guide
             continue
         genres = " ".join(programme.get("genres") or [])
-        programmes.append(dict(programme, id=str(point.id), uid=f"{name}:{point.id}", file="database", castList=[],
+        programmes.append(dict(programme, id=str(point.id), uid=f"{name}:{point.id}", file="database", castList=programme.get("cast") or programme.get("castList") or [],
                                genres=genres, text=f"{programme['title']} {programme.get('description') or ''} {genres}"))
     print(f"Loaded {len(programmes)} programmes of {name} from the database.")
     return programmes

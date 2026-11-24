@@ -2,6 +2,22 @@
 
 Senest opdateret: 24. november 2026.
 
+## Samlet UI- og ZDF-integration — 24. november 2026
+
+På `ui/three-language-menu` er Kaspers `main` til og med `1ec1822`
+(`9f898dc`: ZDF/metadata og `1ec1822`: hele kataloget) integreret med vores
+UI-oversættelser. Konflikten i `app.js` er løst, så ZDF, tilgængelig-fra,
+underteksttilstedeværelse med ukendt sprog og cachet input er bevaret sammen
+med dansk/engelsk/tysk visning. Cachede tokens tælles ikke dobbelt, og
+output-only tokenrapporter vises stadig. Databasen genopbygges ikke af denne
+ændring; `config/psm.yaml` beholder `limit: null` fra main.
+
+Verifikation af kombinationen: 127 Python-tests og 44 JavaScript-tests består,
+inklusive ZDF/mapping, tilgængelighed, tokenregnskab, finetune-datasæt,
+chat/API og oversatte UI-visninger. `git diff --check` består. Den allerede
+færdige fulde høst er bekræftet i Jenkins build 112 med SUCCESS. Push/merge
+er godkendt af brugeren; udrulning verificeres særskilt efter main-push.
+
 ## UI og svar på tre sprog — 24. november 2026
 
 Separat branch `ui/three-language-menu` fra main `c88e1ea`. Dansk, engelsk og
@@ -39,7 +55,7 @@ Messi-eksemplet, ordrette formuleringer og ental/flertal. De udfoldede tekniske
 detaljer oversætter nu også de registrerede trin- og handlingsnavne. Rå engelske
 nøgler og programdata bevares. Nye kontroller dækker alle backend-trin og faste
 UI-nøgler, tekstparametre og markup. Den lokale UI på port 8773 viser rettelserne
-efter genindlæsning. Kaspers nye main-commit er ikke merget som del af reviewet.
+efter genindlæsning. Kaspers efterfølgende main-ændringer er siden integreret; se statusafsnittet øverst.
 
 ## Benchmark-målinger — 23. november 2026
 

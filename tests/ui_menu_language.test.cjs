@@ -53,3 +53,25 @@ test('branding stays unchanged while dashboard tabs have translation markers', (
   assert.match(html, /id="open-overall" data-i18n="Overall results"/);
   for (const label of ['Graded rankings', 'Runs and traces', 'Router']) assert.ok(html.includes('data-i18n="'+label+'"'));
 });
+
+test('merged ZDF cards preserve availability dates and distinguish subtitle presence from known language', () => {
+  const run=render('da');
+  const html=run(`card({title:'ZDF original title',source:'zdf',available_from:'2026-11-24T08:00:00Z',subtitles_available:true,subtitle_languages:[]},0)`);
+  assert.match(html,/>ZDF<\/span>/);
+  assert.match(html,/Tilgængelig fra/);
+  assert.match(html,/Undertekster tilgængelige \(sprog ukendt\)/);
+  assert.match(html,/ZDF original title/);
+});
+test('merged token counts keep cached input inside the reported total', () => {
+  const run=render('da');
+  const html=run(`metricStrip({input_tokens:90,cached_input_tokens:60,output_tokens:10,total_tokens:100})`);
+  assert.match(html,/<dd>100<\/dd>/);
+  assert.doesNotMatch(html,/<dd>160<\/dd>/);
+  assert.match(html,/heraf cachet input: 60/);
+});
+test('output-only token reports remain visible and missing input stays unknown', () => {
+  const run=render('de');
+  const html=run(`metricStrip({output_tokens:12})`);
+  assert.match(html,/<dd>12<\/dd>/);
+  assert.match(html,/Eingabe: Nicht verfügbar/);
+});
