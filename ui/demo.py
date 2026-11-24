@@ -22,6 +22,8 @@ def words(text):
 
 
 QUESTIONS = [run['question'] for run in RUNS]
+# the welcome examples: the greeting is replaced by "How does the system work?", which the page answers itself
+EXAMPLES = [run['question'] for run in RUNS if run['steps'][-1]['label'] != 'Direct answer']
 
 
 def pick(question):

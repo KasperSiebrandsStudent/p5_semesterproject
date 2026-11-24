@@ -237,6 +237,7 @@ function filterAuditHtml(audit) {
 }
 
 window.filterAuditHtml = filterAuditHtml;
+window.echoUi = { setSidebarCollapsed: (c) => setSidebarCollapsed(c), setInspectorCollapsed: (c) => setInspectorCollapsed(c) };
 
 function replyHtml(state) {
   if (state.status === 'error') return `<p class="error">${esc(tr(state.error || "The question failed."))}</p>`;
@@ -451,6 +452,7 @@ function drawTurn(turn) {
     turn.reply.dataset.html = html;
     turn.reply.innerHTML = html;
     turn.reply.querySelector('.inspect')?.addEventListener('click', () => inspect(turn));
+    turn.reply.querySelector('[data-tour]')?.addEventListener('click', () => window.tour.start(turn.element));
     turn.reply.querySelectorAll('[data-follow]').forEach((button) =>
       button.addEventListener('click', () => followUp(turn, button.dataset.follow)));
   }
@@ -491,8 +493,26 @@ function setInspectorCollapsed(collapsed) {
   button.textContent = collapsed ? '←' : '→';
 }
 
+// "How does the system work?" is answered here, without the pipeline, and starts a guided tour
+function explainSystem(question) {
+  $('empty')?.remove();
+  const element = document.createElement('section');
+  element.className = 'turn';
+  element.innerHTML = `<div class="ask">${esc(question)}</div><div class="reply"></div>`;
+  log.append(element);
+  const turn = { key: `${activeChat.id}:${turns.length}`, question, element, reply: element.querySelector('.reply'),
+    state: { status: 'complete', local: true, html: window.tour.answerHtml() } };
+  turns.push(turn);
+  if (!activeChat.title) activeChat.title = question;
+  drawTurn(turn);
+  syncChat();
+  scrollToTurn(turn);
+  setTimeout(() => window.tour.start(element), 600);
+}
+
 async function ask(question) {
   if (send.disabled) return;
+  if (window.tour?.matches(question)) { explainSystem(question); return; }
   if (!country.value) { setSidebarCollapsed(false); document.body.classList.add('history-open'); country.focus(); country.reportValidity(); return; }
   send.disabled = true;
   renderChatList();
@@ -565,7 +585,7 @@ form.addEventListener('submit', (event) => {
   event.preventDefault();
   const question = input.value.trim();
   if (!question || send.disabled) return;
-  if (!country.value) { setSidebarCollapsed(false); document.body.classList.add('history-open'); country.focus(); country.reportValidity(); return; }
+  if (!country.value && !window.tour?.matches(question)) { setSidebarCollapsed(false); document.body.classList.add('history-open'); country.focus(); country.reportValidity(); return; }
   input.value = '';
   input.style.height = '';
   ask(question);
@@ -632,7 +652,7 @@ document.addEventListener('keydown', (event) => {
 fetch('/api/status').then((response) => response.json()).then((status) => {
   if (!status.demo || !status.examples?.length) return;
   const examples = welcome.querySelector('#examples');
-  examples.innerHTML = status.examples.map((question) => `<button type="button" data-recorded-question="${esc(question)}" data-i18n="${esc(question)}">${esc(tr(question))}</button>`).join('');
+  examples.innerHTML = [...status.examples, window.tour.QUESTION].map((question) => `<button type="button" data-recorded-question="${esc(question)}" data-i18n="${esc(question)}">${esc(tr(question))}</button>`).join('');
   examples.insertAdjacentHTML('afterend', `<p class="demo-note" data-i18n="Demo mode: recorded examples and labelled synthetic fixtures. No models are called; recorded replies keep their original language.">${tr('Demo mode: recorded examples and labelled synthetic fixtures. No models are called; recorded replies keep their original language.')}</p>`);
 }).catch(() => {});
 
