@@ -76,3 +76,28 @@ test('dynamic inspector titles have no static translation marker and i18n loads 
   assert.match(html,/data-i18n="How this answer was made"/);
   assert.match(html,/data-i18n="View pipeline flowchart ↗"/);
 });
+
+for (const [language, expected] of [
+  ['da',['Kontrollér svaret','Kontrollér kildehenvisninger','Semantisk overensstemmelse med kilderne','Vis oversigt']],
+  ['de',['Antwort prüfen','Quellenverweise prüfen','Semantische Übereinstimmung mit den Quellen','Übersicht anzeigen']],
+]) test(`expanded technical trace labels are translated in ${language} without changing trace data`, () => {
+  const p=pipeline(language);
+  const execution={stages:[{name:'Analyze',status:'complete',steps:[
+    'Verify answer','Check citations','Semantic faithfulness','Show summary',
+  ].map((label,i)=>({number:i+1,label,seconds:0.01,data:{}}))}],operations:[],metrics:{token_stages:{}},semantic_scores:[],selected:[],recording:true};
+  const before=JSON.stringify(execution), target={innerHTML:''};
+  p.window.executionUI.renderStage(target,execution,'Analyze');
+  for(const label of expected) assert.ok(target.innerHTML.includes(label),label);
+  for(const label of ['Verify answer','Check citations','Semantic faithfulness','Show summary']) assert.ok(!target.innerHTML.includes('>'+label+'<'));
+  assert.equal(JSON.stringify(execution),before);
+});
+test('technical call names and statuses are translated, while IDs and original query values stay unchanged', () => {
+  const p=pipeline('da');
+  const execution={stages:[{name:'Plan',steps:[{number:1,label:'Route query',seconds:0.1,data:{}}]}],
+    operations:[{kind:'call',step:1,name:'Ollama chat',status:'complete',model:'functiongemma-p5:latest',seconds:0.1}],
+    metrics:{token_stages:{}},semantic_scores:[],selected:[]};
+  const target={innerHTML:''};p.window.executionUI.renderStage(target,execution,'Plan');
+  assert.match(target.innerHTML,/Kald sprogmodellen via Ollama/);
+  assert.match(target.innerHTML,/gennemført/);
+  assert.match(target.innerHTML,/functiongemma-p5:latest/);
+});

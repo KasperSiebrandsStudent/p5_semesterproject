@@ -24,7 +24,7 @@ test('catalogue data stays escaped in translated cards and explanations', () => 
   const run = render('da');
   const html = run(`card({title:'<img src=x>',source:'ARD',description:'<script>bad()</script>',why:{words:[{words:['<b>'],label:'title'}]}},0)`);
   assert.match(html, /&lt;img/); assert.doesNotMatch(html, /<img/);
-  assert.match(html, /&lt;script&gt;/); assert.match(html, /Hvorfor her:/);
+  assert.match(html, /&lt;script&gt;/); assert.match(html, /Derfor er programmet med:/);
 });
 test('local search and filter answers use the selected language', () => {
   const run = render('de');
@@ -36,13 +36,13 @@ test('filter audit preserves unknown status and escapes unsupported metadata', (
   const run = render('da');
   const html = run(`filterAuditHtml({scope:'<img>',applied:{status:'evaluated',verified_share:0.5,counts:{match:1,violation:0,unknown:1}},expected:{status:'not_evaluated'}})`);
   assert.match(html, /Filterkontrol/); assert.match(html, /50,00% verificeret/);
-  assert.match(html, /1 ukendte/); assert.match(html, /ingen uafhængige forventede krav/);
+  assert.match(html, /ukendt: 1/); assert.match(html, /intet uafhængigt facit for brugerkrav/);
   assert.match(html, /&lt;img&gt;/); assert.doesNotMatch(html, /<img/);
 });
 test('changing language rerenders UI around an answer without translating the recorded answer', () => {
   const run = render('de');
   const html = run(`replyHtml({status:'complete',result:{answer:'Original answer [ARD:1]',programmes:[{uid:'ARD:1',title:'Dream Scenario',source:'ARD'}],explanation:{tool:'search_db',source:'ard',text:'Dream Scenario',found:1}}})`);
-  assert.match(html, /Original answer/); assert.match(html, /Wie hast du gesucht\?/); assert.match(html, /Wie ist das entstanden/);
+  assert.match(html, /Original answer/); assert.match(html, /Wie hast du gesucht\?/); assert.match(html, /So ist die Antwort entstanden/);
 });
 test('branding stays unchanged while dashboard tabs have translation markers', () => {
   const html = read('index.html');

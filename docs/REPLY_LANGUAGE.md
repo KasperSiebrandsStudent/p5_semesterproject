@@ -90,7 +90,7 @@ question so the same replay is selected.
 ## Verification — 24 November 2026
 
 - 56 Python tests passed: language/API, chat pipeline, demo and filter audit UI.
-- 33 JavaScript tests passed: IP/browser/fallback precedence, persistence, exactly
+- 41 JavaScript tests passed after the language review: IP/browser/fallback precedence, persistence, exactly
   three menu languages, translated renderers, escaping and preserved source data.
   Pipeline-specific cases cover all three overview languages, idle and running
   language changes, retained query values, flowchart labels and script order.
@@ -121,9 +121,34 @@ From the repository root, using the p5 environment:
 python -m pytest tests/test_response_language.py tests/test_chat_demo.py \
   tests/test_chat_pipeline.py tests/test_filter_audit_ui.py -q
 node --test tests/ui_reply_language.test.cjs tests/ui_menu_language.test.cjs \
-  tests/ui_pipeline_language.test.cjs tests/ui_dashboard_language.test.cjs
+  tests/ui_pipeline_language.test.cjs tests/ui_dashboard_language.test.cjs \
+  tests/ui_translation_catalogue.test.cjs
 python -m ui.server --demo --port 8773
 ```
+
+## Language review — 24 November 2026
+
+The original 577 Danish/German catalogue entries were reread for natural wording
+and grammar. The Messi example now uses an idiomatic sports reference in both
+languages; it still requires the system to infer the sport. Its English display
+copy is capitalized. The canonical recorded question and programme data are
+unchanged.
+
+Expanded technical details now translate trace-step labels, operation names and
+status text at render time. Canonical English labels still drive stage matching
+and are retained in stored traces. All backend STAGE_STEPS labels have Danish
+and German display translations. Semantic faithfulness is labelled semantic
+agreement with sources, not factual verification.
+
+Other corrections include the router question, ranking-step references, filter
+check explanations and singular/plural citation messages. The original English
+fallback remains for unrecognized diagnostic data and model/tool identifiers.
+
+41 JavaScript tests and 39 relevant Python tests passed after the review. New
+checks cover expanded trace rendering, unchanged source records, display-label
+coverage, all marked HTML/literal UI keys, placeholder preservation and balanced
+inline markup. The corrected Danish and German trace disclosures and the example
+copy were also checked in the local UI.
 
 No new dependency, model download, index rebuild or Jenkins change is required.
 This branch has not been deployed to the shared UI.

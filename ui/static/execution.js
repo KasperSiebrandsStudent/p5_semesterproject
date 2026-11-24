@@ -65,15 +65,15 @@
     const cosine = dense?.results.find((item) => item.uid === hit.uid)?.score;
     const branches = execution.operations.flatMap((event) => {
       const row = event.results?.find((item) => item.uid === hit.uid);
-      return row ? [`${event.provider} ${event.name} #${row.rank} (${score(row.score)})`] : [];
+      return row ? [`${event.provider} ${tr(event.name)} #${row.rank} (${score(row.score)})`] : [];
     });
     const { rank, score: raw, uid, title, description, duration, ...metadata } = hit;
     const label = `<span class="execution-rank">${rank}</span> ${safe(title || uid)}` +
-      (cosine != null ? ` <small>cosine ${score(cosine)}</small>` : '') + (cited ? ` <small>${tr('cited')}</small>` : '');
+      (cosine != null ? ` <small>${tr('cosine')} ${score(cosine)}</small>` : '') + (cited ? ` <small>${tr('cited')}</small>` : '');
     return detail(uid, label, (description ? `<p>${safe(description)}</p>` : '') + sheet({
       [tr('Source')]: operation.provider, ID: uid, [tr('Rank in this list')]: rank, [tr('Ranking score')]: score(raw),
-      [tr('Query → result')]: cosine != null ? `${score(cosine)} cosine · ${dense?.model}` : tr('Unavailable'),
-      [tr('Answer → result')]: related ? `${score(related.score)} cosine · ${execution.semantic_model}` : tr('Unavailable'),
+      [tr('Query → result')]: cosine != null ? `${score(cosine)} ${tr('cosine')} · ${dense?.model}` : tr('Unavailable'),
+      [tr('Answer → result')]: related ? `${score(related.score)} ${tr('cosine')} · ${execution.semantic_model}` : tr('Unavailable'),
       [tr('Other recorded ranks')]: branches,
       [tr('Selected for answer')]: finalRank >= 0 ? tr('Yes · final rank {0}', finalRank + 1) : tr('No'),
       [tr('Cited in answer')]: execution.status === 'running' ? tr('Pending') : cited ? tr('Yes') : tr('No'),
@@ -95,15 +95,15 @@
       const list = results.length ? detail('results', tr('Results · {0}', results.length),
         results.map((hit) => pickedResult(hit, execution, event)).join('')) :
         `<p class="note">${event.status === 'running' ? tr('Waiting for results…') : tr('No results recorded.')}</p>`;
-      return detail(event.start + '-' + event.name, `${safe(event.provider)} · ${safe(event.name)}` +
-        ` <small>${safe(event.status)} · ${seconds(event.seconds)}</small>`, facts + list);
+      return detail(event.start + '-' + event.name, `${safe(event.provider)} · ${safe(tr(event.name))}` +
+        ` <small>${safe(tr(event.status))} · ${seconds(event.seconds)}</small>`, facts + list);
     }).join('');
   }
 
   function callsTable(calls) {
     if (!calls.length) return '';
     return detail('calls', tr('Model calls · {0}', calls.length), calls.map((call) => sheet({
-      [tr('Operation')]: call.name, [tr('Model')]: call.model, [tr('Status')]: call.status, [tr('Duration')]: seconds(call.seconds),
+      [tr('Operation')]: tr(call.name), [tr('Model')]: call.model, [tr('Status')]: tr(call.status), [tr('Duration')]: seconds(call.seconds),
       [tr('Input tokens')]: call.input_tokens, [tr('Output tokens')]: call.output_tokens,
       [tr('Started at')]: seconds(call.start), [tr('Embedding batch size')]: call.batch_size, [tr('Error')]: call.error,
     })).join(''));
@@ -146,7 +146,7 @@
       const facts = Object.fromEntries(Object.entries({ [tr('Results')]: results_per_source, [tr('Selected')]: entries_count,
         [tr('Context characters')]: context_length, [tr('Invalid citations')]: invalid?.length ? invalid : undefined,
         [tr('Outcome')]: result, [tr('Resolved follow-up')]: resolved_query }).filter(([, v]) => v != null));
-      return `<div class="execution-step"><span>${safe(step.label)}</span><small>${step.seconds == null ? tr('running') : seconds(step.seconds)}</small></div>` +
+      return `<div class="execution-step"><span>${safe(tr(step.label))}</span><small>${step.seconds == null ? tr('running') : seconds(step.seconds)}</small></div>` +
         (Object.keys(facts).length ? sheet(facts) : '');
     }).join('');
     if (steps) parts.push(detail('steps', tr('Recorded trace steps'), steps));
@@ -286,7 +286,7 @@
       `<td class="name">${safe(p.title)}<small>${safe(src(p.source))}</small></td>` +
       `<td>${p.rank_in_source ? `#${p.rank_in_source}` : '<span class="faint">–</span>'}</td><td>${sim(p.cosine)}</td></tr>`;
     return `<p>${tr(floor ? "Ordered by each programme's place in its broadcaster and its meaning similarity, which is comparable across broadcasters."
-      : "Merged by each programme's place in its broadcaster, with exact title matches first. Similarity is shown for information.")} ${tr('The top {0} go to the answer.', plural(merged.length, 'programme'))}</p>` +
+      : "Merged by each programme's place in its broadcaster, with exact title matches first. Similarity is shown for information.")} ${tr(merged.length === 1 ? 'The highest-ranked programme goes to the answer.' : 'The top {0} go to the answer.', plural(merged.length, 'programme'))}</p>` +
       `<div class="table-scroll"><table class="rank-table"><thead><tr><th>${tr("New")}</th><th>${tr("Programme")}</th><th>${tr("In its broadcaster")}</th><th>${tr("Similarity")}</th></tr></thead><tbody>` +
       merged.map((p, i) => row(p, i + 1, false)).join('') +
       // the closest misses only; the rest is a count
@@ -316,8 +316,8 @@
     if (!cited.length) return `<p>${tr("The answer cited no programmes, so there was nothing to check.")}</p>` +
       (m?.question_answer != null ? `<div class="pills">${pill(`${tr('question ↔ answer')} <b>${Number(m.question_answer).toFixed(2)}</b>`, 'metric')}</div>` : '');
     const verdict = invalid.length
-      ? `<p class="error">${tr('{0} cited programmes were not in the results: {1}.', invalid.length, safe(invalid.join(', ')))}</p>`
-      : `<p>${tr('All {0} programmes the answer cites were in the search results.', cited.length)}</p>`;
+      ? `<p class="error">${tr(invalid.length === 1 ? '{0} cited programme was not in the results: {1}.' : '{0} cited programmes were not in the results: {1}.', invalid.length, safe(invalid.join(', ')))}</p>`
+      : `<p>${tr(cited.length === 1 ? 'The programme cited by the answer was in the search results.' : 'All {0} programmes the answer cites were in the search results.', cited.length)}</p>`;
     const given = recorded(state, 'merged') || [];
     const citedRows = given.filter((row) => cited.includes(row.uid));
     const sim = (v) => Number(v).toFixed(2);
