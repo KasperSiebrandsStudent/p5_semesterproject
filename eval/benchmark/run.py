@@ -73,6 +73,8 @@ def collect(record, state):
         "rewritten": bool(state.get("resolved_query")) and state.get("resolved_query") != record["query"],
         # the programmes given to the answer, in order (what the LLM saw)
         "found": [programme(entry["movie"]) for entry in entries],
+        # Preserve the actual source text for manual claim support review.
+        "evidence": state.get("context"),
         # the programmes the answer cited (the cards the user saw)
         "shown": [{"uid": p.get("uid"), "title": p.get("title"), "source": p.get("source")}
                   for p in page.get("programmes") or []],

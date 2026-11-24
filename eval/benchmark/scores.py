@@ -97,7 +97,9 @@ def ranking_scores(titles, expected, k):
     relevant = [wanted for wanted, grade in expected.items() if grade > 0]
     found = [wanted for wanted in relevant if wanted in credited]
     first = next((rank for rank, gain in enumerate(gains, start=1) if gain > 0), None)
-    return {"ndcg": dcg(gains, k) / ideal if ideal else None,
+    return {"precision": sum(gain > 0 for gain in gains) / k,
+            "hit": float(first is not None),
+            "ndcg": dcg(gains, k) / ideal if ideal else None,
             "recall": len(found) / len(relevant) if relevant else None,
             "reciprocal_rank": 1 / first if first else 0.0,
             "first_rank": first}
@@ -117,7 +119,7 @@ def score_search(case, observation, depth=10):
     scores = {"requirements_share": observation.get("requirements_share")}
     if not expected:
         for prefix in ("found", "ranking"):
-            scores.update({f"{prefix}_{key}": None for key in ("ndcg", "recall", "reciprocal_rank", "first_rank")})
+            scores.update({f"{prefix}_{key}": None for key in ("ndcg", "precision", "hit", "recall", "reciprocal_rank", "first_rank")})
         scores.update(titles_shown=None, titles_missing=None)
         return scores
 
