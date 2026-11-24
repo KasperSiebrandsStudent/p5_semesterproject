@@ -4,10 +4,11 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="color-scheme" content="light dark">
-  <title>ECHO — Programme finder</title>
+  <title data-i18n="ECHO — Programme finder">ECHO — Programme finder</title>
   <link rel="icon" href="/brand/echo.svg" type="image/svg+xml">
   <link rel="stylesheet" href="/style.css">
   <link rel="stylesheet" href="/dashboard.css">
+  <script src="/i18n.js" defer></script>
   <script src="/execution.js" defer></script>
   <script src="/flowchart.js" defer></script>
   <script src="/language.js" defer></script>
@@ -29,38 +30,38 @@
 
   <header class="bar">
     <div class="brand">
-      <button class="history-toggle" id="history-toggle" type="button" aria-controls="chat-history" aria-expanded="false" aria-label="Open chat history">☰</button>
+      <button class="history-toggle" id="history-toggle" type="button" aria-controls="chat-history" aria-expanded="false" aria-label="Open chat history" data-i18n-aria-label="Open chat history">☰</button>
       <img class="logo" src="/brand/echo-inverse.svg" alt="">
       <b>ECHO</b><small>Shared Content Discovery</small>
     </div>
     <div class="bar-actions">
       <div class="collaboration"><span>In collaboration with</span><img class="ebu-logo" src="https://upload.wikimedia.org/wikipedia/commons/7/75/EBU_2026.svg" alt="European Broadcasting Union"></div>
-      <button type="button" class="overall-button" id="open-overall">Overall results</button>
+      <button type="button" class="overall-button" id="open-overall" data-i18n="Overall results">Overall results</button>
     </div>
   </header>
 
   <div class="app" id="workspace">
-    <button class="sidebar-collapse" id="sidebar-collapse" type="button" aria-controls="chat-history" aria-expanded="true" aria-label="Collapse chat history" title="Collapse chat history">←</button>
-    <button class="sidebar-collapse inspector-collapse" id="inspector-collapse" type="button" aria-controls="inspector" aria-expanded="true" aria-label="Collapse answer details" title="Collapse answer details">→</button>
-    <aside class="chat-sidebar" id="chat-history" aria-label="Chat history">
-      <button class="new-chat" id="new-chat" type="button"><span aria-hidden="true">＋</span> New chat</button>
-      <div class="chat-history-head"><h2>History</h2><button type="button" id="clear-chats">Clear all</button></div>
-      <div class="chat-list" id="chat-list" aria-label="Saved chats"></div>
-      <div class="country-setting" role="group" aria-label="Country and reply language">
-        <label for="viewer-country" id="country-label">Country</label>
-        <select id="viewer-country" required aria-describedby="country-note"><option value="">Select your country</option></select>
+    <button class="sidebar-collapse" id="sidebar-collapse" type="button" aria-controls="chat-history" aria-expanded="true" aria-label="Collapse chat history" data-i18n-aria-label="Collapse chat history" title="Collapse chat history" data-i18n-title="Collapse chat history">←</button>
+    <button class="sidebar-collapse inspector-collapse" id="inspector-collapse" type="button" aria-controls="inspector" aria-expanded="true" aria-label="Collapse answer details" data-i18n-aria-label="Collapse answer details" title="Collapse answer details" data-i18n-title="Collapse answer details">→</button>
+    <aside class="chat-sidebar" id="chat-history" aria-label="Chat history" data-i18n-aria-label="Chat history">
+      <button class="new-chat" id="new-chat" type="button"><span aria-hidden="true">＋</span> <span data-i18n="New chat">New chat</span></button>
+      <div class="chat-history-head"><h2 data-i18n="History">History</h2><button type="button" id="clear-chats" data-i18n="Clear all">Clear all</button></div>
+      <div class="chat-list" id="chat-list" aria-label="Saved chats" data-i18n-aria-label="Saved chats"></div>
+      <div class="country-setting" role="group" aria-label="Country and reply language" data-i18n-aria-label="Country and reply language">
+        <label for="viewer-country" id="country-label" data-i18n="Country">Country</label>
+        <select id="viewer-country" required aria-describedby="country-note"><option value="" data-i18n="Select your country">Select your country</option></select>
         <small id="country-note" hidden>Detecting country from your IP address…</small>
 
         <div class="reply-language-setting">
-          <label for="reply-language">Reply language</label>
+          <label for="reply-language" data-i18n="Language">Language</label>
           <select id="reply-language" aria-describedby="language-note" disabled><option value="auto">Automatic (English)</option></select>
           <small id="language-note" hidden>Detecting reply language from your IP country…</small>
         </div>
         <small id="preferences-note" aria-live="polite">Finding defaults from your IP country…</small>
       </div>
-      <p class="chat-storage-note" id="chat-storage-note">Chats are saved in this browser.</p>
+      <p class="chat-storage-note" id="chat-storage-note" data-i18n="Chats are saved in this browser.">Chats are saved in this browser.</p>
     </aside>
-    <main class="conversation" id="chat-view" aria-label="Conversation">
+    <main class="conversation" id="chat-view" aria-label="Conversation" data-i18n-aria-label="Conversation">
       <section class="log" id="log" tabindex="0" aria-live="polite">
         <div class="welcome" id="empty">
           <div class="welcome-brand" aria-label="ECHO. Shared Content Discovery. Discover more. Share more.">
@@ -69,37 +70,37 @@
             <div class="welcome-brand-description" aria-hidden="true"><span>Shared</span><span>Content</span><span>Discovery</span></div>
             <div class="welcome-brand-tagline" aria-hidden="true"><span>Discover more.</span><span>Share more.</span></div>
           </div>
-          <h1>What do you want to watch?</h1>
-          <p>Ask for a title, a subject, a language, a length, or what is on TV. Every answer shows how it was found.</p>
+          <h1 data-i18n="What do you want to watch?">What do you want to watch?</h1>
+          <p data-i18n="Ask for a title, a subject, a language, a length, or what is on TV. Every answer shows how it was found.">Ask for a title, a subject, a language, a length, or what is on TV. Every answer shows how it was found.</p>
           <div class="examples" id="examples">
-            <button type="button">Find the film Dream Scenario and tell me what it is about</button>
-            <button type="button">Programmes from ARD with German audio, at most 30 minutes</button>
-            <button type="button">What is on Das Erste tonight?</button>
-            <button type="button">Hi, what can you help me with?</button>
+            <button type="button" data-i18n="Find the film Dream Scenario and tell me what it is about">Find the film Dream Scenario and tell me what it is about</button>
+            <button type="button" data-i18n="Programmes from ARD with German audio, at most 30 minutes">Programmes from ARD with German audio, at most 30 minutes</button>
+            <button type="button" data-i18n="What is on Das Erste tonight?">What is on Das Erste tonight?</button>
+            <button type="button" data-i18n="Hi, what can you help me with?">Hi, what can you help me with?</button>
           </div>
         </div>
       </section>
       <form class="composer" id="composer">
-        <label class="sr" for="question">Your question</label>
-        <textarea id="question" rows="1" maxlength="1500" placeholder="Ask for a programme…" required></textarea>
-        <button type="submit" id="send" aria-label="Send"><svg><use href="#i-send"/></svg></button>
+        <label class="sr" for="question" data-i18n="Your question">Your question</label>
+        <textarea id="question" rows="1" maxlength="1500" placeholder="Ask for a programme…" data-i18n-placeholder="Ask for a programme…" required></textarea>
+        <button type="submit" id="send" aria-label="Send" data-i18n-aria-label="Send"><svg><use href="#i-send"/></svg></button>
       </form>
-      <p class="ai-note" id="ai-note">ECHO is an AI assistant and can make mistakes. Check important details, such as air times and availability, with the broadcaster.</p>
+      <p class="ai-note" id="ai-note" data-i18n="ECHO is an AI assistant and can make mistakes. Check important details, such as air times and availability, with the broadcaster.">ECHO is an AI assistant and can make mistakes. Check important details, such as air times and availability, with the broadcaster.</p>
     </main>
 
     <aside class="inspector" id="inspector" aria-labelledby="inspector-title">
       <header class="inspector-head">
         <div>
-          <p class="eyebrow">How this answer was made</p>
+          <p class="eyebrow" data-i18n="How this answer was made">How this answer was made</p>
           <h2 id="inspector-title">The pipeline</h2>
           <p class="inspector-status" id="inspector-status">Every question goes through these steps. Ask one to watch them run.</p>
         </div>
-        <button type="button" class="icon-button close-inspector" id="close-inspector" aria-label="Close">
+        <button type="button" class="icon-button close-inspector" id="close-inspector" aria-label="Close" data-i18n-aria-label="Close">
           <svg><use href="#i-close"/></svg>
         </button>
       </header>
-      <button type="button" class="open-flow" id="open-flow">View pipeline flowchart ↗</button>
-      <div class="mini-flow" id="mini-flow" aria-label="Pipeline stages"></div>
+      <button type="button" class="open-flow" id="open-flow" data-i18n="View pipeline flowchart ↗">View pipeline flowchart ↗</button>
+      <div class="mini-flow" id="mini-flow" aria-label="Pipeline stages" data-i18n-aria-label="Pipeline stages"></div>
       <ol class="timeline" id="timeline"></ol>
     </aside>
 
@@ -107,8 +108,8 @@
 
   <div class="flow" id="flow" hidden>
     <section class="sheet" role="dialog" aria-modal="true" aria-labelledby="flow-title">
-      <header class="flow-top"><div><h2 id="flow-title">Pipeline</h2><p id="flow-status">Waiting for a question</p></div>
-        <button type="button" class="close" id="close-flow" aria-label="Close the pipeline"><svg><use href="#i-close"/></svg></button></header>
+      <header class="flow-top"><div><h2 id="flow-title" data-i18n="Pipeline">Pipeline</h2><p id="flow-status">Waiting for a question</p></div>
+        <button type="button" class="close" id="close-flow" aria-label="Close the pipeline" data-i18n-aria-label="Close the pipeline"><svg><use href="#i-close"/></svg></button></header>
       <div class="chart"><div class="canvas" id="canvas"></div></div>
     </section>
   </div>
@@ -117,46 +118,43 @@
     <section class="evaluation" id="dashboard" role="dialog" aria-modal="true" aria-labelledby="overall-title">
       <header class="evaluation-head">
         <div>
-          <h1 id="overall-title">Overall results</h1>
-          <p>Across all questions: the graded rankings, every run, and how well the router routes.</p>
+          <h1 id="overall-title" data-i18n="Overall results">Overall results</h1>
+          <p data-i18n="Across all questions: the graded rankings, every run, and how well the router routes.">Across all questions: the graded rankings, every run, and how well the router routes.</p>
         </div>
-        <button type="button" class="icon-button" id="close-overall" aria-label="Close"><svg><use href="#i-close"/></svg></button>
+        <button type="button" class="icon-button" id="close-overall" aria-label="Close" data-i18n-aria-label="Close"><svg><use href="#i-close"/></svg></button>
       </header>
-      <nav class="tabs" aria-label="Overall results">
-        <button type="button" aria-pressed="true" data-dashboard-view="relevance-panel">Graded rankings</button>
-        <button type="button" aria-pressed="false" data-dashboard-view="analytics-panel">Runs and traces</button>
-        <button type="button" aria-pressed="false" data-dashboard-view="router-panel">Router</button>
+      <nav class="tabs" aria-label="Overall results" data-i18n-aria-label="Overall results">
+        <button type="button" aria-pressed="true" data-dashboard-view="relevance-panel" data-i18n="Graded rankings">Graded rankings</button>
+        <button type="button" aria-pressed="false" data-dashboard-view="analytics-panel" data-i18n="Runs and traces">Runs and traces</button>
+        <button type="button" aria-pressed="false" data-dashboard-view="router-panel" data-i18n="Router">Router</button>
       </nav>
 
       <div id="analytics-panel" class="evaluation-body" hidden>
         <section class="panel">
           <div class="panel-head">
-            <h2>Runs</h2>
-            <label class="scope">Show
-              <select id="execution-scope"><option value="">All questions</option></select>
+            <h2 data-i18n="Runs">Runs</h2>
+            <label class="scope"><span data-i18n="Show">Show</span>
+              <select id="execution-scope"><option value="" data-i18n="All questions">All questions</option></select>
             </label>
           </div>
-          <div id="execution-overview" aria-live="polite"><p class="note">Loading…</p></div>
+          <div id="execution-overview" aria-live="polite"><p class="note" data-i18n="Loading…">Loading…</p></div>
         </section>
         <section class="panel">
-          <h2>Recent questions</h2>
+          <h2 data-i18n="Recent questions">Recent questions</h2>
           <div id="execution-history" class="history"></div>
         </section>
       </div>
 
       <div id="router-panel" class="evaluation-body" hidden>
         <section class="panel">
-          <h2>Router: does the question go the right way?</h2>
-          <p class="note">Each model answers the same held-out test questions, and its tool call is compared with the
-            expected one (finetune/evaluate.py). <b>Tool</b>: the right choice between searching and answering directly.
-            <b>Exact</b>: the right tool and exactly the right search words and requirements. <b>Precision</b> is low
-            when it adds requirements nobody asked for, <b>recall</b> when it misses some.</p>
-          <div id="router-compare" aria-live="polite"><p class="note">Loading…</p></div>
+          <h2 data-i18n="Router: does the question go the right way?">Router: does the question go the right way?</h2>
+          <p class="note"><span data-i18n="Each model answers the same held-out test questions, and its tool call is compared with the expected one (finetune/evaluate.py).">Each model answers the same held-out test questions, and its tool call is compared with the expected one (finetune/evaluate.py).</span> <b data-i18n="Tool">Tool</b>: <span data-i18n="the right choice between searching and answering directly.">the right choice between searching and answering directly.</span> <b data-i18n="Exact">Exact</b>: <span data-i18n="the right tool and exactly the right search words and requirements.">the right tool and exactly the right search words and requirements.</span> <b data-i18n="Precision">Precision</b> <span data-i18n="is low when it adds requirements nobody asked for,">is low when it adds requirements nobody asked for,</span> <b data-i18n="recall">recall</b> <span data-i18n="when it misses some.">when it misses some.</span></p>
+          <div id="router-compare" aria-live="polite"><p class="note" data-i18n="Loading…">Loading…</p></div>
         </section>
         <section class="panel">
           <div class="panel-head">
-            <h2>One model in detail</h2>
-            <label class="scope">Model <select id="router-model"></select></label>
+            <h2 data-i18n="One model in detail">One model in detail</h2>
+            <label class="scope"><span data-i18n="Model">Model</span> <select id="router-model"></select></label>
           </div>
           <div id="router-detail"></div>
         </section>
@@ -164,20 +162,20 @@
 
       <div id="relevance-panel" class="evaluation-body">
         <section class="panel">
-          <h2>Ranking quality</h2>
-          <p class="note">You grade each programme a search returned, from 0 (not relevant) to 3 (exactly right).
+          <h2 data-i18n="Ranking quality">Ranking quality</h2>
+          <p class="note" data-i18n="You grade each programme a search returned, from 0 (not relevant) to 3 (exactly right). nDCG, MRR, recall and DCG (eval/metrics.py) then score how high the good programmes stand in each ranking: keyword search (BM25), meaning search (BGE-M3) and the combined list the chat uses (RRF). A full title named in the question is put first in the combined list.">You grade each programme a search returned, from 0 (not relevant) to 3 (exactly right).
             nDCG, MRR, recall and DCG (eval/metrics.py) then score how high the good programmes stand in each ranking:
             keyword search (BM25), meaning search (BGE-M3) and the combined list the chat uses (RRF).
             A full title named in the question is put first in the combined list.</p>
           <div class="metric-table" id="metric-grid" aria-live="polite"></div>
         </section>
         <section class="panel">
-          <h2>Grade the latest search</h2>
+          <h2 data-i18n="Grade the latest search">Grade the latest search</h2>
           <p class="note" id="eval-message" role="status">Ask a question in the chat, then grade its results here.</p>
           <div id="judgment-area"></div>
         </section>
         <section class="panel">
-          <h2>Graded questions</h2>
+          <h2 data-i18n="Graded questions">Graded questions</h2>
           <div id="history" class="history"></div>
         </section>
       </div>
