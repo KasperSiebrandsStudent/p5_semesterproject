@@ -509,3 +509,26 @@ q { quotes: "“" "”"; }
 .reply-language-setting { display: flex; flex-direction: column; align-items: stretch; gap: .4rem;
   margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line); }
 .reply-language-setting select { width: 100%; }
+
+/* ---------------------------------------------------------------- "How does the system work?" (tour.js) */
+.tour-steps { margin: 0 0 12px; padding-left: 22px; }
+.tour-steps li { margin: 0 0 8px; }
+.tour-example { margin: 4px 0 14px; padding: 14px; border: 1px dashed var(--line-strong); border-radius: var(--radius); background: #f7fafb; }
+.tour-example .ask { font-size: 14px; }
+.tour-example .reply { box-shadow: none; }
+.tour-example .why { display: block; margin-top: 2px; color: var(--muted); font-size: 12.5px; }
+.tour-cta { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0; color: var(--muted); font-size: 13px; }
+.tour-cta button, .tour-next { border: 0; border-radius: 999px; padding: 7px 16px; background: var(--accent); color: #fff; font-weight: 600; font-size: 14px; }
+.tour-cta button:hover, .tour-next:hover { background: #0c304b; }
+.tour-spot { position: fixed; z-index: 60; pointer-events: none; border-radius: 12px; outline: 3px solid var(--orange);
+  box-shadow: 0 0 0 9999px rgba(12, 48, 75, .55); transition: top .3s ease, left .3s ease, width .3s ease, height .3s ease; }
+.tour-tip { position: fixed; z-index: 61; width: min(340px, calc(100vw - 16px)); padding: 14px 16px 12px; border-radius: var(--radius);
+  background: var(--surface); color: var(--text); box-shadow: 0 12px 40px rgba(12, 48, 75, .35); transition: top .3s ease, left .3s ease; }
+.tour-tip h3 { margin: 0 0 4px; font: 600 17px/1.3 var(--display); }
+.tour-tip p { margin: 0 0 12px; font-size: 14px; }
+.tour-tip .tour-count { margin: 0 0 2px; color: var(--orange); font-size: 11px; font-weight: 600; letter-spacing: .06em; text-transform: uppercase; }
+.tour-buttons { display: flex; justify-content: space-between; align-items: center; gap: 8px; }
+.tour-skip, .tour-back { border: 0; background: none; padding: 6px 8px; color: var(--muted); font-size: 13px; }
+.tour-back { border: 1px solid var(--line); border-radius: 999px; padding: 6px 14px; color: var(--text); }
+.tour-back:disabled { opacity: .4; cursor: default; }
+@media (prefers-reduced-motion: reduce) { .tour-spot, .tour-tip { transition: none; } }

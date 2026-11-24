@@ -20,6 +20,7 @@ STATIC = Path(__file__).parent / 'static'
 FILES = {'/': ('index.html', 'text/html'),
          '/app.js': ('app.js', 'text/javascript'), '/language.js': ('language.js', 'text/javascript'), '/dashboard.js': ('dashboard.js', 'text/javascript'),
          '/execution.js': ('execution.js', 'text/javascript'), '/flowchart.js': ('flowchart.js', 'text/javascript'),
+         '/tour.js': ('tour.js', 'text/javascript'),
          '/style.css': ('style.css', 'text/css'),
          '/dashboard.css': ('dashboard.css', 'text/css'),
          '/brand/echo.svg': ('brand/echo.svg', 'image/svg+xml'),
@@ -62,9 +63,9 @@ class Handler(BaseHTTPRequestHandler):
         if path == '/api/response-languages':
             return self.send(200, {'languages': LANGUAGES, 'country_languages': COUNTRY_LANGUAGES})
         if path == '/api/status':
-            from ui.demo import QUESTIONS
+            from ui.demo import EXAMPLES
 
-            return self.send(200, {'demo': self.server.demo, 'examples': QUESTIONS if self.server.demo else []})
+            return self.send(200, {'demo': self.server.demo, 'examples': EXAMPLES if self.server.demo else []})
         if path == '/api/executions':
             from eval.executions import dashboard
             from eval.dashboard import dashboard_data
