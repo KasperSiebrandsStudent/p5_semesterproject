@@ -21,7 +21,11 @@ sprogkontrol, ikke en godkendelse af alle svarets faktuelle formuleringer.
 
 49 JavaScript-tests og 20 Python-tests består. Browserkontrol af samme
 optagelse bekræfter danske og tyske filtermærker samt demosvarsbeskeden.
-Rettelsen er lokal og endnu ikke pushet/udrullet. Ingen cluster-, database-,
+Udrulning er godkendt. Nyeste main `f4bc077` er integreret, inklusive
+rundvisning og 3sat/KiKA. Den nye rundvisningsknap har fået dansk/tysk label;
+rundvisningens indhold er bevaret fra main. Jenkins build 118 er i gang med
+en separat høst; den afbrydes ikke. Deploy-resultatet verificeres efter push.
+Ingen cluster-, database-,
 model- eller pipelinekonfiguration er ændret af rettelsen; Kaspers nyeste
 main-ændringer, inklusive modelvalg, er bevaret.
 

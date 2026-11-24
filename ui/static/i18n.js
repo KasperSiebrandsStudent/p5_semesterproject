@@ -2,6 +2,7 @@
 (() => {
   const translations = {
   "da": {
+    "How does the system work?": "Hvordan virker systemet?",
     "Overall results": "Samlede resultater",
     "New chat": "Ny samtale",
     "History": "Historik",
@@ -628,6 +629,7 @@
     "cast {0}": "medvirkende {0}"
   },
   "de": {
+    "How does the system work?": "Wie funktioniert das System?",
     "Overall results": "Gesamtergebnisse",
     "New chat": "Neuer Chat",
     "History": "Verlauf",
