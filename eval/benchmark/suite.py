@@ -51,6 +51,7 @@ from pathlib import Path
 from config import load_yaml, project_path
 from eval.benchmark import cases as case_file
 from eval.benchmark import report, runs as run_files, setups, summary
+from eval.benchmark import daily_cases
 from eval.benchmark.experiments import EXPERIMENTS
 from eval.benchmark.freeze import frozen
 
@@ -174,6 +175,7 @@ def run_suite(name, limit=None, selected=None, folder=None):
         raise ValueError(f"{folder} already holds a run; start a new version instead")
     folder.mkdir(parents=True, exist_ok=True)
     cases_path = SETTINGS["benchmark"]["cases"]
+    daily_cases.ensure_template(cases_path)
     cases = case_file.read_cases(cases_path)[:limit]
     if not cases:
         raise ValueError(f"{cases_path} has no questions")
@@ -206,7 +208,13 @@ def run_suite(name, limit=None, selected=None, folder=None):
                 encoder = OllamaEncoder(DEFAULT_MODEL)
 
         runs, graphs, routers = [], {}, setups.Routers()
-        with frozen(search, name) as freeze:
+        use_daily = project_path(cases_path) == project_path(daily_cases.TEMPLATE)
+        guide_path = run_files.raw_folder(folder) / "guides.json" if use_daily and any(
+            case["category"] == "live" for case in cases) else None
+        with frozen(search, name, guide_snapshot=guide_path) as freeze:
+            if use_daily:
+                cases = daily_cases.for_day(cases, datetime.fromisoformat(freeze["frozen_at"]))
+                run_files.write_json(run_files.raw_folder(folder) / "cases.json", cases)
             for experiment, names in planned["experiments"].items():
                 todo = [v for v in planned["variants"] if v["name"] in names and experiment_of[v["name"]] == experiment]
                 if not todo:

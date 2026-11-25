@@ -440,6 +440,10 @@ class Guide:
                     return self.guides[source][1]
             records = self.fetch(source, now)
             with self.lock:
+                # A background refresh may have started before a benchmark
+                # froze the guides. Do not replace its snapshot afterwards.
+                if self.frozen:
+                    return (self.guides.get(source) or (None, []))[1]
                 if records:
                     self.guides[source] = (now, records)
                     self.failed.pop(source, None)

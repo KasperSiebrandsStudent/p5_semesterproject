@@ -45,9 +45,12 @@ def start(payload):
     from eval.benchmark import grading
     from eval.benchmark.freeze import lock_holder
     from eval.benchmark.suite import new_name, plan
+    from eval.benchmark import daily_cases
+    from eval.benchmark.suite import SETTINGS
 
     if _running() or lock_holder():
         return 409, {"error": "A run is already going. Wait for it, or stop it first."}
+    daily_cases.ensure_template(SETTINGS["benchmark"]["cases"])
     limit = payload.get("limit")
     if limit is not None and (isinstance(limit, bool) or not isinstance(limit, int) or limit < 1):
         return 400, {"error": "The question limit must be a positive whole number."}

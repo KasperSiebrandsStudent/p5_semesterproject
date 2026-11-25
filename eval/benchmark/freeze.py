@@ -75,7 +75,7 @@ def live_sources():
 
 
 @contextmanager
-def frozen(search, run_name):
+def frozen(search, run_name, guide_snapshot=None):
     """Freeze catalogue, guide and clock for the run; yields the freeze record, filled in at the end."""
     from data import clock
     from data.psm import live
@@ -92,12 +92,28 @@ def frozen(search, run_name):
     saved = (clock.FROZEN, live.GUIDE.frozen)
     try:
         clock.FROZEN = started
+        snapshots = {}
         for source in live_sources():
             try:
-                record["guides"][source] = len(live.GUIDE.records(source, now=started) or [])
+                records = live.GUIDE.records(source, now=started, force=True) or []
+                if guide_snapshot and (not records or source in live.GUIDE.failed):
+                    raise RuntimeError(f"Could not refresh the {source} programme guide")
+                record["guides"][source] = len(records)
+                snapshots[source] = records
             except Exception as error:  # a broadcaster that does not answer must not stop the run
+                if guide_snapshot:
+                    raise RuntimeError(f"Could not refresh the {source} programme guide") from error
                 record["guides"][source] = f"not fetched: {error!r}"
-        live.GUIDE.frozen = True
+        with live.GUIDE.lock:
+            live.GUIDE.frozen = True
+            # Capture the same in-memory records that queries will read.
+            snapshots = {source: list(live.GUIDE.guides[source][1]) for source in snapshots}
+            record["guides"].update({source: len(records) for source, records in snapshots.items()})
+        if guide_snapshot:
+            path = Path(guide_snapshot)
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(json.dumps({"fetched_at": started.isoformat(), "guides": snapshots},
+                                       ensure_ascii=False, indent=2), encoding="utf-8")
         yield record
     finally:
         clock.FROZEN, live.GUIDE.frozen = saved

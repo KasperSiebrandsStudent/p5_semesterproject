@@ -10,13 +10,17 @@ python -m eval.benchmark --setups default,gpt_oss,small   # three pipelines on t
 
 ## The questions: a CSV
 
-The suite runs `eval/cases/catalogue_bilingual_100_v2.csv` (`benchmark.cases`
-in `config/eval.yaml`): Peter's 100 catalogue-grounded questions, 50 Danish and
-50 English, version 2 with ZDF and dated live TV cases
-(`eval/catalogue_metrics/README.md`). Its version is recorded in every run's
-manifest. Version 1 and the small example set `eval/cases/benchmark.csv` stay
-for reference. All V2 questions should search, so the direct answer, follow-up
-and result-question parts are only tested with the example set.
+The suite runs `eval/cases/catalogue_bilingual_200_v3.csv` (configured in
+`config/eval.yaml`). Regenerate it with `python -m eval.catalogue_metrics.dataset_v3`.
+It extends the 100-question v2 set with bilingual on-demand, dated live,
+direct and follow-up cases. See `eval/catalogue_metrics/README.md` for its
+coverage and evidence limitations.
+
+If the standard CSV is missing, starting the suite regenerates it. Each run
+dates its live questions to the start date in the programme-guide timezone,
+refreshes and freezes the guides, and saves the actual questions and guides in
+`raw/cases.json` and `raw/guides.json`. A later run may therefore use different
+live programmes; compare experiments within the same run.
 
 To write your own, start from `eval/cases/benchmark.csv`. Only `question` is
 required; an empty cell is not checked.
