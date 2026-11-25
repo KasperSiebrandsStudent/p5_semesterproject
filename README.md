@@ -122,3 +122,23 @@ hours, at Jenkins-selected times (`H H/6 * * *` in the Jenkinsfile). Select
 re-fetch and rebuild the selected catalogue at the configured cap. If there is no database yet, Host UI
 builds a small one first. The database and the search indexes are kept in the
 Docker volumes `ebu-chat-qdrant` and `ebu-chat-indexes`.
+
+The benchmark page saves its runs, grades, logs and final reports in the
+Docker volume `ebu-chat-benchmarks`, mounted at `/app/eval/benchmark_runs` on
+GPU Worker 2. The volume persists when Jenkins replaces the UI container. To
+copy the files to a directory on that worker while the UI is running:
+
+```sh
+mkdir -p benchmark-export
+docker cp ebu-chat-ui:/app/eval/benchmark_runs/. ./benchmark-export/
+```
+
+Copy that directory from the worker to your own machine as needed. The volume
+is local to GPU Worker 2, so back it up separately if the worker or its disk
+may be replaced. Do not remove the volume if you want to retain the runs.
+
+Before the first deployment with this volume, export any existing runs from
+the old UI container with the commands above. After the new container starts,
+copy those files into its mounted folder with
+`docker cp benchmark-export/. ebu-chat-ui:/app/eval/benchmark_runs/` before
+starting another benchmark. Take care not to overwrite newer runs.

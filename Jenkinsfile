@@ -27,6 +27,7 @@ pipeline {
         IMAGE = "ebu-chat-ui:${env.BUILD_NUMBER}"
         PORT = '8766'
         VOLUMES = '-v ebu-chat-qdrant:/app/data/qdrant -v ebu-chat-indexes:/app/data/indexes'
+        BENCHMARK_VOLUME = '-v ebu-chat-benchmarks:/app/eval/benchmark_runs'
     }
     stages {
         stage('Build image') {
@@ -99,7 +100,7 @@ pipeline {
                     docker run --rm $VOLUMES $IMAGE test -d data/qdrant/collection/programmes \
                         || docker run --rm --network host $VOLUMES $IMAGE python -m data.psm.build_database
                     docker rm -f ebu-chat-ui 2>/dev/null || true
-                    docker run -d --name ebu-chat-ui --restart unless-stopped --network host $VOLUMES \
+                    docker run -d --name ebu-chat-ui --restart unless-stopped --network host $VOLUMES $BENCHMARK_VOLUME \
                         $IMAGE python -m ui.server --host 0.0.0.0 --port $PORT
                     echo "Chat: http://172.24.198.44:$PORT"
                 '''

@@ -339,9 +339,12 @@ A version is never reused or overwritten: the suite refuses a run name that
 already holds a run (its answers would no longer match the grades given to
 it), from the page and from `--name` alike. The final results can be made
 again inside a run after more grading; that only replaces the run's `final/`.
-Everything except `progress.json` and `log.txt` is committed, so the team
-shares runs, grades and results through git: commit your `grades/<name>.json`
-when you have graded. In the report, name the version you cite (e.g. "v003").
+On the Jenkins deployment, this folder is backed by the Docker volume
+`ebu-chat-benchmarks` on GPU Worker 2, including progress and logs. It survives
+container replacement; see the cluster section of the root README for export
+and migration instructions. Local runs can still be shared through git; commit
+your `grades/<name>.json` when you have graded. In the report, name the version
+you cite (e.g. "v003").
 
 **2. Grade answers.** Choose your name (Jonas, Peter, Katrine or Kasper,
 `benchmark.grading.graders`). The answers of the whole pipelines are graded:
