@@ -71,3 +71,79 @@ against the current catalogue. It is not representative of every programme,
 provider genre or phrasing. No age/geoblocking tests, live-guide benchmark,
 hybrid/dense benchmark or answer-quality evaluation is claimed here. Existing
 shared application and deployment code is unchanged.
+
+## Version 2: ZDF and dated live TV, still 100 questions
+
+`eval/cases/catalogue_bilingual_100_v2.json` is the authoritative new set.
+Its CSV is exported for the existing benchmark. V1 and its report are unchanged.
+
+| Group | Danish/English pairs | Questions |
+| --- | ---: | ---: |
+| ARD VOD | 12 | 24 |
+| 3Cat VOD | 12 | 24 |
+| ZDF VOD | 12 | 24 |
+| Live guide: ARD 5, 3Cat 4, ZDF 5 | 14 | 28 |
+| Total | 50 | 100 |
+
+Twenty-four V1 pairs retain their exact wording and gold, with their old IDs
+recorded as `legacy_case_id`. New IDs start with `catalogue-v2-` to avoid mixing
+the two versions. The selected source records include the full descriptions
+available in the application index, language/duration fields and source identity.
+All 50 targets were uniquely resolved against a read-only copy of container 128's
+existing indexes and cached guides on 25 November 2026, 09:55 UTC. The observed
+catalogue held 4,309 ARD, 2,690 3Cat and 726 ZDF records. This does not establish
+that a separately frozen catalogue has identical content: validate it before use.
+Two initially considered ZDF records were ambiguous duplicates and were replaced
+by uniquely resolved targets; no model output was used to select the gold.
+
+Live requests name **25 November 2026, a time and a channel**, interpreted in
+`Europe/Berlin`. The target holds the exact source event, channel, start/end and
+evidence hash. This avoids relying on the real current time for “now” or
+“tonight”. It does not test relative-time understanding. Keep the corresponding
+EPG snapshot: a frozen VOD database alone does not preserve live schedules.
+These live answers are metadata-backed schedule expectations, not proof that a
+stream was reachable, had geographic rights or actually broadcast as scheduled.
+
+The current main's benchmark suite freezes guides and the clock within a run.
+Its freeze starts from whatever guides are available then; it does not by itself
+archive or restore the historical guide used by this set. Each JSON target saves
+its source record for inspection, not a replacement EPG for application search.
+For later reproduction use the matching full saved guides, or create a new dated
+version and revalidate the live gold. Report live results separately using
+`category=live`. Do not compare title-only live metrics: the CSV intentionally
+leaves live `expected_titles` blank because they cannot prove channel/time/event
+identity. Review those from JSON and the saved benchmark context.
+
+```sh
+# Offline structure, bilingual gold and evidence checks; no inference or network.
+python -m eval.catalogue_metrics.dataset_v2
+python -m eval.catalogue_metrics.dataset_v2 --export-csv
+python -m pytest tests/test_catalogue_dataset_v2.py -q
+
+# Optional: verify against a read-only metadata export of the actual frozen data.
+# JSON shape: sources.ARD/3CAT/ZDF.movies and guides.ard/3cat/zdf.records.
+python -m eval.catalogue_metrics.dataset_v2 --source-snapshot /path/to/snapshot.json
+
+# Only when models/data are ready; this performs model calls and writes results.
+python -m eval.benchmark --cases eval/cases/catalogue_bilingual_100_v2.csv \
+  --setups default,fg_gemma
+```
+
+The suite/UI currently selects its question file through
+`config/eval.yaml` → `benchmark.cases`. The team must select the V2 CSV there
+before starting the suite; this branch does not change that shared default,
+models, application behaviour, database or Jenkins. The old
+`eval.catalogue_audit` command is specifically for V1's 25+25 VOD design; use
+the V2 validator above for this set.
+
+The CSV has no approved prose reference answers. One known target is not
+exhaustive relevance ground truth; generic title labels can match several
+episodes. Its `filters_exact` is a strict field/value check, so equivalent
+date/time spellings or a title represented in another search field can require
+manual review. The JSON distinguishes title preservation from hard constraints.
+There are no age/geoblocking requirements and all 100 requests require a search;
+ordinary conversation and non-search specificity still need a separate set.
+
+The Google Sheet's separate **V2 – ZDF og live** tab is a review copy, not an
+automatic two-way sync or a record of model scores. Its file hash identifies
+the exact JSON revision. V1's existing sheet remains unchanged.
