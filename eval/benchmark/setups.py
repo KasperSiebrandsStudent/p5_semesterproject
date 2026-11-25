@@ -120,6 +120,10 @@ class Routers:
 
             if name == "functiongemma":
                 router = load_decision_model()  # the router of the chat (config/decision.yaml)
+            elif name == "functiongemma_base":
+                from models.tool import FINETUNED_PROMPT
+                router = DecisionModel(model=load_yaml("decision.yaml")["fallback_model"], fallback=False)
+                router.system_prompt = FINETUNED_PROMPT
             else:
                 router = DecisionModel(model=name, num_predict=SETTINGS["llm_router_num_predict"], think=think)
             router.route("hi")  # load the weights now, so the first question is not slower

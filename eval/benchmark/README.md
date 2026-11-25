@@ -68,8 +68,9 @@ on the same questions.
 | Steadier times (e.g. 100 questions × 3) | `--repeats 3` |
 | A quick try | `--limit 5` |
 
-FunctionGemma before/after fine-tuning is measured on its own test set by
-`python -m finetune.benchmark` (finetune/README.md).
+The suite compares FunctionGemma before and after fine-tuning on these same
+catalogue questions. The standalone `python -m finetune.benchmark` separately
+measures the router on its own test split (finetune/README.md).
 
 ## The results
 
@@ -158,7 +159,7 @@ chat's limits), so a difference comes from that one thing.
 
 | Tag | Experiment | The question | Why | Metrics (↑ higher, ↓ lower is better) |
 |---|---|---|---|---|
-| `dm1` | FunctionGemma before and after fine-tuning | Did fine-tuning make the small router better at our tool calls? | The pipeline relies on a 270M-parameter router. Fine-tuning is only worth its cost if it clearly improves valid calls, the right tool and the right filters on questions it was not trained on. | Valid tool call ↑, Right tool ↑, Exact call ↑, Argument F1 ↑, Router time to first token (s) ↓ |
+| `dm1` | FunctionGemma before and after fine-tuning | Did fine-tuning make the small router better at our tool calls? | The pipeline relies on a 270M-parameter router. Compare the base and fine-tuned model on the same benchmark questions. | Right tool ↑, Search words F1 ↑, Filters exact ↑, Filters F1 ↑, Router time to first token (s) ↓ |
 | `dm2` | Router: fine-tuned FunctionGemma vs gpt-oss:20b vs Gemma 4 E4B | Is the small fine-tuned router as good as a large or a mid-sized general model at routing, how much faster is it, and does a routing difference reach the answer? | Routing decides everything after it: a wrong tool or filter cannot be repaired by the answer. A small router is cheap and fast; this shows what it costs in quality against the alternatives. It also answers whether a separate router is needed at all, or the large model can route itself. | Right tool ↑, Search words F1 ↑, Filters exact ↑, Filters F1 ↑, Meets filters ↑, Pooled nDCG@5 ↑, Valid citations ↑, Semantic faithfulness ↑, Question-answer similarity ↑, Routing time (s) ↓, Router time to first token (s) ↓, Question to answer (s) ↓, Input tokens ↓ |
 | `dm3` | Keyword rules after the router: off vs on | Do the hand-written rules still fix router mistakes after fine-tuning, or do they cause new ones? | Rules are brittle and language-specific. If the fine-tuned router no longer needs them, they can go. | Right tool ↑, Filters exact ↑, Filters F1 ↑, Meets filters ↑, Pooled nDCG@5 ↑ |
 | `rt1` | Search: keyword vs meaning vs both | Does each search add something, and is the fused (hybrid) ranking better than either alone? | Hybrid search costs a second index and a fusion step. It is only justified if it finds programmes one search alone misses, e.g. Danish questions about German or Catalan programmes. | Pooled nDCG@5 ↑, Pooled recall ↑, Pooled precision@5 ↑, nDCG@10 (expected titles) ↑, Recall@10 (expected titles) ↑, Meets filters ↑, Search time (s) ↓ |
@@ -278,9 +279,9 @@ Every experiment's tables are also split, not run again:
 
 Faithfulness asks whether the answer stays with what it was given; the fact check whether it is true. An answer can be faithful to a wrong catalogue entry, or true without support in its sources, so both are measured. Semantic similarity is automatic and cheap; the hand grades show whether it can stand in for the hand fact check (the ROC AUC in the final results).
 
-A pipeline several experiments share runs once (25 pipelines when all are
-ticked). `dm1` is not a pipeline: it compares the base and the fine-tuned
-FunctionGemma on the router test set (`finetune/benchmark.py`). "Quick try"
+A pipeline several experiments share runs once. `dm1` compares the base and
+fine-tuned FunctionGemma using the same questions as `dm2` and `dm3`.
+Missing reference fields are not scored. "Quick try"
 runs only the first questions. From the terminal:
 
 ```sh
@@ -308,7 +309,7 @@ started and ended. The page shows the phases while it runs.
 
 **Time to first token** is measured for both models of a question:
 `router_ttft_seconds` (the decision model) and `answer_ttft_seconds` (the
-model writing the answer), and for dm1 per router on its test set. It is
+model writing the answer), including each router in dm1. It is
 Ollama's own measurement of loading the model and reading the prompt until the
 first output token, so it is the same for a streamed answer and a router's
 tool call, has no network time, and compares models fairly. `first_token_seconds`
@@ -330,7 +331,6 @@ eval/benchmark_runs/
     raw/answers.jsonl           every answer the moment it is scored: kept if the run stops early
     raw/results.json            every question of every pipeline, all scores and timings
     raw/runs.csv                the same, one row per question and pipeline
-    raw/finetune/               dm1: FunctionGemma before and after fine-tuning
     grades/<grader>.json        the hand grades, one file per grader
     final/                      for the report: final.json, summary.md, tables/, heatmaps/
 ```
@@ -370,9 +370,11 @@ selected. On a yes/no row, 1 is yes and 3 is no. ← and → go to the previous 
 next answer. Clicking a button selects its row too. The same keys work on the
 programme pool.
 
-Everybody grades the same first `overlap` answers (20), so the agreement can
-be measured; the rest is dealt out between the graders. Each grader has a file
-of their own (`grades/<name>.json`), so you can grade at the same time.
+Answers and question pools are split between the four graders without shared
+assignments. Each grader has a file of their own (`grades/<name>.json`), so you
+can grade at the same time. With no shared assignments, agreement between
+graders cannot be measured. Changing the overlap settings also changes
+assignments for existing runs; saved grades remain in their files.
 
 **3. Grade programmes.** Per question, every distinct programme any pipeline
 of any experiment gave to the answer (its top `pool_depth`) is graded once, in

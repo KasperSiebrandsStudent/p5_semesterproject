@@ -199,8 +199,8 @@ async function renderRun() {
   try { g = await api(`/api/suites/${encodeURIComponent(suite.name)}/grading`); } catch (error) { return status(error.message); }
   $('grading-status').innerHTML = `
     <h2>Grading</h2>
-    <p class="muted">Everybody grades the same first answers and pools, so the agreement can be measured; the rest is
-      split between you. Aim for a kappa of 0.6 or more on the shared ones; below that, talk the differences through.</p>
+    <p class="muted">Answers and question pools are split between the graders. Without shared assignments,
+      agreement cannot be measured.</p>
     <div class="table-wrap"><table><thead><tr><th>Grader</th><th>Answers</th><th>Programme pools</th></tr></thead>
       <tbody>${g.graders.map((x) => `<tr><td>${escape(x.grader)}</td><td>${x.answers_done} of ${x.answers}</td>
         <td>${x.pools_done} of ${x.pools}</td></tr>`).join('')}</tbody></table></div>

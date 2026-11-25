@@ -10,7 +10,7 @@ The benchmark page (/grade) starts the same command with the experiments ticked 
 Each experiment has a tag and changes one thing of the base setup (config/eval.yaml,
 benchmark.suite.experiments; the reasons and metrics are in experiments.py):
 
-    dm1  FunctionGemma before and after fine-tuning (its own test set, finetune/benchmark.py)
+    dm1  FunctionGemma before and after fine-tuning (the same catalogue questions as the suite)
     dm2  router: fine-tuned FunctionGemma, gpt-oss:20b, Gemma 4 E4B (gpt-oss always answers)
     dm3  keyword rules after the router off / on
     rt1  keyword search, meaning search, both

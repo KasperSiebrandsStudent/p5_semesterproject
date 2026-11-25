@@ -86,7 +86,7 @@ def test_the_plan_runs_each_pipeline_once():
     assert planned["graded_experiments"] == ["pl1", "pl2"]
     assert [planned["experiments"][t] for t in ("pl1", "pl2")] == [["default"], ["fg_gemma"]]
     assert "pl3" not in planned["experiments"]
-    assert planned["finetune"] == {"tag": "dm1", "split": "test"} and "dm1" not in planned["experiments"]
+    assert planned["finetune"] is None and planned["experiments"]["dm1"] == ["base_router", "default"]
 
 
 def test_only_the_ticked_experiments_run():
