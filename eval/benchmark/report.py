@@ -10,6 +10,8 @@ Two files per run, in eval/results/ (or --output):
 
 import csv
 import json
+import os
+import re
 import subprocess
 from datetime import datetime, timezone
 from pathlib import Path
@@ -24,7 +26,8 @@ def git_commit():
     try:
         return git("rev-parse", "--short", "HEAD") + ("+changes" if git("status", "--porcelain") else "")
     except (OSError, subprocess.CalledProcessError):
-        return None
+        revision = os.environ.get("EBU_GIT_COMMIT", "")
+        return revision if re.fullmatch(r"[0-9a-f]{7,40}", revision) else None
 
 
 def catalogue_snapshot(search):

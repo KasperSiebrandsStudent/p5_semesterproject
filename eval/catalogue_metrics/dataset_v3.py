@@ -22,17 +22,17 @@ LANGUAGES = ("da", "en")
 SOURCES = ("ARD", "3CAT", "ZDF")
 COLUMNS = (
     "id", "question", "language", "response_language", "category", "conversation",
-    "expected_tool", "expected_query", "expected_filters", "expected_titles",
+    "expected_tool", "expected_query", "expected_filter_scope", "expected_filters", "expected_titles",
     "expected_no_results", "expected_answer", "answer_must_contain", "human_label",
     "failure_category", "notes",
 )
 
 # Danish and English versions of each direct question.
 DIRECT_QUESTIONS = [
-    ("Hej!", "Hello!"),
-    ("Godmorgen!", "Good morning!"),
-    ("Tak for hjælpen.", "Thanks for your help."),
-    ("Hvordan har du det?", "How are you?"),
+    ("Forklar, hvad et afsnitsnummer fortæller om en tv-serie.", "Explain what an episode number tells us about a TV series."),
+    ("Hvorfor kan en film have mere end ét lydspor?", "Why can a film have more than one audio track?"),
+    ("Hvordan adskiller dubbing sig fra undertekster?", "How does dubbing differ from subtitles?"),
+    ("Hvad fortæller en tv-guides start- og sluttid om en udsendelse?", "What do a TV guide’s start and end times tell us about a programme?"),
     ("Hvad kan du hjælpe mig med?", "What can you help me with?"),
     ("Hvordan stiller jeg et godt spørgsmål her?", "How should I ask a good question here?"),
     ("Hvad betyder streaming?", "What does streaming mean?"),
@@ -49,6 +49,7 @@ DIRECT_QUESTIONS = [
 
 def row(**values):
     """Make a CSV row, leaving unspecified reference labels blank."""
+    values.setdefault("expected_filter_scope", "constraints" if values.get("expected_tool") == "search_db" else "all")
     return {column: values.get(column, "") for column in COLUMNS}
 
 

@@ -483,3 +483,33 @@ shares are unavailable without labels; record an unbiased review sample and its
 size. Embedding similarity and valid citations are diagnostics, not correctness
 or faithfulness judgments. The review is answer-level, so one unsupported claim
 makes an answer unsupported; it is not a claim-level faithfulness percentage.
+
+
+## Benchmark validation (25 November 2026)
+
+The 200-question template separates hard constraints from search text with
+`expected_filter_scope=constraints`. A correct optional title/search term is
+not an invented hard filter; unrequested cast, audio, subtitle, duration etc.
+still count as extra constraints. CSVs without the scope column keep strict
+scoring (`all`). This does not certify the topic or title as correct: retrieval
+and manual answer grades still evaluate those.
+
+Four bilingual direct-question pairs were replaced to remove six exact matches
+to the current generated training split. Before standard-suite inference,
+`raw/training_separation.json` records exact normalized overlap against current
+generated training/validation examples and saved `finetune/data/train.jsonl`
+and `val.jsonl`, if available. Any overlap aborts. Missing actual training files
+are explicitly reported; the generated check alone does not prove that a
+deployed model never saw an example, nor does it detect semantic paraphrases.
+
+DM1 uses the same FunctionGemma prompt, call parser, role, output budget and
+rules setting for both weights. A missing trained model fails instead of
+silently evaluating the base model twice. The production chat is unchanged.
+
+Live questions are dated once at run start, then checked against the actual
+frozen guide, including requested subtitles/audio and maximum duration.
+`raw/live_evidence.json` preserves the matching event records, identities,
+channels, times and timezone per question. A positive case without verified
+evidence aborts before questions run; it is not silently converted to a negative.
+A new day may require reviewing/updating live questions before rerunning.
+All pipelines within a run share those same dated cases and frozen guide.

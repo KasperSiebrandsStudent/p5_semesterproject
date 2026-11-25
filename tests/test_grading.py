@@ -68,8 +68,8 @@ def run(tmp_path, monkeypatch):
     monkeypatch.setitem(grading.grading_settings(), "overlap", 1)
     monkeypatch.setitem(grading.grading_settings(), "pool_overlap", 1)
     monkeypatch.setattr(grading, "results_folder", lambda: tmp_path)
-    everything_but_finetune = [tag for tag in suite.tags() if tag != "dm1"]
-    path = suite.run_suite("v001_test", selected=everything_but_finetune, folder=tmp_path)
+    selected = suite.tags()
+    path = suite.run_suite("v001_test", selected=selected, folder=tmp_path)
     return tmp_path / "v001_test", json.loads(path.read_text())
 
 
@@ -123,13 +123,13 @@ def test_a_run_writes_progress_results_and_releases_the_freeze(run, tmp_path):
     assert not freeze.LOCK.exists() and clock.FROZEN is None
     default = [r for r in results["runs"] if r["variant"] == "default"]
     assert default and "pl1" in default[0]["experiments"] and "rt4" in default[0]["experiments"]
-    assert progress["experiments"] == [tag for tag in suite.tags() if tag != "dm1"]
+    assert progress["experiments"] == suite.tags()
     assert set(results["experiments"]) == set(suite.plan()["experiments"])
     # one versioned folder with everything: manifest, raw output, and the index of all runs
     assert (folder / "raw" / "runs.csv").is_file() and (folder / "raw" / "results.json").is_file()
     manifest = json.loads((folder / "manifest.json").read_text())
     assert manifest["version"] == 1 and manifest["status"] == "done" and manifest["cases"]["questions"] == 2
-    assert manifest["experiments"] == [tag for tag in suite.tags() if tag != "dm1"]
+    assert manifest["experiments"] == suite.tags()
     index = json.loads((tmp_path / "index.json").read_text())["runs"]
     assert [(entry["version"], entry["status"]) for entry in index] == [(1, "done")]
 
@@ -190,7 +190,7 @@ def test_final_results_combine_hand_pool_and_automatic_scores(run, tmp_path):
     summary = (out / "summary.md").read_text()
     assert "## Overview" in summary and "## dm2: Router" in summary and "Pooled nDCG@5 ↑" in summary
     assert "## pl: Whole pipelines compared" in summary and "**Faithfulness: does the answer stay with its sources?**" in summary
-    assert [info["tag"] for info in data["overview"]] == [tag for tag in suite.tags() if tag != "dm1"]
+    assert [info["tag"] for info in data["overview"]] == suite.tags()
     assert data["phases"] and data["freeze"]["frozen_at"]
 
 

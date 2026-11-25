@@ -12,6 +12,7 @@ test only the routing, only the search or only the answer.
     expected_query       the search words the router should give
     expected_filters     field=value; field=value      e.g.  source=ard; max_duration_minutes=30
                          "none" means: no filters at all
+    expected_filter_scope all (strict, default) or constraints (search text is not a hard filter)
     expected_titles      programmes that should be found, separated by |
                          a title matches when it is part of a programme title (any case);
                          add =grade (0-3) for graded relevance, e.g.  Tatort=3 | Polizeiruf=1
@@ -29,7 +30,7 @@ import re
 
 from models.response_language import LANGUAGES
 
-COLUMNS = ("id", "question", "language", "response_language", "category", "conversation", "expected_tool", "expected_query",
+COLUMNS = ("id", "question", "language", "response_language", "category", "conversation", "expected_tool", "expected_query", "expected_filter_scope",
            "expected_filters", "expected_titles", "expected_no_results", "expected_answer",
            "answer_must_contain", "human_label", "failure_category", "notes")
 TOOLS = ("search_db", "llm_answer")
@@ -90,6 +91,9 @@ def parse_row(row, line, path):
         filters = parse_filters(row.get("expected_filters"))
     except ValueError as error:
         fail(str(error))
+    scope = row.get("expected_filter_scope") or "all"
+    if scope not in ("all", "constraints"):
+        fail("expected_filter_scope must be all or constraints")
     reply = row.get("response_language", "")
     if reply and reply not in LANGUAGES:
         fail(f"response_language must be one of {sorted(LANGUAGES)} or empty, not {reply!r}")
@@ -108,6 +112,7 @@ def parse_row(row, line, path):
         "expected_tool": tool or None,
         "expected_query": row.get("expected_query") or None,
         "expected_filters": filters,
+        "expected_filter_scope": scope,
         "expected_titles": titles,
         "expected_no_results": no_results in YES if no_results else None,
         "expected_answer": row.get("expected_answer") or None,
