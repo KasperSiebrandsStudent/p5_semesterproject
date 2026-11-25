@@ -23,7 +23,8 @@ SCORES = ("tool_ok", "query_exact", "query_f1", "filters_exact", "filters_f1", "
 # right/wrong scores that McNemar can compare between two variants
 BINARY = ("tool_ok", "query_exact", "filters_exact", "no_results_ok", "reply_language_ok")
 # seconds, from run.timing()
-TIMES = ("total_seconds", "query_to_answer_seconds", "follow_up_seconds", "route_seconds", "search_seconds", "fusion_seconds",
+TIMES = ("total_seconds", "query_to_answer_seconds", "router_ttft_seconds", "answer_ttft_seconds",
+         "follow_up_seconds", "route_seconds", "search_seconds", "fusion_seconds",
          "answer_seconds", "check_seconds", "first_token_seconds", "llm_wait_seconds")
 # counts per question
 COUNTS = ("llm_calls", "searches", "input_tokens", "output_tokens", "cited")

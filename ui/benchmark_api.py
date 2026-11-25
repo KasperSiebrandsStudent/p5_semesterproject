@@ -56,7 +56,7 @@ def start(payload):
         if not isinstance(selected, list) or not selected or not all(isinstance(tag, str) for tag in selected):
             return 400, {"error": "Choose at least one experiment."}
         plan(selected=selected)  # an unknown tag raises ValueError: 400
-    name = new_name()
+    name = new_name(quick=bool(limit))
     folder = grading.results_folder() / name
     folder.mkdir(parents=True, exist_ok=True)
     command = [sys.executable, "-m", "eval.benchmark.suite", "--name", name]

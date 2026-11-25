@@ -117,6 +117,28 @@ def components(record):
              "seconds": step["seconds"]} for step in t.get("steps", [])]
 
 
+ROUTER_STEPS = ("Route query",)
+ANSWER_STEPS = ("Write answer", "Direct answer")
+
+
+def model_ttft(record):
+    """(router, answer model) time to first token of one question, from the model calls of the trace.
+
+    A call belongs to the step it ran in; when a step calls twice (a retry) the last call counts.
+    """
+    steps = record.get("steps") or []
+
+    def step_of(event):
+        number = event.get("step")
+        return steps[number - 1]["title"] if isinstance(number, int) and 0 < number <= len(steps) else None
+
+    calls = [event for event in record.get("operations", [])
+             if event.get("kind") == "call" and event.get("ttft_seconds") is not None]
+    router = [event["ttft_seconds"] for event in calls if step_of(event) in ROUTER_STEPS]
+    answer = [event["ttft_seconds"] for event in calls if step_of(event) in ANSWER_STEPS]
+    return (router[-1] if router else None), (answer[-1] if answer else None)
+
+
 def component_totals(parts):
     """Seconds per component for the whole question (a step that ran twice is added up)."""
     totals = {}
@@ -135,12 +157,16 @@ def timing(record):
     done = next((marks[name] for name in ("llm_done_writing", "llm_answer_done") if marks.get(name) is not None),
                 t.get("total_seconds"))
     parts = components(record)
+    router_ttft, answer_ttft = model_ttft(record)
     return {
         "started_at": record.get("started_at"),
         "components": parts,
         "component_seconds": component_totals(parts),
         "query_to_answer_seconds": done,
         "total_seconds": t.get("total_seconds"),
+        # time to first token of the models themselves (Ollama: loading and reading the prompt)
+        "router_ttft_seconds": router_ttft,
+        "answer_ttft_seconds": answer_ttft,
         "follow_up_seconds": steps.get("Resolve follow-up"),
         "route_seconds": steps.get("Route query"),
         "search_seconds": steps.get("BM25 database search"),

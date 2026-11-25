@@ -66,10 +66,9 @@ def run(tmp_path, monkeypatch):
     monkeypatch.setitem(grading.grading_settings(), "overlap", 1)
     monkeypatch.setitem(grading.grading_settings(), "pool_overlap", 1)
     monkeypatch.setattr(grading, "results_folder", lambda: tmp_path)
-    monkeypatch.setattr(final, "final_folder", lambda name: tmp_path / "final" / name)
     everything_but_finetune = [tag for tag in suite.tags() if tag != "dm1"]
-    path = suite.run_suite("suite_test", selected=everything_but_finetune, folder=tmp_path)
-    return tmp_path / "suite_test", json.loads(path.read_text())
+    path = suite.run_suite("v001_test", selected=everything_but_finetune, folder=tmp_path)
+    return tmp_path / "v001_test", json.loads(path.read_text())
 
 
 def test_the_plan_runs_each_pipeline_once():
@@ -112,7 +111,7 @@ def test_every_experiment_is_described_with_known_metrics():
     assert {"faithfulness", "fact_check", "similarity", "quality", "cost"} <= kinds
 
 
-def test_a_run_writes_progress_results_and_releases_the_freeze(run):
+def test_a_run_writes_progress_results_and_releases_the_freeze(run, tmp_path):
     from data import clock
     folder, results = run
     progress = json.loads((folder / "progress.json").read_text())
@@ -124,7 +123,13 @@ def test_a_run_writes_progress_results_and_releases_the_freeze(run):
     assert default and "pl1" in default[0]["experiments"] and "rt4" in default[0]["experiments"]
     assert progress["experiments"] == [tag for tag in suite.tags() if tag != "dm1"]
     assert set(results["experiments"]) == set(suite.plan()["experiments"])
-    assert (folder / "runs.csv").is_file()
+    # one versioned folder with everything: manifest, raw output, and the index of all runs
+    assert (folder / "raw" / "runs.csv").is_file() and (folder / "raw" / "results.json").is_file()
+    manifest = json.loads((folder / "manifest.json").read_text())
+    assert manifest["version"] == 1 and manifest["status"] == "done" and manifest["cases"]["questions"] == 2
+    assert manifest["experiments"] == [tag for tag in suite.tags() if tag != "dm1"]
+    index = json.loads((tmp_path / "index.json").read_text())["runs"]
+    assert [(entry["version"], entry["status"]) for entry in index] == [(1, "done")]
 
 
 def test_grading_is_blind_split_and_saved_per_grader(run):
@@ -166,7 +171,8 @@ def test_final_results_combine_hand_pool_and_automatic_scores(run, tmp_path):
     for g in ("Peter", "Jonas"):
         for item in grading.work(folder, g)["answers"]:
             grading.save_answer(folder, g, item["key"], {"criteria": {"correct": 1, "relevant": 2}})
-    path = final.make_final("suite_test", tmp_path)
+    path = final.make_final("v001_test", tmp_path)
+    assert path == folder / "final" / "final.json"
     data = json.loads(path.read_text())
     table = {row["tag"]: row for row in data["experiments"]["pl"]["table"]}
     # default found the best programme first, the others the worst first: pooled nDCG says so
@@ -203,7 +209,7 @@ def test_spearman_and_heatmap():
 
 def test_suite_names_are_checked(tmp_path, monkeypatch):
     monkeypatch.setattr(grading, "results_folder", lambda: tmp_path)
-    for name in ("../etc", "suite_x/../../y", "benchmark_x", None, "suite_missing"):
+    for name in ("../etc", "v001_x/../../y", "suite_x", "benchmark_x", None, "v999_missing"):
         with pytest.raises(ValueError):
             grading.suite_folder(name)
 
@@ -270,3 +276,26 @@ def test_the_clock_and_guide_freeze_and_thaw(tmp_path, monkeypatch):
                 pass
     assert clock.FROZEN is None and not live.GUIDE.frozen and freeze.lock_holder() is None
     assert record["changed_during_run"] is False
+
+
+def test_versions_count_up_and_name_the_question_file(tmp_path):
+    from eval.benchmark import runs
+    assert runs.next_name(tmp_path).startswith("v001_")
+    (tmp_path / "v001_20261125-1000").mkdir()
+    (tmp_path / "v007_20261125-1100_quick").mkdir()
+    assert runs.next_name(tmp_path).startswith("v008_") and runs.next_name(tmp_path, quick=True).endswith("_quick")
+    assert runs.cases_version("eval/cases/catalogue_bilingual_100_v2.csv") == "v2"
+    assert runs.cases_version("eval/cases/benchmark.csv") is None
+
+
+def test_time_to_first_token_per_model():
+    from eval.benchmark.run import model_ttft
+    from eval.tracing import ollama_timing
+    assert ollama_timing({"load_duration": 0, "prompt_eval_duration": 250_000_000, "eval_duration": 10**9}) == {
+        "ttft_seconds": 0.25, "generate_seconds": 1.0, "load_seconds": 0.0}
+    record = {"steps": [{"title": "Route query"}, {"title": "BM25 database search"}, {"title": "Write answer"}],
+              "operations": [{"kind": "call", "step": 1, "ttft_seconds": 0.05},
+                             {"kind": "call", "step": 2, "ttft_seconds": 0.01},  # embeddings: not a model answer
+                             {"kind": "call", "step": 3, "ttft_seconds": 0.9}]}
+    assert model_ttft(record) == (0.05, 0.9)
+    assert model_ttft({"steps": [], "operations": []}) == (None, None)

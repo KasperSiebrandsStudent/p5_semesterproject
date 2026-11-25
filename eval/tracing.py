@@ -32,12 +32,34 @@ def operation(kind, name, **details):
         event.update(status="complete", seconds=round(trace.elapsed() - start, 4))
 
 
+def ollama_timing(response):
+    """Seconds from Ollama's own measurements of one call (the last chunk of a stream has them).
+
+    ttft_seconds      time to first token: loading the model and reading the prompt, until the
+                      first output token. The same for a streamed answer and a router's tool call,
+                      and free of network time, so models and steps can be compared.
+    generate_seconds  writing the output tokens after the first
+    load_seconds      loading the model (0 when it was already in memory)
+    """
+    def seconds(field):
+        value = response.get(field) if isinstance(response, dict) else getattr(response, field, None)
+        return value / 1e9 if isinstance(value, (int, float)) else None
+
+    load, prompt, generate = seconds("load_duration"), seconds("prompt_eval_duration"), seconds("eval_duration")
+    if load is None and prompt is None:
+        return {}
+    return {"ttft_seconds": round((load or 0) + (prompt or 0), 4),
+            "generate_seconds": None if generate is None else round(generate, 4),
+            "load_seconds": None if load is None else round(load, 4)}
+
+
 def record_usage(event, response):
     for key, field in (("input_tokens", "prompt_eval_count"), ("output_tokens", "eval_count"),
                        ("cached_input_tokens", "cached_input_tokens")):
         value = response.get(field) if isinstance(response, dict) else getattr(response, field, None)
         if isinstance(value, int):
             event[key] = value
+    event.update(ollama_timing(response))
 
 
 class Trace:

@@ -83,7 +83,9 @@ def before_after(split, base, finetuned, seed=None, commit=None, created=None):
 
     def speed(result):
         return {"seconds": result.get("seconds"),
-                "per_question": round(result["seconds"] / n, 3) if result.get("seconds") is not None and n else None}
+                "per_question": round(result["seconds"] / n, 3) if result.get("seconds") is not None and n else None,
+                # the router's time to first token (Ollama: loading and reading the prompt)
+                "ttft_seconds": result.get("ttft_seconds")}
 
     return {
         "meta": {"split": split, "questions": n, "base_model": base["model"], "finetuned_model": finetuned["model"],

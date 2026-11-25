@@ -5,7 +5,7 @@ from eval.benchmark import cases, scores, setups, stats, summary
 from eval.benchmark.labels import summarize_labels
 from eval.benchmark.run import timing
 
-EXAMPLE = setups.SETTINGS["cases"]
+EXAMPLE = "eval/cases/benchmark.csv"  # the small example set (the benchmark itself runs the V2 questions)
 
 
 def write(tmp_path, text):

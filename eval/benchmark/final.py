@@ -1,10 +1,10 @@
 """The final results of a suite run: automatic scores, hand grades, heatmaps and timings, for the report.
 
-    python -m eval.benchmark.final suite_<time>      # or "Make the final results" on the benchmark page
+    python -m eval.benchmark.final v003_20261125-1004   # or "Make the final results" on the benchmark page
 
 Run it when the grading is done (it can be run again: it overwrites). It reads
-the suite's results.json and every grader's grades, and writes
-eval/final_results/<suite>/, which is committed with the project:
+the run's raw/results.json and every grader's grades, and writes the run's
+final/ folder (eval/benchmark_runs/<run>/final/), which is committed:
 
     final.json            everything below, with the settings and the freeze record
     summary.md            the main tables, ready to copy into the report
@@ -44,6 +44,7 @@ from pathlib import Path
 
 from config import load_yaml, project_path
 from eval.benchmark import grading
+from eval.benchmark import runs as run_files
 from eval.benchmark import summary
 from eval.benchmark.experiments import KINDS, METRICS, describe
 from eval.benchmark.stats import bootstrap_ci, spread
@@ -72,7 +73,8 @@ LABELS = {**{key: METRICS[key][0] for key in METRICS}, **AUTOMATIC, **POOLED, **
 
 
 def final_folder(name):
-    return project_path(SETTINGS.get("final_dir", "eval/final_results")) / name
+    """The final/ folder of a run (runs.py)."""
+    return run_files.final_folder(grading.suite_folder(name))
 
 
 def mean(values):
@@ -357,6 +359,14 @@ def finetune_rows(table):
                     rows.append({"metric": key, "label": METRICS[key][0], "questions": row.get("n"),
                                  "before": row["base"][key], "after": row["finetuned"][key],
                                  "change": (row.get("change") or {}).get(key)})
+    # the routers' time to first token, mean seconds per question
+    speed = (table or {}).get("speed") or {}
+    before = ((speed.get("base") or {}).get("ttft_seconds") or {}).get("mean")
+    after = ((speed.get("finetuned") or {}).get("ttft_seconds") or {}).get("mean")
+    if before is not None or after is not None:
+        rows.append({"metric": "router_ttft_seconds", "label": METRICS["router_ttft_seconds"][0],
+                     "better": "lower", "before": before, "after": after,
+                     "change": None if before is None or after is None else round(after - before, 4)})
     return rows
 
 
@@ -408,8 +418,8 @@ def markdown(final):
                 lines += [f"Not run: {final['finetune']['error']}", ""]
             elif rows:
                 lines += ["| Metric | Before | After | Change |", "|---|---|---|---|"]
-                lines += [f"| {r['label']} ↑ | {number(r['before'])} | {number(r['after'])} | {number(r['change'])} |"
-                          for r in rows]
+                lines += [f"| {r['label']} {'↓' if r.get('better') == 'lower' else '↑'} | {number(r['before'])} | "
+                          f"{number(r['after'])} | {number(r['change'])} |" for r in rows]
                 outcomes = final["finetune"].get("outcomes") or {}
                 lines += ["", f"Fixed {outcomes.get('fixed', '-')} and broke {outcomes.get('broken', '-')} "
                               "of the test questions.", ""]
@@ -493,7 +503,7 @@ def make_final(name, folder=None):
         "pool": pool,
     }
 
-    out = final_folder(name)
+    out = run_files.final_folder(suite)
     (out / "tables").mkdir(parents=True, exist_ok=True)
     (out / "heatmaps").mkdir(parents=True, exist_ok=True)
     for experiment, data in experiments.items():
@@ -521,12 +531,14 @@ def make_final(name, folder=None):
     (out / "summary.md").write_text(markdown(final), encoding="utf-8")
     path = out / "final.json"
     path.write_text(json.dumps(final, indent=2, ensure_ascii=False, default=str), encoding="utf-8")
+    run_files.write_manifest(suite, final_made=final["made"], graders=final["grading"]["graders"])
+    run_files.update_index(suite.parent)
     return path
 
 
 def main():
     parser = argparse.ArgumentParser(prog="python -m eval.benchmark.final", description=__doc__.splitlines()[0])
-    parser.add_argument("suite", help="the suite run, e.g. suite_20261125T120000")
+    parser.add_argument("suite", help="the run, e.g. v003_20261125-1004 (eval/benchmark_runs/index.json)")
     path = make_final(parser.parse_args().suite)
     print(f"Final results: {path.parent}")
 

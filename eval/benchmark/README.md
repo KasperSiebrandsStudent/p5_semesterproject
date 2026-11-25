@@ -10,8 +10,16 @@ python -m eval.benchmark --setups default,gpt_oss,small   # three pipelines on t
 
 ## The questions: a CSV
 
-Start from `eval/cases/benchmark.csv`. Only `question` is required; an empty
-cell is not checked.
+The suite runs `eval/cases/catalogue_bilingual_100_v2.csv` (`benchmark.cases`
+in `config/eval.yaml`): Peter's 100 catalogue-grounded questions, 50 Danish and
+50 English, version 2 with ZDF and dated live TV cases
+(`eval/catalogue_metrics/README.md`). Its version is recorded in every run's
+manifest. Version 1 and the small example set `eval/cases/benchmark.csv` stay
+for reference. All V2 questions should search, so the direct answer, follow-up
+and result-question parts are only tested with the example set.
+
+To write your own, start from `eval/cases/benchmark.csv`. Only `question` is
+required; an empty cell is not checked.
 
 | Column | Example | Meaning |
 |---|---|---|
@@ -100,7 +108,9 @@ folder that is, or pass `--output`.
 
 Times: `total_seconds`, `follow_up_seconds`, `route_seconds`, `search_seconds`,
 `fusion_seconds`, `answer_seconds`, `check_seconds`, `first_token_seconds`
-(what the user waits for), `llm_wait_seconds`. Counts: `llm_calls`,
+(what the user waits for), `llm_wait_seconds`. Time to first token of the
+models themselves: `router_ttft_seconds` and `answer_ttft_seconds` (below).
+Counts: `llm_calls`,
 `searches`, `input_tokens`, `output_tokens`, `token_stages`.
 
 ### Filter comparison and title judgments
@@ -294,8 +304,39 @@ answer (`query_to_answer_seconds`) and the total. The run keeps when each
 phase (loading, every experiment, every pipeline, fine-tuning, summaries)
 started and ended. The page shows the phases while it runs.
 
-Everything goes to `eval/results/suite_<time>/` (`progress.json`,
-`results.json`, `runs.csv`, `log.txt`).
+**Time to first token** is measured for both models of a question:
+`router_ttft_seconds` (the decision model) and `answer_ttft_seconds` (the
+model writing the answer), and for dm1 per router on its test set. It is
+Ollama's own measurement of loading the model and reading the prompt until the
+first output token, so it is the same for a streamed answer and a router's
+tool call, has no network time, and compares models fairly. `first_token_seconds`
+is different: from the question until the user sees the first word, with
+routing and search included.
+
+### Versions and folders
+
+Every run is a new version with one folder that holds everything about it
+(`eval/benchmark/runs.py`):
+
+```
+eval/benchmark_runs/
+  index.json                    every run: version, date, status, questions, experiments, commit, graders
+  v003_20261125-1004/           version 3, started 25 Nov 2026 10:04 UTC ("_quick" for a quick try)
+    manifest.json               what ran: question file, its version and sha256, ticked experiments,
+                                pipelines and models, settings, git commit, catalogue freeze
+    progress.json, log.txt      while it runs (not committed)
+    raw/results.json            every question of every pipeline, all scores and timings
+    raw/runs.csv                the same, one row per question and pipeline
+    raw/finetune/               dm1: FunctionGemma before and after fine-tuning
+    grades/<grader>.json        the hand grades, one file per grader
+    final/                      for the report: final.json, summary.md, tables/, heatmaps/
+```
+
+A version is never reused or overwritten. The final results can be made
+again inside a run after more grading; that only replaces the run's `final/`.
+Everything except `progress.json` and `log.txt` is committed, so the team
+shares runs, grades and results through git: commit your `grades/<name>.json`
+when you have graded. In the report, name the version you cite (e.g. "v003").
 
 **2. Grade answers.** Choose your name (Jonas, Peter, Katrine or Kasper,
 `benchmark.grading.graders`). The answers of the whole pipelines are graded:
@@ -334,8 +375,8 @@ what a pipeline missed that another found.
 **4. Final results.** They open with the overview of the experiments that ran;
 then every experiment has its own table with its own metrics, and a heatmap.
 "Make the final results" (on step 1, or
-`python -m eval.benchmark.final suite_<time>`) writes
-`eval/final_results/suite_<time>/`, which is committed with the project:
+`python -m eval.benchmark.final v003_20261125-1004`) writes the run's
+`final/` folder:
 
 | File | What |
 |---|---|

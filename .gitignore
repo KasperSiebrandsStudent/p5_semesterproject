@@ -40,3 +40,7 @@ data/epg/
 finetune/output/
 # lock of a running benchmark (eval/benchmark/freeze.py)
 data/.catalogue_frozen
+# benchmark runs are committed (manifest, raw results, grades, final results), except what is live
+eval/benchmark_runs/*/progress.json
+eval/benchmark_runs/*/log.txt
+eval/benchmark_runs/**/*.tmp

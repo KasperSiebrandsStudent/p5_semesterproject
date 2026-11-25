@@ -26,15 +26,17 @@ A pipeline that several experiments share (the base setup is in all of them)
 runs once.
 
 The catalogue, the programme guide and the clock are frozen for the whole run
-(freeze.py). Everything goes to eval/results/suite_<time>/:
+(freeze.py). Every run is a new version with a folder of its own,
+eval/benchmark_runs/v<NNN>_<date>/ (runs.py has the layout):
 
-    progress.json   what is running now, and when every phase started and ended (the page reads it)
-    results.json    meta (settings, freeze, commit), phases, every experiment's summary and
-                    comparisons, broadcasters, the fine-tuning table and every run
-    runs.csv        one row per run
-    log.txt         what the run printed (when started from the page)
+    manifest.json       what ran: questions and their version, experiments, pipelines, commit, freeze
+    progress.json       what is running now, and when every phase started and ended (the page reads it)
+    raw/results.json    meta, phases, every experiment's summary and comparisons, broadcasters,
+                        the fine-tuning table and every question of every pipeline
+    raw/runs.csv        one row per question and pipeline
+    log.txt             what the run printed (when started from the page)
 
-Grading by hand (grading.py) and the final results (final.py) work on this folder.
+Grading by hand (grading.py) adds grades/, the final results (final.py) final/.
 """
 
 import argparse
@@ -48,7 +50,7 @@ from pathlib import Path
 
 from config import load_yaml, project_path
 from eval.benchmark import cases as case_file
-from eval.benchmark import report, setups, summary
+from eval.benchmark import report, runs as run_files, setups, summary
 from eval.benchmark.experiments import EXPERIMENTS
 from eval.benchmark.freeze import frozen
 
@@ -62,7 +64,7 @@ def now():
 
 
 def suites_folder():
-    return project_path(SETTINGS["results_dir"])
+    return run_files.runs_folder()
 
 
 # ---------------------------------------------------------------------------
@@ -175,6 +177,16 @@ def run_suite(name, limit=None, selected=None, folder=None):
     repeats = SUITE.get("repeats", 1)
     progress = Progress(folder, name, len(cases) * len(planned["variants"]) * repeats)
     progress.data["experiments"] = planned["selected"]
+    run_files.write_manifest(
+        folder, created=progress.data["started_at"], status="running", git_commit=report.git_commit(),
+        cases={"file": cases_path, "version": run_files.cases_version(cases_path),
+               "sha256": case_file.file_hash(cases_path), "questions": len(cases)},
+        experiments=planned["selected"], limit=limit, repeats=repeats,
+        pipelines=[{key: v[key] for key in ("name", "setup", "router", "answer_model", "retrievers", "search_limit",
+                                            "final_limit", "rules", "bm25_drop", "context_drop")}
+                   for v in planned["variants"]],
+        finetune=planned["finetune"], settings=SUITE)
+    run_files.update_index(Path(folder).parent)
     experiment_of = {}
     for experiment, names in planned["experiments"].items():
         for variant in names:
@@ -215,7 +227,7 @@ def run_suite(name, limit=None, selected=None, folder=None):
                 try:
                     from finetune.benchmark import compare
                     finetune = compare(planned["finetune"]["split"], limit=limit,
-                                       output=str(folder / "finetune"))
+                                       output=str(run_files.raw_folder(folder) / "finetune"))
                     finetune["tag"] = tag
                 except Exception as error:  # the experiments are still worth keeping
                     finetune = {"tag": tag, "error": repr(error)}
@@ -230,7 +242,8 @@ def run_suite(name, limit=None, selected=None, folder=None):
             results = {
                 "meta": {
                     "name": name, "created": progress.data["started_at"], "git_commit": report.git_commit(),
-                    "cases": {"file": cases_path, "sha256": case_file.file_hash(cases_path), "questions": len(cases)},
+                    "cases": {"file": cases_path, "version": run_files.cases_version(cases_path),
+                              "sha256": case_file.file_hash(cases_path), "questions": len(cases)},
                     "repeats": repeats, "plan": planned, "suite": SUITE, "freeze": freeze,
                     "catalogue": report.catalogue_snapshot(search),
                 },
@@ -240,13 +253,17 @@ def run_suite(name, limit=None, selected=None, folder=None):
                 "finetune": finetune,
                 "runs": runs,
             }
-            path = folder / "results.json"
-            path.write_text(json.dumps(results, indent=2, ensure_ascii=False, default=str), encoding="utf-8")
-            report.write_csv(folder / "runs.csv", runs)
+            path = run_files.results_path(folder)
+            run_files.write_json(path, results)
+            report.write_csv(run_files.raw_folder(folder) / "runs.csv", runs)
         progress.finish("done")
+        run_files.write_manifest(folder, status="done", ended=progress.data["ended_at"], freeze=freeze)
+        run_files.update_index(Path(folder).parent)
         return path
     except Exception as error:
         progress.finish("failed", f"{error!r}\n{traceback.format_exc(limit=6)}")
+        run_files.write_manifest(folder, status="failed", ended=progress.data["ended_at"], error=repr(error))
+        run_files.update_index(Path(folder).parent)
         raise
 
 
@@ -254,13 +271,14 @@ def titles_of(tag):
     return EXPERIMENTS.get(tag, {}).get("title", "")
 
 
-def new_name():
-    return "suite_" + datetime.now(timezone.utc).strftime("%Y%m%dT%H%M%S")
+def new_name(quick=False):
+    """The next version's folder name (runs.py)."""
+    return run_files.next_name(quick=quick)
 
 
 def main():
     parser = argparse.ArgumentParser(prog="python -m eval.benchmark.suite", description=__doc__.splitlines()[0])
-    parser.add_argument("--name", help="folder name in eval/results (default: suite_<time>)")
+    parser.add_argument("--name", help="folder name in eval/benchmark_runs (default: the next version, v<NNN>_<date>)")
     parser.add_argument("--limit", type=int, help="only the first N questions (a quick try)")
     parser.add_argument("--experiments", help=f"comma-separated tags (default: all of {','.join(tags())})")
     parser.add_argument("--plan", action="store_true", help="print which pipelines would run, and stop")
@@ -280,7 +298,7 @@ def main():
                   f"router test set ({planned['finetune']['split']})")
         print(f"{len(planned['variants'])} pipelines")
         return
-    path = run_suite(args.name or new_name(), args.limit, selected)
+    path = run_suite(args.name or new_name(quick=args.limit is not None), args.limit, selected)
     print(f"\nResults: {path}")
 
 

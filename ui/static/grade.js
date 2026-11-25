@@ -179,6 +179,9 @@ async function renderRun() {
     <div class="panel-head"><h2>${escape(suite.name)}</h2>
       <span class="tag state-${escape(p.status)}">${escape(p.status)}</span>
       ${running ? '<button type="button" id="stop-run">Stop the run</button>' : ''}</div>
+    <p class="muted">Version <b>${escape(suite.version ?? '-')}</b>${suite.cases ? ` &middot; questions: <code>${escape(suite.cases.file)}</code>
+      (${escape(suite.cases.version || 'no version')}, ${suite.cases.questions} questions)` : ''}${suite.limit ? ' &middot; quick try' : ''}
+      &middot; folder <code>eval/benchmark_runs/${escape(suite.name)}/</code></p>
     ${p.experiments?.length ? `<p class="muted">Experiments: ${p.experiments.map((t) => `<span class="tag">${escape(t)}</span>`).join(' ')}</p>` : ''}
     <p>${total ? `${doneRuns} of ${total} questions answered` : ''}${p.current ? ` &middot; now: ${escape(p.current)}` : ''}</p>
     ${total ? `<progress max="${total}" value="${doneRuns}" class="run-progress"></progress>` : ''}
@@ -452,8 +455,11 @@ function experimentPanel(info, f, heat) {
     return `<div class="panel"><h2><span class="tag">${escape(info.tag)}</span> ${escape(info.title)}</h2>${intro}
       ${f.finetune.error ? `<p class="bad">Not run: ${escape(f.finetune.error)}</p>` : `<div class="table-wrap"><table>
         <thead><tr><th>Metric</th><th>Before</th><th>After</th><th>Change</th></tr></thead>
-        <tbody>${(f.finetune_rows || []).map((r) => `<tr><td>${escape(r.label)} ↑</td><td>${percent(r.before)}</td>
-          <td>${percent(r.after)}</td><td>${fixed(r.change)}</td></tr>`).join('')}</tbody></table></div>
+        <tbody>${(f.finetune_rows || []).map((r) => {
+          const format = r.better === 'lower' ? fixed : percent;  // seconds, or shares
+          return `<tr><td>${escape(r.label)} ${r.better === 'lower' ? '↓' : '↑'}</td><td>${format(r.before)}</td>
+            <td>${format(r.after)}</td><td>${fixed(r.change)}</td></tr>`;
+        }).join('')}</tbody></table></div>
         <p class="muted">Fixed ${f.finetune.outcomes?.fixed ?? '-'} and broke ${f.finetune.outcomes?.broken ?? '-'} of the test questions.</p>`}</div>`;
   }
   const e = f.experiments[info.tag];
@@ -492,7 +498,7 @@ async function renderFinal() {
       <p class="muted">Made ${new Date(f.made).toLocaleString()}. ${f.grading.graded_answers} of ${f.grading.answers} answers
         graded by ${escape(f.grading.graders.join(', ') || 'nobody')}. Catalogue frozen at ${escape(f.freeze.frozen_at || '-')};
         changed during the run: <b>${f.freeze.changed_during_run ? 'yes' : 'no'}</b>.
-        Saved in <code>eval/final_results/${escape(f.suite)}/</code> (final.json, summary.md, tables, heatmaps).</p>
+        Saved in <code>eval/benchmark_runs/${escape(f.suite)}/final/</code> (final.json, summary.md, tables, heatmaps).</p>
     </div>
     ${graded ? `<div class="panel"><h2>Hand grades: the whole pipelines</h2>
       <p class="muted">Mean grade, 1 good to 3 bad, with 95% interval; then the share graded 1 and how many could not be assessed.</p>

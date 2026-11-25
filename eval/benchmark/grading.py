@@ -19,7 +19,7 @@ grader grades the first `overlap` answers and `pool_overlap` pools, so the
 agreement can be measured; the rest is split between the graders. Each
 grader's grades are a file of their own, so nobody overwrites anybody:
 
-    eval/results/<suite>/grades/<grader>.json   {"answers": {key: grade}, "pool": {question: {uid: grade}}}
+    eval/benchmark_runs/<run>/grades/<grader>.json   {"answers": {key: grade}, "pool": {question: {uid: grade}}}
 
 Missing information is never forced into a good or bad grade: "can't assess"
 is stored as "na", counted apart and left out of means, shares and agreement.
@@ -33,6 +33,7 @@ from itertools import combinations
 from pathlib import Path
 
 from config import load_yaml, project_path
+from eval.benchmark import runs as run_files
 from eval.benchmark.freeze import alive
 from eval.benchmark.stats import weighted_kappa
 
@@ -78,7 +79,6 @@ LANGUAGE_NAMES = {"da": "Danish", "en": "English", "de": "German", "ca": "Catala
 FAILURES = ["routing", "filter", "search words", "synonym or translation", "title not found",
             "ranking", "missing metadata", "invented facts", "language", "live TV time", "other"]
 
-SUITE_NAME = re.compile(r"suite_[\w.-]{1,60}")
 SETTINGS = load_yaml("eval.yaml")
 
 
@@ -87,7 +87,7 @@ def grading_settings():
 
 
 def results_folder():
-    return project_path(SETTINGS["results_dir"])
+    return run_files.runs_folder()
 
 
 # ---------------------------------------------------------------------------
@@ -95,28 +95,26 @@ def results_folder():
 # ---------------------------------------------------------------------------
 
 def suite_folder(name, folder=None):
-    """The folder of that suite run, or ValueError. Only plain names in the results folder."""
-    if not isinstance(name, str) or not SUITE_NAME.fullmatch(name):
-        raise ValueError("Unknown suite run.")
-    path = Path(folder or results_folder()) / name
-    if not (path / "progress.json").is_file():
-        raise ValueError("Unknown suite run.")
-    return path
+    """The folder of that run, or ValueError. Only plain run names (v001_...) in the runs folder."""
+    return run_files.run_folder(name, folder or results_folder())
 
 
 def suites(folder=None):
     """Every suite run, newest first, with its progress."""
     listed = []
-    for path in sorted(Path(folder or results_folder()).glob("suite_*"), reverse=True):
-        try:
-            progress = json.loads((path / "progress.json").read_text(encoding="utf-8"))
-        except (OSError, ValueError):
-            continue
+    runs = [path for path in Path(folder or results_folder()).glob("v*_*") if run_files.version_of(path.name)]
+    for path in sorted(runs, key=lambda path: run_files.version_of(path.name), reverse=True):
+        manifest = run_files.read_json(path / "manifest.json") or {}
+        # progress.json is not committed: a run from a teammate has only its manifest
+        progress = run_files.read_json(path / "progress.json") or {
+            "name": path.name, "status": manifest.get("status", "done"), "started_at": manifest.get("created"),
+            "ended_at": manifest.get("ended"), "experiments": manifest.get("experiments"), "phases": []}
         if progress.get("status") in ("starting", "running") and not alive(progress.get("pid")):
             progress["status"] = "stopped"  # the process is gone without finishing
-        final = project_path(SETTINGS.get("final_dir", "eval/final_results")) / path.name / "final.json"
-        listed.append({"name": path.name, "progress": progress, "results": (path / "results.json").is_file(),
-                       "final": final.is_file()})
+        listed.append({"name": path.name, "version": run_files.version_of(path.name), "progress": progress,
+                       "cases": manifest.get("cases"), "limit": manifest.get("limit"),
+                       "results": run_files.results_path(path).is_file(),
+                       "final": (run_files.final_folder(path) / "final.json").is_file()})
     return listed
 
 
@@ -133,7 +131,7 @@ def grader_name(name):
 
 
 def grades_path(folder, grader):
-    return Path(folder) / "grades" / f"{grader.casefold()}.json"
+    return run_files.grades_folder(folder) / f"{grader.casefold()}.json"
 
 
 def read_grades(folder, grader):
@@ -158,7 +156,7 @@ def write_grades(folder, grader, grades):
 
 
 def load_results(folder):
-    path = Path(folder) / "results.json"
+    path = run_files.results_path(folder)
     if not path.is_file():
         raise ValueError("This run has no results yet: wait until it is done.")
     return json.loads(path.read_text(encoding="utf-8"))

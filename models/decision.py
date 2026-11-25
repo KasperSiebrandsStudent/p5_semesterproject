@@ -17,7 +17,7 @@ import re
 from xml.etree import ElementTree as ET
 
 from dotenv import load_dotenv
-from eval.tracing import operation, record_usage
+from eval.tracing import ollama_timing, operation, record_usage
 from models.llm import KEEP_ALIVE, client
 from models.query_builder import load_template
 from models.router_rules import ROUTER_SYSTEM_PROMPT, _clean, apply_rules, apply_scope
@@ -113,6 +113,8 @@ class DecisionModel:
                 options={"temperature": 0, "num_predict": self.num_predict},
             )
             record_usage(event, response)
+        # time to first token etc. of this call, also outside a trace (finetune/evaluate.py, dm1)
+        self.last_timing = ollama_timing(response)
 
         calls = response.message.tool_calls or []
         if not calls:

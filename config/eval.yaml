@@ -1,6 +1,5 @@
 trace_dir: traces
 results_dir: eval/results
-final_dir: eval/final_results   # final results of the benchmark suite, committed for the report
 dashboard_results: eval/results/retrieval_evaluations.json
 dcg_k: 10
 benchmark_router:
@@ -9,7 +8,12 @@ benchmark_router:
 
 # python -m eval.benchmark (eval/benchmark/README.md)
 benchmark:
-  cases: eval/cases/benchmark.csv
+  # the questions: Peter's 100 bilingual catalogue questions, version 2 (ZDF and dated live
+  # TV cases; eval/catalogue_metrics/README.md). Version 1 and the small example
+  # set eval/cases/benchmark.csv stay for reference.
+  cases: eval/cases/catalogue_bilingual_100_v2.csv
+  # every run of the suite: one versioned folder each, v001_<date>, v002_<date> ... (eval/benchmark/runs.py)
+  runs_dir: eval/benchmark_runs
   # The pipelines to compare. router: "functiongemma" is the router of the chat
   # (config/decision.yaml); any other name is an Ollama model with tool calling,
   # given the long router prompt. answer: the Ollama model that writes the answer.

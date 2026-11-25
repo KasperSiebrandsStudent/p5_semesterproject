@@ -96,7 +96,15 @@ METRICS = {
     "search_seconds": ("Search time (s)", "lower", "seconds of both searches", "cost"),
     "fusion_seconds": ("Fusion time (s)", "lower", "seconds of merging the two rankings (RRF)", "cost"),
     "answer_seconds": ("Answer time (s)", "lower", "seconds the answer model writes", "cost"),
-    "first_token_seconds": ("First word (s)", "lower", "seconds until the user sees the first word", "cost"),
+    "first_token_seconds": ("First word (s)", "lower",
+                            "seconds from the question until the user sees the first word (routing and search "
+                            "included)", "cost"),
+    "router_ttft_seconds": ("Router time to first token (s)", "lower",
+                            "the router model's time to its first token: loading and reading the prompt "
+                            "(Ollama's own measurement, no network)", "cost"),
+    "answer_ttft_seconds": ("Answer time to first token (s)", "lower",
+                            "the answer model's time to its first token: loading and reading the prompt with "
+                            "the programmes (Ollama's own measurement, no network)", "cost"),
     "query_to_answer_seconds": ("Question to answer (s)", "lower", "seconds from the question to the written answer",
                                 "cost"),
     "input_tokens": ("Input tokens", "lower", "tokens sent to the models per question", "cost"),
@@ -111,8 +119,8 @@ METRICS = {
 PIPELINE_METRICS = ["human_correct", "human_supported", "human_relevant", "human_language", "human_clear",
                     "human_explanation", "citations_valid", "answer_programmes_similarity", "explanation_grounded",
                     "must_contain", "no_results_ok", "expected_answer_similarity", "question_answer_similarity",
-                    "reply_language_ok", "tool_ok", "pooled_ndcg", "query_to_answer_seconds", "first_token_seconds",
-                    "input_tokens"]
+                    "reply_language_ok", "tool_ok", "pooled_ndcg", "router_ttft_seconds", "answer_ttft_seconds",
+                    "query_to_answer_seconds", "first_token_seconds", "input_tokens"]
 
 EXPERIMENTS = {
     "dm1": {
@@ -121,7 +129,7 @@ EXPERIMENTS = {
         "question": "Did fine-tuning make the small router better at our tool calls?",
         "why": "The pipeline relies on a 270M-parameter router. Fine-tuning is only worth its cost if it clearly "
                "improves valid calls, the right tool and the right filters on questions it was not trained on.",
-        "metrics": ["parsed", "tool", "exact", "f1"],
+        "metrics": ["parsed", "tool", "exact", "f1", "router_ttft_seconds"],
         "read": "Paired on the same test questions: the table also counts the questions fine-tuning fixed and broke.",
     },
     "dm2": {
@@ -135,7 +143,7 @@ EXPERIMENTS = {
                "It also answers whether a separate router is needed at all, or the large model can route itself.",
         "metrics": ["tool_ok", "query_f1", "filters_exact", "filters_f1", "requirements_share", "pooled_ndcg",
                     "citations_valid", "answer_programmes_similarity", "question_answer_similarity",
-                    "route_seconds", "query_to_answer_seconds", "input_tokens"],
+                    "route_seconds", "router_ttft_seconds", "query_to_answer_seconds", "input_tokens"],
         "read": "McNemar on right tool and exact filters says whether a difference is more than chance. The "
                 "answer metrics show whether a routing difference changes the answer; the answers are not graded "
                 "by hand here, as the answer model is the same as pl1's.",
@@ -173,7 +181,8 @@ EXPERIMENTS = {
         "question": "Does the answer get better with more programmes, or only longer, slower and less faithful?",
         "why": "More context means more tokens and more chances to cite the wrong programme.",
         "metrics": ["pooled_ndcg", "pooled_recall", "citations_valid", "answer_programmes_similarity",
-                    "question_answer_similarity", "input_tokens", "answer_seconds", "first_token_seconds"],
+                    "question_answer_similarity", "input_tokens", "answer_ttft_seconds", "answer_seconds",
+                    "first_token_seconds"],
         "read": "Pooled nDCG@5 compares the top 5 of each; recall shows what the extra programmes add.",
     },
     "rt4": {
@@ -194,7 +203,8 @@ EXPERIMENTS = {
         "why": "The catalogues of the broadcasters are incomplete. This shows which missing fields hurt the answer "
                "most, i.e. which metadata is worth completing.",
         "metrics": ["citations_valid", "answer_programmes_similarity", "must_contain", "question_answer_similarity",
-                    "expected_answer_similarity", "reply_language_ok", "input_tokens", "answer_seconds"],
+                    "expected_answer_similarity", "reply_language_ok", "input_tokens", "answer_ttft_seconds",
+                    "answer_seconds"],
         "read": "Retrieval is the same in every variant, so differences come from the answer alone. A drop in "
                 "semantic faithfulness with a field missing points to invented facts.",
     },

@@ -41,6 +41,11 @@ class OllamaRouter:
             return {"name": "search_db", "arguments": arguments}
         return parse_call(self.router._generate(question))
 
+    @property
+    def timing(self):
+        """Time to first token etc. of the last question (eval/tracing.py ollama_timing)."""
+        return getattr(self.router, "last_timing", None) or {}
+
 
 class LocalRouter:
     """Run a local adapter or merged checkpoint with Transformers."""
@@ -75,16 +80,23 @@ class LocalRouter:
 def evaluate(router, name, rows):
     totals = defaultdict(lambda: defaultdict(float))
     failures, pairs, answers, started = [], [], [], time.time()
+    ttfts = []  # the router's time to first token per question, when the router reports it
     from tqdm import tqdm
 
     progress = tqdm(rows, desc=name, unit="question", dynamic_ncols=True)
     for i, row in enumerate(progress, start=1):
+        asked = time.perf_counter()
         got = router(row["question"])
+        seconds = time.perf_counter() - asked
+        ttft = (getattr(router, "timing", None) or {}).get("ttft_seconds")
+        if ttft is not None:
+            ttfts.append(ttft)
         result = score(row["call"], got)
         pairs.append((row["call"], got))
         # every question with its call and score, for the before/after report (finetune/benchmark.py)
         answers.append({"question": row["question"], "kind": row["kind"], "language": row["language"],
-                        "expected": row["call"], "got": got, **result})
+                        "expected": row["call"], "got": got, "seconds": round(seconds, 4), "ttft_seconds": ttft,
+                        **result})
         for group in ("all", f"kind:{row['kind']}", f"language:{row['language']}"):
             totals[group]["n"] += 1
             for key, value in result.items():
@@ -102,7 +114,17 @@ def evaluate(router, name, rows):
     confusion = [{"expected": expected, "got": got, "count": count}
                  for (expected, got), count in sorted(tool_confusion(pairs).items(), key=str)]
     return {"model": name, "scores": report, "confusion": confusion,
-            "seconds": round(time.time() - started, 1), "failures": failures[:200], "answers": answers}
+            "seconds": round(time.time() - started, 1), "ttft_seconds": time_spread(ttfts),
+            "failures": failures[:200], "answers": answers}
+
+
+def time_spread(values):
+    """Mean, median and p95 of a list of seconds (None when empty)."""
+    if not values:
+        return None
+    ordered = sorted(values)
+    return {"mean": round(sum(ordered) / len(ordered), 4), "median": round(ordered[len(ordered) // 2], 4),
+            "p95": round(ordered[min(len(ordered) - 1, int(0.95 * len(ordered)))], 4), "n": len(ordered)}
 
 
 def main():
