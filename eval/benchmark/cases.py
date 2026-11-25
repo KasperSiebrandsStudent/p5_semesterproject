@@ -27,7 +27,9 @@ import csv
 import hashlib
 import re
 
-COLUMNS = ("id", "question", "language", "category", "conversation", "expected_tool", "expected_query",
+from models.response_language import LANGUAGES
+
+COLUMNS = ("id", "question", "language", "response_language", "category", "conversation", "expected_tool", "expected_query",
            "expected_filters", "expected_titles", "expected_no_results", "expected_answer",
            "answer_must_contain", "human_label", "failure_category", "notes")
 TOOLS = ("search_db", "llm_answer")
@@ -88,6 +90,9 @@ def parse_row(row, line, path):
         filters = parse_filters(row.get("expected_filters"))
     except ValueError as error:
         fail(str(error))
+    reply = row.get("response_language", "")
+    if reply and reply not in LANGUAGES:
+        fail(f"response_language must be one of {sorted(LANGUAGES)} or empty, not {reply!r}")
     titles = parse_titles(row.get("expected_titles"))
     if any(not 0 <= grade <= 3 for grade in titles.values()):
         fail("title grades must be 0 to 3")
@@ -96,6 +101,8 @@ def parse_row(row, line, path):
         "id": row.get("id") or f"line{line}",
         "question": row["question"],
         "language": row.get("language") or None,
+        # the reply language chosen in the chat; empty: none chosen
+        "response_language": reply or None,
         "category": row.get("category") or None,
         "conversation": row.get("conversation") or None,
         "expected_tool": tool or None,

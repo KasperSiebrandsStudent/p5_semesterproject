@@ -1,8 +1,10 @@
-"""Grading benchmark answers by hand: 1 good, 2 partly, 3 bad.
+"""Grading benchmark answers by hand: 1 good, 2 partly, 3 bad, or "can't assess".
 
 The grading page (http://127.0.0.1:8765/grade, ui/static/grade.js) shows one
-answer of a benchmark run at a time. A grader clicks 1, 2 or 3 for each
-criterion and for each programme the answer was given. This module loads the
+answer of a benchmark run at a time, with the full text the answer model was
+given. A grader clicks a grade for each criterion and for each programme the
+answer was given, or "Can't assess" when the information to judge is missing:
+missing data is never forced into a good or bad grade. This module loads the
 runs, stores the grades and summarizes them.
 
     python -m eval.benchmark.grading eval/results/benchmark_<time>.json   # print and save the summary
@@ -14,8 +16,11 @@ each other:
 
 The summary (also saved as benchmark_<time>_grades.json next to the results):
 
-    per variant      mean grade and share graded 1 per criterion, and the human nDCG
-                     and precision of the programmes given to the answer
+    per variant      per criterion: how many were graded, how many could not be assessed,
+                     the mean grade and the share of each grade (can't assess left out);
+                     and the human nDCG and precision of the programmes given to the answer.
+                     That nDCG is the order among the programmes the graders judged: it
+                     does not show whether the search missed other relevant programmes.
     agreement        for answers graded by two people or more: exact agreement and
                      quadratic weighted Cohen's kappa, per criterion
     similarity       how well each automatic similarity score separates the answers
@@ -36,26 +41,43 @@ from config import load_yaml, project_path
 from eval.metrics import dcg, roc_auc
 
 GRADES = (1, 2, 3)
+NA = "na"  # can't assess: the information needed to judge is missing
 
-# what the grader judges for every answer; "when" limits a criterion to some rows
+SCALE = [{"value": 1, "label": "1"}, {"value": 2, "label": "2"}, {"value": 3, "label": "3"}]
+CANT_ASSESS = {"value": NA, "label": "Can't assess"}
+
+# what the grader judges for every answer; "when" limits a criterion to some rows.
+# Every criterion also offers "Can't assess".
 CRITERIA = [
-    {"key": "correct", "label": "Correct",
-     "help": "1: every fact in the answer is in the programme data. 2: a small error or a guess. "
-             "3: invented or wrong facts, or a programme that was not given."},
-    {"key": "relevant", "label": "Relevant",
-     "help": "1: the answer gives what the question asked for. 2: partly, or with noise. "
+    {"key": "correct", "label": "Correct", "options": SCALE,
+     "help": "Are the facts true (titles, years, lengths, languages, times)? 1: all right. "
+             "2: a small error or a guess. 3: wrong or invented facts."},
+    {"key": "supported", "label": "Supported by the sources",
+     "options": [{"value": 1, "label": "Supported"}, {"value": 3, "label": "Not supported"}],
+     "help": "Can every factual claim be found in what the model was given (the source text on this page)? "
+             "Not supported: at least one claim is not there, even if it happens to be true. "
+             "Can't assess: the model was given no sources, e.g. small talk."},
+    {"key": "relevant", "label": "Relevant", "options": SCALE,
+     "help": "1: gives what the question asked for. 2: partly, or with noise. "
              "3: off topic, ignores a requirement, or recommends something when nothing fits."},
-    {"key": "clear", "label": "Clear",
-     "help": "1: in the user's language, short and easy to follow. 2: understandable but clumsy or too long. "
-             "3: wrong language or hard to understand."},
-    {"key": "explanation", "label": "Explanation", "when": "result",
+    {"key": "language", "label": "Reply language",
+     "options": [{"value": 1, "label": "Right language"}, {"value": 3, "label": "Wrong language"}],
+     "help": "Is the answer in the language it should be in (shown above)? Titles and names in "
+             "their original language do not count against it."},
+    {"key": "clear", "label": "Clear", "options": SCALE,
+     "help": "1: short and easy to follow. 2: understandable but clumsy or too long. 3: hard to understand."},
+    {"key": "explanation", "label": "Explanation", "when": "result", "options": SCALE,
      "help": "Only for a question about earlier results. 1: the reason matches the search details. "
              "2: vague or partly right. 3: invents a reason or gets the order wrong."},
 ]
 CRITERION_KEYS = [criterion["key"] for criterion in CRITERIA]
+ALLOWED = {c["key"]: {option["value"] for option in c["options"]} | {NA} for c in CRITERIA}
 
 PROGRAMME_HELP = ("1: fits the question. 2: partly fits (right topic, misses a requirement). "
-                  "3: does not fit.")
+                  "3: does not fit. Can't assess: the source text lacks what you need to judge it.")
+
+# names for the reply language shown to the grader
+LANGUAGE_NAMES = {"da": "Danish", "en": "English", "de": "German", "ca": "Catalan"}
 
 # where it first went wrong, for answers graded 2 or 3
 FAILURES = ["routing", "filter", "search words", "synonym or translation", "title not found",
@@ -135,6 +157,32 @@ def criteria_for(run):
     return [c["key"] for c in CRITERIA if c.get("when") is None or c["when"] == run.get("category")]
 
 
+def reply_language(run):
+    """The language the answer should be in, and why."""
+    if run.get("response_language"):
+        code, why = run["response_language"], "chosen as reply language in the chat"
+    elif run.get("language"):
+        code, why = run["language"], "no reply language chosen, so the language of the question"
+    else:
+        return None
+    return {"code": code, "name": LANGUAGE_NAMES.get(code, code), "why": why}
+
+
+def split_context(context):
+    """The text the answer model got, as (lead text, {uid: that programme's block})."""
+    if not context:
+        return None, {}
+    lead, blocks = context, {}
+    parts = re.split(r"(?m)^(?=- \[)", context)
+    if len(parts) > 1:
+        lead = parts[0].strip() or None
+        for part in parts[1:]:
+            uid = re.match(r"- \[([^\]]+)\]", part)
+            if uid:
+                blocks[uid.group(1)] = part.rstrip()
+    return lead, blocks
+
+
 def earlier_turns(runs, run):
     """The questions and answers before this one in the same chat (same variant and repeat)."""
     if not run.get("conversation"):
@@ -160,13 +208,19 @@ def items(result, grader):
     listed = []
     for position in order:
         run = runs[position]
+        lead, blocks = split_context(run.get("context"))
+        found = [dict(p, source_text=blocks.get(str(p.get("uid")))) for p in run.get("found") or []]
         listed.append({
             "key": run_key(run), "variant": run.get("variant"), "id": run.get("id"),
             "question": run.get("question"), "language": run.get("language"), "category": run.get("category"),
             "turn": run.get("turn"), "earlier": earlier_turns(runs, run),
             "answer": run.get("answer") or "", "error": run.get("error"),
             "route": run.get("route") or {}, "path": run.get("path"),
-            "found": run.get("found") or [], "shown": [p.get("uid") for p in run.get("shown") or []],
+            "reply_language": reply_language(run),
+            # what the model was given: for a search the programmes' blocks (in found) with this
+            # lead text; for a direct answer in a chat, the earlier answer and its search details
+            "context": lead, "has_context": run.get("context") is not None,
+            "found": found, "shown": [p.get("uid") for p in run.get("shown") or []],
             "criteria": criteria_for(run),
             "notes": run.get("notes"),
             "automatic": {key: run.get(key) for key in (
@@ -187,11 +241,9 @@ def clean_grade(grade, item):
     if not isinstance(grade, dict):
         raise ValueError("A grade must be an object.")
 
-    def one_to_three(value):
-        if value is None:
-            return None
-        if value not in GRADES or isinstance(value, bool):
-            raise ValueError("Grades are 1, 2 or 3.")
+    def checked(value, allowed):
+        if isinstance(value, bool) or value not in allowed:
+            raise ValueError("Grades are 1, 2, 3 or can't assess, as offered for that row.")
         return value
 
     criteria = grade.get("criteria") or {}
@@ -207,8 +259,9 @@ def clean_grade(grade, item):
         raise ValueError("Unknown failure category.")
     note = str(grade.get("note") or "")[:500]
     return {
-        "criteria": {key: one_to_three(value) for key, value in criteria.items() if value is not None},
-        "programmes": {uid: one_to_three(value) for uid, value in programmes.items() if value is not None},
+        "criteria": {key: checked(value, ALLOWED[key]) for key, value in criteria.items() if value is not None},
+        "programmes": {uid: checked(value, set(GRADES) | {NA}) for uid, value in programmes.items()
+                       if value is not None},
         "failure": failure, "note": note,
         "updated": datetime.now(timezone.utc).isoformat(timespec="seconds"),
     }
@@ -253,10 +306,12 @@ def weighted_kappa(first, second):
 def human_ranking(found, programmes):
     """nDCG and precision of the programmes given to the answer, from the grader's 1-3.
 
-    Gain: 1 -> 2, 2 -> 1, 3 -> 0. The ideal is the same graded programmes in
-    the best order, so only the order and what was graded count.
+    Gain: 1 -> 2, 2 -> 1, 3 -> 0; "can't assess" is left out. The ideal is the
+    same graded programmes in the best order, so this is the ranking among the
+    judged programmes only: it cannot show programmes the search missed.
     """
-    gains = [3 - programmes[str(p.get("uid"))] for p in found if str(p.get("uid")) in programmes]
+    grades = [programmes.get(str(p.get("uid"))) for p in found]
+    gains = [3 - grade for grade in grades if grade in GRADES]
     if not gains:
         return None, None
     ideal = dcg(sorted(gains, reverse=True), len(gains))
@@ -296,9 +351,10 @@ def summarize(result):
     for variant, bucket in sorted(per_variant.items()):
         criteria = {}
         for criterion in CRITERION_KEYS:
-            values = bucket["criteria"].get(criterion) or []
+            given = bucket["criteria"].get(criterion) or []
+            values = [value for value in given if value != NA]  # can't assess is counted, not averaged
             criteria[criterion] = {
-                "n": len(values), "mean": average(values),
+                "n": len(values), "cant_assess": len(given) - len(values), "mean": average(values),
                 **{f"share_{g}": round(values.count(g) / len(values), 4) if values else None for g in GRADES}}
         variants.append({"variant": variant, "answers": len(bucket["answers"]), "grades": sum(
             1 for _, key, _ in rows if runs[key].get("variant") == variant),
@@ -315,12 +371,13 @@ def summarize(result):
                 if criterion == "programmes":
                     left, right = graders[a][key].get("programmes") or {}, graders[b][key].get("programmes") or {}
                     for uid in set(left) & set(right):
-                        first.append(left[uid])
-                        second.append(right[uid])
+                        if left[uid] in GRADES and right[uid] in GRADES:
+                            first.append(left[uid])
+                            second.append(right[uid])
                 else:
                     left = (graders[a][key].get("criteria") or {}).get(criterion)
                     right = (graders[b][key].get("criteria") or {}).get(criterion)
-                    if left is not None and right is not None:
+                    if left in GRADES and right in GRADES:  # both could assess it
                         first.append(left)
                         second.append(right)
             same += sum(x == y for x, y in zip(first, second))
@@ -355,9 +412,11 @@ def main():
         print(f"\n{row['variant']}  ({row['answers']} answers)")
         for key, value in row["criteria"].items():
             if value["n"]:
-                print(f"  {key:12} mean {value['mean']:.2f}   graded 1: {value['share_1']:.0%}   (of {value['n']})")
+                print(f"  {key:12} mean {value['mean']:.2f}   graded 1: {value['share_1']:.0%}   (of {value['n']}, "
+                      f"{value['cant_assess']} could not be assessed)")
         if row["human_ndcg"] is not None:
-            print(f"  {'programmes':12} nDCG {row['human_ndcg']:.2f}   fitting: {row['human_precision']:.0%}")
+            print(f"  {'programmes':12} nDCG {row['human_ndcg']:.2f}   fitting: {row['human_precision']:.0%}   "
+                  "(order among the judged programmes; does not show missed ones)")
     print("\nAgreement between graders")
     for key, value in summary["agreement"].items():
         if value["pairs"]:

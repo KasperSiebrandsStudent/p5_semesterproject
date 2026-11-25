@@ -47,11 +47,17 @@ ol.grade-rows > li { position: relative; padding-left: 32px; }
 .grade-row { display: grid; grid-template-columns: 1fr auto; align-items: start; gap: 12px; padding: 10px 12px;
   border: 1px solid var(--line); border-radius: 10px; background: var(--surface); }
 .description { margin: 4px 0 0; font-size: 13px; color: var(--text); }
-.grade-buttons { display: flex; gap: 4px; }
+.grade-buttons { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 4px; max-width: 300px; }
 .grade-buttons button { width: 40px; height: 36px; padding: 0; font-size: 15px; }
 .grade-buttons .g1[aria-pressed="true"] { background: var(--ok); border-color: var(--ok); color: #fff; }
 .grade-buttons .g2[aria-pressed="true"] { background: var(--orange); border-color: var(--orange); color: #173b5a; }
 .grade-buttons .g3[aria-pressed="true"] { background: var(--bad); border-color: var(--bad); color: #fff; }
+.grade-buttons button.wide { width: auto; padding: 0 10px; font-size: 13px; }
+.grade-buttons .gna[aria-pressed="true"] { background: var(--line-strong); border-color: var(--line-strong); color: #fff; }
+.source-text { margin: 6px 0 0; padding: 8px 10px; border-radius: 8px; background: var(--sunken); font: 12px/1.5 ui-monospace, Menlo, monospace;
+  white-space: pre-wrap; overflow-wrap: anywhere; }
+.source-box { max-height: 320px; overflow-y: auto; }
+.grade-language { margin: 10px 0 0; font-size: 14px; }
 
 .grade-extra, .grade-note { display: grid; gap: 4px; margin-top: 14px; font-size: 13px; font-weight: 600; color: var(--muted); }
 .grade-extra[hidden] { display: none; }
@@ -62,7 +68,9 @@ ol.grade-rows > li { position: relative; padding-left: 32px; }
 .grade-nav { position: sticky; bottom: 0; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin-top: 12px;
   padding: 10px 0; background: var(--bg); }
 .grade-keys { flex: 1; color: var(--faint); font-size: 12px; }
-.grade-status { position: fixed; right: 16px; bottom: 12px; margin: 0; color: var(--muted); font-size: 12px; }
+.grade-status { position: fixed; right: 16px; bottom: 64px; margin: 0; padding: 2px 8px; border-radius: 6px;
+  background: var(--sunken); color: var(--muted); font-size: 12px; }
+.grade-status:empty { display: none; }
 
 .table-wrap { overflow-x: auto; }
 .grade-page table { border-collapse: collapse; width: 100%; font-size: 13px; font-variant-numeric: tabular-nums; }

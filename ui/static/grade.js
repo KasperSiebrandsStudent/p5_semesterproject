@@ -1,4 +1,5 @@
-// The grading page: one benchmark answer at a time, graded 1 (good), 2 (partly) or 3 (bad).
+// The grading page: one benchmark answer at a time, graded 1 (good), 2 (partly) or 3 (bad),
+// or "can't assess" when the information to judge is missing.
 // The server keeps each grader's grades in a file of their own (eval/benchmark/grading.py).
 'use strict';
 
@@ -6,6 +7,8 @@ const $ = (id) => document.getElementById(id);
 const escape = (text) => String(text ?? '').replace(/[&<>"']/g, (c) => (
   { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const WORDS = { 1: 'good', 2: 'partly', 3: 'bad' };
+const NA = 'na';  // can't assess
+const PROGRAMME_OPTIONS = [{ value: 1, label: '1' }, { value: 2, label: '2' }, { value: 3, label: '3' }];
 
 let data = null;   // {file, grader, items, grades, criteria, programme_help, failures}
 let index = 0;     // the answer on screen
@@ -17,7 +20,12 @@ function remember(key, value) {
 function recall(key) {
   try { return localStorage.getItem('grade.' + key) || ''; } catch (_) { return ''; }
 }
-function status(text) { $('status').textContent = text; }
+let statusTimer = null;
+function status(text) {
+  $('status').textContent = text;
+  clearTimeout(statusTimer);
+  statusTimer = setTimeout(() => { $('status').textContent = ''; }, 4000);  // a short note, then gone
+}
 
 async function api(path, body) {
   const response = await fetch(path, body ? {
@@ -77,24 +85,56 @@ function done(item) {
   return !!grade && rows(item).every((row) => grade[row.kind]?.[row.key]);
 }
 
-function buttons(kind, key, value) {
-  return `<div class="grade-buttons" role="group">${[1, 2, 3].map((n) => `
-    <button type="button" class="g${n}" data-kind="${kind}" data-key="${escape(key)}" data-value="${n}"
-      aria-pressed="${value === n}" title="${n}: ${WORDS[n]}">${n}</button>`).join('')}</div>`;
+function optionsOf(row) {
+  if (row.kind === 'programmes') return PROGRAMME_OPTIONS;
+  return data.criteria.find((c) => c.key === row.key).options;
 }
 
+// the grade buttons of one row, then "Can't assess"
+function buttons(kind, key, value) {
+  const options = optionsOf({ kind, key });
+  const button = (option, css) => `<button type="button" class="${css}" data-kind="${kind}" data-key="${escape(key)}"
+      data-value="${option.value}" aria-pressed="${value === option.value}"
+      ${WORDS[option.label] ? `title="${option.value}: ${WORDS[option.value]}"` : ''}>${escape(option.label)}</button>`;
+  return `<div class="grade-buttons" role="group">
+    ${options.map((o) => button(o, `g${o.value}${o.label.length > 1 ? ' wide' : ''}`)).join('')}
+    ${button({ value: NA, label: "Can't assess" }, 'gna wide')}</div>`;
+}
+
+// a list or a single value as text
+const list = (value) => (Array.isArray(value) ? value.join(', ') : value);
+
 function programmeHtml(p, grade, shown) {
-  const facts = [p.source, p.year, p.duration && `${p.duration} min`,
-    Array.isArray(p.genres) ? p.genres.join(', ') : p.genres,
-    Array.isArray(p.audio_languages) ? p.audio_languages.join(', ') : p.audio_languages].filter(Boolean);
+  // old runs have no source text: show the fields they kept. Durations are in seconds (data/psm/mapping.py).
+  const facts = [p.source, p.year, p.duration && `${Math.round(p.duration / 60)} min`, list(p.genres),
+    p.audio_languages && `audio ${list(p.audio_languages)}`, p.subtitle_languages && `subtitles ${list(p.subtitle_languages)}`,
+    p.channel, p.start_time && `${p.start_time} - ${p.end_time || '?'}`].filter(Boolean);
   return `<li class="grade-row">
     <div>
       <strong>${escape(p.title)}</strong>${shown ? ' <span class="tag">shown as a card</span>' : ''}
-      <div class="muted">${escape(facts.join(' · '))}</div>
-      ${p.description ? `<p class="description">${escape(p.description)}</p>` : ''}
+      ${p.source_text ? `<pre class="source-text">${escape(p.source_text)}</pre>`
+        : `<div class="muted">${escape(facts.join(' · '))}</div>
+           ${p.description ? `<p class="description">${escape(p.description)}</p>` : ''}
+           <div class="muted">Older run: the exact text the model got was not saved.</div>`}
     </div>
     ${buttons('programmes', String(p.uid), grade.programmes[String(p.uid)])}
   </li>`;
+}
+
+// what the model was given, for answers that are not a search
+function contextHtml(item) {
+  if (item.found.length) {
+    return `<h3>What the model was given</h3>
+      <p class="muted">The search, and the full text of each programme in the list further down.</p>
+      ${item.context ? `<pre class="source-text">${escape(item.context)}</pre>` : ''}`;
+  }
+  if (item.context) {
+    return `<h3>What the model was given</h3>
+      <p class="muted">The earlier answer in this chat, with its search details.</p>
+      <pre class="source-text source-box">${escape(item.context)}</pre>`;
+  }
+  return `<h3>What the model was given</h3><p class="muted">${item.has_context
+    ? 'An empty context.' : 'No sources: a general answer (or an older run that did not save them).'}</p>`;
 }
 
 function render() {
@@ -112,7 +152,8 @@ function render() {
   const route = item.route || {};
   const filters = Object.entries(route.filters || {}).filter(([, v]) => v !== null && v !== '' && !(Array.isArray(v) && !v.length));
   const automatic = Object.entries(item.automatic || {}).filter(([, v]) => v !== null && v !== undefined);
-  const needsFailure = rows(item).some((row) => (grade[row.kind]?.[row.key] || 0) > 1);
+  const needsFailure = rows(item).some((row) => typeof grade[row.kind]?.[row.key] === 'number' && grade[row.kind][row.key] > 1);
+  const language = item.reply_language;
 
   $('card').innerHTML = `
     <div class="grade-meta">
@@ -127,6 +168,10 @@ function render() {
     <h2 class="grade-question">${escape(item.question)}</h2>
     ${item.notes ? `<p class="muted">Note in the CSV: ${escape(item.notes)}</p>` : ''}
     <div class="answer-text grade-answer">${item.error ? `<span class="bad">Error: ${escape(item.error)}</span>` : escape(item.answer) || '<i>No answer</i>'}</div>
+    ${language ? `<p class="grade-language">The answer should be in <b>${escape(language.name)}</b>
+      <span class="muted">(${escape(language.why)})</span></p>` : ''}
+
+    ${contextHtml(item)}
 
     <h3>The answer</h3>
     <ul class="grade-rows">${item.criteria.map((key) => `
@@ -136,7 +181,7 @@ function render() {
       </li>`).join('')}
     </ul>
 
-    <h3>Programmes given to the answer <span class="muted">(${item.found.length})</span></h3>
+    <h3>Programmes given to the answer <span class="muted">(${item.found.length}, the full text the model got)</span></h3>
     ${item.found.length ? `<p class="muted">${escape(data.programme_help)}</p>
       <ol class="grade-rows">${item.found.map((p) => programmeHtml(p, grade, item.shown.includes(p.uid))).join('')}</ol>`
       : '<p class="muted">No search, or nothing found.</p>'}
@@ -151,12 +196,13 @@ function render() {
       <textarea id="note" rows="2" maxlength="500">${escape(grade.note || '')}</textarea>
     </label>
 
-    <details class="grade-details"><summary>Routing and automatic scores</summary>
+    ${!done(item) ? `<p class="muted grade-details">Routing and automatic scores appear when every row is graded,
+      so they do not steer your grades.</p>` : `<details class="grade-details"><summary>Routing and automatic scores</summary>
       <p><b>Path:</b> ${escape(item.path || '-')} &nbsp; <b>Tool:</b> ${escape(route.tool || '-')}
         &nbsp; <b>Search words:</b> ${escape(route.query || '-')}</p>
       <p><b>Filters:</b> ${filters.length ? filters.map(([k, v]) => `${escape(k)}=${escape(JSON.stringify(v))}`).join(', ') : 'none'}</p>
       <p>${automatic.map(([k, v]) => `<span class="tag">${escape(k)} ${escape(typeof v === 'number' ? +v.toFixed(3) : v)}</span>`).join(' ')}</p>
-    </details>`;
+    </details>`}`;
   $('card').scrollIntoView({ block: 'start' });
 }
 
@@ -170,6 +216,7 @@ function save() {
 }
 
 function setGrade(kind, key, value) {
+  if (value !== NA && !optionsOf({ kind, key }).some((o) => o.value === value)) return;  // e.g. 2 on a yes/no row
   const grade = gradeOf(data.items[index]);
   grade[kind][key] = grade[kind][key] === value ? null : value;  // a second click removes the grade
   if (grade[kind][key] === null) delete grade[kind][key];
@@ -200,18 +247,21 @@ async function summary() {
     <div class="panel">
       <h2>${escape(s.file)}</h2>
       <p class="muted">${s.graded_answers} of ${s.answers} answers graded by ${escape(s.graders.join(', ') || 'nobody yet')}.
-        Mean grade: lower is better (1 good, 3 bad). "Graded 1" is the share of good grades.</p>
+        Mean grade: lower is better (1 good, 3 bad). "Graded 1" is the share of good grades (for the yes/no rows:
+        supported, right language). Answers that could not be assessed are counted apart and left out of both.</p>
       <div class="table-wrap"><table>
-        <thead><tr><th>Setup</th><th>Answers</th>${keys.map((k) => `<th>${escape(label[k])}<br><span class="muted">mean / graded 1</span></th>`).join('')}
+        <thead><tr><th>Setup</th><th>Answers</th>${keys.map((k) => `<th>${escape(label[k])}<br><span class="muted">mean / graded 1 (n, can't assess)</span></th>`).join('')}
           <th>Programmes<br><span class="muted">nDCG / fitting</span></th></tr></thead>
         <tbody>${s.variants.map((v) => `<tr><td>${escape(v.variant)}</td><td>${v.answers}</td>
-          ${keys.map((k) => `<td>${fixed(v.criteria[k].mean)} / ${percent(v.criteria[k].share_1)} <span class="muted">(${v.criteria[k].n})</span></td>`).join('')}
+          ${keys.map((k) => `<td>${fixed(v.criteria[k].mean)} / ${percent(v.criteria[k].share_1)} <span class="muted">(${v.criteria[k].n}, ${v.criteria[k].cant_assess})</span></td>`).join('')}
           <td>${fixed(v.human_ndcg)} / ${percent(v.human_precision)}</td></tr>`).join('')}</tbody>
       </table></div>
+      <p class="muted">Programmes nDCG is the order among the programmes the graders judged. It does not show whether
+        the search missed other relevant programmes.</p>
     </div>
     <div class="panel">
       <h2>Do the graders agree?</h2>
-      <p class="muted">For answers graded by two people or more. Kappa: 1 full agreement, 0 chance; aim for 0.6 or more
+      <p class="muted">For answers graded by two people or more, where both could assess the row. Kappa: 1 full agreement, 0 chance; aim for 0.6 or more
         before grading the rest. Below that, sharpen the rules and grade again.</p>
       <div class="table-wrap"><table><thead><tr><th>Row</th><th>Pairs</th><th>Same grade</th><th>Kappa</th></tr></thead>
         <tbody>${Object.entries(s.agreement).map(([k, a]) => `<tr><td>${escape(label[k] || k)}</td><td>${a.pairs}</td>
@@ -254,7 +304,10 @@ document.querySelectorAll('[data-view]').forEach((b) => b.addEventListener('clic
 
 $('card').addEventListener('click', (event) => {
   const button = event.target.closest('button[data-value]');
-  if (button) setGrade(button.dataset.kind, button.dataset.key, Number(button.dataset.value));
+  if (button) {
+    const value = button.dataset.value === NA ? NA : Number(button.dataset.value);
+    setGrade(button.dataset.kind, button.dataset.key, value);
+  }
 });
 $('card').addEventListener('change', (event) => {
   const grade = gradeOf(data.items[index]);
@@ -265,10 +318,10 @@ $('card').addEventListener('change', (event) => {
 document.addEventListener('keydown', (event) => {
   if (!data || $('grading').hidden || event.target.closest('input, textarea, select')) return;
   if (event.metaKey || event.ctrlKey || event.altKey) return;
-  if (['1', '2', '3'].includes(event.key)) {
+  if (['1', '2', '3', 'n'].includes(event.key)) {
     const item = data.items[index], grade = gradeOf(item);
     const open = rows(item).find((row) => !grade[row.kind][row.key]);
-    if (open) setGrade(open.kind, open.key, Number(event.key));
+    if (open) setGrade(open.kind, open.key, event.key === 'n' ? NA : Number(event.key));
   } else if (event.key === 'ArrowRight') move(index + 1);
   else if (event.key === 'ArrowLeft') move(index - 1);
 });

@@ -1,21 +1,22 @@
-id,question,language,category,conversation,expected_tool,expected_query,expected_filters,expected_titles,expected_no_results,expected_answer,answer_must_contain,human_label,failure_category,notes
-greeting,hi,en,small-talk,,llm_answer,,none,,,,,,,No search
-who,who are you?,en,small-talk,,llm_answer,,none,,,,ECHO,,,
-usedom,Is there a crime film from Usedom?,en,topic,,search_db,crime usedom,,Usedom-Krimi=3,,"Yes, there is a crime film set on Usedom: Mörder unter uns, an episode of Der Usedom-Krimi.",Usedom,,,
-dream,Find the film Dream Scenario and tell me what it is about,en,title,,search_db,,title=Dream Scenario,Dream Scenario=3,,Dream Scenario is a film about a professor who suddenly appears in other people's dreams.,dream,,,A named title
-ard_short,short German films from ARD under 100 minutes,en,filters,,search_db,,source=ard; audio_language=de; max_duration_minutes=100,,,,,,,Three filters at once
-ard_now,what is on ARD right now?,en,live,,search_db,,source=ard; live=now,,,,,,,Live TV guide: the answer changes with the time
-da_crime,jeg vil gerne se en krimi,da,topic,,search_db,krimi,,,,,,,,Danish question
-de_doku,eine Dokumentation über die Natur,de,topic,,search_db,natur,genres=dokumentation,,,,,,,German question
-ca_comedy,stand-up comedy de 3Cat,ca,filters,,search_db,stand-up comedy,source=3cat,,,,,,,Catalan question
-nothing,a Klingon opera with Danish subtitles from 1950,en,no-results,,search_db,,,,yes,,,,,Nothing should fit: the answer must not recommend anything
-chat1_search,a crime film from Usedom,en,follow-up,chat1,search_db,crime usedom,,Usedom-Krimi=3,,,,,,Turn 1 of a chat
-chat1_why,why is number 2 in the list not the first?,en,result,chat1,llm_answer,,none,,,,,,,Turn 2: a question about the results of turn 1
-chat1_refine,only the ones shorter than 60 minutes,en,follow-up,chat1,search_db,,max_duration_minutes=60,,,,,,,Turn 3: a follow-up that is a new search
-thanks,thank you!,en,small-talk,,llm_answer,,none,,,,,,,No search
-da_hello,hej hvad kan du hjælpe med?,da,small-talk,,llm_answer,,none,,,,,,,Danish small talk: no search
-de_what,was ist ein Tatort?,de,general,,llm_answer,,none,,,,Tatort,,,General knowledge: no search needed
-how_works,how do you pick which programmes to show me?,en,general,,llm_answer,,none,,,,,,,About the system itself
-ca_hola,hola com estàs?,ca,small-talk,,llm_answer,,none,,,,,,,Catalan small talk
-da_chat_search,en dansk dokumentar om natur,da,follow-up,chat2,search_db,natur,genres=dokumentation,,,,,,,Turn 1 of a Danish chat
-da_chat_why,hvorfor er den første på listen øverst?,da,result,chat2,llm_answer,,none,,,,,,,Turn 2: a Danish question about the results
+id,question,language,response_language,category,conversation,expected_tool,expected_query,expected_filters,expected_titles,expected_no_results,expected_answer,answer_must_contain,human_label,failure_category,notes
+greeting,hi,en,,small-talk,,llm_answer,,none,,,,,,,No search
+who,who are you?,en,,small-talk,,llm_answer,,none,,,,ECHO,,,
+usedom,Is there a crime film from Usedom?,en,,topic,,search_db,crime usedom,,Usedom-Krimi=3,,"Yes, there is a crime film set on Usedom: Mörder unter uns, an episode of Der Usedom-Krimi.",Usedom,,,
+dream,Find the film Dream Scenario and tell me what it is about,en,,title,,search_db,,title=Dream Scenario,Dream Scenario=3,,Dream Scenario is a film about a professor who suddenly appears in other people's dreams.,dream,,,A named title
+ard_short,short German films from ARD under 100 minutes,en,,filters,,search_db,,source=ard; audio_language=de; max_duration_minutes=100,,,,,,,Three filters at once
+ard_now,what is on ARD right now?,en,,live,,search_db,,source=ard; live=now,,,,,,,Live TV guide: the answer changes with the time
+da_crime,jeg vil gerne se en krimi,da,,topic,,search_db,krimi,,,,,,,,Danish question
+de_doku,eine Dokumentation über die Natur,de,,topic,,search_db,natur,genres=dokumentation,,,,,,,German question
+ca_comedy,stand-up comedy de 3Cat,ca,,filters,,search_db,stand-up comedy,source=3cat,,,,,,,Catalan question
+nothing,a Klingon opera with Danish subtitles from 1950,en,,no-results,,search_db,,,,yes,,,,,Nothing should fit: the answer must not recommend anything
+chat1_search,a crime film from Usedom,en,,follow-up,chat1,search_db,crime usedom,,Usedom-Krimi=3,,,,,,Turn 1 of a chat
+chat1_why,why is number 2 in the list not the first?,en,,result,chat1,llm_answer,,none,,,,,,,Turn 2: a question about the results of turn 1
+chat1_refine,only the ones shorter than 60 minutes,en,,follow-up,chat1,search_db,,max_duration_minutes=60,,,,,,,Turn 3: a follow-up that is a new search
+thanks,thank you!,en,,small-talk,,llm_answer,,none,,,,,,,No search
+da_hello,hej hvad kan du hjælpe med?,da,,small-talk,,llm_answer,,none,,,,,,,Danish small talk: no search
+de_what,was ist ein Tatort?,de,,general,,llm_answer,,none,,,,Tatort,,,General knowledge: no search needed
+how_works,how do you pick which programmes to show me?,en,,general,,llm_answer,,none,,,,,,,About the system itself
+ca_hola,hola com estàs?,ca,,small-talk,,llm_answer,,none,,,,,,,Catalan small talk
+da_chat_search,en dansk dokumentar om natur,da,,follow-up,chat2,search_db,natur,genres=dokumentation,,,,,,,Turn 1 of a Danish chat
+da_chat_why,hvorfor er den første på listen øverst?,da,,result,chat2,llm_answer,,none,,,,,,,Turn 2: a Danish question about the results
+da_reply_en,jeg vil gerne se en krimi,da,en,language,,search_db,krimi,,,,,,,,"Danish question, English chosen as reply language: the answer must be in English"

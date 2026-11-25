@@ -8,17 +8,18 @@ can be tested without any model.
 import time
 
 
-def observe(graph, question, history):
+def observe(graph, question, history, response_language=None):
     """Run the question and return (observation, history turn for the next question of the chat).
 
     history is a list of (question, reply) pairs, where the reply of a search
     carries its search details, exactly as the chat page sends them.
+    response_language is the reply language chosen in the chat (None: not chosen).
     """
     from orchestrator.graph import answer_query
 
     started = time.time()
     try:
-        trace = answer_query(graph, question, history=list(history))
+        trace = answer_query(graph, question, history=list(history), response_language=response_language)
     except Exception as error:  # one failing question must not stop the whole benchmark
         return {"error": repr(error), "timing": {"total_seconds": round(time.time() - started, 3)}}, None
 
@@ -57,10 +58,13 @@ def collect(record, state):
         # the facts a grader needs to check the answer against (eval/benchmark/grading.py)
         return {"uid": movie.get("uid"), "title": movie.get("title"),
                 "source": movie.get("source") or str(movie.get("uid") or "").split(":")[0] or None,
-                "description": (movie.get("description") or "")[:600] or None,
-                "genres": movie.get("genres"), "duration": movie.get("duration"),
+                "description": movie.get("description") or None,
+                "genres": movie.get("genres"), "duration": movie.get("duration"),  # seconds
                 "year": (movie.get("releaseDate") or "")[:4] or None,
-                "audio_languages": movie.get("audio_languages")}
+                "audio_languages": movie.get("audio_languages"),
+                "subtitle_languages": movie.get("subtitle_languages"),
+                "channel": movie.get("channel"), "start_time": movie.get("start_time"),
+                "end_time": movie.get("end_time")}
 
     # which way the question went through the graph
     if route.get("tool") != "search_db":
@@ -72,6 +76,8 @@ def collect(record, state):
 
     return {
         "answer": state.get("answer") or record.get("answer") or "",
+        # the exact text the answer model got about the programmes (orchestrator format_context)
+        "context": state.get("context") or None,
         "route": {key: route.get(key) for key in ("tool", "query", "filters", "programme_title", "mode")},
         "path": path,
         "resolved_query": state.get("resolved_query"),

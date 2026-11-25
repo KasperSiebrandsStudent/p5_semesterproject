@@ -106,7 +106,10 @@ def run_all(cases, variants, search, routers, repeats, similarity):
                     for turn, case in enumerate(chat, start=1):
                         print(f"\n=== {variant['name']} | run {repeat}/{repeats} | {case['id']}: {case['question']}")
                         previous = history[-1][1] if history else None
-                        observation, reply = observe(graph, case["question"], history)
+                        observation, reply = observe(graph, case["question"], history, case.get("response_language"))
+                        if not observation.get("context") and previous and observation.get("path") == "direct_answer":
+                            # a direct answer in a chat got the earlier answer and its search details
+                            observation["context"] = previous
                         if reply:
                             history.append(reply)
                         scores = score(case, observation, previous,
@@ -120,7 +123,7 @@ def record(variant, repeat, turn, case, observation, scores):
     timing = observation.pop("timing", {}) or {}
     return {
         "variant": variant["name"], "setup": variant["setup"], "repeat": repeat, "turn": turn,
-        **{key: case[key] for key in ("id", "question", "language", "category", "conversation", "expected_tool",
+        **{key: case.get(key) for key in ("id", "question", "language", "response_language", "category", "conversation", "expected_tool",
                                       "human_label", "failure_category", "notes")},
         **observation, **timing, **scores,
     }

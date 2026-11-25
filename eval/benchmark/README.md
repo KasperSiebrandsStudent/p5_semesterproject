@@ -17,7 +17,8 @@ cell is not checked.
 |---|---|---|
 | `id` | `usedom` | unique name of the row |
 | `question` | `Is there a crime film from Usedom?` | what the user asks |
-| `language` | `da` | the summary is split by it |
+| `language` | `da` | the language of the question; the summary is split by it |
+| `response_language` | `en` | the reply language chosen in the chat (`da`, `en`, `de`); empty: none chosen |
 | `category` | `filters` | your own group: title, filters, live, follow-up, result, no-results … |
 | `conversation` | `chat1` | rows with the same value are turns of one chat, run in order |
 | `expected_tool` | `search_db` | or `llm_answer` |
@@ -122,28 +123,44 @@ individual episodes, give them distinct full titles. Avoid ambiguous overlapping
 labels. Earlier benchmark files retain their original scores; rerun the scoring
 before comparing results made with the old and corrected metric definitions.
 
-## Grading by hand: 1 good, 2 partly, 3 bad
+## Grading by hand: 1 good, 2 partly, 3 bad, or can't assess
 
 Start the chat server (`python -m ui.server`, or `--demo` if you only grade)
 and open `http://127.0.0.1:8765/grade` (also linked under Overall results).
-Pick a benchmark run, write your name and click 1, 2 or 3. Every click is saved
-at once, in `eval/results/grades/<run>/<your name>.json`, so graders never
-overwrite each other and you can stop and go on later.
+Pick a benchmark run, write your name and grade. Every click is saved at once,
+in `eval/results/grades/<run>/<your name>.json`, so graders never overwrite
+each other and you can stop and go on later.
+
+The page shows the full text the answer model was given: for a search, every
+programme exactly as it went into the prompt (description, audio and subtitle
+languages, channel and broadcast times when they exist); for a question about
+earlier results, the earlier answer with its search details. It also shows the
+language the answer should be in: the reply language chosen in the chat
+(`response_language`), or, when none was chosen, the language of the question.
 
 For every answer you grade:
 
-| Row | 1 good | 2 partly | 3 bad |
+| Row | Good | Partly | Bad |
 |---|---|---|---|
-| Correct | every fact is in the programme data | a small error or a guess | invented or wrong facts |
-| Relevant | gives what the question asked for | partly, or with noise | off topic, or recommends something when nothing fits |
-| Clear | the user's language, short, easy to follow | understandable but clumsy or long | wrong language or hard to understand |
-| Explanation (result questions only) | matches the search details | vague or partly right | invents a reason |
-| Each programme given to the answer | fits the question | right topic, misses a requirement | does not fit |
+| Correct | 1: the facts are true | 2: a small error or a guess | 3: wrong or invented facts |
+| Supported by the sources | Supported: every factual claim is in what the model was given | | Not supported: at least one claim is not, even if it happens to be true |
+| Relevant | 1: gives what the question asked for | 2: partly, or with noise | 3: off topic, or recommends something when nothing fits |
+| Reply language | Right language | | Wrong language (titles and names in their own language do not count) |
+| Clear | 1: short, easy to follow | 2: understandable but clumsy or long | 3: hard to understand |
+| Explanation (result questions only) | 1: matches the search details | 2: vague or partly right | 3: invents a reason |
+| Each programme given to the answer | 1: fits the question | 2: right topic, misses a requirement | 3: does not fit |
+
+Every row also has **Can't assess**, for when the information you need to judge
+is missing (no description, no sources for small talk …). Missing data is not
+forced into a good or bad grade: it is counted apart and left out of the means,
+the shares and the agreement.
 
 With a 2 or 3, choose where it first went wrong (routing, filter, synonym,
 ranking, invented facts …). The page hides which setup wrote the answer and
 shuffles the order per grader, so you grade blind; "Show the setup" reveals
-it. Keys: 1 2 3 grade the next open row, arrow keys move between answers.
+it. Routing and the automatic scores stay hidden until every row of the answer
+is graded, so they do not steer your grades. Keys: 1 2 3 grade the next open
+row, n is can't assess, arrow keys move between answers.
 
 How to do it:
 
@@ -158,9 +175,9 @@ The Summary tab, and `python -m eval.benchmark.grading eval/results/benchmark_<t
 
 | Result | Meaning |
 |---|---|
-| mean grade, share graded 1 | per row; lower mean is better |
-| human nDCG, fitting | the order and share of fitting programmes, from your programme grades (1 -> gain 2, 2 -> 1, 3 -> 0) |
-| agreement | same grade and weighted Cohen's kappa between graders |
+| mean grade, share graded 1, can't assess | per row; lower mean is better; for the two yes/no rows, share graded 1 is the share supported / in the right language |
+| human nDCG, fitting | the order and share of fitting programmes, from your programme grades (1 -> gain 2, 2 -> 1, 3 -> 0). This is the ranking among the programmes you judged: it does not measure whether the search missed other relevant programmes (the `ranking_*` scores against `expected_titles` cover that) |
+| agreement | same grade and weighted Cohen's kappa between graders, where both could assess the row |
 | similarity ROC AUC | whether the automatic similarity scores separate answers graded 1 for Correct from the rest; if high (about 0.75 or more), the automatic score can stand in for the hand check on the rest |
 | failures | how often each failure category was chosen |
 
