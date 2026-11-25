@@ -34,6 +34,7 @@ from langgraph.graph import END, START, StateGraph
 
 from eval.tracing import Trace
 from models.tool import LLM_ANSWER
+from models.output_errors import record_failure
 
 from orchestrator.nodes import Nodes, PRINT_SEARCH
 from orchestrator.state import OrchestratorState
@@ -68,20 +69,30 @@ def build_graph(bm25_search, decision_model):
     nodes = Nodes(bm25_search, decision_model)
     graph = StateGraph(OrchestratorState)
 
+    def add_node(name, function):
+        def tracked(state):
+            # Preserve the last successful state if a later model call fails.
+            trace = state["trace"]
+            trace.state = dict(state)
+            update = function(state)
+            trace.state = {**state, **update}
+            return update
+        graph.add_node(name, tracked)
+
     # Add nodes
-    graph.add_node("route", nodes.route)
-    graph.add_node("direct_answer", nodes.direct_answer)
-    graph.add_node("prepare_search", nodes.prepare_search)
-    graph.add_node("search_plan", nodes.search_plan)
-    graph.add_node("bm25_search", nodes.bm25_search_node)
-    graph.add_node("decide", nodes.decide)
-    graph.add_node("fuse_results", nodes.fuse_results)
-    graph.add_node("format_context", nodes.format_context)
-    graph.add_node("no_results", nodes.no_results)
-    graph.add_node("llm_rewrite", nodes.llm_rewrite)
-    graph.add_node("verify_answer", nodes.verify_answer)
-    graph.add_node("semantic_faithfulness", nodes.semantic_faithfulness)
-    graph.add_node("summary", nodes.summary)
+    add_node("route", nodes.route)
+    add_node("direct_answer", nodes.direct_answer)
+    add_node("prepare_search", nodes.prepare_search)
+    add_node("search_plan", nodes.search_plan)
+    add_node("bm25_search", nodes.bm25_search_node)
+    add_node("decide", nodes.decide)
+    add_node("fuse_results", nodes.fuse_results)
+    add_node("format_context", nodes.format_context)
+    add_node("no_results", nodes.no_results)
+    add_node("llm_rewrite", nodes.llm_rewrite)
+    add_node("verify_answer", nodes.verify_answer)
+    add_node("semantic_faithfulness", nodes.semantic_faithfulness)
+    add_node("summary", nodes.summary)
 
     # Add edges
     graph.add_edge(START, "route")
@@ -129,12 +140,18 @@ def answer_query(graph, query, history=None, history_summary="", viewer_country=
     trace = Trace(query)
 
     # capture: record the model calls and searches (tokens, timings) in this trace
-    with trace.capture():
-        state = graph.invoke({
-            "query": query, "trace": trace, "history": history or [],
-            "history_summary": history_summary,
-            "viewer_country": viewer_country, "response_language": response_language,
-        })
+    try:
+        with trace.capture():
+            state = graph.invoke({
+                "query": query, "trace": trace, "history": history or [],
+                "history_summary": history_summary,
+                "viewer_country": viewer_country, "response_language": response_language,
+            })
+    except Exception as error:
+        record_failure(trace, error)
+        trace.finish()
+        error.trace = trace
+        raise
     trace.record["answer"] = state.get("answer")
     trace.state = state  # the final state, for eval/benchmark.py
     trace.history_summary = state.get("history_summary", "")

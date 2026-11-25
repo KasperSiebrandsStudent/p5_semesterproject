@@ -5,6 +5,7 @@ from ollama import Client
 from config import load_yaml
 from eval.tracing import operation, record_usage
 from models.response_language import response_instruction
+from models.output_errors import ModelOutputError
 
 LLM_CONFIG = load_yaml("llm.yaml")
 
@@ -101,12 +102,18 @@ def ask_llm(system_prompt, user_input, llm_rewrite=None, db_output=None, think_e
         answer_started = False
 
         llm_response = ""
+        completed = False
+        done_reason = None
+        thinking_chars = 0
 
         for chunk in stream:
             if chunk.get("done"):
+                completed = True
+                done_reason = chunk.get("done_reason")
                 record_usage(event, chunk)
-            thinking = chunk["message"].get("thinking", "")
-            content = chunk["message"].get("content", "")
+            thinking = chunk["message"].get("thinking", "") or ""
+            content = chunk["message"].get("content", "") or ""
+            thinking_chars += len(thinking)
 
             if thinking and show_thinking and not quiet:
                 if not thinking_started:
@@ -127,11 +134,22 @@ def ask_llm(system_prompt, user_input, llm_rewrite=None, db_output=None, think_e
                 if trace is not None:
                     trace.record["streamed_answer"] = llm_response
 
+        event.update(done_reason=done_reason, stream_completed=completed,
+                     content_chars=len(llm_response), thinking_chars=thinking_chars)
+        if trace is not None:
+            trace.mark("llm_done_writing")
+        if not completed:
+            raise ModelOutputError("incomplete_model_stream", MODEL,
+                                   "The stream ended without a completion event.",
+                                   content_chars=len(llm_response), thinking_chars=thinking_chars)
+        if not llm_response.strip():
+            raise ModelOutputError("empty_model_response", MODEL,
+                                   "The model completed without visible answer text.",
+                                   done_reason=done_reason, content_chars=len(llm_response),
+                                   thinking_chars=thinking_chars)
+
     if not quiet:
         print()
-    if trace is not None:
-        trace.mark("llm_done_writing")
-
     return llm_response
 
 

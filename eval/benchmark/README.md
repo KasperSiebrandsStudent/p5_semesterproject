@@ -518,3 +518,29 @@ Empty visible model answers are retained verbatim and counted as errors, even
 when the API returned successfully. There is no silent retry or replacement
 answer. The PSM-only suite loads its existing catalogue/indexes without the
 unrelated legacy Kaggle preparation step.
+
+## Explicit model-output failures
+
+A missing/invalid router call raises `invalid_router_output`; it is not treated
+as a successful `llm_answer` decision. A completed stream with no visible text
+raises `empty_model_response`, and a stream ending without its completion event
+raises `incomplete_model_stream`. Thinking is counted separately and never used
+as a substitute answer. These checks do not change model weights, prompts,
+thinking settings or output budgets, and do not retry requests.
+
+Failed questions remain benchmark rows. They preserve the last successful
+route, source context, retrieved programmes, component timings and token usage.
+`error_code`, `error_details`, `router_raw`, `router_parsed` and `router_response` distinguish a
+router failure from an answer-model failure. No failed response becomes a
+conversation-history turn. The interactive UI reports an error and retains the
+same diagnostic fields in its execution trace.
+
+The diagnostic on 25 November reproduced an empty base FunctionGemma response
+at both 96 and 512 output tokens, ending with `stop`, while the fine-tuned model
+returned a valid search call at both budgets. In six separate GPT-OSS calls
+(three fixed seeds, each with `think=False` and `think=low`), the direct-answer
+prompt for a catalogue request with no source context produced thinking only,
+ending with `stop`. This establishes the failure chain, not a general cause of
+empty output inside the model/server. Keep these failures visible when comparing
+routers; successful parsing or a nonempty answer alone does not establish that
+the selected tool or the answer's facts are correct.

@@ -168,8 +168,8 @@ def test_language_reminder_follows_source_text_and_history_in_actual_model_paylo
 def test_omitted_language_keeps_model_payload_unchanged(monkeypatch):
     from models import llm
     requests = []
-    monkeypatch.setattr(llm.client, 'chat', lambda **kwargs: requests.append(kwargs) or iter([]))
-    assert llm.ask_llm('Existing system', 'Original query', db_output='Original context', quiet=True) == ''
+    monkeypatch.setattr(llm.client, 'chat', lambda **kwargs: requests.append(kwargs) or iter([{'message': {'content': 'Answer'}, 'done': True}]))
+    assert llm.ask_llm('Existing system', 'Original query', db_output='Original context', quiet=True) == 'Answer'
     assert requests[0]['messages'] == [{'role': 'system', 'content': 'Existing system'},
                                       {'role': 'user', 'content': 'User input:\nOriginal query\n\nDatabase results:\nOriginal context'}]
 

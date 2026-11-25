@@ -429,7 +429,10 @@ def test_invalid_guide_dates_do_not_match_the_current_airing():
 
 
 def test_schedule_and_catalogue_question_variations():
+    from models.output_errors import ModelOutputError
+    import pytest
     router = DecisionModel.__new__(DecisionModel)
+    router.model = 'fixture-router'
     router.template = load_template()
     cases = [
         ('What is on ARD right now?', 'call:llm_answer{}',
@@ -455,6 +458,10 @@ def test_schedule_and_catalogue_question_variations():
     router.finetuned = True
     for question, raw, tool, filters in cases:
         router._generate = lambda _, output=raw: output
+        if raw == 'invalid output':
+            with pytest.raises(ModelOutputError, match='invalid_router_output'):
+                router.route(question)
+            continue
         route = router.route(question)
         assert (route['tool'], route.get('filters', {})) == (tool, filters), (question, route)
 

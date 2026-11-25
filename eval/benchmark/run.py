@@ -20,7 +20,12 @@ def observe(graph, question, history, response_language=None):
     started = time.time()
     try:
         trace = answer_query(graph, question, history=list(history), response_language=response_language)
-    except Exception as error:  # one failing question must not stop the whole benchmark
+    except Exception as error:  # preserve failures without throwing away the route/evidence
+        trace = getattr(error, "trace", None)
+        if trace is not None:
+            observation = collect(trace.record, getattr(trace, "state", None) or {})
+            observation.pop("details", None)
+            return observation, None
         return {"error": repr(error), "timing": {"total_seconds": round(time.time() - started, 3)}}, None
 
     observation = collect(trace.record, getattr(trace, "state", None) or {})
@@ -35,22 +40,25 @@ def collect(record, state):
     from eval.executions import STEP_FIELDS, snapshot
     from ui.pipeline import result as page_result, steps, trace_data
 
-    errors = []
+    failure = record.get("error") or {}
+    errors = [failure["message"]] if failure else []
+    router_step = next((step.get("data") or {} for step in record.get("steps", [])
+                        if step.get("title") == "Route query"), {})
     try:
         # the same data the chat page gets: cards, metrics, search details
         page = page_result(state, record)
     except Exception as error:
-        page, errors = {}, [f"page: {error!r}"]
+        page, errors = {}, errors + [f"page: {error!r}"]
     try:
         # the same numbers as the "Runs and traces" dashboard: searches, tokens per step
-        measured = snapshot(record["query"], steps(record, fields=STEP_FIELDS), "complete",
+        measured = snapshot(record["query"], steps(record, fields=STEP_FIELDS), "error" if failure else "complete",
                             record["timing"]["total_seconds"], operations=list(record.get("operations", [])),
                             recorded=True)["metrics"]
     except Exception as error:
         measured, errors = {}, errors + [f"metrics: {error!r}"]
 
     answer = state.get("answer") or record.get("answer") or ""
-    if not answer.strip():
+    if not answer.strip() and not failure:
         errors.append("empty answer: the pipeline returned no visible response")
     route = state.get("route") or {}
     entries = state.get("entries") or []
@@ -70,7 +78,9 @@ def collect(record, state):
                 "end_time": movie.get("end_time")}
 
     # which way the question went through the graph
-    if route.get("tool") != "search_db":
+    if failure.get("code") == "invalid_router_output":
+        path = "routing_error"
+    elif route.get("tool") != "search_db":
         path = "direct_answer"
     elif not entries:
         path = "no_results"
@@ -83,6 +93,11 @@ def collect(record, state):
         "context": state.get("context") or None,
         "route": {key: route.get(key) for key in ("tool", "query", "filters", "programme_title", "mode")},
         "path": path,
+        "error_code": failure.get("code"),
+        "error_details": failure or None,
+        "router_raw": router_step.get("router_raw"),
+        "router_parsed": router_step.get("parsed"),
+        "router_response": router_step.get("router_response"),
         "resolved_query": state.get("resolved_query"),
         "rewritten": bool(state.get("resolved_query")) and state.get("resolved_query") != record["query"],
         # the programmes given to the answer, in order (what the LLM saw)

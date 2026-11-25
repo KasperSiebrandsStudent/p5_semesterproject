@@ -130,7 +130,9 @@ class Routers:
                 router.system_prompt = FINETUNED_PROMPT
             else:
                 router = DecisionModel(model=name, num_predict=SETTINGS["llm_router_num_predict"], think=think)
-            router.route("hi")  # load the weights now, so the first question is not slower
+            # Warm inference only: an invalid greeting is not a scored case and
+            # must not prevent later questions from recording their own errors.
+            router._generate("hi")
             self.loaded[key] = router
         return self.loaded[key]
 

@@ -46,7 +46,7 @@ def test_base_and_trained_share_prompt_parser_and_budget(monkeypatch):
             self.model = kwargs['model']
             self.num_predict = kwargs['num_predict']
             calls.append(kwargs)
-        def route(self, _):
+        def _generate(self, _):
             return {}
     monkeypatch.setattr(decision, 'DecisionModel', Router)
     routers = setups.Routers()
