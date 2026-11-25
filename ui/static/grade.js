@@ -232,7 +232,9 @@ async function startRun(event) {
 }
 
 async function stopRun() {
-  if (!await ask('Stop this run? What it answered so far is not saved as results.', 'Stop the run')) return;
+  if (!await ask('Stop this run? The answers so far are already saved in raw/answers.jsonl, but the results '
+    + '(raw/results.json with the summaries) are only made when a run finishes, so this run cannot be graded '
+    + 'or used for final results.', 'Stop the run')) return;
   try { await api(`/api/suites/${encodeURIComponent(suiteName())}/stop`, {}); } catch (error) { status(error.message); }
   await loadSuites();
   renderRun();

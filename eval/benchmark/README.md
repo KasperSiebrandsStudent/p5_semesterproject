@@ -101,7 +101,7 @@ folder that is, or pass `--output`.
 | `expected_answer_similarity` | meaning similarity of the answer and `expected_answer` |
 | `question_answer_similarity`, `answer_programmes_similarity` | meaning similarity of question↔answer and answer↔cited programmes |
 | `citations_valid` | share of citations that point to a programme the answer was given |
-| `no_results_ok` | for `expected_no_results`: the answer cites nothing |
+| `no_results_ok` | "No programmes cited or shown": for `expected_no_results`, the answer cites no programme and shows no card. A recommendation written without a citation still passes; the hand grade Relevant judges whether the answer recommends something wrong |
 | `explanation_grounded` | for a question about earlier results: share of its checkable claims the search details confirm: card numbers ("number 2"), the title named with a number, and search ranks ("#3 in the meaning search") of the programme the sentence is about. The reason itself is not checked automatically: that is the hand grade Explanation |
 | `path` | direct_answer, search or no_results: the way through the graph |
 | `rewritten` | the follow-up step rewrote the question |
@@ -158,14 +158,14 @@ chat's limits), so a difference comes from that one thing.
 
 | Tag | Experiment | The question | Why | Metrics (↑ higher, ↓ lower is better) |
 |---|---|---|---|---|
-| `dm1` | FunctionGemma before and after fine-tuning | Did fine-tuning make the small router better at our tool calls? | The pipeline relies on a 270M-parameter router. Fine-tuning is only worth its cost if it clearly improves valid calls, the right tool and the right filters on questions it was not trained on. | Valid tool call ↑, Right tool ↑, Exact call ↑, Argument F1 ↑ |
-| `dm2` | Router: fine-tuned FunctionGemma vs gpt-oss:20b vs Gemma 4 E4B | Is the small fine-tuned router as good as a large or a mid-sized general model at routing, how much faster is it, and does a routing difference reach the answer? | Routing decides everything after it: a wrong tool or filter cannot be repaired by the answer. A small router is cheap and fast; this shows what it costs in quality against the alternatives. It also answers whether a separate router is needed at all, or the large model can route itself. | Right tool ↑, Search words F1 ↑, Filters exact ↑, Filters F1 ↑, Meets filters ↑, Pooled nDCG@5 ↑, Valid citations ↑, Semantic faithfulness ↑, Question-answer similarity ↑, Routing time (s) ↓, Question to answer (s) ↓, Input tokens ↓ |
+| `dm1` | FunctionGemma before and after fine-tuning | Did fine-tuning make the small router better at our tool calls? | The pipeline relies on a 270M-parameter router. Fine-tuning is only worth its cost if it clearly improves valid calls, the right tool and the right filters on questions it was not trained on. | Valid tool call ↑, Right tool ↑, Exact call ↑, Argument F1 ↑, Router time to first token (s) ↓ |
+| `dm2` | Router: fine-tuned FunctionGemma vs gpt-oss:20b vs Gemma 4 E4B | Is the small fine-tuned router as good as a large or a mid-sized general model at routing, how much faster is it, and does a routing difference reach the answer? | Routing decides everything after it: a wrong tool or filter cannot be repaired by the answer. A small router is cheap and fast; this shows what it costs in quality against the alternatives. It also answers whether a separate router is needed at all, or the large model can route itself. | Right tool ↑, Search words F1 ↑, Filters exact ↑, Filters F1 ↑, Meets filters ↑, Pooled nDCG@5 ↑, Valid citations ↑, Semantic faithfulness ↑, Question-answer similarity ↑, Routing time (s) ↓, Router time to first token (s) ↓, Question to answer (s) ↓, Input tokens ↓ |
 | `dm3` | Keyword rules after the router: off vs on | Do the hand-written rules still fix router mistakes after fine-tuning, or do they cause new ones? | Rules are brittle and language-specific. If the fine-tuned router no longer needs them, they can go. | Right tool ↑, Filters exact ↑, Filters F1 ↑, Meets filters ↑, Pooled nDCG@5 ↑ |
 | `rt1` | Search: keyword vs meaning vs both | Does each search add something, and is the fused (hybrid) ranking better than either alone? | Hybrid search costs a second index and a fusion step. It is only justified if it finds programmes one search alone misses, e.g. Danish questions about German or Catalan programmes. | Pooled nDCG@5 ↑, Pooled recall ↑, Pooled precision@5 ↑, nDCG@10 (expected titles) ↑, Recall@10 (expected titles) ↑, Meets filters ↑, Search time (s) ↓ |
 | `rt2` | Search depth: 5 vs 10 vs 20 programmes per search and broadcaster | How deep must each search go before the fused top list stops improving? | A deeper search can find more, but costs time. This sets the limit with evidence instead of a guess. | Pooled nDCG@5 ↑, Pooled recall ↑, Recall@10 (expected titles) ↑, Search time (s) ↓, Fusion time (s) ↓, Question to answer (s) ↓ |
-| `rt3` | Answer context: 5 vs 10 vs 20 programmes given to the answer | Does the answer get better with more programmes, or only longer, slower and less faithful? | More context means more tokens and more chances to cite the wrong programme. | Pooled nDCG@5 ↑, Pooled recall ↑, Valid citations ↑, Semantic faithfulness ↑, Question-answer similarity ↑, Input tokens ↓, Answer time (s) ↓, First word (s) ↓ |
+| `rt3` | Answer context: 5 vs 10 vs 20 programmes given to the answer | Does the answer get better with more programmes, or only longer, slower and less faithful? | More context means more tokens and more chances to cite the wrong programme. | Pooled nDCG@5 ↑, Pooled recall ↑, Valid citations ↑, Semantic faithfulness ↑, Question-answer similarity ↑, Input tokens ↓, Answer time to first token (s) ↓, Answer time (s) ↓, First word (s) ↓ |
 | `rt4` | Metadata for the keyword search: one field left out at a time | Which metadata fields help the keyword search find the right programme? | The field weights (title 3, people and genres 2, keywords 1.5, description 1) were set by hand. A field whose removal changes nothing can be dropped; one whose removal hurts deserves its weight. | Pooled nDCG@5 ↑, Pooled recall ↑, nDCG@10 (expected titles) ↑, Recall@10 (expected titles) ↑, Meets filters ↑ |
-| `gn1` | Metadata for the answer: one group left out at a time | Which metadata does the answer model need, and does it invent facts when a field is missing? | The catalogues of the broadcasters are incomplete. This shows which missing fields hurt the answer most, i.e. which metadata is worth completing. | Valid citations ↑, Semantic faithfulness ↑, Expected facts present ↑, Question-answer similarity ↑, Similarity to the reference answer ↑, Right reply language ↑, Input tokens ↓, Answer time (s) ↓ |
+| `gn1` | Metadata for the answer: one group left out at a time | Which metadata does the answer model need, and does it invent facts when a field is missing? | The catalogues of the broadcasters are incomplete. This shows which missing fields hurt the answer most, i.e. which metadata is worth completing. | Valid citations ↑, Semantic faithfulness ↑, Expected facts present ↑, Question-answer similarity ↑, Similarity to the reference answer ↑, Right reply language ↑, Input tokens ↓, Answer time to first token (s) ↓, Answer time (s) ↓ |
 | `pl1` | Fine-tuned FunctionGemma + gpt-oss:20b (the chat today) | How good, faithful and fast is the pipeline we built? | The reference every other pipeline is compared with. | see below |
 | `pl2` | Fine-tuned FunctionGemma + Gemma 4 E4B | Can a small answer model replace the 20B one when the routing stays the same? | A small answer model needs far less hardware and is faster. This shows what that costs in correctness and faithfulness. | see below |
 
@@ -175,12 +175,12 @@ Groups: `dm` decision model (router), `rt` retrieval, `gn` answer generation, `p
 
 - **Routing** Right tool ↑
 - **Retrieval** Pooled nDCG@5 ↑
-- **Faithfulness: does the answer stay with its sources?** Supported by the sources (hand) ↓, Valid citations ↑, Semantic faithfulness ↑, Explanation grounded ↑
-- **Fact check: is the answer true?** Correct (hand fact check) ↓, Expected facts present ↑, No false recommendation ↑
+- **Faithfulness: does the answer stay with its sources?** Supported by the sources (hand) ↓, Valid citations ↑, Semantic faithfulness ↑, Explanation grounded ↑, No programmes cited or shown ↑
+- **Fact check: is the answer true?** Correct (hand fact check) ↓, Expected facts present ↑
 - **Semantic similarity (BGE-M3)** Similarity to the reference answer ↑, Question-answer similarity ↑
 - **Answer quality by hand** Relevant (hand) ↓, Clear (hand) ↓, Explanation (hand) ↓
 - **Reply language** Reply language (hand) ↓, Right reply language ↑
-- **Speed and cost** Question to answer (s) ↓, First word (s) ↓, Input tokens ↓
+- **Speed and cost** Router time to first token (s) ↓, Answer time to first token (s) ↓, Question to answer (s) ↓, First word (s) ↓, Input tokens ↓
 
 Every experiment's tables are also split, not run again:
 
@@ -221,7 +221,8 @@ Every experiment's tables are also split, not run again:
 | Valid citations (`citations_valid`) | ↑ | share of citations that point to a programme the answer was given |
 | Semantic faithfulness (`answer_programmes_similarity`) | ↑ | meaning similarity of the answer and the programmes it cites (the pipeline's own faithfulness check) |
 | Supported by the sources (hand) (`human_supported`) | ↓ | every factual claim is in what the model was given; 1 yes, 3 no |
-| Explanation grounded (`explanation_grounded`) | ↑ | rank claims in an explanation of earlier results are in the search details |
+| Explanation grounded (`explanation_grounded`) | ↑ | in an explanation of earlier results: card numbers, the titles named with them and search ranks match the search details; the reason itself is the hand grade Explanation |
+| No programmes cited or shown (`no_results_ok`) | ↑ | for a question nothing fits: the answer cites no programme and shows no card. It does not catch a recommendation written without a citation; the hand grade Relevant does |
 
 **Fact check: is the answer true?**
 
@@ -229,7 +230,6 @@ Every experiment's tables are also split, not run again:
 |---|---|---|
 | Expected facts present (`must_contain`) | ↑ | share of the CSV's answer_must_contain words in the answer |
 | Correct (hand fact check) (`human_correct`) | ↓ | the facts are true (titles, years, lengths, languages, times); 1 good, 3 bad |
-| No false recommendation (`no_results_ok`) | ↑ | nothing is recommended when nothing fits |
 
 **Semantic similarity (BGE-M3)**
 
@@ -257,13 +257,15 @@ Every experiment's tables are also split, not run again:
 
 | Metric | Better | What it measures |
 |---|---|---|
+| Router time to first token (s) (`router_ttft_seconds`) | ↓ | the router model's time to its first token: loading and reading the prompt (Ollama's own measurement, no network) |
 | Routing time (s) (`route_seconds`) | ↓ | seconds the router needs |
 | Question to answer (s) (`query_to_answer_seconds`) | ↓ | seconds from the question to the written answer |
 | Input tokens (`input_tokens`) | ↓ | tokens sent to the models per question |
 | Search time (s) (`search_seconds`) | ↓ | seconds of both searches |
 | Fusion time (s) (`fusion_seconds`) | ↓ | seconds of merging the two rankings (RRF) |
+| Answer time to first token (s) (`answer_ttft_seconds`) | ↓ | the answer model's time to its first token: loading and reading the prompt with the programmes (Ollama's own measurement, no network) |
 | Answer time (s) (`answer_seconds`) | ↓ | seconds the answer model writes |
-| First word (s) (`first_token_seconds`) | ↓ | seconds until the user sees the first word |
+| First word (s) (`first_token_seconds`) | ↓ | seconds from the question until the user sees the first word (routing and search included) |
 
 **Router test set**
 

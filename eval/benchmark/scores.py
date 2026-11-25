@@ -185,7 +185,9 @@ def explanation_check(answer, details):
 def score_answer(case, observation, history_reply=None, similarity=None):
     """The answer against the row, and two checks that need no reference answer.
 
-    no_results_ok        for a row marked expected_no_results: the answer cites no programme
+    no_results_ok        for a row marked expected_no_results: the answer cites no programme and
+                         shows no card ("No programmes cited or shown"). A recommendation written
+                         without a citation still passes: that is judged by hand (Relevant)
     explanation_grounded for a question about earlier results (it went to the direct answer
                          with search details in the history): the share of its card numbers,
                          titles named with them and search ranks that the details confirm

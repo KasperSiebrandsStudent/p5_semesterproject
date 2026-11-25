@@ -75,7 +75,13 @@ METRICS = {
                       "the facts are true (titles, years, lengths, languages, times); 1 good, 3 bad", "fact_check"),
     "must_contain": ("Expected facts present", "higher", "share of the CSV's answer_must_contain words in the answer",
                      "fact_check"),
-    "no_results_ok": ("No false recommendation", "higher", "nothing is recommended when nothing fits", "fact_check"),
+    # only citations and cards are checked: a recommendation written without a citation still passes, so
+    # whether an answer recommends something wrong is the hand grade Relevant (3: "recommends something
+    # when nothing fits")
+    "no_results_ok": ("No programmes cited or shown", "higher",
+                      "for a question nothing fits: the answer cites no programme and shows no card. It does not "
+                      "catch a recommendation written without a citation; the hand grade Relevant does",
+                      "faithfulness"),
     # semantic similarity
     "expected_answer_similarity": ("Similarity to the reference answer", "higher",
                                    "meaning similarity of the answer and the CSV's expected_answer", "similarity"),

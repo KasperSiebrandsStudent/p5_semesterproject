@@ -59,7 +59,7 @@ AUTOMATIC = {
     "found_ndcg": "nDCG (expected titles)", "ranking_ndcg": "nDCG@10 before cut", "citations_valid": "Valid citations",
     "question_answer_similarity": "Question-answer similarity",
     "answer_programmes_similarity": "Answer-programme similarity", "reply_language_ok": "Right reply language",
-    "no_results_ok": "No false recommendation", "explanation_grounded": "Explanation grounded",
+    "no_results_ok": "No programmes cited or shown", "explanation_grounded": "Explanation grounded",
 }
 POOLED = {"pooled_ndcg": "Pooled nDCG@5", "pooled_precision": "Pooled precision@5", "pooled_recall": "Pooled recall"}
 HUMAN = {f"human_{c['key']}": f"Hand: {c['label']}" for c in grading.CRITERIA}
