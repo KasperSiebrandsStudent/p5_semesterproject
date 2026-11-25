@@ -151,11 +151,12 @@ the exact JSON revision. V1's existing sheet remains unchanged.
 ## Version 3: generated 200-question suite
 
 `python -m eval.catalogue_metrics.dataset_v3` deterministically builds
-`eval/cases/catalogue_bilingual_200_v3.csv` from the v2 CSV and JSON evidence
-and the templates in `dataset_v3.py` using seed 42. The benchmark configuration points to
+`eval/cases/catalogue_bilingual_200_v3.csv` from the standalone source questions
+and evidence in `eval/cases/catalogue_200_sources.json`, plus the templates in
+`dataset_v3.py`, using seed 42. The benchmark configuration points to
 this file. It contains 100 Danish and 100 English questions: 160 search and 40
 expected direct-answer turns, including ten follow-ups in ten separate
-conversations. Some added search cases reuse the same v2 targets and schedules;
+conversations. Some added search cases reuse the same source targets and schedules;
 the translations and paraphrases are not independent catalogue examples.
 
 The generated CSV is a fixed template. When the suite starts it dates the live

@@ -12,8 +12,8 @@ python -m eval.benchmark --setups default,gpt_oss,small   # three pipelines on t
 
 The suite runs `eval/cases/catalogue_bilingual_200_v3.csv` (configured in
 `config/eval.yaml`). Regenerate it with `python -m eval.catalogue_metrics.dataset_v3`.
-It extends the 100-question v2 set with bilingual on-demand, dated live,
-direct and follow-up cases. See `eval/catalogue_metrics/README.md` for its
+It builds bilingual on-demand, dated live, direct and follow-up cases from its
+own source evidence. See `eval/catalogue_metrics/README.md` for its
 coverage and evidence limitations.
 
 If the standard CSV is missing, starting the suite regenerates it. Each run

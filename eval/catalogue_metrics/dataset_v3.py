@@ -1,60 +1,163 @@
-"""Generate the 200-question benchmark from the verified v2 evidence.
+"""Generate the bilingual 200-question benchmark.
 
-Run with python -m eval.catalogue_metrics.dataset_v3 after changing the templates.
+The source file contains 100 questions and their catalogue evidence. Templates
+below add direct questions, search variants and follow-up turns. Run:
+
+    python -m eval.catalogue_metrics.dataset_v3
+
+The CSV is a fixed template. The benchmark dates live questions and freezes the
+corresponding programme guides when a run starts.
 """
-import csv, json, random
-from copy import deepcopy
+
+import csv
+import json
+import random
 from pathlib import Path
 
+CASES_DIR = Path(__file__).resolve().parents[1] / "cases"
+SOURCE_FILE = CASES_DIR / "catalogue_200_sources.json"
+OUTPUT_FILE = CASES_DIR / "catalogue_bilingual_200_v3.csv"
 SEED = 42
+LANGUAGES = ("da", "en")
+SOURCES = ("ARD", "3CAT", "ZDF")
+COLUMNS = (
+    "id", "question", "language", "response_language", "category", "conversation",
+    "expected_tool", "expected_query", "expected_filters", "expected_titles",
+    "expected_no_results", "expected_answer", "answer_must_contain", "human_label",
+    "failure_category", "notes",
+)
+
+# Danish and English versions of each direct question.
+DIRECT_QUESTIONS = [
+    ("Hej!", "Hello!"),
+    ("Godmorgen!", "Good morning!"),
+    ("Tak for hjælpen.", "Thanks for your help."),
+    ("Hvordan har du det?", "How are you?"),
+    ("Hvad kan du hjælpe mig med?", "What can you help me with?"),
+    ("Hvordan stiller jeg et godt spørgsmål her?", "How should I ask a good question here?"),
+    ("Hvad betyder streaming?", "What does streaming mean?"),
+    ("Hvad betyder undertekster?", "What are subtitles?"),
+    ("Hvad er forskellen på live-tv og on demand?", "What is the difference between live TV and on-demand viewing?"),
+    ("Hvad betyder en udsendelses varighed?", "What does a programme’s duration mean?"),
+    ("Hvad er et tv-program?", "What is a TV programme?"),
+    ("Hvad betyder originalsprog?", "What does original language mean?"),
+    ("Forklar kort, hvad en dokumentar er.", "Briefly explain what a documentary is."),
+    ("Hvad er forskellen på en film og en serie?", "What is the difference between a film and a series?"),
+    ("Hvordan kan jeg gøre en søgning mere præcis?", "How can I make a search more specific?"),
+]
+
+
+def row(**values):
+    """Make a CSV row, leaving unspecified reference labels blank."""
+    return {column: values.get(column, "") for column in COLUMNS}
+
+
+def direct_questions():
+    """Thirty direct-answer questions: 15 bilingual pairs."""
+    questions = []
+    for number, pair in enumerate(DIRECT_QUESTIONS, 1):
+        for language, text in zip(LANGUAGES, pair):
+            questions.append(row(
+                id=f"catalogue-v3-direct-{number:02d}-{language}", question=text,
+                language=language, response_language=language, category="direct",
+                expected_tool="llm_answer",
+                notes="Direct request; judge usefulness and factual accuracy by hand.",
+            ))
+    return questions
+
+
+def on_demand_questions(targets, source_questions):
+    """Select five evidenced programmes per broadcaster with a fixed seed."""
+    rng = random.Random(SEED)
+    selected = []
+    for source in SOURCES:
+        candidates = [t for t in targets if t["kind"] == "vod" and t["source"] == source]
+        selected.extend(rng.sample(candidates, 5))
+
+    reference = {question["id"]: question for question in source_questions}
+    questions = []
+    for number, target in enumerate(selected, 1):
+        title, source = target["record"]["title"], target["source"]
+        expected_titles = reference[target["target_id"] + "-en"]["expected_titles"]
+        for language in LANGUAGES:
+            text = f"Find {title} på {source}." if language == "da" else f"Find {title} on {source}."
+            # The first five searches are the opening turns of follow-up chats.
+            conversation = f"v3-followup-{number:02d}-{language}" if number <= 5 else ""
+            questions.append(row(
+                id=f"catalogue-v3-vod-{number:02d}-{language}", question=text,
+                language=language, response_language=language, category="title_lookup",
+                conversation=conversation, expected_tool="search_db", expected_filters=f"source={source}",
+                expected_titles=expected_titles,
+                notes=f"Evidence target={target['target_id']}; catalogue snapshot must match.",
+            ))
+    return questions
+
+
+def live_questions(targets, source_questions):
+    """Create 15 bilingual channel/time requests from the evidenced guide cases."""
+    live_targets = [target for target in targets if target["kind"] == "live"]
+    reference = {question["id"]: question for question in source_questions}
+    questions = []
+    for number, target in enumerate(live_targets + live_targets[:1], 1):
+        example = reference[target["target_id"] + "-en"]
+        filters = dict(part.strip().split("=", 1) for part in example["expected_filters"].split(";"))
+        stamp, channel, source = filters["live"], filters["channel"], target["source"]
+        time = stamp.split("T", 1)[1]
+        for language in LANGUAGES:
+            if language == "da":
+                text = f"Hvilken udsendelse er på {channel} fra {source} den 25. november 2026 kl. {time}?"
+                extra = " Angiv også start- og sluttid."
+            else:
+                text = f"Which programme is on {source} channel {channel} on 25 November 2026 at {time}?"
+                extra = " Also give the start and end times."
+            if number == 15:
+                text += extra
+            questions.append(row(
+                id=f"catalogue-v3-live-{number:02d}-{language}", question=text,
+                language=language, response_language=language, category="live", expected_tool="search_db",
+                expected_filters=f"source={source}; channel={channel}; live={stamp}",
+                notes="Live event identity must be checked against the guide saved with the run.",
+            ))
+    return questions
+
+
+def followup_questions():
+    """Ten result-explanation turns paired with the first five searches."""
+    questions = []
+    for number in range(1, 6):
+        for language in LANGUAGES:
+            text = ("Hvorfor er det første resultat relevant for min søgning?" if language == "da"
+                    else "Why is the first result relevant to my search?")
+            questions.append(row(
+                id=f"catalogue-v3-followup-{number:02d}-{language}", question=text,
+                language=language, response_language=language, category="result",
+                conversation=f"v3-followup-{number:02d}-{language}", expected_tool="llm_answer",
+                notes="Judge against the actual first result and saved search details; the search may return no result.",
+            ))
+    return questions
+
+
+def generate(source):
+    """Build and validate the complete dataset without writing any files."""
+    original = source["questions"]
+    targets = source["targets"]
+    questions = ([row(**question) for question in original] + direct_questions()
+                 + on_demand_questions(targets, original) + live_questions(targets, original)
+                 + followup_questions())
+    if len(questions) != 200 or len({q["id"] for q in questions}) != 200:
+        raise ValueError("The benchmark must contain 200 questions with unique IDs")
+    return questions
+
 
 def main(output=None):
-    base = Path(__file__).resolve().parents[1] / 'cases'
-    with (base/'catalogue_bilingual_100_v2.csv').open(encoding='utf-8',newline='') as f:
-     reader=csv.DictReader(f); fields=reader.fieldnames; old=list(reader)
-    data=json.loads((base/'catalogue_bilingual_100_v2.json').read_text())
-    targets=data['targets']; vod=[t for t in targets if t['kind']=='vod']; live=[t for t in targets if t['kind']=='live']
-    rows=deepcopy(old)
-    def add(**kw):
-     row=dict.fromkeys(fields,'');row.update(kw);rows.append(row)
-    direct=[
-    ('Hej!','Hello!'),('Godmorgen!','Good morning!'),('Tak for hjælpen.','Thanks for your help.'),('Hvordan har du det?','How are you?'),
-    ('Hvad kan du hjælpe mig med?','What can you help me with?'),('Hvordan stiller jeg et godt spørgsmål her?','How should I ask a good question here?'),
-    ('Hvad betyder streaming?','What does streaming mean?'),('Hvad betyder undertekster?','What are subtitles?'),
-    ('Hvad er forskellen på live-tv og on demand?','What is the difference between live TV and on-demand viewing?'),
-    ('Hvad betyder en udsendelses varighed?','What does a programme’s duration mean?'),('Hvad er et tv-program?','What is a TV programme?'),
-    ('Hvad betyder originalsprog?','What does original language mean?'),('Forklar kort, hvad en dokumentar er.','Briefly explain what a documentary is.'),
-    ('Hvad er forskellen på en film og en serie?','What is the difference between a film and a series?'),
-    ('Hvordan kan jeg gøre en søgning mere præcis?','How can I make a search more specific?')]
-    for i,pair in enumerate(direct,1):
-     for lang,question in zip(('da','en'),pair): add(id=f'catalogue-v3-direct-{i:02d}-{lang}',question=question,language=lang,response_language=lang,category='direct',expected_tool='llm_answer',notes='Direct request; judge usefulness and factual accuracy by hand.')
-    rng = random.Random(SEED)
-    selected = [t for source in ('ARD', '3CAT', 'ZDF')
-                for t in rng.sample([v for v in vod if v['source'] == source], 5)]
-    for i,t in enumerate(selected,1):
-     title=t['record']['title']; source=t['source']
-     reference = next(r for r in old if r['id'] == t['target_id'] + '-en')
-     for lang in ('da','en'):
-      q=(f'Find {title} på {source}.' if lang=='da' else f'Find {title} on {source}.')
-      conv=f'v3-followup-{i:02d}-{lang}' if i<=5 else ''
-      add(id=f'catalogue-v3-vod-{i:02d}-{lang}',question=q,language=lang,response_language=lang,category='title_lookup',conversation=conv,expected_tool='search_db',expected_filters=f'source={source}',expected_titles=reference['expected_titles'],notes=f"V2 target={t['target_id']}; reused evidence; catalogue snapshot must match.")
-    for i,t in enumerate(live+[live[0]],1):
-     # Reuse the verified requested time from the original paired case.
-     original=next(r for r in old if r['id']==t['target_id']+'-en')
-     filters=dict(part.strip().split('=',1) for part in original['expected_filters'].split(';'))
-     stamp=filters['live']; date,time=stamp.split('T'); channel=filters['channel']; source=t['source']
-     for lang in ('da','en'):
-      q=(f'Hvilken udsendelse er på {channel} fra {source} den 25. november 2026 kl. {time}?' if lang=='da' else f'Which programme is on {source} channel {channel} on 25 November 2026 at {time}?')
-      if i == 15:
-       q += ' Angiv også start- og sluttid.' if lang == 'da' else ' Also give the start and end times.'
-      add(id=f'catalogue-v3-live-{i:02d}-{lang}',question=q,language=lang,response_language=lang,category='live',expected_tool='search_db',expected_filters=f'source={source}; channel={channel}; live={stamp}',notes=f"V2 target={t['target_id']}; dated Europe/Berlin; requires matching historical guide snapshot; assess event identity, not title alone.")
-    for i in range(1,6):
-     for lang in ('da','en'):
-      q='Hvorfor er det første resultat relevant for min søgning?' if lang=='da' else 'Why is the first result relevant to my search?'
-      add(id=f'catalogue-v3-followup-{i:02d}-{lang}',question=q,language=lang,response_language=lang,category='result',conversation=f'v3-followup-{i:02d}-{lang}',expected_tool='llm_answer',notes='Judge explanation against the actual first result and saved search details; preceding search may return no result.')
-    assert len(rows)==200 and len({r['id'] for r in rows})==200
-    with Path(output or base/'catalogue_bilingual_200_v3.csv').open('w',encoding='utf-8',newline='') as f:
-     w=csv.DictWriter(f,fieldnames=fields);w.writeheader();w.writerows(rows)
+    source = json.loads(SOURCE_FILE.read_text(encoding="utf-8"))
+    questions = generate(source)
+    output = Path(output) if output is not None else OUTPUT_FILE
+    output.parent.mkdir(parents=True, exist_ok=True)
+    with output.open("w", encoding="utf-8", newline="") as stream:
+        writer = csv.DictWriter(stream, fieldnames=COLUMNS, lineterminator="\n")
+        writer.writeheader()
+        writer.writerows(questions)
 
 
 if __name__ == "__main__":

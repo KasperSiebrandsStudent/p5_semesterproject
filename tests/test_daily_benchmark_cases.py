@@ -1,6 +1,9 @@
 """Offline checks for the generated benchmark's date and conversation handling."""
 
 import hashlib
+import shutil
+import subprocess
+import sys
 from datetime import datetime, timezone
 
 from eval.benchmark import cases, daily_cases
@@ -36,3 +39,15 @@ def test_custom_missing_file_is_not_replaced(tmp_path):
     path = tmp_path / "custom.csv"
     assert daily_cases.ensure_template(path) == path
     assert not path.exists()
+
+
+def test_generator_runs_standalone_with_only_its_own_source(tmp_path):
+    script_dir = tmp_path / "eval" / "catalogue_metrics"
+    cases_dir = tmp_path / "eval" / "cases"
+    script_dir.mkdir(parents=True)
+    cases_dir.mkdir(parents=True)
+    script = script_dir / "dataset_v3.py"
+    shutil.copy(dataset_v3.__file__, script)
+    shutil.copy(dataset_v3.SOURCE_FILE, cases_dir / dataset_v3.SOURCE_FILE.name)
+    subprocess.run([sys.executable, str(script)], cwd=tmp_path, check=True)
+    assert (cases_dir / dataset_v3.OUTPUT_FILE.name).read_bytes() == dataset_v3.OUTPUT_FILE.read_bytes()
