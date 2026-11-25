@@ -626,7 +626,9 @@
     "rating at least {0}": "bedømmelse på mindst {0}",
     "age rating {0}": "aldersgrænse {0}",
     "director {0}": "instruktør {0}",
-    "cast {0}": "medvirkende {0}"
+    "cast {0}": "medvirkende {0}",
+    "Programme title unavailable": "Programtitel mangler",
+    "Programme title unavailable — season {0}, episode {1}": "Programtitel mangler — sæson {0}, episode {1}"
   },
   "de": {
     "How does the system work?": "Wie funktioniert das System?",
@@ -1253,7 +1255,9 @@
     "rating at least {0}": "Bewertung von mindestens {0}",
     "age rating {0}": "Altersfreigabe {0}",
     "director {0}": "Regie: {0}",
-    "cast {0}": "Mitwirkende: {0}"
+    "cast {0}": "Mitwirkende: {0}",
+    "Programme title unavailable": "Sendungstitel nicht verfügbar",
+    "Programme title unavailable — season {0}, episode {1}": "Sendungstitel nicht verfügbar — Staffel {0}, Folge {1}"
   },
   "en": {
     "i love the sport messi plays. is that on tv tonight?": "I love the sport Messi plays. Is it on TV tonight?"

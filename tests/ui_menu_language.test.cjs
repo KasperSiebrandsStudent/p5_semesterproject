@@ -110,3 +110,12 @@ test('translated structured filters escape user values and preserve unknown lega
   assert.match(html, /Custom recorded filter/);
   assert.match(html, /Metadata ukendt/);
 });
+
+test('missing programme names follow UI language while original titles stay intact', () => {
+  const run = render('da');
+  const payload = {title:'Programme title unavailable',original_title:'T1xC1',source:'3cat',
+    title_is_placeholder:true,title_season_number:1,title_episode_number:1};
+  assert.match(run(`card(${JSON.stringify(payload)},0)`), /Programtitel mangler — sæson 1, episode 1/);
+  assert.match(run(`document.documentElement.lang='de';card(${JSON.stringify(payload)},0)`), /Sendungstitel nicht verfügbar — Staffel 1, Folge 1/);
+  assert.match(run(`card({title:'Who (?)',source:'ard'},0)`), /Who \(\?\)/);
+});

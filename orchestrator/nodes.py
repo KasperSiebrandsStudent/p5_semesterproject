@@ -337,6 +337,7 @@ class Nodes:
             state["entries"],
             search_query=route.get("query"),
             filters=route.get("filters"),
+            response_language=state.get("response_language"),
         )
         trace.add(context_length=len(context))
 

@@ -26,6 +26,7 @@ from models.generation import ask_llm
 from eval.semantics import score_answer
 from config import load_yaml, project_path
 from models.response_language import response_prompt
+from models.catalogue_presentation import release_year, title_presentation
 
 
 # Constants used by the orchestrator logic
@@ -76,7 +77,9 @@ ANSWER_PROMPT = (
     "describe an unrelated programme as the match. "
     "Cite every programme with its supplied uid in square brackets, for example "
     "**Title** [ARD:123] - details. "
-    "If the records do not answer the question, say that clearly."
+    "If the records do not answer the question, say that clearly. "
+    "Use the supplied display titles; a missing-title label is not a programme name. "
+    "Do not append guessed years or unknown-year markers to titles."
 )
 
 def year_of(movie):
@@ -201,7 +204,7 @@ def fuse(per_source, trace, query=None, relevance=None):
     return entries
 
 
-def format_for_llm(entries, search_query=None, filters=None):
+def format_for_llm(entries, search_query=None, filters=None, response_language=None):
     from data.psm.live import live_watch_url
 
     lines = []
@@ -222,8 +225,11 @@ def format_for_llm(entries, search_query=None, filters=None):
             if duration_seconds else "unknown"
         )
 
+        shown_title = title_presentation(movie, response_language)['title']
+        year = release_year(movie)
+        heading = shown_title + (f" ({year})" if year else "")
         lines.append(
-            f"- [{movie['uid']}] {movie['title']} ({year_of(movie)})\n"
+            f"- [{movie['uid']}] {heading}\n"
             f"  Source: {movie.get('source') or movie.get('source_psm') or 'unknown'}\n"
             f"  Director: {movie.get('director') or 'unknown'}; "
             f"Cast: {', '.join(movie.get('castList', [])[:8]) or 'unknown'}\n"
