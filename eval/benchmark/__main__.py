@@ -93,13 +93,14 @@ def similarity_of(encoder):
     return similarity
 
 
-def run_all(cases, variants, search, routers, repeats, similarity, progress=None, graphs=None):
+def run_all(cases, variants, search, routers, repeats, similarity, progress=None, graphs=None, done=None):
     """Every question of every variant, chat by chat. Returns the scored runs.
 
     The variants run one after the other (not interleaved), so each model is
     loaded once; the repeats of a variant run back to back. progress, if given,
-    is called with (variant, repeat, case) before each question; graphs is a
-    dict to share the built graphs between calls.
+    is called with (variant, repeat, case) before each question; done with the
+    scored run right after it, so it can be saved at once; graphs is a dict to
+    share the built graphs between calls.
     """
     from orchestrator.graph import build_graph
 
@@ -128,6 +129,8 @@ def run_all(cases, variants, search, routers, repeats, similarity, progress=None
                         scores = score(case, observation, previous,
                                        similarity(case["expected_answer"], observation.get("answer")))
                         runs.append(record(variant, repeat, turn, case, observation, scores))
+                        if done:
+                            done(runs[-1])
     return runs
 
 

@@ -166,7 +166,12 @@ def run_suite(name, limit=None, selected=None, folder=None):
     """Run the selected experiments (every one when None); returns the path of results.json."""
     from eval.benchmark.__main__ import load_pipeline, run_all, similarity_of
 
+    if not run_files.RUN_NAME.fullmatch(name):
+        raise ValueError(f"{name!r} is not a run name like v004_20261125-1004")
     folder = Path(folder or suites_folder()) / name
+    if not run_files.fresh(folder):
+        # a run is never overwritten: its answers would no longer match the grades already given
+        raise ValueError(f"{folder} already holds a run; start a new version instead")
     folder.mkdir(parents=True, exist_ok=True)
     cases_path = SETTINGS["benchmark"]["cases"]
     cases = case_file.read_cases(cases_path)[:limit]
@@ -213,7 +218,8 @@ def run_suite(name, limit=None, selected=None, folder=None):
                                             variant=variant["name"]):
                             runs += run_all(cases, [variant], search, routers, repeats, similarity_of(encoder),
                                             progress=lambda *_, e=experiment: (progress.question(e)),
-                                            graphs=graphs)
+                                            graphs=graphs, done=lambda answer: run_files.append_answer(
+                                                folder, answer))
                             progress.data["done_runs"] = len(runs)
                             progress.write()
 
@@ -262,7 +268,8 @@ def run_suite(name, limit=None, selected=None, folder=None):
         return path
     except Exception as error:
         progress.finish("failed", f"{error!r}\n{traceback.format_exc(limit=6)}")
-        run_files.write_manifest(folder, status="failed", ended=progress.data["ended_at"], error=repr(error))
+        run_files.write_manifest(folder, status="failed", ended=progress.data["ended_at"], error=repr(error),
+                                 note="the answers scored before it stopped are in raw/answers.jsonl")
         run_files.update_index(Path(folder).parent)
         raise
 
@@ -286,6 +293,9 @@ def main():
     if args.limit is not None and args.limit < 1:
         parser.error("--limit must be positive")
     selected = [tag.strip() for tag in args.experiments.split(",") if tag.strip()] if args.experiments else None
+    if args.name and (not run_files.RUN_NAME.fullmatch(args.name)
+                      or not run_files.fresh(run_files.runs_folder() / args.name)):
+        parser.error(f"--name must be a new run name like v004_20261125-1004; {args.name!r} is not, or already exists")
     try:
         planned = plan(selected=selected)
     except ValueError as error:

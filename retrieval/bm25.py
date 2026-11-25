@@ -541,17 +541,24 @@ class BM25Search:
             name: {"bm25": [], "dense": [], "rrf": []}
             for name in self.indexes
         }
+        # meaning search only (the benchmark's ablation): no keyword search and no fusion; the
+        # dense search applies the filters itself. Without search words there is nothing to rank
+        # by meaning, so the catalogue filters still list the programmes.
+        dense_only = bool(self.dense and search_text and "bm25" not in self.retrievers)
         for name, index in self.indexes.items():
             if source_scoped and name.casefold() not in requested_sources:
                 continue
 
-            with operation("search", "BM25" if search_text else "Catalogue filters",
-                           provider=name, query=search_text, filters=parameters,
-                           limit=limit_per_source) as event:
-                lexical = run_query(index, searchable, limit=len(index.movies), counts=event)
-                if not show_promos:
-                    lexical = [(score, movie) for score, movie in lexical if not is_promotional_clip(movie)]
-                search_results(event, lexical[:limit_per_source])
+            if dense_only:
+                lexical = []
+            else:
+                with operation("search", "BM25" if search_text else "Catalogue filters",
+                               provider=name, query=search_text, filters=parameters,
+                               limit=limit_per_source) as event:
+                    lexical = run_query(index, searchable, limit=len(index.movies), counts=event)
+                    if not show_promos:
+                        lexical = [(score, movie) for score, movie in lexical if not is_promotional_clip(movie)]
+                    search_results(event, lexical[:limit_per_source])
             if not self.dense or "dense" not in self.retrievers:
                 results[name] = {
                     "bm25": lexical[:limit_per_source],
@@ -572,16 +579,16 @@ class BM25Search:
                 ]
                 event.update(candidates=len(dense_ranked), matched=len(dense_hits))
                 search_results(event, dense_hits[:limit_per_source])
-            with operation("rank", "Reciprocal rank fusion", provider=name, query=search_text,
-                           limit=limit_per_source, weights=weights, k=RRF_K) as event:
-                hybrid = reciprocal_rank_fusion(
-                    lexical, dense_hits, k=RRF_K, limit=limit_per_source,
-                    weights=[weights["bm25"], weights["dense"]], query=search_text,
-                )
-                search_results(event, hybrid)
-            if "bm25" not in self.retrievers and search_text:
-                # meaning search only: keyword search does not rank, it only applied the filters
+            if dense_only:
                 hybrid = dense_hits[:limit_per_source]
+            else:
+                with operation("rank", "Reciprocal rank fusion", provider=name, query=search_text,
+                               limit=limit_per_source, weights=weights, k=RRF_K) as event:
+                    hybrid = reciprocal_rank_fusion(
+                        lexical, dense_hits, k=RRF_K, limit=limit_per_source,
+                        weights=[weights["bm25"], weights["dense"]], query=search_text,
+                    )
+                    search_results(event, hybrid)
             results[name] = {
                 "bm25": lexical[:limit_per_source],
                 "dense": dense_hits[:limit_per_source],
@@ -595,7 +602,10 @@ class BM25Search:
                     movie["uid"]: {"cosine": cosine.get(movie["uid"]), "keyword": keyword.get(movie["uid"])}
                     for _score, movie in hybrid
                 }
-            if filters:
+            if filters and dense_only:
+                results[name]["before"] = [(score, movie) for score, movie in dense_ranked
+                                           if show_promos or not is_promotional_clip(movie)][:limit_per_source]
+            elif filters:
                 # the same search without the requirements, so the page can show
                 # what the filters removed (retrieval/explain.py filter_view)
                 words_only = [(spec, value) for spec, value in searchable if spec.get("mode") == "search"]

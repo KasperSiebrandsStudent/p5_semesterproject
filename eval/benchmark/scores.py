@@ -139,6 +139,47 @@ def score_search(case, observation, depth=10):
 # ---------------------------------------------------------------------------
 
 RANK_CLAIM = re.compile(r"(?:#|number\s+|nummer\s+|nr\.?\s*|n[uú]mero\s+)(\d+)", re.IGNORECASE)
+# a rank in one of the two searches, as the search details write it ("meaning search #3")
+SEARCH_WORDS = {
+    "meaning": re.compile(r"meaning|semantic|dense|betydning|bedeutung|significat", re.IGNORECASE),
+    "exact-word": re.compile(r"exact|keyword|key word|bm25|word search|ordsøgning|nøgleord|stichwort|wort|paraul",
+                             re.IGNORECASE),
+}
+CARD_LINE = re.compile(r"^(\d+)\. (.+?) \([^)]*\): (.*)$", re.MULTILINE)
+
+
+def explanation_check(answer, details):
+    """Share of the checkable claims in an explanation of earlier results that the search details confirm.
+
+    Checked, sentence by sentence:
+      card claims    "number 2", "#2": there is a card 2, and a programme title named in the
+                     same sentence is card 2's title
+      search ranks   "#3 in the meaning search": the programme the sentence is about (named by
+                     title, else by its card number) has that rank in that search
+    The reason itself ("because it is newer") cannot be checked automatically: that is the
+    hand grade "Explanation". None when the answer makes no such claim.
+    """
+    cards = {int(n): {"title": title.casefold(), "facts": facts.casefold()} for n, title, facts in CARD_LINE.findall(details)}
+    checks = []
+    for sentence in re.split(r"(?<=[.!?])\s+|\n", answer):
+        low = sentence.casefold()
+        named = [n for n, card in cards.items() if card["title"] and card["title"] in low]
+        card_claims, search_claims = [], []
+        for match in RANK_CLAIM.finditer(sentence):
+            window = sentence[max(0, match.start() - 30):match.end() + 30]
+            kind = next((kind for kind, words in SEARCH_WORDS.items() if words.search(window)), None)
+            (search_claims.append((kind, match.group(1))) if kind and match.group(0).startswith("#")
+             else card_claims.append(int(match.group(1))))
+        for number in card_claims:
+            checks.append(number in cards and (not named or number in named))
+        subject = named[0] if named else (card_claims[0] if card_claims else None)
+        for kind, rank in search_claims:
+            phrase = f"{kind} search #{rank}"
+            if subject in cards:
+                checks.append(phrase in cards[subject]["facts"])
+            else:
+                checks.append(any(phrase in card["facts"] for card in cards.values()))
+    return sum(checks) / len(checks) if checks else None
 
 
 def score_answer(case, observation, history_reply=None, similarity=None):
@@ -146,8 +187,9 @@ def score_answer(case, observation, history_reply=None, similarity=None):
 
     no_results_ok        for a row marked expected_no_results: the answer cites no programme
     explanation_grounded for a question about earlier results (it went to the direct answer
-                         with search details in the history): the share of rank claims in the
-                         answer ("#3", "number 2") that the search details contain
+                         with search details in the history): the share of its card numbers,
+                         titles named with them and search ranks that the details confirm
+                         (explanation_check); the reason itself is graded by hand
     reply_language_ok    the answer is in the chosen reply language, or the question's language
                          when none was chosen (eval/benchmark/language.py); None when unclear
     """
@@ -174,9 +216,7 @@ def score_answer(case, observation, history_reply=None, similarity=None):
 
     details = history_reply if history_reply and "[Search details" in history_reply else None
     if details and observation.get("path") == "direct_answer":
-        claims = RANK_CLAIM.findall(answer)
-        known = set(re.findall(r"#(\d+)", details)) | set(re.findall(r"^(\d+)\.", details, re.MULTILINE))
-        scores["explanation_grounded"] = (sum(claim in known for claim in claims) / len(claims)) if claims else None
+        scores["explanation_grounded"] = explanation_check(answer, details)
     return scores
 
 

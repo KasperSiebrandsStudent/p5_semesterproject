@@ -293,3 +293,47 @@ def test_answer_and_faithfulness_reviews_are_independent():
     assert result["variants"][0]["faithfulness"]["supported_share"] == 0.5
     assert result["variants"][0]["faithfulness"]["assessed"] == 2
     assert result["faithfulness_agreement"]["v"] == {"pairs": 2, "roc_auc": 1.0}
+
+
+def test_meaning_search_only_runs_no_keyword_search_or_fusion():
+    from eval.tracing import Trace
+    from retrieval.bm25 import BM25Search
+    from retrieval.bm25_core import BM25
+    from tests.test_executions import FixtureDenseIndex
+
+    hit = {"uid": "ARD:2", "title": "Sea story"}
+    search = BM25Search.__new__(BM25Search)
+    search.dense, search.retrievers = True, ("dense",)
+    search.indexes = {"ARD": BM25([hit])}
+
+    class Dense(FixtureDenseIndex):
+        def search(self, query, limit):
+            return [(0.9, hit)]
+
+    search.dense_indexes = {"ARD": Dense()}
+    trace = Trace("sea")
+    with trace.capture():
+        search.search_rankings([({"mode": "search"}, "sea")], limit_per_source=10)
+    names = [event["name"] for event in trace.record["operations"]]
+    assert "Dense retrieval" in names and "BM25" not in names and "Reciprocal rank fusion" not in names
+
+
+def test_a_step_that_runs_twice_is_added_up():
+    record = {"timing": {"total_seconds": 5.0, "marks": {}, "steps": [
+        {"title": "BM25 database search", "start": 0.0, "end": 1.0, "seconds": 1.0},
+        {"title": "BM25 database search", "start": 1.0, "end": 3.5, "seconds": 2.5},
+        {"title": "Write answer", "start": 3.5, "end": 5.0, "seconds": 1.5}]}}
+    result = timing(record)
+    assert result["search_seconds"] == 3.5 and result["answer_seconds"] == 1.5
+    assert [part["seconds"] for part in result["components"]] == [1.0, 2.5, 1.5]
+
+
+def test_explanation_check_confirms_titles_and_search_ranks():
+    from eval.benchmark.scores import explanation_check
+    details = ("[Search details for this answer]\nShown to the user as numbered cards, in this order:\n"
+               "1. Nikita (ARD): exact-word search #1; meaning search #2\n"
+               "2. Krimi (ARD): not in the exact-word top list; meaning search #1")
+    assert explanation_check("Number 2, Krimi, was #1 in the meaning search.", details) == 1.0
+    assert explanation_check("Number 2, Nikita, came second.", details) == 0.0          # wrong title for card 2
+    assert explanation_check("Nikita was #1 in the meaning search.", details) == 0.0    # Nikita was #2 there
+    assert explanation_check("Krimi is newer, so it is shown later.", details) is None  # no checkable claim

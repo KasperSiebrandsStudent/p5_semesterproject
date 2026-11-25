@@ -103,18 +103,30 @@ def consensus_pool(everyone):
 
 
 def pooled_scores(run, judged, k=POOL_K):
-    """Pooled nDCG@k, precision@k and recall of one run against the consensus grades of its question."""
+    """Pooled nDCG@k, precision@k and recall of one run against the consensus grades of its question.
+
+    judged: {uid: consensus grade} of the programmes somebody could assess. A programme nobody
+    could assess (only "can't assess") is not counted as irrelevant: it is left out of the
+    ranking and the others move up (a condensed list), so missing information neither helps
+    nor hurts a pipeline.
+
+    An empty result list counts: it scores 0 when the pool has fitting programmes it should
+    have found. Only when nothing in the pool fits is there nothing to score (None).
+    """
     if not judged:
         return {key: None for key in POOLED}
     gains = {uid: 3 - grade for uid, grade in judged.items()}
     found = [str(p.get("uid")) for p in run.get("found") or []]
-    top = [gains.get(uid, 0) for uid in found[:k]]  # a programme nobody could assess gains nothing
+    assessed = [uid for uid in found if uid in gains]  # the condensed list
+    top = [gains[uid] for uid in assessed[:k]]
     ideal = dcg(sorted(gains.values(), reverse=True), k)
     relevant = {uid for uid, gain in gains.items() if gain > 0}
+    if not relevant:
+        return {key: None for key in POOLED}
     return {
-        "pooled_ndcg": dcg(top, k) / ideal if ideal else None,
-        "pooled_precision": sum(gain > 0 for gain in top) / k if found else None,
-        "pooled_recall": len(relevant & set(found)) / len(relevant) if relevant else None,
+        "pooled_ndcg": dcg(top, k) / ideal if ideal else 0.0,
+        "pooled_precision": sum(gain > 0 for gain in top) / k,
+        "pooled_recall": len(relevant & set(found)) / len(relevant),
     }
 
 
@@ -262,6 +274,9 @@ def escape(text):
 
 def heatmap_svg(title, rows, columns, matrix, scale=1.0, note="", per_column=False):
     """A heatmap; per_column gives every column its own colour scale (scores and seconds side by side)."""
+    if not rows or not columns:  # nothing was measured: say so instead of failing
+        return ('<svg xmlns="http://www.w3.org/2000/svg" width="420" height="50" font-family="system-ui, sans-serif">'
+                f'<text x="10" y="30" font-size="13">{escape(title)}: nothing measured</text></svg>')
     if per_column:
         scales = [max((abs(line[j]) for line in matrix if line[j] is not None), default=0) or 1.0
                   for j in range(len(columns))]
@@ -344,9 +359,9 @@ def by_kind(metric_details):
 
 def pipeline_label(variant):
     """A readable name: a whole setup with its models, anything else as named."""
-    if variant["name"] == variant["setup"]:
-        return f"{variant['name']} (router {variant['router']}, answer {variant['answer_model']})"
-    return variant["name"]
+    if variant.get("router") and variant.get("name") == variant.get("setup"):
+        return f"{variant['name']} (router {variant['router']}, answer {variant.get('answer_model')})"
+    return variant.get("name")
 
 
 def finetune_rows(table):
@@ -451,9 +466,10 @@ def make_final(name, folder=None):
         runs.append(run)
 
     base = results["meta"]["suite"]["base_setup"]  # the base pipeline's name is its setup: nothing changed
-    labels = {variant["name"]: pipeline_label(variant) for variant in plan["variants"]}
+    labels = {variant.get("name"): pipeline_label(variant) for variant in plan.get("variants") or []}
     experiments = {}
-    pipelines = [tag for tag in plan["experiments"] if about(tag)["group"] == "pl"]
+    # a whole pipeline experiment with no pipeline in it (a cut-off plan) is left out
+    pipelines = [tag for tag, names in plan["experiments"].items() if about(tag)["group"] == "pl" and names]
     for experiment, variants in plan["experiments"].items():
         if experiment in pipelines:
             continue  # the whole pipelines are one comparison, below
@@ -464,7 +480,7 @@ def make_final(name, folder=None):
         info = about(experiment)
         experiments[experiment] = {"about": info, "variants": variants, "table": table,
                                    "ablation": ablation(table, base, info["metrics"] or None),
-                                   "automatic": results["experiments"][experiment]}
+                                   "automatic": (results.get("experiments") or {}).get(experiment)}
     if pipelines:
         # every ticked pl pipeline in one table, each row named by its tag
         tag_of = {plan["experiments"][tag][0]: tag for tag in pipelines}

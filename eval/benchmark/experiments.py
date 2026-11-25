@@ -67,8 +67,9 @@ METRICS = {
                                      "meaning similarity of the answer and the programmes it cites "
                                      "(the pipeline's own faithfulness check)", "faithfulness"),
     "explanation_grounded": ("Explanation grounded", "higher",
-                             "rank claims in an explanation of earlier results are in the search details",
-                             "faithfulness"),
+                             "in an explanation of earlier results: card numbers, the titles named with them and "
+                             "search ranks match the search details; the reason itself is the hand grade "
+                             "Explanation", "faithfulness"),
     # fact check: the answer is true
     "human_correct": ("Correct (hand fact check)", "lower",
                       "the facts are true (titles, years, lengths, languages, times); 1 good, 3 bad", "fact_check"),

@@ -49,9 +49,10 @@ function ask(text, yes = 'Yes') {
   });
 }
 
-async function api(path, body) {
+async function api(path, body, keepalive = false) {
+  // keepalive: the request is finished even when the page is being closed or reloaded
   const response = await fetch(path, body ? {
-    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+    method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(body), keepalive,
   } : {});
   const json = await response.json().catch(() => ({}));
   if (!response.ok) throw new Error(json.error || 'The server did not answer.');
@@ -398,12 +399,13 @@ function firstOpen(task) {
   return open === -1 ? 0 : open;
 }
 
-function save(task) {
+function save(task, keepalive = false) {
   const item = work[task][position[task]];
   const path = `/api/suites/${encodeURIComponent(work.suite)}/${task === 'answers' ? 'answer' : 'pool'}`;
   const body = task === 'answers'
     ? { grader: work.grader, key: item.key, grade: gradeOf('answers', item) }
     : { grader: work.grader, question: item.id, programmes: gradeOf('pool', item) };
+  if (keepalive) { api(path, body, true).catch(() => {}); return; }  // the page is going away: send at once
   saving = saving.then(() => api(path, body)).then(() => status('Saved.'))
     .catch((error) => status(`Not saved: ${error.message}`));
 }
@@ -423,6 +425,7 @@ function setGrade(task, key, value, next = false) {
 }
 
 function move(task, to) {
+  if (task === 'answers') flushNote();  // the note belongs to the answer being left
   position[task] = Math.max(0, Math.min(work[task].length - 1, to));
   selected[task] = firstOpen(task);
   renderTask(task);
@@ -600,6 +603,23 @@ for (const task of ['answers', 'pool']) {
     if (button) setGrade(task, button.dataset.key, button.dataset.value === NA ? NA : Number(button.dataset.value));
   });
 }
+// a note is saved while typing (after a short pause), and at once when the page is left or reloaded
+let noteTimer = null;
+function flushNote(keepalive = false) {
+  if (!noteTimer) return;
+  clearTimeout(noteTimer);
+  noteTimer = null;
+  save('answers', keepalive);
+}
+$('answer-card').addEventListener('input', (event) => {
+  if (event.target.id !== 'note') return;
+  gradeOf('answers', work.answers[position.answers]).note = event.target.value;
+  clearTimeout(noteTimer);
+  noteTimer = setTimeout(() => { noteTimer = null; save('answers'); }, 600);
+});
+window.addEventListener('pagehide', () => flushNote(true));
+document.addEventListener('visibilitychange', () => { if (document.hidden) flushNote(true); });
+
 $('answer-card').addEventListener('change', (event) => {
   const grade = gradeOf('answers', work.answers[position.answers]);
   if (event.target.id === 'failure') { grade.failure = event.target.value || null; save('answers'); }

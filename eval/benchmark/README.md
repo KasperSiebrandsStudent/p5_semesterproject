@@ -102,7 +102,7 @@ folder that is, or pass `--output`.
 | `question_answer_similarity`, `answer_programmes_similarity` | meaning similarity of question↔answer and answer↔cited programmes |
 | `citations_valid` | share of citations that point to a programme the answer was given |
 | `no_results_ok` | for `expected_no_results`: the answer cites nothing |
-| `explanation_grounded` | for a question about earlier results: share of rank claims ("#3", "number 2") found in the search details |
+| `explanation_grounded` | for a question about earlier results: share of its checkable claims the search details confirm: card numbers ("number 2"), the title named with a number, and search ranks ("#3 in the meaning search") of the programme the sentence is about. The reason itself is not checked automatically: that is the hand grade Explanation |
 | `path` | direct_answer, search or no_results: the way through the graph |
 | `rewritten` | the follow-up step rewrote the question |
 
@@ -325,6 +325,7 @@ eval/benchmark_runs/
     manifest.json               what ran: question file, its version and sha256, ticked experiments,
                                 pipelines and models, settings, git commit, catalogue freeze
     progress.json, log.txt      while it runs (not committed)
+    raw/answers.jsonl           every answer the moment it is scored: kept if the run stops early
     raw/results.json            every question of every pipeline, all scores and timings
     raw/runs.csv                the same, one row per question and pipeline
     raw/finetune/               dm1: FunctionGemma before and after fine-tuning
@@ -332,7 +333,9 @@ eval/benchmark_runs/
     final/                      for the report: final.json, summary.md, tables/, heatmaps/
 ```
 
-A version is never reused or overwritten. The final results can be made
+A version is never reused or overwritten: the suite refuses a run name that
+already holds a run (its answers would no longer match the grades given to
+it), from the page and from `--name` alike. The final results can be made
 again inside a run after more grading; that only replaces the run's `final/`.
 Everything except `progress.json` and `log.txt` is committed, so the team
 shares runs, grades and results through git: commit your `grades/<name>.json`
@@ -390,7 +393,7 @@ then every experiment has its own table with its own metrics, and a heatmap.
 | Result | Meaning |
 |---|---|
 | hand grades | per criterion: mean (1 good, 3 bad), share graded 1, how many could not be assessed; several graders of one answer are averaged first |
-| pooled nDCG@5, precision@5, recall | the ranking against the consensus (median) of the programme grades; the ideal is the best of the whole pool, so what a pipeline missed counts against it. It cannot cover programmes no pipeline found |
+| pooled nDCG@5, precision@5, recall | the ranking against the consensus (median) of the programme grades; the ideal is the best of the whole pool, so what a pipeline missed counts against it. An empty result list scores 0 when the pool has fitting programmes. A programme nobody could assess is left out of the list (the others move up), not counted as irrelevant. It cannot cover programmes no pipeline found |
 | agreement | weighted Cohen's kappa and exact agreement, where both graders could assess the row; aim for 0.6 or more |
 | similarity ROC AUC | whether each automatic similarity separates answers graded 1 for Correct / Supported from the rest |
 | automatic scores | as in the tables above, including `reply_language_ok` (the answer's language against the expected one, `language.py`) |

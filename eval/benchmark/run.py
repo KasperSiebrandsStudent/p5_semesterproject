@@ -150,18 +150,19 @@ def component_totals(parts):
 def timing(record):
     """Seconds per part of the pipeline, from the finished trace."""
     t = record.get("timing") or {}
-    steps = {step["title"]: step["seconds"] for step in t.get("steps", [])}
+    parts = components(record)
+    # a step that runs more than once (a second search, a retried answer) is added up, not overwritten
+    steps = component_totals(parts)
     marks = t.get("marks", {})
     called, writing = marks.get("llm_called"), marks.get("llm_start_writing")
     # from the question until the answer is written, before the checks that follow it
     done = next((marks[name] for name in ("llm_done_writing", "llm_answer_done") if marks.get(name) is not None),
                 t.get("total_seconds"))
-    parts = components(record)
     router_ttft, answer_ttft = model_ttft(record)
     return {
         "started_at": record.get("started_at"),
         "components": parts,
-        "component_seconds": component_totals(parts),
+        "component_seconds": steps,
         "query_to_answer_seconds": done,
         "total_seconds": t.get("total_seconds"),
         # time to first token of the models themselves (Ollama: loading and reading the prompt)
@@ -171,7 +172,8 @@ def timing(record):
         "route_seconds": steps.get("Route query"),
         "search_seconds": steps.get("BM25 database search"),
         "fusion_seconds": steps.get("Merge sources", steps.get("Fuse results")),
-        "answer_seconds": next((steps[name] for name in ("Write answer", "Direct answer") if name in steps), None),
+        "answer_seconds": (round(sum(steps[name] for name in ANSWER_STEPS if name in steps), 4)
+                           if any(name in steps for name in ANSWER_STEPS) else None),
         "check_seconds": steps.get("Check citations"),
         # from the question until the first word of the answer streams: what the user waits
         "first_token_seconds": writing,

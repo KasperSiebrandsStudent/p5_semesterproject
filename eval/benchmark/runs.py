@@ -11,6 +11,7 @@ they were started, and one folder that holds everything about it:
         progress.json                 what is running now and every phase (not committed)
         log.txt                       what the run printed (not committed)
         raw/                          the automatic output
+          answers.jsonl               every answer the moment it is scored: kept when a run stops early
           results.json                every question of every pipeline, with all scores and timings
           runs.csv                    the same, one row per question and pipeline
           finetune/                   dm1: FunctionGemma before and after fine-tuning
@@ -56,6 +57,29 @@ def raw_folder(run):
 
 def results_path(run):
     return raw_folder(run) / "results.json"
+
+
+def answers_path(run):
+    """One JSON line per scored answer, written as the run goes (a stopped run keeps them)."""
+    return raw_folder(run) / "answers.jsonl"
+
+
+def append_answer(run, answer):
+    path = answers_path(run)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    with path.open("a", encoding="utf-8") as stream:
+        stream.write(json.dumps(answer, ensure_ascii=False, default=str) + "\n")
+        stream.flush()
+
+
+# what the page writes into a run's folder before the run itself starts
+STARTING_FILES = {"progress.json", "log.txt"}
+
+
+def fresh(run):
+    """True when the folder is new or only has what the page wrote before starting it: never reuse a run."""
+    run = Path(run)
+    return not run.exists() or all(path.name in STARTING_FILES for path in run.iterdir())
 
 
 def grades_folder(run):

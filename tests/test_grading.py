@@ -20,7 +20,7 @@ def context(found):
         f"- [{p['uid']}] {p['title']} (2020)\n  Source: {p['source']}\n  A description of {p['title']}" for p in found)
 
 
-def fake_run_all(cases, variants, search, routers, repeats, similarity, progress=None, graphs=None):
+def fake_run_all(cases, variants, search, routers, repeats, similarity, progress=None, graphs=None, done=None):
     """What run_all returns, without models: the default setup finds the best order, the others a worse one."""
     runs = []
     for variant in variants:
@@ -44,6 +44,8 @@ def fake_run_all(cases, variants, search, routers, repeats, similarity, progress
                 "components": [{"component": "Route query", "start": 0.0, "end": 0.5, "seconds": 0.5}],
                 "component_seconds": {"Route query": 0.5, "Write answer": 1.0},
             })
+            if done:
+                done(runs[-1])
     return runs
 
 
@@ -299,3 +301,52 @@ def test_time_to_first_token_per_model():
                              {"kind": "call", "step": 3, "ttft_seconds": 0.9}]}
     assert model_ttft(record) == (0.05, 0.9)
     assert model_ttft({"steps": [], "operations": []}) == (None, None)
+
+
+def test_pooled_scores_count_empty_lists_and_skip_cant_assess():
+    judged = {"a": 1, "b": 3}  # "x" was only graded "can't assess": it is not in judged
+    empty = final.pooled_scores({"found": []}, judged, k=2)
+    assert empty == {"pooled_ndcg": 0.0, "pooled_precision": 0.0, "pooled_recall": 0.0}
+    # "x" first does not push "a" down, and is not counted as a miss
+    condensed = final.pooled_scores({"found": [{"uid": "x"}, {"uid": "a"}]}, judged, k=2)
+    assert condensed["pooled_ndcg"] == 1.0 and condensed["pooled_precision"] == 0.5
+    # nothing in the pool fits: nothing to score
+    assert final.pooled_scores({"found": []}, {"b": 3}, k=2)["pooled_precision"] is None
+
+
+def test_a_run_is_never_reused_and_keeps_answers_as_they_come(run, tmp_path):
+    folder, results = run
+    # every scored answer was written at once, so a stopped run keeps them
+    lines = (folder / "raw" / "answers.jsonl").read_text().splitlines()
+    assert len(lines) == len(results["runs"]) and json.loads(lines[0])["variant"]
+    with pytest.raises(ValueError):
+        suite.run_suite("v001_test", selected=["dm2"], folder=tmp_path)  # same name: refused
+    with pytest.raises(ValueError):
+        suite.run_suite("my_run", selected=["dm2"], folder=tmp_path)  # not a version name
+    # a folder the page made (progress.json and log.txt only) may still start
+    from eval.benchmark import runs
+    started = tmp_path / "v002_new"
+    started.mkdir()
+    (started / "progress.json").write_text("{}")
+    (started / "log.txt").write_text("")
+    assert runs.fresh(started) and not runs.fresh(folder)
+
+
+def test_final_results_survive_missing_measurements(tmp_path, monkeypatch):
+    """A run with almost nothing measured (errors, an old or cut-off run) still gives final results."""
+    monkeypatch.setattr(grading, "results_folder", lambda: tmp_path)
+    run = tmp_path / "v001_bare"
+    (run / "raw").mkdir(parents=True)
+    (run / "manifest.json").write_text("{}")
+    bare = [{"variant": "default", "id": "q1"}, {"variant": "default|bm25", "id": "q1", "error": "boom"},
+            {"variant": "fg_gemma", "id": "q1", "found": None}]
+    (run / "raw" / "results.json").write_text(json.dumps({
+        "meta": {"plan": {"experiments": {"rt1": ["default", "default|bm25"], "pl1": ["default"], "pl2": ["fg_gemma"],
+                                          "zz9": []},
+                          "variants": [{"name": "default", "setup": "default"}], "graded_experiments": ["pl1", "pl2"]},
+                 "suite": {"base_setup": "default"}},
+        "experiments": {}, "runs": bare}))
+    path = final.make_final("v001_bare", tmp_path)
+    data = json.loads(path.read_text())
+    assert data["experiments"]["rt1"]["table"][0]["pooled_ndcg"]["mean"] is None
+    assert (path.parent / "summary.md").is_file()
