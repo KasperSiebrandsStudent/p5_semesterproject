@@ -7,6 +7,8 @@ Each list option takes comma-separated values, and every combination is run:
     --search-limits 5,10,20             programmes per search and broadcaster
     --final-limits 5,10,20              programmes given to the answer after the fusion
     --rules off,on                      the keyword rules after the router
+    --bm25-drops none,title,description metadata fields the keyword search ignores
+    --context-drops none,description    metadata groups the answer model does not get
     --repeats 3                         run everything this many times (steadier times)
 """
 
@@ -26,6 +28,11 @@ def words(text):
     return [item.strip() for item in text.split(",") if item.strip()]
 
 
+def optional(text):
+    """"none,title" -> [None, "title"]; empty -> [None]."""
+    return [None if item == "none" else item for item in words(text)] or [None]
+
+
 def numbers(text):
     return [int(item) for item in words(text)] if text else [None]
 
@@ -41,6 +48,8 @@ def arguments():
     parser.add_argument("--retrievers", default="hybrid", help="hybrid, bm25 and/or dense (%(default)s)")
     parser.add_argument("--search-limits", default="", help="e.g. 5,10,20 (default: the chat's own)")
     parser.add_argument("--final-limits", default="", help="e.g. 5,10,20 (default: the chat's own)")
+    parser.add_argument("--bm25-drops", default="", help="BM25 fields to switch off one at a time, e.g. none,title")
+    parser.add_argument("--context-drops", default="", help="context groups to leave out one at a time, e.g. none,description")
     parser.add_argument("--rules", default="off", help="off, on, or off,on (%(default)s: as the chat runs)")
     parser.add_argument("--repeats", type=int, default=1, help="run every question this many times")
     parser.add_argument("--limit", type=int, help="only the first N questions of the CSV")
@@ -84,15 +93,17 @@ def similarity_of(encoder):
     return similarity
 
 
-def run_all(cases, variants, search, routers, repeats, similarity):
+def run_all(cases, variants, search, routers, repeats, similarity, progress=None, graphs=None):
     """Every question of every variant, chat by chat. Returns the scored runs.
 
     The variants run one after the other (not interleaved), so each model is
-    loaded once; the repeats of a variant run back to back.
+    loaded once; the repeats of a variant run back to back. progress, if given,
+    is called with (variant, repeat, case) before each question; graphs is a
+    dict to share the built graphs between calls.
     """
     from orchestrator.graph import build_graph
 
-    graphs, runs = {}, []
+    graphs, runs = ({} if graphs is None else graphs), []
     chats = case_file.conversations(cases)
     for variant in variants:
         router = routers.get(variant["router"], variant["router_think"])
@@ -105,6 +116,8 @@ def run_all(cases, variants, search, routers, repeats, similarity):
                     history = []
                     for turn, case in enumerate(chat, start=1):
                         print(f"\n=== {variant['name']} | run {repeat}/{repeats} | {case['id']}: {case['question']}")
+                        if progress:
+                            progress(variant, repeat, case)
                         previous = history[-1][1] if history else None
                         observation, reply = observe(graph, case["question"], history, case.get("response_language"))
                         if not observation.get("context") and previous and observation.get("path") == "direct_answer":
@@ -151,7 +164,8 @@ def main():
         raise SystemExit(f"{args.cases} has no questions")
     args.questions = len(cases)
     variants = setups.variants(words(args.setups), words(args.retrievers), numbers(args.search_limits),
-                               numbers(args.final_limits), args.rules)
+                               numbers(args.final_limits), args.rules, optional(args.bm25_drops),
+                               optional(args.context_drops))
     print(f"{len(cases)} questions x {len(variants)} variants x {args.repeats} repeats "
           f"= {len(cases) * len(variants) * args.repeats} runs")
     for variant in variants:

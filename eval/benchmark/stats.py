@@ -4,11 +4,13 @@
     bootstrap_ci()  95% confidence interval of a mean: 100 questions is not many, so every
                     score in the report should carry one
     mcnemar()       whether two setups differ on the same questions (paired right/wrong)
+    weighted_kappa() how much two graders agree on 1-3 grades
 """
 
 import math
 import random
 import statistics
+from collections import Counter
 
 
 def spread(values):
@@ -45,3 +47,22 @@ def mcnemar(pairs):
     n = a_only + b_only
     p = 1.0 if n == 0 else min(1.0, 2 * sum(math.comb(n, i) for i in range(min(a_only, b_only) + 1)) / 2 ** n)
     return {"pairs": len(pairs), "only_first_right": a_only, "only_second_right": b_only, "p_value": round(p, 4)}
+
+
+def weighted_kappa(first, second, grades=(1, 2, 3)):
+    """Quadratic weighted Cohen's kappa of two graders' grades on the same items.
+
+    1.0 full agreement, 0 no better than chance. Near misses (1 vs 2) count
+    less against agreement than 1 vs 3. None with fewer than two pairs or
+    when nobody varied (then agreement says nothing).
+    """
+    pairs = list(zip(first, second))
+    if len(pairs) < 2:
+        return None
+    n, size = len(pairs), len(grades)
+    def weight(a, b):
+        return (a - b) ** 2 / (size - 1) ** 2
+    observed = sum(weight(a, b) for a, b in pairs) / n
+    left, right = Counter(first), Counter(second)
+    expected = sum(left[a] * right[b] * weight(a, b) for a in grades for b in grades) / (n * n)
+    return None if expected == 0 else round(1 - observed / expected, 4)

@@ -5,6 +5,7 @@ from xml.etree import ElementTree as ET
 from zoneinfo import ZoneInfo
 
 from config import load_yaml
+from data import clock as pipeline_clock
 
 TEMPLATE_FILE = Path(__file__).parent / "movie_query_template.xml"
 REGION_GROUPS = load_yaml("psm_ondemand_mappings.yaml").get("region_groups", {})
@@ -160,7 +161,7 @@ def live_window(when="now", now=None):
         20:00, 20, 8pm   that time today
         2026-11-20       that day; 2026-11-20T20:15 that moment
     """
-    now = now or datetime.now(timezone.utc)
+    now = now or pipeline_clock.now()
     local_now = now.astimezone(LOCAL)
     midnight = datetime.combine(local_now.date() + timedelta(days=1), time(), LOCAL)
     text = normalize_live_time(re.sub(r"\s+", " ", str(when or "now")).strip().casefold())
@@ -234,9 +235,9 @@ def availability_status(movie, country, now=None):
     allowed = REGION_GROUPS.get(region, [region])
     if region and region != "world" and str(country).upper() not in allowed:
         return "unavailable"
-    if start is not None and start > (now or datetime.now(timezone.utc)):
+    if start is not None and start > (now or pipeline_clock.now()):
         return "unavailable"
-    if end is not None and end <= (now or datetime.now(timezone.utc)):
+    if end is not None and end <= (now or pipeline_clock.now()):
         return "unavailable"
     if not region or not end:
         return "unknown"

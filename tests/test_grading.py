@@ -1,134 +1,272 @@
-"""The hand grading of benchmark answers (eval/benchmark/grading.py)."""
+"""The benchmark suite end to end with fake models: run, freeze, grade, final results."""
 
 import json
 
 import pytest
 
-from eval.benchmark import grading
+from eval.benchmark import final, freeze, grading, suite
+from eval.benchmark import __main__ as cli
 
 
-def runs():
-    found = [{"uid": "ard:1", "title": "Usedom-Krimi"}, {"uid": "ard:2", "title": "Tatort"}]
-    return [
-        {"variant": "default", "id": "usedom", "repeat": 1, "turn": 1, "question": "crime from Usedom?",
-         "category": "topic", "answer": "Usedom-Krimi [ard:1]", "found": found, "shown": [found[0]],
-         "question_answer_similarity": 0.9},
-        {"variant": "small", "id": "usedom", "repeat": 1, "turn": 1, "question": "crime from Usedom?",
-         "category": "topic", "answer": "Tatort", "found": found, "shown": [], "question_answer_similarity": 0.4},
-        {"variant": "default", "id": "chat1_search", "repeat": 1, "turn": 1, "conversation": "chat1",
-         "question": "crime", "category": "follow-up", "answer": "first", "found": [], "shown": []},
-        {"variant": "default", "id": "chat1_why", "repeat": 1, "turn": 2, "conversation": "chat1",
-         "question": "why number 2?", "category": "result", "answer": "because", "found": [], "shown": []},
-    ]
+PROGRAMMES = {
+    "usedom": [{"uid": "ard:1", "title": "Usedom-Krimi", "source": "ard"},
+               {"uid": "ard:2", "title": "Tatort", "source": "ard"},
+               {"uid": "zdf:3", "title": "Soko", "source": "zdf"}],
+}
+
+
+def context(found):
+    return "Search interpretation:\n- Text query: crime\n\n" + "\n".join(
+        f"- [{p['uid']}] {p['title']} (2020)\n  Source: {p['source']}\n  A description of {p['title']}" for p in found)
+
+
+def fake_run_all(cases, variants, search, routers, repeats, similarity, progress=None, graphs=None):
+    """What run_all returns, without models: the default setup finds the best order, the others a worse one."""
+    runs = []
+    for variant in variants:
+        for case in cases:
+            if progress:
+                progress(variant, 1, case)
+            found = PROGRAMMES.get(case["id"], [])
+            if variant["name"] != "default":
+                found = list(reversed(found))
+            runs.append({
+                "variant": variant["name"], "setup": variant["setup"], "repeat": 1, "turn": 1,
+                **{key: case.get(key) for key in ("id", "question", "language", "response_language", "category",
+                                                  "conversation", "expected_tool")},
+                "answer": f"Here is {found[0]['title']} [{found[0]['uid']}] for you, and it is a film."
+                if found else "Hello, I am ECHO and I can help you.",
+                "found": found, "shown": found[:1], "context": context(found) if found else None,
+                "path": "search" if found else "direct_answer",
+                "tool_ok": True, "citations_valid": 1.0, "reply_language_ok": True,
+                "question_answer_similarity": 0.8 if variant["name"] == "default" else 0.5,
+                "total_seconds": 2.0, "query_to_answer_seconds": 1.5,
+                "components": [{"component": "Route query", "start": 0.0, "end": 0.5, "seconds": 0.5}],
+                "component_seconds": {"Route query": 0.5, "Write answer": 1.0},
+            })
+    return runs
+
+
+class FakeSearch:
+    indexes = {}
 
 
 @pytest.fixture
-def result(tmp_path):
-    path = tmp_path / "benchmark_20261124T1200.json"
-    path.write_text(json.dumps({"meta": {"created": "2026-11-24"}, "runs": runs()}), encoding="utf-8")
-    return path
+def run(tmp_path, monkeypatch):
+    """A finished suite run of two questions in tmp_path, without the fine-tuning step."""
+    cases = tmp_path / "cases.csv"
+    cases.write_text("id,question,language,category,expected_tool\n"
+                     "usedom,crime from Usedom?,en,topic,search_db\n"
+                     "hello,hi,en,small-talk,llm_answer\n", encoding="utf-8")
+    monkeypatch.setitem(suite.SETTINGS["benchmark"], "cases", str(cases))
+    monkeypatch.setattr(cli, "load_pipeline", lambda: FakeSearch())
+    monkeypatch.setattr(cli, "run_all", fake_run_all)
+    monkeypatch.setattr(freeze, "LOCK", tmp_path / "frozen.lock")
+    monkeypatch.setattr(freeze, "live_sources", lambda: [])
+    monkeypatch.setitem(grading.grading_settings(), "overlap", 1)
+    monkeypatch.setitem(grading.grading_settings(), "pool_overlap", 1)
+    monkeypatch.setattr(grading, "results_folder", lambda: tmp_path)
+    monkeypatch.setattr(final, "final_folder", lambda name: tmp_path / "final" / name)
+    everything_but_finetune = [tag for tag in suite.tags() if tag != "dm1"]
+    path = suite.run_suite("suite_test", selected=everything_but_finetune, folder=tmp_path)
+    return tmp_path / "suite_test", json.loads(path.read_text())
 
 
-def test_items_hide_nothing_needed_and_add_chat_context(result):
-    data = grading.items(result, "anna")
-    assert len(data["items"]) == 4
-    why = next(item for item in data["items"] if item["id"] == "chat1_why")
-    assert why["earlier"] == [{"question": "crime", "answer": "first"}]
-    assert "explanation" in why["criteria"]
-    usedom = next(item for item in data["items"] if item["key"] == "default|usedom|1")
-    assert "explanation" not in usedom["criteria"] and usedom["shown"] == ["ard:1"]
-    # the order is the grader's own, and the same every time
-    assert [i["key"] for i in grading.items(result, "anna")["items"]] == [i["key"] for i in data["items"]]
+def test_the_plan_runs_each_pipeline_once():
+    planned = suite.plan()
+    names = [variant["name"] for variant in planned["variants"]]
+    assert len(names) == len(set(names))
+    # every experiment but the other whole pipelines includes the chat as it runs today, to compare with
+    assert all("default" in variants for tag, variants in planned["experiments"].items()
+               if tag not in ("pl2", "pl3", "pl4"))
+    assert "default|no-bm25:title" in planned["experiments"]["rt4"]
+    assert "default|no-context:description" in planned["experiments"]["gn1"]
+    assert planned["experiments"]["dm2"] == ["default", "gpt_oss", "gemma_router"]
+    assert planned["graded_experiments"] == ["pl1", "pl2", "pl3", "pl4"]
+    assert [planned["experiments"][t] for t in ("pl1", "pl2", "pl3", "pl4")] == [
+        ["default"], ["fg_gemma"], ["gpt_oss"], ["small"]]
+    assert planned["finetune"] == {"tag": "dm1", "split": "test"} and "dm1" not in planned["experiments"]
 
 
-def test_save_checks_the_grade(result):
+def test_only_the_ticked_experiments_run():
+    planned = suite.plan(selected=["dm2", "rt1"])
+    assert list(planned["experiments"]) == ["dm2", "rt1"] and planned["finetune"] is None
+    assert planned["graded_experiments"] == []  # no pl pipeline ticked: no answers to grade
+    assert {v["name"] for v in planned["variants"]} == {"default", "gpt_oss", "gemma_router", "default|bm25",
+                                                       "default|dense"}
     with pytest.raises(ValueError):
-        grading.save_grade(result, "anna", "default|usedom|1", {"criteria": {"correct": 4}})
-    with pytest.raises(ValueError):
-        grading.save_grade(result, "anna", "default|usedom|1", {"criteria": {"explanation": 1}})
-    with pytest.raises(ValueError):
-        grading.save_grade(result, "anna", "default|usedom|1", {"programmes": {"ard:9": 1}})
-    with pytest.raises(ValueError):
-        grading.save_grade(result, "anna", "nope|x|1", {})
-    saved = grading.save_grade(result, "anna", "default|usedom|1",
-                               {"criteria": {"correct": 1}, "programmes": {"ard:1": 1, "ard:2": 3}})
-    assert saved["graded"] == 1
-    assert grading.read_grades(result, "anna")["default|usedom|1"]["programmes"] == {"ard:1": 1, "ard:2": 3}
+        suite.plan(selected=["xx9"])
 
 
-def test_only_plain_result_names(result):
-    folder = result.parent
-    assert grading.result_path(result.name, folder) == result
-    for name in ("../secret.json", "benchmark_x.csv", "benchmark_x_grades.json", "benchmark_missing.json", None):
+def test_every_experiment_is_described_with_known_metrics():
+    from eval.benchmark.experiments import EXPERIMENTS, METRICS, catalogue
+    for tag in suite.tags():
+        about = EXPERIMENTS[tag]
+        assert about["question"] and about["why"] and about["metrics"]
+        assert all(key in METRICS for key in about["metrics"]), tag
+    listed = catalogue(suite.SUITE, suite.SETTINGS["benchmark"]["setups"])
+    assert [e["tag"] for e in listed] == suite.tags()
+    pl2 = next(e for e in listed if e["tag"] == "pl2")
+    assert pl2["graded"] and pl2["models"] == {"router": "functiongemma", "answer": "gemma4:e4b"}
+    kinds = {m["kind"] for m in pl2["metric_details"]}
+    assert {"faithfulness", "fact_check", "similarity", "quality", "cost"} <= kinds
+
+
+def test_a_run_writes_progress_results_and_releases_the_freeze(run):
+    from data import clock
+    folder, results = run
+    progress = json.loads((folder / "progress.json").read_text())
+    assert progress["status"] == "done" and progress["done_runs"] == progress["total_runs"]
+    assert all(phase["ended_at"] and phase["seconds"] is not None for phase in progress["phases"])
+    assert results["meta"]["freeze"]["changed_during_run"] is False
+    assert not freeze.LOCK.exists() and clock.FROZEN is None
+    default = [r for r in results["runs"] if r["variant"] == "default"]
+    assert default and "pl1" in default[0]["experiments"] and "rt4" in default[0]["experiments"]
+    assert progress["experiments"] == [tag for tag in suite.tags() if tag != "dm1"]
+    assert set(results["experiments"]) == set(suite.plan()["experiments"])
+    assert (folder / "runs.csv").is_file()
+
+
+def test_grading_is_blind_split_and_saved_per_grader(run):
+    folder, _ = run
+    work = grading.work(folder, "peter")
+    assert work["grader"] == "Peter" and work["graders"] == ["Jonas", "Peter", "Katrine", "Kasper"]
+    assert work["answers"] and all("variant" not in item and "tool_ok" not in item for item in work["answers"])
+    # everybody grades the shared first answer, the rest is dealt out: every answer has a grader
+    plans = {g: [i["key"] for i in grading.work(folder, g)["answers"]] for g in grading.graders()}
+    shared = set.intersection(*map(set, plans.values()))
+    assert len(shared) == 1
+    assert set().union(*map(set, plans.values())) == {grading.run_key(r) for r in grading.graded_runs(
+        grading.load_results(folder))}
+    with pytest.raises(ValueError):
+        grading.work(folder, "Mallory")
+    key = work["answers"][0]["key"]
+    with pytest.raises(ValueError):
+        grading.save_answer(folder, "Peter", key, {"criteria": {"supported": 2}})
+    grading.save_answer(folder, "Peter", key, {"criteria": {"correct": 1, "supported": "na"}})
+    assert grading.read_grades(folder, "Peter")["answers"][key]["criteria"] == {"correct": 1, "supported": "na"}
+    assert not grading.grades_path(folder, "Jonas").exists()
+
+
+def test_the_pool_has_every_programme_once(run):
+    folder, results = run
+    pooled = grading.pools(results)
+    assert set(pooled) == {"usedom"} and set(pooled["usedom"]["programmes"]) == {"ard:1", "ard:2", "zdf:3"}
+    assert pooled["usedom"]["programmes"]["ard:1"]["source_text"].startswith("- [ard:1]")
+    with pytest.raises(ValueError):
+        grading.save_pool(folder, "Kasper", "usedom", {"ard:9": 1})
+    grading.save_pool(folder, "Kasper", "usedom", {"ard:1": 1, "ard:2": 3, "zdf:3": "na"})
+    assert grading.read_grades(folder, "Kasper")["pool"]["usedom"]["zdf:3"] == "na"
+
+
+def test_final_results_combine_hand_pool_and_automatic_scores(run, tmp_path):
+    folder, _ = run
+    grading.save_pool(folder, "Kasper", "usedom", {"ard:1": 1, "ard:2": 2, "zdf:3": 3})
+    grading.save_pool(folder, "Peter", "usedom", {"ard:1": 1, "ard:2": 3, "zdf:3": "na"})
+    for g in ("Peter", "Jonas"):
+        for item in grading.work(folder, g)["answers"]:
+            grading.save_answer(folder, g, item["key"], {"criteria": {"correct": 1, "relevant": 2}})
+    path = final.make_final("suite_test", tmp_path)
+    data = json.loads(path.read_text())
+    table = {row["tag"]: row for row in data["experiments"]["pl"]["table"]}
+    # default found the best programme first, the others the worst first: pooled nDCG says so
+    assert table["pl1"]["pooled_ndcg"]["mean"] > table["pl4"]["pooled_ndcg"]["mean"]
+    assert table["pl1"]["human_correct"]["mean"] == 1.0
+    assert table["pl2"]["label"] == "pl2: Fine-tuned FunctionGemma + Gemma 4 E4B"
+    assert "pl1" not in data["experiments"] and data["experiments"]["pl"]["comparisons"]
+    assert data["pool"]["usedom"] == {"ard:1": 1, "ard:2": 3, "zdf:3": 3}
+    assert data["grading"]["agreement"]["correct"]["pairs"] >= 1
+    out = path.parent
+    assert (out / "tables" / "pl.csv").is_file() and (out / "heatmaps" / "pl.svg").is_file()
+    assert (out / "heatmaps" / "rt4.svg").read_text().startswith("<svg")
+    summary = (out / "summary.md").read_text()
+    assert "## Overview" in summary and "## dm2: Router" in summary and "Pooled nDCG@5 ↑" in summary
+    assert "## pl: Whole pipelines compared" in summary and "**Faithfulness: does the answer stay with its sources?**" in summary
+    assert [info["tag"] for info in data["overview"]] == [tag for tag in suite.tags() if tag != "dm1"]
+    assert data["phases"] and data["freeze"]["frozen_at"]
+
+
+def test_pooled_scores_count_missed_programmes():
+    judged = {"a": 1, "b": 1, "c": 3}
+    best = final.pooled_scores({"found": [{"uid": "a"}, {"uid": "b"}]}, judged, k=2)
+    missed = final.pooled_scores({"found": [{"uid": "a"}, {"uid": "c"}]}, judged, k=2)
+    assert best["pooled_ndcg"] == 1.0 and best["pooled_recall"] == 1.0
+    assert missed["pooled_ndcg"] < 1.0 and missed["pooled_recall"] == 0.5 and missed["pooled_precision"] == 0.5
+
+
+def test_spearman_and_heatmap():
+    assert final.spearman([1, 2, 3, 4], [10, 20, 30, 40]) == 1.0
+    assert final.spearman([1, 2, 3, 4], [4, 3, 2, 1]) == -1.0
+    svg = final.heatmap_svg("t", ["a"], ["x", "y"], [[0.5, None]])
+    assert svg.startswith("<svg") and "0.50" in svg
+
+
+def test_suite_names_are_checked(tmp_path, monkeypatch):
+    monkeypatch.setattr(grading, "results_folder", lambda: tmp_path)
+    for name in ("../etc", "suite_x/../../y", "benchmark_x", None, "suite_missing"):
         with pytest.raises(ValueError):
-            grading.result_path(name, folder)
-    with pytest.raises(ValueError):
-        grading.grader_name("../../etc")
-    assert grading.grader_name("  Anna  B ") == "anna b"
-
-
-def test_summary_per_setup_agreement_and_similarity(result):
-    for grader, small in (("anna", 3), ("bo", 2)):
-        grading.save_grade(result, grader, "default|usedom|1",
-                           {"criteria": {"correct": 1, "relevant": 1}, "programmes": {"ard:1": 1, "ard:2": 3}})
-        grading.save_grade(result, grader, "small|usedom|1",
-                           {"criteria": {"correct": small, "relevant": 3}, "programmes": {"ard:1": 3, "ard:2": 1},
-                            "failure": "ranking"})
-    summary = grading.summarize(result)
-    default = next(v for v in summary["variants"] if v["variant"] == "default")
-    small = next(v for v in summary["variants"] if v["variant"] == "small")
-    assert default["criteria"]["correct"] == {"n": 2, "cant_assess": 0, "mean": 1.0, "share_1": 1.0, "share_2": 0.0, "share_3": 0.0}
-    assert default["human_ndcg"] == 1.0 and default["human_precision"] == 0.5
-    assert small["human_ndcg"] < 1.0 and small["failures"] == {"ranking": 2}
-    assert summary["agreement"]["relevant"]["exact"] == 1.0
-    assert summary["agreement"]["correct"]["exact"] == 0.5
-    assert summary["similarity"]["question_answer_similarity"]["roc_auc"] == 1.0
+            grading.suite_folder(name)
 
 
 def test_weighted_kappa():
-    assert grading.weighted_kappa([1, 2, 3], [1, 2, 3]) == 1.0
-    assert grading.weighted_kappa([1, 3], [3, 1]) < 0
-    assert grading.weighted_kappa([1, 1], [1, 1]) is None
-    assert grading.weighted_kappa([1], [1]) is None
+    from eval.benchmark.stats import weighted_kappa
+    assert weighted_kappa([1, 2, 3], [1, 2, 3]) == 1.0
+    assert weighted_kappa([1, 3], [3, 1]) < 0
+    assert weighted_kappa([1, 1], [1, 1]) is None
 
 
-def test_cant_assess_is_counted_apart_and_left_out(result):
-    grading.save_grade(result, "anna", "default|usedom|1",
-                       {"criteria": {"correct": "na", "supported": 1, "language": 3},
-                        "programmes": {"ard:1": "na", "ard:2": 1}})
-    grading.save_grade(result, "bo", "default|usedom|1",
-                       {"criteria": {"correct": 2, "supported": 1}, "programmes": {"ard:1": 3, "ard:2": 1}})
-    with pytest.raises(ValueError):  # supported is yes or no, not partly
-        grading.save_grade(result, "anna", "default|usedom|1", {"criteria": {"supported": 2}})
-    summary = grading.summarize(result)
-    default = summary["variants"][0]["criteria"]
-    assert default["correct"]["n"] == 1 and default["correct"]["cant_assess"] == 1 and default["correct"]["mean"] == 2.0
-    assert default["supported"]["share_1"] == 1.0 and default["language"]["share_3"] == 1.0
-    # the programme anna could not assess is not compared with bo's grade
-    assert summary["agreement"]["programmes"]["pairs"] == 1
-    assert summary["agreement"]["correct"]["pairs"] == 0
+def test_reply_language_detection():
+    from eval.benchmark.language import detect, reply_language_ok
+    assert detect("Her er to naturdokumentarer: **Terra X** [zdf:7] om elge, og det er en god film.") == "da"
+    assert detect("Hier ist eine Sendung über die Natur, und sie ist nicht lang.") == "de"
+    assert detect("Hej!") is None
+    case = {"language": "da", "response_language": "en"}
+    assert reply_language_ok(case, "Her er en krimi, og det er en god film som du kan se.") is False
+    assert reply_language_ok(case, "Here is a crime film, and it is one you can watch.") is True
 
 
-def test_human_ranking_skips_cant_assess():
-    found = [{"uid": "a"}, {"uid": "b"}, {"uid": "c"}]
-    assert grading.human_ranking(found, {"a": "na", "b": 1, "c": 3}) == (1.0, 0.5)
-    assert grading.human_ranking(found, {"a": "na"}) == (None, None)
+def test_context_ablation_hides_metadata():
+    from retrieval import bm25
+    entry = {"movie": {"uid": "ard:1", "title": "X", "description": "A secret plot", "genres": ["Krimi"]}}
+    saved = bm25.HIDDEN_CONTEXT_FIELDS
+    try:
+        bm25.HIDDEN_CONTEXT_FIELDS = bm25.CONTEXT_GROUPS["description"]
+        hidden = bm25.format_for_llm([entry])
+    finally:
+        bm25.HIDDEN_CONTEXT_FIELDS = saved
+    assert "A secret plot" not in hidden and "No description available." in hidden and "Krimi" in hidden
+    assert "A secret plot" in bm25.format_for_llm([entry])
 
 
-def test_items_show_the_full_context_and_reply_language(tmp_path):
-    context = ("Search interpretation:\n- Text query: crime usedom\n\n"
-               "- [ard:1] Usedom-Krimi (2023)\n  Source: ard\n  Subtitles: ['de']\n  A long description\n"
-               "- [ard:2] Tatort (2021)\n  Source: ard")
-    run = {"variant": "default", "id": "x", "repeat": 1, "question": "krimi", "language": "da",
-           "response_language": "en", "answer": "...", "context": context,
-           "found": [{"uid": "ard:1", "title": "Usedom-Krimi"}, {"uid": "ard:2", "title": "Tatort"}]}
-    path = tmp_path / "benchmark_x.json"
-    path.write_text(json.dumps({"runs": [run, dict(run, id="y", response_language=None, context=None)]}))
-    items = {item["id"]: item for item in grading.items(path, "anna")["items"]}
-    x = items["x"]
-    assert x["context"] == "Search interpretation:\n- Text query: crime usedom"
-    assert x["found"][0]["source_text"].endswith("A long description")
-    assert "Subtitles" in x["found"][0]["source_text"] and x["found"][1]["source_text"].startswith("- [ard:2]")
-    assert x["reply_language"]["code"] == "en" and "chosen" in x["reply_language"]["why"]
-    y = items["y"]
-    assert y["reply_language"]["code"] == "da" and y["found"][0]["source_text"] is None and not y["has_context"]
+def test_bm25_field_ablation_restores_the_weights():
+    from eval.benchmark import setups
+
+    class Index:
+        fields = {"title": {"weight": 3.0}}
+
+    class Search:
+        indexes = {"ard": Index()}
+        retrievers = ("bm25", "dense")
+
+    class Router:
+        use_rules = False
+
+    variant = setups.variants(["default"], bm25_drops=["title"])[0]
+    variant["answer_model"] = __import__("models.llm", fromlist=["MODEL"]).MODEL  # no model switch
+    with setups.applied(variant, Search(), Router()):
+        assert Index.fields["title"]["weight"] == 0.0
+    assert Index.fields["title"]["weight"] == 3.0
+
+
+def test_the_clock_and_guide_freeze_and_thaw(tmp_path, monkeypatch):
+    from data import clock
+    from data.psm import live
+    monkeypatch.setattr(freeze, "LOCK", tmp_path / "lock")
+    monkeypatch.setattr(freeze, "live_sources", lambda: [])
+    with freeze.frozen(FakeSearch(), "suite_x") as record:
+        assert clock.FROZEN is not None and live.GUIDE.frozen and freeze.lock_holder()["run"] == "suite_x"
+        with pytest.raises(RuntimeError):
+            with freeze.frozen(FakeSearch(), "suite_y"):
+                pass
+    assert clock.FROZEN is None and not live.GUIDE.frozen and freeze.lock_holder() is None
+    assert record["changed_during_run"] is False

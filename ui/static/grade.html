@@ -3,7 +3,7 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>Grade answers</title>
+  <title>Benchmark</title>
   <link rel="icon" href="/brand/echo.svg">
   <link rel="stylesheet" href="/style.css">
   <link rel="stylesheet" href="/grade.css">
@@ -11,46 +11,89 @@
 <body class="grade-page">
   <header class="grade-top">
     <div class="grade-title">
-      <h1>Grade answers</h1>
-      <p>1 good, 2 partly, 3 bad, or can't assess when the information is missing. Each click is saved straight away.</p>
+      <h1>Benchmark</h1>
+      <p>Run every automatic experiment, grade the answers and programmes blind, then make the final results.</p>
     </div>
-    <form class="grade-start" id="start">
-      <label>Benchmark run
-        <select id="file" required></select>
+    <div class="grade-start">
+      <label>Run
+        <select id="suite"></select>
       </label>
-      <label>Your name
-        <input id="grader" autocomplete="name" maxlength="40" required placeholder="e.g. katrine">
+      <label>Grader
+        <select id="grader"></select>
       </label>
-      <button type="submit" class="primary">Start</button>
-    </form>
-    <nav class="tabs" aria-label="View">
-      <button type="button" aria-pressed="true" data-view="grading">Grade</button>
-      <button type="button" aria-pressed="false" data-view="summary">Summary</button>
+    </div>
+    <nav class="tabs" aria-label="Benchmark steps">
+      <button type="button" aria-pressed="true" data-view="run">1. Run</button>
+      <button type="button" aria-pressed="false" data-view="answers">2. Grade answers</button>
+      <button type="button" aria-pressed="false" data-view="pool">3. Grade programmes</button>
+      <button type="button" aria-pressed="false" data-view="final">4. Final results</button>
     </nav>
   </header>
 
   <main class="grade-main">
-    <p class="grade-empty" id="empty">Pick a benchmark run and write your name to start.</p>
-
-    <section id="grading" hidden>
-      <div class="grade-bar">
-        <span id="position"></span>
-        <progress id="progress" max="1" value="0"></progress>
-        <span id="graded"></span>
-        <label class="grade-toggle"><input type="checkbox" id="reveal"> Show the setup</label>
+    <!-- 1. start a run and follow it -->
+    <section id="run">
+      <div class="panel">
+        <h2>Run experiments</h2>
+        <p class="muted">Tick the experiments to run; all are ticked by default. Each changes one thing of the chat as it
+          runs today, so a difference comes from that one thing. Open an experiment to see why it is run and which
+          metrics answer it. The catalogue, the programme guide and the clock are frozen until the run is done, and the
+          answers are graded on the next tabs without saying which setup wrote them.</p>
+        <form id="start-form">
+          <div class="choose-bar">
+            <button type="button" id="tick-all">Tick all</button>
+            <button type="button" id="tick-none">Untick all</button>
+            <span class="muted" id="tick-count"></span>
+          </div>
+          <div id="experiment-list" class="experiment-list"></div>
+          <details class="cross-cutting"><summary>In every experiment's tables</summary><ul id="cross-cutting"></ul></details>
+          <div class="run-form">
+            <label><input type="checkbox" id="quick"> Quick try: only the first
+              <input type="number" id="quick-limit" min="1" max="999" value="3"> questions</label>
+            <button type="submit" class="primary" id="start-run">Run the ticked experiments</button>
+          </div>
+        </form>
       </div>
+      <div class="panel" id="run-status"></div>
+      <div class="panel" id="grading-status"></div>
+    </section>
 
-      <article class="grade-card" id="card"></article>
-
+    <!-- 2. the answers of the three setups -->
+    <section id="answers" hidden>
+      <div class="grade-bar">
+        <span id="answer-position"></span>
+        <progress id="answer-progress" max="1" value="0"></progress>
+        <span id="answer-graded"></span>
+      </div>
+      <article class="grade-card" id="answer-card"></article>
       <div class="grade-nav">
-        <button type="button" id="previous">Previous</button>
-        <span class="grade-keys">Keys: 1 2 3 grade the next open row, n: can't assess, arrows move between answers</span>
-        <button type="button" id="next-open">Next ungraded</button>
-        <button type="button" id="next" class="primary">Next</button>
+        <button type="button" data-move="-1" data-task="answers">Previous</button>
+        <span class="grade-keys">Keys: 1 2 3 grade the next open row, n: can't assess, arrows move</span>
+        <button type="button" data-open="answers">Next ungraded</button>
+        <button type="button" data-move="1" data-task="answers" class="primary">Next</button>
       </div>
     </section>
 
-    <section id="summary" hidden></section>
+    <!-- 3. the pooled programmes, one question at a time -->
+    <section id="pool" hidden>
+      <div class="grade-bar">
+        <span id="pool-position"></span>
+        <progress id="pool-progress" max="1" value="0"></progress>
+        <span id="pool-graded"></span>
+      </div>
+      <article class="grade-card" id="pool-card"></article>
+      <div class="grade-nav">
+        <button type="button" data-move="-1" data-task="pool">Previous</button>
+        <span class="grade-keys">Keys: 1 2 3 grade the next open programme, n: can't assess, arrows move</span>
+        <button type="button" data-open="pool">Next ungraded</button>
+        <button type="button" data-move="1" data-task="pool" class="primary">Next</button>
+      </div>
+    </section>
+
+    <!-- 4. everything together, after grading -->
+    <section id="final" hidden></section>
+
+    <p class="grade-empty" id="empty" hidden></p>
   </main>
 
   <p class="grade-status" id="status" role="status" aria-live="polite"></p>

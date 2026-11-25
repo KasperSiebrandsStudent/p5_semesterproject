@@ -123,66 +123,236 @@ individual episodes, give them distinct full titles. Avoid ambiguous overlapping
 labels. Earlier benchmark files retain their original scores; rerun the scoring
 before comparing results made with the old and corrected metric definitions.
 
-## Grading by hand: 1 good, 2 partly, 3 bad, or can't assess
+## Everything at once: the benchmark page
 
-Start the chat server (`python -m ui.server`, or `--demo` if you only grade)
-and open `http://127.0.0.1:8765/grade` (also linked under Overall results).
-Pick a benchmark run, write your name and grade. Every click is saved at once,
-in `eval/results/grades/<run>/<your name>.json`, so graders never overwrite
-each other and you can stop and go on later.
+Start the chat server and open `/grade` (also linked under Overall results):
 
-The page shows the full text the answer model was given: for a search, every
-programme exactly as it went into the prompt (description, audio and subtitle
-languages, channel and broadcast times when they exist); for a question about
-earlier results, the earlier answer with its search details. It also shows the
-language the answer should be in: the reply language chosen in the chat
-(`response_language`), or, when none was chosen, the language of the question.
+```sh
+python -m ui.server --demo     # the page only reads and starts runs; the run itself loads the models
+```
 
-For every answer you grade:
+The page has four steps. Nothing on steps 2 and 3 says which setup or
+experiment produced what, and no score is shown before step 4, so the grading
+is blind.
+
+**1. Run.** Tick the experiments to run (all are ticked by default) and start
+them: the page runs `python -m eval.benchmark.suite --experiments ...` as a
+separate process (the chat keeps working, and a page reload does not stop it).
+Every experiment has a tag; what it varies is in `config/eval.yaml`
+(`benchmark.suite.experiments`), why it is run and which metrics answer it in
+`experiments.py`. Each changes one thing of the chat as it runs today
+(fine-tuned FunctionGemma routes, gpt-oss:20b answers, both searches, the
+chat's limits), so a difference comes from that one thing.
+
+### The experiments
+
+| Tag | Experiment | The question | Why | Metrics (↑ higher, ↓ lower is better) |
+|---|---|---|---|---|
+| `dm1` | FunctionGemma before and after fine-tuning | Did fine-tuning make the small router better at our tool calls? | The pipeline relies on a 270M-parameter router. Fine-tuning is only worth its cost if it clearly improves valid calls, the right tool and the right filters on questions it was not trained on. | Valid tool call ↑, Right tool ↑, Exact call ↑, Argument F1 ↑ |
+| `dm2` | Router: fine-tuned FunctionGemma vs gpt-oss:20b vs Gemma 4 E4B | Is the small fine-tuned router as good as a large or a mid-sized general model at routing, and how much faster? | Routing decides everything after it: a wrong tool or filter cannot be repaired by the answer. A small router is cheap and fast; this shows what it costs in quality against the alternatives. | Right tool ↑, Search words F1 ↑, Filters exact ↑, Filters F1 ↑, Meets filters ↑, Pooled nDCG@5 ↑, Routing time (s) ↓, Input tokens ↓ |
+| `dm3` | Keyword rules after the router: off vs on | Do the hand-written rules still fix router mistakes after fine-tuning, or do they cause new ones? | Rules are brittle and language-specific. If the fine-tuned router no longer needs them, they can go. | Right tool ↑, Filters exact ↑, Filters F1 ↑, Meets filters ↑, Pooled nDCG@5 ↑ |
+| `rt1` | Search: keyword vs meaning vs both | Does each search add something, and is the fused (hybrid) ranking better than either alone? | Hybrid search costs a second index and a fusion step. It is only justified if it finds programmes one search alone misses, e.g. Danish questions about German or Catalan programmes. | Pooled nDCG@5 ↑, Pooled recall ↑, Pooled precision@5 ↑, nDCG@10 (expected titles) ↑, Recall@10 (expected titles) ↑, Meets filters ↑, Search time (s) ↓ |
+| `rt2` | Search depth: 5 vs 10 vs 20 programmes per search and broadcaster | How deep must each search go before the fused top list stops improving? | A deeper search can find more, but costs time. This sets the limit with evidence instead of a guess. | Pooled nDCG@5 ↑, Pooled recall ↑, Recall@10 (expected titles) ↑, Search time (s) ↓, Fusion time (s) ↓, Question to answer (s) ↓ |
+| `rt3` | Answer context: 5 vs 10 vs 20 programmes given to the answer | Does the answer get better with more programmes, or only longer, slower and less faithful? | More context means more tokens and more chances to cite the wrong programme. | Pooled nDCG@5 ↑, Pooled recall ↑, Valid citations ↑, Semantic faithfulness ↑, Question-answer similarity ↑, Input tokens ↓, Answer time (s) ↓, First word (s) ↓ |
+| `rt4` | Metadata for the keyword search: one field left out at a time | Which metadata fields help the keyword search find the right programme? | The field weights (title 3, people and genres 2, keywords 1.5, description 1) were set by hand. A field whose removal changes nothing can be dropped; one whose removal hurts deserves its weight. | Pooled nDCG@5 ↑, Pooled recall ↑, nDCG@10 (expected titles) ↑, Recall@10 (expected titles) ↑, Meets filters ↑ |
+| `gn1` | Metadata for the answer: one group left out at a time | Which metadata does the answer model need, and does it invent facts when a field is missing? | The catalogues of the broadcasters are incomplete. This shows which missing fields hurt the answer most, i.e. which metadata is worth completing. | Valid citations ↑, Semantic faithfulness ↑, Expected facts present ↑, Question-answer similarity ↑, Similarity to the reference answer ↑, Right reply language ↑, Input tokens ↓, Answer time (s) ↓ |
+| `pl1` | Fine-tuned FunctionGemma + gpt-oss:20b (the chat today) | How good, faithful and fast is the pipeline we built? | The reference every other pipeline is compared with. | see below |
+| `pl2` | Fine-tuned FunctionGemma + Gemma 4 E4B | Can a small answer model replace the 20B one when the routing stays the same? | A small answer model needs far less hardware and is faster. This shows what that costs in correctness and faithfulness. | see below |
+| `pl3` | gpt-oss:20b routes and answers | Is a separate router needed at all, or can the large model route itself? | If the large model routes as well, the fine-tuned router only pays off in speed. | see below |
+| `pl4` | Gemma 4 E4B routes and answers | How much quality does the cheapest pipeline lose? | The lower bound: what one small model reaches without our router or a large model. | see below |
+
+Groups: `dm` decision model (router), `rt` retrieval, `gn` answer generation, `pl` whole pipelines.
+
+**The whole pipelines** (`pl1`-`pl4`) have one tag each, so you can tick which to run, and are compared together in one table: Which pipeline gives the best trade-off between correct, faithful answers and speed? This tests the design decision of the project end to end. The answers are graded by hand, blind. Their answers are graded by hand. Each is measured on:
+
+- **Routing** Right tool ↑
+- **Retrieval** Pooled nDCG@5 ↑
+- **Faithfulness: does the answer stay with its sources?** Supported by the sources (hand) ↓, Valid citations ↑, Semantic faithfulness ↑, Explanation grounded ↑
+- **Fact check: is the answer true?** Correct (hand fact check) ↓, Expected facts present ↑, No false recommendation ↑
+- **Semantic similarity (BGE-M3)** Similarity to the reference answer ↑, Question-answer similarity ↑
+- **Answer quality by hand** Relevant (hand) ↓, Clear (hand) ↓, Explanation (hand) ↓
+- **Reply language** Reply language (hand) ↓, Right reply language ↑
+- **Speed and cost** Question to answer (s) ↓, First word (s) ↓, Input tokens ↓
+
+Every experiment's tables are also split, not run again:
+
+- **Language:** every table split by the language of the question (da, en, de, ca)
+- **Follow-up:** first turn against follow-up turns of a chat
+- **Category:** by the CSV's category: title, filters, live, result, no-results, small talk ...
+- **Broadcasters:** how often and how high each broadcaster's programmes are given to the answer and shown
+- **Timing:** seconds per component (route, search, fusion, answer, checks) and from question to answer
+- **Agreement:** how much the graders agree (weighted Cohen's kappa); aim for 0.6 or more
+- **Similarity check:** whether the automatic similarities follow the hand grades (ROC AUC): can semantic similarity stand in for the hand fact check?
+
+### The metrics, by kind
+
+**Routing**
+
+| Metric | Better | What it measures |
+|---|---|---|
+| Right tool (`tool_ok`) | ↑ | the router chose the expected tool (search or direct answer) |
+| Search words F1 (`query_f1`) | ↑ | overlap of the router's search words with the expected ones |
+| Filters exact (`filters_exact`) | ↑ | every expected filter and no extra one |
+| Filters F1 (`filters_f1`) | ↑ | partly right filters, field=value by field=value |
+
+**Retrieval**
+
+| Metric | Better | What it measures |
+|---|---|---|
+| Meets filters (`requirements_share`) | ↑ | share of the programmes given to the answer that meet the filters |
+| Pooled nDCG@5 (`pooled_ndcg`) | ↑ | order of the top 5 against the team's grades of every programme any pipeline found |
+| Pooled recall (`pooled_recall`) | ↑ | share of the fitting programmes in the pool that this pipeline found (what it missed) |
+| Pooled precision@5 (`pooled_precision`) | ↑ | share of the top 5 the team graded as fitting |
+| nDCG@10 (expected titles) (`ranking_ndcg`) | ↑ | the CSV's expected titles in the fused top 10 |
+| Recall@10 (expected titles) (`ranking_recall`) | ↑ | share of the expected titles in the fused top 10 |
+
+**Faithfulness: does the answer stay with its sources?**
+
+| Metric | Better | What it measures |
+|---|---|---|
+| Valid citations (`citations_valid`) | ↑ | share of citations that point to a programme the answer was given |
+| Semantic faithfulness (`answer_programmes_similarity`) | ↑ | meaning similarity of the answer and the programmes it cites (the pipeline's own faithfulness check) |
+| Supported by the sources (hand) (`human_supported`) | ↓ | every factual claim is in what the model was given; 1 yes, 3 no |
+| Explanation grounded (`explanation_grounded`) | ↑ | rank claims in an explanation of earlier results are in the search details |
+
+**Fact check: is the answer true?**
+
+| Metric | Better | What it measures |
+|---|---|---|
+| Expected facts present (`must_contain`) | ↑ | share of the CSV's answer_must_contain words in the answer |
+| Correct (hand fact check) (`human_correct`) | ↓ | the facts are true (titles, years, lengths, languages, times); 1 good, 3 bad |
+| No false recommendation (`no_results_ok`) | ↑ | nothing is recommended when nothing fits |
+
+**Semantic similarity (BGE-M3)**
+
+| Metric | Better | What it measures |
+|---|---|---|
+| Question-answer similarity (`question_answer_similarity`) | ↑ | meaning similarity of the question and the answer: does it talk about what was asked? |
+| Similarity to the reference answer (`expected_answer_similarity`) | ↑ | meaning similarity of the answer and the CSV's expected_answer |
+
+**Answer quality by hand**
+
+| Metric | Better | What it measures |
+|---|---|---|
+| Relevant (hand) (`human_relevant`) | ↓ | the answer gives what was asked; 1 good, 3 bad |
+| Clear (hand) (`human_clear`) | ↓ | the answer is easy to follow; 1 good, 3 bad |
+| Explanation (hand) (`human_explanation`) | ↓ | an explanation of earlier results is right; 1 good, 3 bad |
+
+**Reply language**
+
+| Metric | Better | What it measures |
+|---|---|---|
+| Right reply language (`reply_language_ok`) | ↑ | the answer is in the language it should be in |
+| Reply language (hand) (`human_language`) | ↓ | the answer is in the right language; 1 yes, 3 no |
+
+**Speed and cost**
+
+| Metric | Better | What it measures |
+|---|---|---|
+| Routing time (s) (`route_seconds`) | ↓ | seconds the router needs |
+| Input tokens (`input_tokens`) | ↓ | tokens sent to the models per question |
+| Search time (s) (`search_seconds`) | ↓ | seconds of both searches |
+| Fusion time (s) (`fusion_seconds`) | ↓ | seconds of merging the two rankings (RRF) |
+| Question to answer (s) (`query_to_answer_seconds`) | ↓ | seconds from the question to the written answer |
+| Answer time (s) (`answer_seconds`) | ↓ | seconds the answer model writes |
+| First word (s) (`first_token_seconds`) | ↓ | seconds until the user sees the first word |
+
+**Router test set**
+
+| Metric | Better | What it measures |
+|---|---|---|
+| Valid tool call (`parsed`) | ↑ | share of answers that are a tool call the pipeline can read |
+| Right tool (`tool`) | ↑ | share with the expected tool |
+| Exact call (`exact`) | ↑ | tool and every argument as expected |
+| Argument F1 (`f1`) | ↑ | partly right arguments |
+
+Faithfulness asks whether the answer stays with what it was given; the fact check whether it is true. An answer can be faithful to a wrong catalogue entry, or true without support in its sources, so both are measured. Semantic similarity is automatic and cheap; the hand grades show whether it can stand in for the hand fact check (the ROC AUC in the final results).
+
+A pipeline several experiments share runs once (26 pipelines when all are
+ticked). `dm1` is not a pipeline: it compares the base and the fine-tuned
+FunctionGemma on the router test set (`finetune/benchmark.py`). "Quick try"
+runs only the first questions. From the terminal:
+
+```sh
+python -m eval.benchmark.suite --plan                     # which pipelines every experiment runs
+python -m eval.benchmark.suite --experiments dm2,rt1      # only these
+```
+
+The answers of the ticked whole pipelines (`pl1`-`pl4`, `graded_experiments`)
+are graded by hand; with none ticked, there are no answers to grade, only the
+programme pool.
+
+While it runs, the **catalogue is frozen** (`freeze.py`): the indexes are read
+once, `python -m data.psm.build_database` refuses to change the database, the
+programme guides are fetched once and never again, and the time the pipeline
+treats as "now" is the start of the run (`data/clock.py`), so live TV
+questions mean the same in every setup. A fingerprint of the catalogue at the
+start and the end says whether anything changed anyway (`changed_during_run`).
+
+**Timings.** Every question keeps when each component of the pipeline started
+and ended (`components`: seconds from the question), the seconds per
+component (`component_seconds`), the time from the question to the written
+answer (`query_to_answer_seconds`) and the total. The run keeps when each
+phase (loading, every experiment, every pipeline, fine-tuning, summaries)
+started and ended. The page shows the phases while it runs.
+
+Everything goes to `eval/results/suite_<time>/` (`progress.json`,
+`results.json`, `runs.csv`, `log.txt`).
+
+**2. Grade answers.** Choose your name (Jonas, Peter, Katrine or Kasper,
+`benchmark.grading.graders`). The answers of the whole pipelines are graded:
 
 | Row | Good | Partly | Bad |
 |---|---|---|---|
 | Correct | 1: the facts are true | 2: a small error or a guess | 3: wrong or invented facts |
-| Supported by the sources | Supported: every factual claim is in what the model was given | | Not supported: at least one claim is not, even if it happens to be true |
+| Supported by the sources | Supported: every factual claim is in what the model was given | | Not supported: at least one claim is not, even if true |
 | Relevant | 1: gives what the question asked for | 2: partly, or with noise | 3: off topic, or recommends something when nothing fits |
 | Reply language | Right language | | Wrong language (titles and names in their own language do not count) |
 | Clear | 1: short, easy to follow | 2: understandable but clumsy or long | 3: hard to understand |
 | Explanation (result questions only) | 1: matches the search details | 2: vague or partly right | 3: invents a reason |
-| Each programme given to the answer | 1: fits the question | 2: right topic, misses a requirement | 3: does not fit |
 
-Every row also has **Can't assess**, for when the information you need to judge
-is missing (no description, no sources for small talk …). Missing data is not
-forced into a good or bad grade: it is counted apart and left out of the means,
-the shares and the agreement.
+Every row also has **Can't assess** (key n), for when the information to judge
+is missing: it is counted apart, never as good or bad. The page shows the full
+text the answer model was given and the language the answer should be in (the
+chosen `response_language`, else the question's). With a 2 or 3, choose where
+it first went wrong.
 
-With a 2 or 3, choose where it first went wrong (routing, filter, synonym,
-ranking, invented facts …). The page hides which setup wrote the answer and
-shuffles the order per grader, so you grade blind; "Show the setup" reveals
-it. Routing and the automatic scores stay hidden until every row of the answer
-is graded, so they do not steer your grades. Keys: 1 2 3 grade the next open
-row, n is can't assess, arrow keys move between answers.
+Everybody grades the same first `overlap` answers (20), so the agreement can
+be measured; the rest is dealt out between the graders. Each grader has a file
+of their own (`grades/<name>.json`), so you can grade at the same time.
 
-How to do it:
+**3. Grade programmes.** Per question, every distinct programme any pipeline
+of any experiment gave to the answer (its top `pool_depth`) is graded once, in
+random order: 1 fits, 2 partly, 3 does not fit, or can't assess. This pool
+scores the ranking of every pipeline, the ablations included, and it shows
+what a pipeline missed that another found.
 
-1. Two people grade the same first 20 answers, each on their own.
-2. Open Summary: look at "Do the graders agree?". With a kappa below about 0.6,
-   talk through the answers you disagree on, sharpen the rules above, and grade
-   again.
-3. Then split the rest between you (30-50 answers per setup is enough).
+**4. Final results.** They open with the overview of the experiments that ran;
+then every experiment has its own table with its own metrics, and a heatmap.
+"Make the final results" (on step 1, or
+`python -m eval.benchmark.final suite_<time>`) writes
+`eval/final_results/suite_<time>/`, which is committed with the project:
 
-The Summary tab, and `python -m eval.benchmark.grading eval/results/benchmark_<time>.json`
-(which also saves `benchmark_<time>_grades.json`), give per setup:
+| File | What |
+|---|---|
+| `final.json` | everything below, with the settings, the freeze record and the phases |
+| `summary.md` | the main tables, ready for the report |
+| `tables/<experiment>.csv` | per pipeline: every score with its 95% interval and count |
+| `tables/agreement.csv`, `timings.csv`, `phases.csv` | agreement, seconds per component, the phases of the run |
+| `heatmaps/<experiment>.svg` | every pipeline minus the base pipeline, per score |
+| `heatmaps/correlations.svg` | Spearman correlation between the scores of the graded answers |
 
 | Result | Meaning |
 |---|---|
-| mean grade, share graded 1, can't assess | per row; lower mean is better; for the two yes/no rows, share graded 1 is the share supported / in the right language |
-| human nDCG, fitting | the order and share of fitting programmes, from your programme grades (1 -> gain 2, 2 -> 1, 3 -> 0). This is the ranking among the programmes you judged: it does not measure whether the search missed other relevant programmes (the `ranking_*` scores against `expected_titles` cover that) |
-| agreement | same grade and weighted Cohen's kappa between graders, where both could assess the row |
-| similarity ROC AUC | whether the automatic similarity scores separate answers graded 1 for Correct from the rest; if high (about 0.75 or more), the automatic score can stand in for the hand check on the rest |
-| failures | how often each failure category was chosen |
+| hand grades | per criterion: mean (1 good, 3 bad), share graded 1, how many could not be assessed; several graders of one answer are averaged first |
+| pooled nDCG@5, precision@5, recall | the ranking against the consensus (median) of the programme grades; the ideal is the best of the whole pool, so what a pipeline missed counts against it. It cannot cover programmes no pipeline found |
+| agreement | weighted Cohen's kappa and exact agreement, where both graders could assess the row; aim for 0.6 or more |
+| similarity ROC AUC | whether each automatic similarity separates answers graded 1 for Correct / Supported from the rest |
+| automatic scores | as in the tables above, including `reply_language_ok` (the answer's language against the expected one, `language.py`) |
+| timings | seconds per component and from the question to the answer, per pipeline |
 
-`human_label` in the CSV with `python -m eval.benchmark.labels` still works
-for a quick check in a spreadsheet.
+The grades are only combined here; the final results can be made again after
+more grading, and they overwrite the earlier ones.
 
 ## The code
 
@@ -195,7 +365,11 @@ for a quick check in a spreadsheet.
 | `stats.py` | spread, confidence intervals, McNemar |
 | `summary.py` | the tables |
 | `report.py` | writes the JSON and CSV with the settings |
-| `grading.py` | the grading page's data: answers to grade, saved grades, summary and agreement |
+| `language.py` | which language an answer is written in (the automatic reply-language check) |
+| `freeze.py` | freezes catalogue, programme guide and clock while a run goes |
+| `suite.py` | every experiment in one run, with progress and phases |
+| `grading.py` | the benchmark page's grading: blind answers and programme pools, per grader, with agreement |
+| `final.py` | the final results: hand and pooled scores, heatmaps, timings |
 | `labels.py` | reads the hand labels from the CSV back |
 | `__main__.py` | the command line |
 

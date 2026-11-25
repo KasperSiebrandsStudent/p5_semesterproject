@@ -51,6 +51,13 @@ def main():
     parser.add_argument("--source", choices=sorted(CONFIG.get("sources", {})), help="update only this broadcaster")
     args = parser.parse_args()
 
+    # a benchmark run needs the same catalogue from start to end (eval/benchmark/freeze.py)
+    from eval.benchmark.freeze import lock_holder
+    holder = lock_holder()
+    if holder:
+        parser.exit(1, f"The catalogue is frozen by benchmark run {holder.get('run')} since {holder.get('since')}. "
+                       "Wait until it is done.\n")
+
     catalogue_sources = [name for name, config in CONFIG.get("sources", {}).items()
                          if config.get("catalogue", True)]
     if args.source and args.source not in catalogue_sources:

@@ -11,7 +11,11 @@ The package is split by job, in the order a benchmark runs:
     stats.py     spread, confidence intervals and the McNemar test
     summary.py   the tables: per setup and group, broadcasters, setup against setup
     report.py    writes the JSON and the CSV, with the settings that produced them
-    grading.py   the grading page (/grade): 1 good, 2 partly, 3 bad, per grader, with agreement
+    language.py  which language an answer is in (the automatic reply-language check)
+    freeze.py    freezes catalogue, programme guide and clock while a run goes
+    suite.py     every automatic experiment in one run (the benchmark page starts it)
+    grading.py   blind grading of answers and programme pools, per grader, with agreement
+    final.py     the final results for the report: hand and pooled scores, heatmaps, timings
     labels.py    reads the CSV back after the team has labelled answers by hand
     __main__.py  the command line
 """

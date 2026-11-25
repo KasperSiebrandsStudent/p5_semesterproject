@@ -1,5 +1,6 @@
 import json
 import time
+from datetime import datetime, timezone
 from contextlib import contextmanager
 from contextvars import ContextVar
 from pathlib import Path
@@ -45,6 +46,8 @@ class Trace:
         self.record = {
             "query": query,
             "started": time.strftime("%Y-%m-%d %H:%M:%S"),
+            # wall clock with milliseconds, so the steps (seconds from here) can be placed in time
+            "started_at": datetime.now(timezone.utc).isoformat(timespec="milliseconds"),
             "steps": [],
             "marks": {},
             "operations": [],
@@ -95,6 +98,8 @@ class Trace:
             end = steps[i + 1]["start"] if i + 1 < len(steps) else total
             step_timings.append({
                 "title": s["title"],
+                "start": s["start"],  # seconds from the question
+                "end": round(end, 4),
                 "seconds": round(end - s["start"], 4),
             })
 

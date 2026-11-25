@@ -1,50 +1,45 @@
-"""Grading benchmark answers by hand: 1 good, 2 partly, 3 bad, or "can't assess".
+"""Grading a suite run by hand: 1 good, 2 partly, 3 bad, or "can't assess".
 
-The grading page (http://127.0.0.1:8765/grade, ui/static/grade.js) shows one
-answer of a benchmark run at a time, with the full text the answer model was
-given. A grader clicks a grade for each criterion and for each programme the
-answer was given, or "Can't assess" when the information to judge is missing:
-missing data is never forced into a good or bad grade. This module loads the
-runs, stores the grades and summarizes them.
+The benchmark page (/grade, ui/static/grade.js) works on one suite run
+(suite.py) at a time and has two grading tasks:
 
-    python -m eval.benchmark.grading eval/results/benchmark_<time>.json   # print and save the summary
+    answers      the answers of the whole pipelines (pl1-pl4): is each one correct,
+                 supported by its sources, relevant, in the right language, clear?
+    programmes   per question, every distinct programme any pipeline of any experiment gave
+                 to the answer (the pool), graded once: does it fit the question? These grades
+                 score the ranking of every pipeline, the ablations included (final.py).
 
-Each grader's grades are a file of their own, so two people never overwrite
-each other:
+Grading is blind: the page never shows which setup or experiment produced an
+answer, the order is shuffled, the programmes of a pool are shuffled too (so
+their rank does not show), and the automatic scores only appear in the final
+results, after grading.
 
-    eval/results/grades/benchmark_<time>/<grader>.json
+The graders are fixed (config/eval.yaml, benchmark.grading.graders). Every
+grader grades the first `overlap` answers and `pool_overlap` pools, so the
+agreement can be measured; the rest is split between the graders. Each
+grader's grades are a file of their own, so nobody overwrites anybody:
 
-The summary (also saved as benchmark_<time>_grades.json next to the results):
+    eval/results/<suite>/grades/<grader>.json   {"answers": {key: grade}, "pool": {question: {uid: grade}}}
 
-    per variant      per criterion: how many were graded, how many could not be assessed,
-                     the mean grade and the share of each grade (can't assess left out);
-                     and the human nDCG and precision of the programmes given to the answer.
-                     That nDCG is the order among the programmes the graders judged: it
-                     does not show whether the search missed other relevant programmes.
-    agreement        for answers graded by two people or more: exact agreement and
-                     quadratic weighted Cohen's kappa, per criterion
-    similarity       how well each automatic similarity score separates the answers
-                     graded 1 for "correct" from the rest (ROC AUC)
-    failures         the failure categories chosen for answers graded 2 or 3
+Missing information is never forced into a good or bad grade: "can't assess"
+is stored as "na", counted apart and left out of means, shares and agreement.
 """
 
-import argparse
 import json
 import random
 import re
-from collections import Counter, defaultdict
 from datetime import datetime, timezone
 from itertools import combinations
 from pathlib import Path
 
 from config import load_yaml, project_path
-from eval.metrics import dcg, roc_auc
+from eval.benchmark.freeze import alive
+from eval.benchmark.stats import weighted_kappa
 
 GRADES = (1, 2, 3)
 NA = "na"  # can't assess: the information needed to judge is missing
 
 SCALE = [{"value": 1, "label": "1"}, {"value": 2, "label": "2"}, {"value": 3, "label": "3"}]
-CANT_ASSESS = {"value": NA, "label": "Can't assess"}
 
 # what the grader judges for every answer; "when" limits a criterion to some rows.
 # Every criterion also offers "Can't assess".
@@ -73,8 +68,8 @@ CRITERIA = [
 CRITERION_KEYS = [criterion["key"] for criterion in CRITERIA]
 ALLOWED = {c["key"]: {option["value"] for option in c["options"]} | {NA} for c in CRITERIA}
 
-PROGRAMME_HELP = ("1: fits the question. 2: partly fits (right topic, misses a requirement). "
-                  "3: does not fit. Can't assess: the source text lacks what you need to judge it.")
+PROGRAMME_HELP = ("Does the programme fit the question? 1: fits. 2: partly fits (right topic, misses a "
+                  "requirement). 3: does not fit. Can't assess: the source text lacks what you need to judge it.")
 
 # names for the reply language shown to the grader
 LANGUAGE_NAMES = {"da": "Danish", "en": "English", "de": "German", "ca": "Catalan"}
@@ -83,69 +78,94 @@ LANGUAGE_NAMES = {"da": "Danish", "en": "English", "de": "German", "ca": "Catala
 FAILURES = ["routing", "filter", "search words", "synonym or translation", "title not found",
             "ranking", "missing metadata", "invented facts", "language", "live TV time", "other"]
 
-SIMILARITIES = ("expected_answer_similarity", "question_answer_similarity", "answer_programmes_similarity")
+SUITE_NAME = re.compile(r"suite_[\w.-]{1,60}")
+SETTINGS = load_yaml("eval.yaml")
 
-RESULT_FILE = re.compile(r"benchmark_[\w.+-]{1,60}\.json")
-GRADER = re.compile(r"[\w -]{1,40}")
+
+def grading_settings():
+    return SETTINGS["benchmark"]["grading"]
 
 
 def results_folder():
-    return project_path(load_yaml("eval.yaml")["results_dir"])
+    return project_path(SETTINGS["results_dir"])
 
 
 # ---------------------------------------------------------------------------
-# Files: which runs exist, and where each grader's grades are kept
+# Files: the suite runs, the graders and their grades
 # ---------------------------------------------------------------------------
 
-def result_files(folder=None):
-    """The benchmark results that can be graded, newest first."""
-    folder = Path(folder or results_folder())
-    files = sorted(folder.glob("benchmark_*.json"), reverse=True)
-    return [path for path in files if RESULT_FILE.fullmatch(path.name) and not path.stem.endswith("_grades")]
-
-
-def result_path(name, folder=None):
-    """The results file of that name, or ValueError. Only plain names in the results folder."""
-    folder = Path(folder or results_folder())
-    if not isinstance(name, str) or not RESULT_FILE.fullmatch(name) or name.endswith("_grades.json"):
-        raise ValueError("Unknown results file.")
-    path = folder / name
-    if not path.is_file():
-        raise ValueError("Unknown results file.")
+def suite_folder(name, folder=None):
+    """The folder of that suite run, or ValueError. Only plain names in the results folder."""
+    if not isinstance(name, str) or not SUITE_NAME.fullmatch(name):
+        raise ValueError("Unknown suite run.")
+    path = Path(folder or results_folder()) / name
+    if not (path / "progress.json").is_file():
+        raise ValueError("Unknown suite run.")
     return path
 
 
+def suites(folder=None):
+    """Every suite run, newest first, with its progress."""
+    listed = []
+    for path in sorted(Path(folder or results_folder()).glob("suite_*"), reverse=True):
+        try:
+            progress = json.loads((path / "progress.json").read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            continue
+        if progress.get("status") in ("starting", "running") and not alive(progress.get("pid")):
+            progress["status"] = "stopped"  # the process is gone without finishing
+        final = project_path(SETTINGS.get("final_dir", "eval/final_results")) / path.name / "final.json"
+        listed.append({"name": path.name, "progress": progress, "results": (path / "results.json").is_file(),
+                       "final": final.is_file()})
+    return listed
+
+
+def graders():
+    return list(grading_settings()["graders"])
+
+
 def grader_name(name):
-    """A grader's name as stored: trimmed and lower case, or ValueError."""
-    name = " ".join(str(name or "").split()).casefold()
-    if not GRADER.fullmatch(name):
-        raise ValueError("Write your name (letters, digits, spaces; up to 40).")
-    return name
+    """One of the configured graders, as written in the config, or ValueError."""
+    for grader in graders():
+        if str(name or "").strip().casefold() == grader.casefold():
+            return grader
+    raise ValueError(f"Choose one of the graders: {', '.join(graders())}.")
 
 
-def grades_path(result, grader):
-    return Path(result).parent / "grades" / Path(result).stem / f"{grader.replace(' ', '_')}.json"
+def grades_path(folder, grader):
+    return Path(folder) / "grades" / f"{grader.casefold()}.json"
 
 
-def read_grades(result, grader):
-    path = grades_path(result, grader)
+def read_grades(folder, grader):
+    path = grades_path(folder, grader)
     if not path.is_file():
-        return {}
-    return json.loads(path.read_text(encoding="utf-8")).get("grades", {})
+        return {"answers": {}, "pool": {}}
+    data = json.loads(path.read_text(encoding="utf-8"))
+    return {"answers": data.get("answers", {}), "pool": data.get("pool", {})}
 
 
-def all_grades(result):
-    """{grader: {key: grade}} for every grader of that results file."""
-    folder = Path(result).parent / "grades" / Path(result).stem
-    graders = {}
-    for path in sorted(folder.glob("*.json")) if folder.is_dir() else []:
-        data = json.loads(path.read_text(encoding="utf-8"))
-        graders[data.get("grader") or path.stem] = data.get("grades", {})
-    return graders
+def all_grades(folder):
+    """{grader: {"answers": ..., "pool": ...}} for every grader who has graded."""
+    return {grader: read_grades(folder, grader) for grader in graders() if grades_path(folder, grader).is_file()}
+
+
+def write_grades(folder, grader, grades):
+    path = grades_path(folder, grader)
+    path.parent.mkdir(parents=True, exist_ok=True)
+    temporary = path.with_suffix(".tmp")
+    temporary.write_text(json.dumps({"grader": grader, **grades}, indent=2, ensure_ascii=False), encoding="utf-8")
+    temporary.replace(path)
+
+
+def load_results(folder):
+    path = Path(folder) / "results.json"
+    if not path.is_file():
+        raise ValueError("This run has no results yet: wait until it is done.")
+    return json.loads(path.read_text(encoding="utf-8"))
 
 
 # ---------------------------------------------------------------------------
-# The items to grade
+# What a grader sees of one run
 # ---------------------------------------------------------------------------
 
 def run_key(run):
@@ -153,7 +173,6 @@ def run_key(run):
 
 
 def criteria_for(run):
-    """The criteria that apply to this run."""
     return [c["key"] for c in CRITERIA if c.get("when") is None or c["when"] == run.get("category")]
 
 
@@ -184,7 +203,7 @@ def split_context(context):
 
 
 def earlier_turns(runs, run):
-    """The questions and answers before this one in the same chat (same variant and repeat)."""
+    """The questions and answers before this one in the same chat (same pipeline and repeat)."""
     if not run.get("conversation"):
         return []
     same = [other for other in runs
@@ -194,189 +213,179 @@ def earlier_turns(runs, run):
             for other in sorted(same, key=lambda other: other.get("turn") or 0)]
 
 
-def items(result, grader):
-    """Every run of the file as something to grade, in an order of the grader's own.
-
-    The order is shuffled per grader (the same each time), so answers of one
-    setup do not come in a block and two graders do not see the same sequence.
-    The variant is sent along, and the page hides it until the grader asks.
-    """
-    report = json.loads(Path(result).read_text(encoding="utf-8"))
-    runs = report.get("runs") or []
-    order = list(range(len(runs)))
-    random.Random(f"{Path(result).name}|{grader}").shuffle(order)
-    listed = []
-    for position in order:
-        run = runs[position]
-        lead, blocks = split_context(run.get("context"))
-        found = [dict(p, source_text=blocks.get(str(p.get("uid")))) for p in run.get("found") or []]
-        listed.append({
-            "key": run_key(run), "variant": run.get("variant"), "id": run.get("id"),
-            "question": run.get("question"), "language": run.get("language"), "category": run.get("category"),
-            "turn": run.get("turn"), "earlier": earlier_turns(runs, run),
-            "answer": run.get("answer") or "", "error": run.get("error"),
-            "route": run.get("route") or {}, "path": run.get("path"),
-            "reply_language": reply_language(run),
-            # what the model was given: for a search the programmes' blocks (in found) with this
-            # lead text; for a direct answer in a chat, the earlier answer and its search details
-            "context": lead, "has_context": run.get("context") is not None,
-            "found": found, "shown": [p.get("uid") for p in run.get("shown") or []],
-            "criteria": criteria_for(run),
-            "notes": run.get("notes"),
-            "automatic": {key: run.get(key) for key in (
-                "tool_ok", "filters_exact", "found_ndcg", "must_contain", "citations_valid",
-                "no_results_ok", "explanation_grounded", *SIMILARITIES, "total_seconds")},
-        })
-    return {"file": Path(result).name, "created": (report.get("meta") or {}).get("created"),
-            "grader": grader, "items": listed, "grades": read_grades(result, grader),
-            "criteria": CRITERIA, "programme_help": PROGRAMME_HELP, "failures": FAILURES}
+def programme_facts(programme):
+    return {key: programme.get(key) for key in ("source", "year", "duration", "genres", "description",
+                                                "audio_languages", "subtitle_languages", "channel",
+                                                "start_time", "end_time")}
 
 
-# ---------------------------------------------------------------------------
-# Saving one grade
-# ---------------------------------------------------------------------------
-
-def clean_grade(grade, item):
-    """The grade of one answer, checked against what may be graded for it."""
-    if not isinstance(grade, dict):
-        raise ValueError("A grade must be an object.")
-
-    def checked(value, allowed):
-        if isinstance(value, bool) or value not in allowed:
-            raise ValueError("Grades are 1, 2, 3 or can't assess, as offered for that row.")
-        return value
-
-    criteria = grade.get("criteria") or {}
-    programmes = grade.get("programmes") or {}
-    if not isinstance(criteria, dict) or not isinstance(programmes, dict):
-        raise ValueError("Grades must be objects.")
-    allowed = set(item["criteria"])
-    uids = {str(p.get("uid")) for p in item["found"]}
-    if set(criteria) - allowed or set(programmes) - uids:
-        raise ValueError("That criterion or programme is not part of this answer.")
-    failure = grade.get("failure") or None
-    if failure is not None and failure not in FAILURES:
-        raise ValueError("Unknown failure category.")
-    note = str(grade.get("note") or "")[:500]
+def answer_item(runs, run):
+    """One answer as the page shows it: no pipeline name, no automatic score."""
+    lead, blocks = split_context(run.get("context"))
     return {
-        "criteria": {key: checked(value, ALLOWED[key]) for key, value in criteria.items() if value is not None},
-        "programmes": {uid: checked(value, set(GRADES) | {NA}) for uid, value in programmes.items()
-                       if value is not None},
-        "failure": failure, "note": note,
-        "updated": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+        "key": run_key(run), "id": run.get("id"), "question": run.get("question"), "language": run.get("language"),
+        "category": run.get("category"), "turn": run.get("turn"), "earlier": earlier_turns(runs, run),
+        "answer": run.get("answer") or "", "error": bool(run.get("error")),
+        "reply_language": reply_language(run),
+        "context": lead, "has_context": run.get("context") is not None,
+        "found": [{"uid": p.get("uid"), "title": p.get("title"), "source_text": blocks.get(str(p.get("uid"))),
+                   **programme_facts(p)} for p in run.get("found") or []],
+        "criteria": criteria_for(run),
     }
 
 
-def save_grade(result, grader, key, grade):
-    """Store one answer's grade in the grader's file; returns how many answers that grader has graded."""
-    known = {item["key"]: item for item in items(result, grader)["items"]}
-    if key not in known:
+def graded_tags(plan):
+    """The experiments whose answers are graded by hand (older runs named one, graded_experiment)."""
+    if "graded_experiments" in plan:
+        return list(plan["graded_experiments"])
+    return [plan["graded_experiment"]] if plan.get("graded_experiment") else []
+
+
+def graded_runs(results):
+    """The runs graded by hand: the graded experiments' pipelines, first repeat."""
+    plan = results["meta"]["plan"]
+    names = {name for tag in graded_tags(plan) for name in plan["experiments"].get(tag, [])}
+    return [run for run in results["runs"] if run.get("variant") in names and run.get("repeat", 1) == 1]
+
+
+def pools(results, depth=None):
+    """Per question: every distinct programme any pipeline gave to the answer (its top `depth`).
+
+    Programmes are keyed by uid; the source text is the one the answer model got.
+    """
+    depth = depth or SETTINGS["benchmark"]["suite"].get("pool_depth", 10)
+    pooled = {}
+    for run in results["runs"]:
+        if run.get("repeat", 1) != 1 or not run.get("found"):
+            continue
+        entry = pooled.setdefault(run["id"], {"id": run["id"], "question": run.get("question"),
+                                              "language": run.get("language"), "category": run.get("category"),
+                                              "earlier": [], "programmes": {}})
+        if run.get("turn", 1) > 1 and not entry["earlier"]:
+            entry["earlier"] = [{"question": turn["question"]} for turn in earlier_turns(results["runs"], run)]
+        _, blocks = split_context(run.get("context"))
+        for programme in run["found"][:depth]:
+            uid = str(programme.get("uid"))
+            known = entry["programmes"].get(uid)
+            if known is None or (not known.get("source_text") and blocks.get(uid)):
+                entry["programmes"][uid] = {"uid": uid, "title": programme.get("title"),
+                                            "source_text": blocks.get(uid), **programme_facts(programme)}
+    return pooled
+
+
+def assigned(keys, seed, overlap):
+    """{grader: [keys]}: everybody gets the first `overlap` keys, the rest is dealt out in turn."""
+    order = sorted(keys)
+    random.Random(seed).shuffle(order)
+    team = graders()
+    plan = {grader: list(order[:overlap]) for grader in team}
+    for position, key in enumerate(order[overlap:]):
+        plan[team[position % len(team)]].append(key)
+    for grader in team:  # each grader in an order of their own
+        random.Random(f"{seed}|{grader}").shuffle(plan[grader])
+    return plan
+
+
+def plans(folder, results):
+    """The answers and the pools of every grader, and the runs and pools they refer to."""
+    settings = grading_settings()
+    answers = {run_key(run): run for run in graded_runs(results)}
+    pooled = pools(results)
+    return (answers, assigned(answers, f"{Path(folder).name}|answers", settings.get("overlap", 20)),
+            pooled, assigned(pooled, f"{Path(folder).name}|pool", settings.get("pool_overlap", 5)))
+
+
+def work(folder, grader):
+    """Everything the page needs for one grader: their answers and pools, and their grades so far."""
+    folder, grader = Path(folder), grader_name(grader)
+    results = load_results(folder)
+    answers, answer_plan, pooled, pool_plan = plans(folder, results)
+    pool_items = []
+    for question in pool_plan[grader]:
+        entry = pooled[question]
+        programmes = list(entry["programmes"].values())
+        random.Random(f"{folder.name}|{grader}|{question}").shuffle(programmes)  # the rank must not show
+        pool_items.append({**entry, "programmes": programmes})
+    return {
+        "suite": folder.name, "grader": grader, "graders": graders(),
+        "answers": [answer_item(results["runs"], answers[key]) for key in answer_plan[grader]],
+        "pool": pool_items,
+        "grades": read_grades(folder, grader),
+        "criteria": CRITERIA, "programme_help": PROGRAMME_HELP, "failures": FAILURES,
+    }
+
+
+# ---------------------------------------------------------------------------
+# Saving
+# ---------------------------------------------------------------------------
+
+def _checked(value, allowed):
+    if isinstance(value, bool) or value not in allowed:
+        raise ValueError("Grades are 1, 2, 3 or can't assess, as offered for that row.")
+    return value
+
+
+def save_answer(folder, grader, key, grade):
+    """Store the grade of one answer; returns how many answers and pools that grader has graded."""
+    grader = grader_name(grader)
+    runs = {run_key(run): run for run in graded_runs(load_results(folder))}
+    if key not in runs:
         raise ValueError("Unknown answer.")
-    grades = read_grades(result, grader)
-    grades[key] = clean_grade(grade, known[key])
-    path = grades_path(result, grader)
-    path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(json.dumps({"file": Path(result).name, "grader": grader, "grades": grades},
-                               indent=2, ensure_ascii=False), encoding="utf-8")
-    return {"saved": key, "graded": sum(bool(g.get("criteria") or g.get("programmes")) for g in grades.values())}
+    if not isinstance(grade, dict) or not isinstance(grade.get("criteria") or {}, dict):
+        raise ValueError("A grade must be an object.")
+    criteria = {k: v for k, v in (grade.get("criteria") or {}).items() if v is not None}
+    if set(criteria) - set(criteria_for(runs[key])):
+        raise ValueError("That criterion is not part of this answer.")
+    failure = grade.get("failure") or None
+    if failure is not None and failure not in FAILURES:
+        raise ValueError("Unknown failure category.")
+    grades = read_grades(folder, grader)
+    grades["answers"][key] = {
+        "criteria": {k: _checked(v, ALLOWED[k]) for k, v in criteria.items()},
+        "failure": failure, "note": str(grade.get("note") or "")[:500],
+        "updated": datetime.now(timezone.utc).isoformat(timespec="seconds"),
+    }
+    write_grades(folder, grader, grades)
+    return {"saved": key, "answers": len(grades["answers"]), "pool": len(grades["pool"])}
+
+
+def save_pool(folder, grader, question, programmes):
+    """Store the grades of one question's programme pool ({uid: grade})."""
+    grader = grader_name(grader)
+    pooled = pools(load_results(folder))
+    if question not in pooled:
+        raise ValueError("Unknown question.")
+    if not isinstance(programmes, dict) or set(programmes) - set(pooled[question]["programmes"]):
+        raise ValueError("That programme is not in this question's pool.")
+    grades = read_grades(folder, grader)
+    grades["pool"][question] = {uid: _checked(value, set(GRADES) | {NA})
+                                for uid, value in programmes.items() if value is not None}
+    write_grades(folder, grader, grades)
+    return {"saved": question, "answers": len(grades["answers"]), "pool": len(grades["pool"])}
 
 
 # ---------------------------------------------------------------------------
-# The summary
+# Progress and agreement while grading (nothing about setups: grading stays blind)
 # ---------------------------------------------------------------------------
 
-def weighted_kappa(first, second):
-    """Quadratic weighted Cohen's kappa of two graders' 1-3 grades on the same answers.
-
-    1.0 full agreement, 0 no better than chance. Near misses (1 vs 2) count
-    less against agreement than 1 vs 3. None with fewer than two pairs or
-    when nobody varied (then agreement says nothing).
-    """
-    pairs = list(zip(first, second))
-    if len(pairs) < 2:
-        return None
-    n, size = len(pairs), len(GRADES)
-    weight = lambda a, b: (a - b) ** 2 / (size - 1) ** 2  # noqa: E731
-    observed = sum(weight(a, b) for a, b in pairs) / n
-    left, right = Counter(first), Counter(second)
-    expected = sum(left[a] * right[b] * weight(a, b) for a in GRADES for b in GRADES) / (n * n)
-    return None if expected == 0 else round(1 - observed / expected, 4)
-
-
-def human_ranking(found, programmes):
-    """nDCG and precision of the programmes given to the answer, from the grader's 1-3.
-
-    Gain: 1 -> 2, 2 -> 1, 3 -> 0; "can't assess" is left out. The ideal is the
-    same graded programmes in the best order, so this is the ranking among the
-    judged programmes only: it cannot show programmes the search missed.
-    """
-    grades = [programmes.get(str(p.get("uid"))) for p in found]
-    gains = [3 - grade for grade in grades if grade in GRADES]
-    if not gains:
-        return None, None
-    ideal = dcg(sorted(gains, reverse=True), len(gains))
-    ndcg = dcg(gains, len(gains)) / ideal if ideal else 0.0
-    return ndcg, sum(gain > 0 for gain in gains) / len(gains)
-
-
-def average(values):
-    values = [value for value in values if value is not None]
-    return round(sum(values) / len(values), 4) if values else None
-
-
-def summarize(result):
-    report = json.loads(Path(result).read_text(encoding="utf-8"))
-    runs = {run_key(run): run for run in report.get("runs") or []}
-    graders = all_grades(result)
-
-    # every grade, one row per grader and answer
-    rows = [(grader, key, grade) for grader, grades in graders.items()
-            for key, grade in grades.items() if key in runs]
-
-    per_variant = defaultdict(lambda: {"answers": set(), "criteria": defaultdict(list), "ndcg": [],
-                                       "precision": [], "failures": Counter()})
-    for grader, key, grade in rows:
-        run = runs[key]
-        bucket = per_variant[run.get("variant")]
-        bucket["answers"].add(key)
-        for criterion, value in (grade.get("criteria") or {}).items():
-            bucket["criteria"][criterion].append(value)
-        ndcg, precision = human_ranking(run.get("found") or [], grade.get("programmes") or {})
-        bucket["ndcg"].append(ndcg)
-        bucket["precision"].append(precision)
-        if grade.get("failure"):
-            bucket["failures"][grade["failure"]] += 1
-
-    variants = []
-    for variant, bucket in sorted(per_variant.items()):
-        criteria = {}
-        for criterion in CRITERION_KEYS:
-            given = bucket["criteria"].get(criterion) or []
-            values = [value for value in given if value != NA]  # can't assess is counted, not averaged
-            criteria[criterion] = {
-                "n": len(values), "cant_assess": len(given) - len(values), "mean": average(values),
-                **{f"share_{g}": round(values.count(g) / len(values), 4) if values else None for g in GRADES}}
-        variants.append({"variant": variant, "answers": len(bucket["answers"]), "grades": sum(
-            1 for _, key, _ in rows if runs[key].get("variant") == variant),
-            "criteria": criteria, "human_ndcg": average(bucket["ndcg"]),
-            "human_precision": average(bucket["precision"]), "failures": dict(bucket["failures"].most_common())})
-
-    # agreement between every two graders on the answers both graded
-    agreement = {}
+def agreement(everyone):
+    """Per criterion and for the pool: pairs both graders could assess, same grade, weighted kappa."""
+    rows = {}
     for criterion in CRITERION_KEYS + ["programmes"]:
         kappas, same, total = [], 0, 0
-        for a, b in combinations(sorted(graders), 2):
+        for a, b in combinations(sorted(everyone), 2):
             first, second = [], []
-            for key in set(graders[a]) & set(graders[b]):
-                if criterion == "programmes":
-                    left, right = graders[a][key].get("programmes") or {}, graders[b][key].get("programmes") or {}
+            if criterion == "programmes":
+                for question in set(everyone[a]["pool"]) & set(everyone[b]["pool"]):
+                    left, right = everyone[a]["pool"][question], everyone[b]["pool"][question]
                     for uid in set(left) & set(right):
                         if left[uid] in GRADES and right[uid] in GRADES:
                             first.append(left[uid])
                             second.append(right[uid])
-                else:
-                    left = (graders[a][key].get("criteria") or {}).get(criterion)
-                    right = (graders[b][key].get("criteria") or {}).get(criterion)
+            else:
+                for key in set(everyone[a]["answers"]) & set(everyone[b]["answers"]):
+                    left = everyone[a]["answers"][key]["criteria"].get(criterion)
+                    right = everyone[b]["answers"][key]["criteria"].get(criterion)
                     if left in GRADES and right in GRADES:  # both could assess it
                         first.append(left)
                         second.append(right)
@@ -385,47 +394,31 @@ def summarize(result):
             kappa = weighted_kappa(first, second)
             if kappa is not None:
                 kappas.append(kappa)
-        agreement[criterion] = {"pairs": total, "exact": round(same / total, 4) if total else None,
-                                "kappa": average(kappas)}
-
-    # can the automatic similarity stand in for "correct"? (grade 1 = correct)
-    similarity = {}
-    for name in SIMILARITIES:
-        pairs = [(runs[key].get(name), (grade.get("criteria") or {}).get("correct")) for _, key, grade in rows]
-        pairs = [(value, correct == 1) for value, correct in pairs if value is not None and correct is not None]
-        auc = roc_auc([value for value, _ in pairs], [good for _, good in pairs])
-        similarity[name] = {"pairs": len(pairs), "roc_auc": None if auc is None else round(auc, 4)}
-
-    return {"file": Path(result).name, "graders": sorted(graders), "graded_answers": len({key for _, key, _ in rows}),
-            "answers": len(runs), "variants": variants, "agreement": agreement, "similarity": similarity}
+        rows[criterion] = {"pairs": total, "exact": round(same / total, 4) if total else None,
+                           "kappa": round(sum(kappas) / len(kappas), 4) if kappas else None}
+    return rows
 
 
-def main():
-    parser = argparse.ArgumentParser(prog="python -m eval.benchmark.grading", description=__doc__.splitlines()[0])
-    parser.add_argument("results", help="a benchmark_<time>.json that has been graded on the grading page")
-    path = Path(parser.parse_args().results)
-    summary = summarize(path)
-    if not summary["graded_answers"]:
-        raise SystemExit(f"Nobody has graded {path.name} yet. Open /grade on the chat server.")
-    print(f"{summary['graded_answers']} of {summary['answers']} answers graded by {', '.join(summary['graders'])}")
-    for row in summary["variants"]:
-        print(f"\n{row['variant']}  ({row['answers']} answers)")
-        for key, value in row["criteria"].items():
-            if value["n"]:
-                print(f"  {key:12} mean {value['mean']:.2f}   graded 1: {value['share_1']:.0%}   (of {value['n']}, "
-                      f"{value['cant_assess']} could not be assessed)")
-        if row["human_ndcg"] is not None:
-            print(f"  {'programmes':12} nDCG {row['human_ndcg']:.2f}   fitting: {row['human_precision']:.0%}   "
-                  "(order among the judged programmes; does not show missed ones)")
-    print("\nAgreement between graders")
-    for key, value in summary["agreement"].items():
-        if value["pairs"]:
-            kappa = "-" if value["kappa"] is None else f"{value['kappa']:.2f}"
-            print(f"  {key:12} same grade {value['exact']:.0%}   kappa {kappa}   ({value['pairs']} pairs)")
-    output = path.with_name(path.stem + "_grades.json")
-    output.write_text(json.dumps(summary, indent=2, ensure_ascii=False), encoding="utf-8")
-    print(f"\nSaved: {output}")
+def answer_done(grade, criteria):
+    return all((grade.get("criteria") or {}).get(key) is not None for key in criteria)
 
 
-if __name__ == "__main__":
-    main()
+def grading_progress(folder):
+    """Per grader: answers and pools assigned and graded; and the agreement so far."""
+    results = load_results(folder)
+    answers, answer_plan, pooled, pool_plan = plans(folder, results)
+    everyone = all_grades(folder)
+    team = []
+    for grader in graders():
+        grades = everyone.get(grader, {"answers": {}, "pool": {}})
+        team.append({
+            "grader": grader,
+            "answers": len(answer_plan[grader]),
+            "answers_done": sum(answer_done(grades["answers"].get(key, {}), criteria_for(answers[key]))
+                                for key in answer_plan[grader]),
+            "pools": len(pool_plan[grader]),
+            "pools_done": sum(len(grades["pool"].get(q, {})) == len(pooled[q]["programmes"])
+                              for q in pool_plan[grader]),
+        })
+    return {"graders": team, "agreement": agreement(everyone),
+            "complete": all(g["answers_done"] == g["answers"] and g["pools_done"] == g["pools"] for g in team)}

@@ -119,43 +119,58 @@ def main():
     if args.limit is not None and args.limit < 1:
         parser.error("--limit must be positive")
 
-    config = load_config()
-    rows = read_jsonl(path(config["data_dir"]) / f"{args.split}.jsonl")[:args.limit]
-    if not rows:
-        parser.error("the selected dataset has no examples")
+    try:
+        compare(args.split, args.base_model, args.finetuned_model, args.local, args.limit, args.output)
+    except ValueError as error:
+        parser.error(str(error))
 
-    base = OllamaRouter(args.base_model, training_prompt=True)
-    trained = LocalRouter(args.local) if args.local else OllamaRouter(args.finetuned_model, training_prompt=True)
+
+def compare(split="test", base_model=None, finetuned_model=None, local=None, limit=None, output=None):
+    """The base and the fine-tuned router on one split; writes both reports, returns the before/after table.
+
+    Also run by the benchmark suite (eval/benchmark/suite.py).
+    """
+    decision = load_yaml("decision.yaml")
+    base_model = base_model or decision["fallback_model"]
+    finetuned_model = finetuned_model or decision["model"]
+    config = load_config()
+    rows = read_jsonl(path(config["data_dir"]) / f"{split}.jsonl")[:limit]
+    if not rows:
+        raise ValueError("the selected dataset has no examples")
+
+    base = OllamaRouter(base_model, training_prompt=True)
+    trained = LocalRouter(local) if local else OllamaRouter(finetuned_model, training_prompt=True)
     results = {
-        "base": evaluate(base, args.base_model, rows),
-        "finetuned": evaluate(trained, args.local or args.finetuned_model, rows),
+        "base": evaluate(base, base_model, rows),
+        "finetuned": evaluate(trained, local or finetuned_model, rows),
     }
     metrics = ("parsed", "tool", "exact", "f1")
     base_scores = results["base"]["scores"]["all"]
     trained_scores = results["finetuned"]["scores"]["all"]
     delta = {key: trained_scores[key] - base_scores[key] for key in metrics}
 
-    print(f"\n{args.split} comparison ({len(rows)} examples)")
+    print(f"\n{split} comparison ({len(rows)} examples)")
     print(f"{'model':14} {'parsed':>8} {'tool':>8} {'exact':>8} {'F1':>8}")
     for label, scores in (("base", base_scores), ("fine-tuned", trained_scores), ("change", delta)):
         percent = "+8.1%" if label == "change" else "8.1%"
         print(f"{label:14} " + " ".join(format(scores[key], percent) for key in metrics))
 
-    folder = path(args.output or config["output_dir"])
+    folder = path(output or config["output_dir"])
     folder.mkdir(parents=True, exist_ok=True)
-    output = folder / f"benchmark_{args.split}.json"
+    report_path = folder / f"benchmark_{split}.json"
     raw = {name: {key: value for key, value in result.items() if key != "answers"} for name, result in results.items()}
-    report = {"split": args.split, "results": raw, "delta_finetuned_minus_base": delta}
-    output.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
-    print(f"Report: {output}")
+    report = {"split": split, "results": raw, "delta_finetuned_minus_base": delta}
+    report_path.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
+    print(f"Report: {report_path}")
 
-    table = before_after(args.split, results["base"], results["finetuned"],
+    table = before_after(split, results["base"], results["finetuned"],
                          seed=config["dataset"].get("seed"), commit=git_commit())
-    tables = folder / f"before_after_{args.split}.json"
+    tables = folder / f"before_after_{split}.json"
     tables.write_text(json.dumps(table, indent=2, ensure_ascii=False), encoding="utf-8")
     counts = table["outcomes"]
     print(f"Fine-tuning fixed {counts['fixed']} and broke {counts['broken']} of {table['meta']['questions']} questions.")
     print(f"Before/after tables: {tables}")
+    return table
 
 
 if __name__ == "__main__":

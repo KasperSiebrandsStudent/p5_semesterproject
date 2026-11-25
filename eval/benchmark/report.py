@@ -76,15 +76,20 @@ def write(folder, report):
     path = folder / f"benchmark_{stamp}.json"
     path.write_text(json.dumps(report, indent=2, ensure_ascii=False), encoding="utf-8")
 
-    rows = [flat(run) for run in report["runs"]]
+    table = write_csv(path.with_suffix(".csv"), report["runs"])
+    return path, table
+
+
+def write_csv(table, runs):
+    """One row per run; lists and dicts as JSON text."""
+    rows = [flat(run) for run in runs]
     first = ["variant", "id", "repeat", "question", "answer", *HAND_COLUMNS]
     columns = list(dict.fromkeys(first + [key for row in rows for key in row]))
-    table = path.with_suffix(".csv")
-    with table.open("w", newline="", encoding="utf-8") as stream:
+    with Path(table).open("w", newline="", encoding="utf-8") as stream:
         writer = csv.DictWriter(stream, fieldnames=columns)
         writer.writeheader()
         writer.writerows(rows)
-    return path, table
+    return table
 
 
 def created_now():

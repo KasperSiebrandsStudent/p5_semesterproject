@@ -13,9 +13,13 @@ A *variant* is a setup with the settings of one experiment on top:
     search_limit  how many programmes each search returns per broadcaster
     final_limit   how many programmes the answer gets after the fusion (RRF)
     rules         whether the keyword rules of models/router_rules.py correct the router
+    bm25_drop     a metadata field the keyword search ignores (weight 0): which fields help finding
+    context_drop  a group of metadata the answer model does not get (retrieval/bm25.py
+                  CONTEXT_GROUPS): which fields help answering
 
 The command line gives a list for each, and every combination is run, so
-"--setups default,small --retrievers hybrid,bm25" runs four variants.
+"--setups default,small --retrievers hybrid,bm25" runs four variants. The
+suite (eval/benchmark/suite.py) runs one list at a time instead.
 """
 
 import itertools
@@ -33,11 +37,25 @@ def chat_defaults():
             "final_limit": load_yaml("fusion.yaml")["final_results"]}
 
 
-def variants(setups, retrievers=("hybrid",), search_limits=(None,), final_limits=(None,), rules=(False,)):
+def bm25_fields():
+    """The metadata fields the keyword search weighs (config/index_method_settings.yaml)."""
+    from retrieval.bm25_core import has_method
+    fields = load_yaml("index_method_settings.yaml")["search_fields"]
+    return [name for name, config in fields.items() if has_method(config, "bm25")]
+
+
+def context_groups():
+    from retrieval.bm25 import CONTEXT_GROUPS
+    return list(CONTEXT_GROUPS)
+
+
+def variants(setups, retrievers=("hybrid",), search_limits=(None,), final_limits=(None,), rules=(False,),
+             bm25_drops=(None,), context_drops=(None,)):
     """Every combination of the lists, each with a readable name.
 
-    None for a limit means: the chat's own value. The name only mentions what
-    differs from the chat, e.g. "small" or "default|bm25|search=20".
+    None for a limit or a dropped field means: as the chat runs. The name only
+    mentions what differs from the chat, e.g. "small", "default|bm25|search=20"
+    or "default|no-bm25:title", so the same pipeline always has the same name.
     """
     known = SETTINGS["setups"]
     for name in setups:
@@ -47,10 +65,19 @@ def variants(setups, retrievers=("hybrid",), search_limits=(None,), final_limits
         if retriever not in RETRIEVERS:
             raise ValueError(f"unknown retrievers {retriever!r}; use {sorted(RETRIEVERS)}")
 
+    for field in bm25_drops:
+        if field is not None and field not in bm25_fields():
+            raise ValueError(f"unknown BM25 field {field!r}; use {bm25_fields()}")
+    for group in context_drops:
+        if group is not None and group not in context_groups():
+            raise ValueError(f"unknown context group {group!r}; use {context_groups()}")
+
     defaults = chat_defaults()
     result = []
-    for setup, retriever, search_limit, final_limit, rule in itertools.product(
-            setups, retrievers, search_limits, final_limits, rules):
+    for setup, retriever, search_limit, final_limit, rule, bm25_drop, context_drop in itertools.product(
+            setups, retrievers, search_limits, final_limits, rules, bm25_drops, context_drops):
+        search_limit = None if search_limit == defaults["search_limit"] else search_limit
+        final_limit = None if final_limit == defaults["final_limit"] else final_limit
         parts = [setup]
         if retriever != "hybrid":
             parts.append(retriever)
@@ -60,6 +87,10 @@ def variants(setups, retrievers=("hybrid",), search_limits=(None,), final_limits
             parts.append(f"final={final_limit}")
         if rule:
             parts.append("rules")
+        if bm25_drop:
+            parts.append(f"no-bm25:{bm25_drop}")
+        if context_drop:
+            parts.append(f"no-context:{context_drop}")
         result.append({
             "name": "|".join(parts),
             "setup": setup,
@@ -70,6 +101,8 @@ def variants(setups, retrievers=("hybrid",), search_limits=(None,), final_limits
             "search_limit": search_limit or defaults["search_limit"],
             "final_limit": final_limit or defaults["final_limit"],
             "rules": bool(rule),
+            "bm25_drop": bm25_drop,
+            "context_drop": context_drop,
         })
     return result
 
@@ -105,14 +138,25 @@ def applied(variant, search, router):
       retrieval.bm25.FINAL_RESULTS              programmes passed to the answer after fusion
       search.retrievers                         which searches rank (the ablation)
       router.use_rules                          the keyword rules after the router
+      the BM25 field weights of every index     a dropped field weighs 0
+      retrieval.bm25.HIDDEN_CONTEXT_FIELDS      metadata left out of the answer's context
     """
     from models import llm
     from orchestrator import nodes
     from retrieval import bm25 as retrieval_bm25
 
     saved = (llm.MODEL, nodes.INDEX_METHOD_CONFIG["limit_per_source"], retrieval_bm25.FINAL_RESULTS,
-             search.retrievers, router.use_rules)
+             search.retrievers, router.use_rules, retrieval_bm25.HIDDEN_CONTEXT_FIELDS)
+    weights = []  # (field dict, weight) of every index, to put back
     try:
+        if variant.get("bm25_drop"):
+            for index in (getattr(search, "indexes", None) or {}).values():
+                field = (getattr(index, "fields", None) or {}).get(variant["bm25_drop"])
+                if field is not None:
+                    weights.append((field, field["weight"]))
+                    field["weight"] = 0.0
+        if variant.get("context_drop"):
+            retrieval_bm25.HIDDEN_CONTEXT_FIELDS = retrieval_bm25.CONTEXT_GROUPS[variant["context_drop"]]
         if llm.MODEL != variant["answer_model"]:
             llm.MODEL = variant["answer_model"]
             llm.ensure_model()  # pulls the model if the server does not have it
@@ -123,4 +167,6 @@ def applied(variant, search, router):
         yield
     finally:
         (llm.MODEL, nodes.INDEX_METHOD_CONFIG["limit_per_source"], retrieval_bm25.FINAL_RESULTS,
-         search.retrievers, router.use_rules) = saved
+         search.retrievers, router.use_rules, retrieval_bm25.HIDDEN_CONTEXT_FIELDS) = saved
+        for field, weight in weights:
+            field["weight"] = weight

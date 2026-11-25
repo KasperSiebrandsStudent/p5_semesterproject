@@ -8,6 +8,7 @@ summary only averages what was checked.
 import re
 from decimal import Decimal
 
+from eval.benchmark.language import detect, reply_language_ok
 from eval.metrics import dcg
 
 
@@ -147,6 +148,8 @@ def score_answer(case, observation, history_reply=None, similarity=None):
     explanation_grounded for a question about earlier results (it went to the direct answer
                          with search details in the history): the share of rank claims in the
                          answer ("#3", "number 2") that the search details contain
+    reply_language_ok    the answer is in the chosen reply language, or the question's language
+                         when none was chosen (eval/benchmark/language.py); None when unclear
     """
     answer = observation.get("answer") or ""
     text = answer.casefold()
@@ -163,6 +166,8 @@ def score_answer(case, observation, history_reply=None, similarity=None):
         "answer_programmes_similarity": observation.get("answer_programmes_similarity"),
         "no_results_ok": None,
         "explanation_grounded": None,
+        "reply_language": detect(answer),
+        "reply_language_ok": reply_language_ok(case, answer),
     }
     if case["expected_no_results"]:
         scores["no_results_ok"] = not (citations.get("cited") or observation.get("shown"))

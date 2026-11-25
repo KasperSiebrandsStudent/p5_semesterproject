@@ -7,7 +7,6 @@ imported from other parts of the project without pulling in the full
 ``bm25`` package.
 """
 
-from datetime import datetime, timezone
 from pathlib import Path
 import pickle
 import re
@@ -27,6 +26,7 @@ from eval.semantics import score_answer
 from config import load_yaml, project_path
 from models.response_language import response_prompt
 from models.catalogue_presentation import release_year, title_presentation
+from data import clock
 
 
 # Constants used by the orchestrator logic
@@ -204,6 +204,25 @@ def fuse(per_source, trace, query=None, relevance=None):
     return entries
 
 
+# Metadata the answer model does not get, for the context ablation of the benchmark
+# (eval/benchmark/setups.py): the programme fields of these groups read "unknown".
+CONTEXT_GROUPS = {
+    "description": ("description",),
+    "people": ("director", "castList"),
+    "genres": ("genres",),
+    "languages": ("audio_languages", "subtitle_languages", "subtitles_available"),
+    "availability": ("available_from", "available_until", "availability_status", "publication_region"),
+    "duration": ("duration", "duration_s"),
+    "age_rating": ("age_rating",),
+}
+HIDDEN_CONTEXT_FIELDS = ()  # empty in the chat
+
+
+def without_fields(movie, fields):
+    """The programme with those fields removed, as if the catalogue did not have them."""
+    return {key: value for key, value in movie.items() if key not in fields} if fields else movie
+
+
 def format_for_llm(entries, search_query=None, filters=None, response_language=None):
     from data.psm.live import live_watch_url
 
@@ -218,7 +237,7 @@ def format_for_llm(entries, search_query=None, filters=None, response_language=N
         lines.append("")
 
     for entry in entries:
-        movie = entry["movie"]
+        movie = without_fields(entry["movie"], HIDDEN_CONTEXT_FIELDS)
         duration_seconds = seconds(movie.get("duration") or movie.get("duration_s"))
         duration = (
             f"{(duration_seconds + 30) // 60} minutes"
@@ -260,7 +279,7 @@ def format_for_llm(entries, search_query=None, filters=None, response_language=N
             lines.append(schedule + f" ({LOCAL}, from the programme guide)")
             end = to_time(movie.get("end_time"))
             start = to_time(movie.get("start_time"))
-            now = datetime.now(timezone.utc)
+            now = clock.now()
             status = ("ended" if end and end <= now else
                       "scheduled" if start and start > now else
                       "on air" if on_air(movie, now=now) else "time unconfirmed")
@@ -638,7 +657,7 @@ class BM25Search:
             variants = programme_title_variants(record.get("title") or "")
             return any(value == term or value.startswith(term + " ") for term in requested for value in variants)
 
-        now = datetime.now(timezone.utc)
+        now = clock.now()
 
         def airing_order(hit):
             start = to_time(hit[1].get("start_time")) or now
@@ -708,7 +727,7 @@ class BM25Search:
             # a known channel is matched by its aliases, an unknown one by its text
             and not (spec.get("field") == "channel" and wanted)
         ]
-        now = now or datetime.now(timezone.utc)
+        now = now or clock.now()
         window = live_window(when, now)
         if window is None:
             return {name: [] for name in self.indexes}

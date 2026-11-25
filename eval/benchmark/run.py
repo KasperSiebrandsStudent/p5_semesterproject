@@ -106,13 +106,40 @@ def collect(record, state):
     }
 
 
+def components(record):
+    """Every step of the pipeline with when it started and ended, in seconds from the question.
+
+    The steps are the graph's components in the order they ran (route, search, fusion,
+    answer, checks ...). A step that runs twice (a retry) is listed twice.
+    """
+    t = record.get("timing") or {}
+    return [{"component": step["title"], "start": step.get("start"), "end": step.get("end"),
+             "seconds": step["seconds"]} for step in t.get("steps", [])]
+
+
+def component_totals(parts):
+    """Seconds per component for the whole question (a step that ran twice is added up)."""
+    totals = {}
+    for part in parts:
+        totals[part["component"]] = round(totals.get(part["component"], 0) + part["seconds"], 4)
+    return totals
+
+
 def timing(record):
     """Seconds per part of the pipeline, from the finished trace."""
     t = record.get("timing") or {}
     steps = {step["title"]: step["seconds"] for step in t.get("steps", [])}
     marks = t.get("marks", {})
     called, writing = marks.get("llm_called"), marks.get("llm_start_writing")
+    # from the question until the answer is written, before the checks that follow it
+    done = next((marks[name] for name in ("llm_done_writing", "llm_answer_done") if marks.get(name) is not None),
+                t.get("total_seconds"))
+    parts = components(record)
     return {
+        "started_at": record.get("started_at"),
+        "components": parts,
+        "component_seconds": component_totals(parts),
+        "query_to_answer_seconds": done,
         "total_seconds": t.get("total_seconds"),
         "follow_up_seconds": steps.get("Resolve follow-up"),
         "route_seconds": steps.get("Route query"),

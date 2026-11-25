@@ -19,11 +19,11 @@ SCORES = ("tool_ok", "query_exact", "query_f1", "filters_exact", "filters_f1", "
           "found_ndcg", "found_precision", "found_hit", "found_recall", "found_reciprocal_rank", "ranking_ndcg", "ranking_precision", "ranking_hit", "ranking_recall",
           "ranking_reciprocal_rank", "titles_shown", "must_contain", "expected_answer_similarity",
           "citations_valid", "question_answer_similarity", "answer_programmes_similarity", "no_results_ok",
-          "explanation_grounded")
+          "explanation_grounded", "reply_language_ok")
 # right/wrong scores that McNemar can compare between two variants
-BINARY = ("tool_ok", "query_exact", "filters_exact", "no_results_ok")
+BINARY = ("tool_ok", "query_exact", "filters_exact", "no_results_ok", "reply_language_ok")
 # seconds, from run.timing()
-TIMES = ("total_seconds", "follow_up_seconds", "route_seconds", "search_seconds", "fusion_seconds",
+TIMES = ("total_seconds", "query_to_answer_seconds", "follow_up_seconds", "route_seconds", "search_seconds", "fusion_seconds",
          "answer_seconds", "check_seconds", "first_token_seconds", "llm_wait_seconds")
 # counts per question
 COUNTS = ("llm_calls", "searches", "input_tokens", "output_tokens", "cited")
@@ -65,6 +65,12 @@ def summarize(runs, samples=1000):
             for stage, tokens in (run.get("token_stages") or {}).items():
                 stages[stage].append(sum(tokens.values()))
         row["tokens_per_stage"] = {stage: spread(values) for stage, values in sorted(stages.items())}
+        # seconds per component of the pipeline (route, search, answer ...), per question
+        parts = defaultdict(list)
+        for run in members:
+            for component, seconds in (run.get("component_seconds") or {}).items():
+                parts[component].append(seconds)
+        row["seconds_per_component"] = {component: spread(values) for component, values in sorted(parts.items())}
         rows.append(row)
     return rows
 

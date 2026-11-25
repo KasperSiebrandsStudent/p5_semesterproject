@@ -38,3 +38,5 @@ Modelfile
 .env
 data/epg/
 finetune/output/
+# lock of a running benchmark (eval/benchmark/freeze.py)
+data/.catalogue_frozen

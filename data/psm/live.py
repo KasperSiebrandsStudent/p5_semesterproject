@@ -37,6 +37,7 @@ from data.psm import normalize
 from data.psm.fetch import PSM, get
 from data.psm.fetch import flatten
 from data.psm.mapping import map_record, clean, mark_missing
+from data import clock
 
 CONFIG = load_yaml("psm.yaml")
 EPG_DAYS = int(CONFIG.get("epg_days", 7))
@@ -167,7 +168,7 @@ def live_watch_url(record, now=None):
     if not record.get("live") or not start:
         return None
     end = _parse_time(record.get("end_time")) or start + timedelta(hours=1)
-    if end <= (now or datetime.now(timezone.utc)):
+    if end <= (now or clock.now()):
         return None
     source = record.get("source")
     if source not in PSM:
@@ -368,6 +369,9 @@ class Guide:
         self.fetching = {}  # source -> lock, so one guide is fetched once at a time
         self.thread = None
         self.stop_event = threading.Event()
+        # a benchmark freezes the guides (eval/benchmark/freeze.py): every question
+        # of the run answers from the same guide, which is never fetched again
+        self.frozen = False
 
     def _path(self, source):
         return self.cache_dir / f"{source}.json"
@@ -418,6 +422,8 @@ class Guide:
         with self.lock:
             cached = self._cached(source)
             have = bool(cached and cached[1])
+            if self.frozen and have:
+                return cached[1]
             if not force and have and (self.running or self.fresh(source, now)):
                 return cached[1]
         return self.update(source, now, force=force)

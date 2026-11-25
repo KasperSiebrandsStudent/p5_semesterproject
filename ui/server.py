@@ -60,8 +60,11 @@ class Handler(BaseHTTPRequestHandler):
             name, kind = FILES[path]
             charset = '' if kind.startswith('font') else '; charset=utf-8'
             return self.send(200, (STATIC / name).read_bytes(), kind + charset)
-        if path.startswith('/api/grading'):
-            return self.grading_get(path, parse_qs(urlsplit(self.path).query))
+        if path == '/api/suites' or path.startswith('/api/suites/'):
+            # the benchmark page: runs, grading, final results (ui/benchmark_api.py)
+            from ui import benchmark_api
+            code, body, kind = benchmark_api.get(path, parse_qs(urlsplit(self.path).query))
+            return self.send(code, body, kind) if kind else self.send(code, body)
         if path == '/api/router':
             from eval.router_reports import router_reports
 
@@ -92,33 +95,9 @@ class Handler(BaseHTTPRequestHandler):
             return self.send(200, state) if state else self.send(404, {'error': 'Unknown question'})
         self.send(404, {'error': 'Page not found'})
 
-    def grading_get(self, path, query):
-        """The grading page's data: the benchmark runs, one grader's answers, the summary."""
-        from eval.benchmark import grading
-
-        def one(name):
-            return (query.get(name) or [''])[0]
-        try:
-            if path == '/api/grading':
-                files = []
-                for result in grading.result_files():
-                    try:
-                        runs = len(json.loads(result.read_text(encoding='utf-8')).get('runs') or [])
-                    except (OSError, ValueError):
-                        continue
-                    files.append({'name': result.name, 'runs': runs})
-                return self.send(200, {'files': files})
-            result = grading.result_path(one('file'))
-            if path == '/api/grading/items':
-                return self.send(200, grading.items(result, grading.grader_name(one('grader'))))
-            if path == '/api/grading/summary':
-                return self.send(200, dict(grading.summarize(result), criteria=grading.CRITERIA))
-        except ValueError as error:
-            return self.send(400, {'error': str(error)})
-        return self.send(404, {'error': 'Page not found'})
-
     def do_POST(self):
-        if self.path not in ('/api/questions', '/api/evaluation/save', '/api/grading/save'):
+        suites = self.path.startswith('/api/suites/')
+        if self.path not in ('/api/questions', '/api/evaluation/save') and not suites:
             return self.send(404, {'error': 'Unknown action'})
         # only this page may send questions
         origin = self.headers.get('Origin')
@@ -127,9 +106,9 @@ class Handler(BaseHTTPRequestHandler):
         try:
             length = int(self.headers.get('Content-Length', '0'))
             limit = MAX_QUESTION_BYTES if self.path == '/api/questions' else 65536
-            if not 0 < length <= limit:
+            if not (0 if suites else 1) <= length <= limit:
                 raise ValueError
-            payload = json.loads(self.rfile.read(length))
+            payload = json.loads(self.rfile.read(length) or b'{}')
             if not isinstance(payload, dict):
                 raise ValueError
         except (ValueError, KeyError, TypeError, json.JSONDecodeError):
@@ -167,15 +146,10 @@ class Handler(BaseHTTPRequestHandler):
             if identifier is None:
                 return self.send(409, {'error': 'Another question is running. Please wait.'})
             return self.send(202, {'id': identifier, 'history_window': 0 if self.server.demo else HISTORY_WINDOW})
-        if self.path == '/api/grading/save':
-            from eval.benchmark import grading
-            try:
-                result = grading.result_path(payload.get('file'))
-                saved = grading.save_grade(result, grading.grader_name(payload.get('grader')),
-                                           payload.get('key'), payload.get('grade'))
-            except ValueError as error:
-                return self.send(400, {'error': str(error)})
-            return self.send(200, saved)
+        if suites:
+            from ui import benchmark_api
+            code, body = benchmark_api.post(urlsplit(self.path).path, payload)
+            return self.send(code, body)
         if self.path == '/api/evaluation/save':
             if not hasattr(self.server.jobs, 'evaluation_save'):
                 return self.send(503, {'error': 'Retrieval evaluation is unavailable in demo mode.'})
@@ -206,7 +180,7 @@ def main():
 
     server = ThreadingHTTPServer((args.host, args.port), Handler)
     server.demo, server.jobs = args.demo, jobs
-    print(f'Chat on http://{args.host}:{args.port}  (grade benchmark answers on /grade)', flush=True)
+    print(f'Chat on http://{args.host}:{args.port}  (benchmark: run, grade and final results on /grade)', flush=True)
     server.serve_forever()
 
 
