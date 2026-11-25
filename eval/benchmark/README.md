@@ -513,3 +513,8 @@ channels, times and timezone per question. A positive case without verified
 evidence aborts before questions run; it is not silently converted to a negative.
 A new day may require reviewing/updating live questions before rerunning.
 All pipelines within a run share those same dated cases and frozen guide.
+
+Empty visible model answers are retained verbatim and counted as errors, even
+when the API returned successfully. There is no silent retry or replacement
+answer. The PSM-only suite loads its existing catalogue/indexes without the
+unrelated legacy Kaggle preparation step.

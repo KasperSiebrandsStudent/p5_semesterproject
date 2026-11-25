@@ -72,7 +72,9 @@ def load_pipeline():
     from orchestrator import nodes
     from retrieval.bm25 import BM25Search
 
-    download_and_prepare()
+    sources = load_yaml("sources.yaml").get("sources", {})
+    if not sources or not all(spec.get("psm") for spec in sources.values()):
+        download_and_prepare()
     search = BM25Search()
     start_llm()
     nodes.PRINT_SEARCH = False  # the printed search plan is not part of the pipeline

@@ -49,6 +49,9 @@ def collect(record, state):
     except Exception as error:
         measured, errors = {}, errors + [f"metrics: {error!r}"]
 
+    answer = state.get("answer") or record.get("answer") or ""
+    if not answer.strip():
+        errors.append("empty answer: the pipeline returned no visible response")
     route = state.get("route") or {}
     entries = state.get("entries") or []
     metrics = page.get("metrics") or {}
@@ -75,7 +78,7 @@ def collect(record, state):
         path = "search"
 
     return {
-        "answer": state.get("answer") or record.get("answer") or "",
+        "answer": answer,
         # the exact text the answer model got about the programmes (orchestrator format_context)
         "context": state.get("context") or None,
         "route": {key: route.get(key) for key in ("tool", "query", "filters", "programme_title", "mode")},
