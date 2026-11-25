@@ -149,7 +149,7 @@ chat's limits), so a difference comes from that one thing.
 | Tag | Experiment | The question | Why | Metrics (↑ higher, ↓ lower is better) |
 |---|---|---|---|---|
 | `dm1` | FunctionGemma before and after fine-tuning | Did fine-tuning make the small router better at our tool calls? | The pipeline relies on a 270M-parameter router. Fine-tuning is only worth its cost if it clearly improves valid calls, the right tool and the right filters on questions it was not trained on. | Valid tool call ↑, Right tool ↑, Exact call ↑, Argument F1 ↑ |
-| `dm2` | Router: fine-tuned FunctionGemma vs gpt-oss:20b vs Gemma 4 E4B | Is the small fine-tuned router as good as a large or a mid-sized general model at routing, and how much faster? | Routing decides everything after it: a wrong tool or filter cannot be repaired by the answer. A small router is cheap and fast; this shows what it costs in quality against the alternatives. | Right tool ↑, Search words F1 ↑, Filters exact ↑, Filters F1 ↑, Meets filters ↑, Pooled nDCG@5 ↑, Routing time (s) ↓, Input tokens ↓ |
+| `dm2` | Router: fine-tuned FunctionGemma vs gpt-oss:20b vs Gemma 4 E4B | Is the small fine-tuned router as good as a large or a mid-sized general model at routing, how much faster is it, and does a routing difference reach the answer? | Routing decides everything after it: a wrong tool or filter cannot be repaired by the answer. A small router is cheap and fast; this shows what it costs in quality against the alternatives. It also answers whether a separate router is needed at all, or the large model can route itself. | Right tool ↑, Search words F1 ↑, Filters exact ↑, Filters F1 ↑, Meets filters ↑, Pooled nDCG@5 ↑, Valid citations ↑, Semantic faithfulness ↑, Question-answer similarity ↑, Routing time (s) ↓, Question to answer (s) ↓, Input tokens ↓ |
 | `dm3` | Keyword rules after the router: off vs on | Do the hand-written rules still fix router mistakes after fine-tuning, or do they cause new ones? | Rules are brittle and language-specific. If the fine-tuned router no longer needs them, they can go. | Right tool ↑, Filters exact ↑, Filters F1 ↑, Meets filters ↑, Pooled nDCG@5 ↑ |
 | `rt1` | Search: keyword vs meaning vs both | Does each search add something, and is the fused (hybrid) ranking better than either alone? | Hybrid search costs a second index and a fusion step. It is only justified if it finds programmes one search alone misses, e.g. Danish questions about German or Catalan programmes. | Pooled nDCG@5 ↑, Pooled recall ↑, Pooled precision@5 ↑, nDCG@10 (expected titles) ↑, Recall@10 (expected titles) ↑, Meets filters ↑, Search time (s) ↓ |
 | `rt2` | Search depth: 5 vs 10 vs 20 programmes per search and broadcaster | How deep must each search go before the fused top list stops improving? | A deeper search can find more, but costs time. This sets the limit with evidence instead of a guess. | Pooled nDCG@5 ↑, Pooled recall ↑, Recall@10 (expected titles) ↑, Search time (s) ↓, Fusion time (s) ↓, Question to answer (s) ↓ |
@@ -158,12 +158,10 @@ chat's limits), so a difference comes from that one thing.
 | `gn1` | Metadata for the answer: one group left out at a time | Which metadata does the answer model need, and does it invent facts when a field is missing? | The catalogues of the broadcasters are incomplete. This shows which missing fields hurt the answer most, i.e. which metadata is worth completing. | Valid citations ↑, Semantic faithfulness ↑, Expected facts present ↑, Question-answer similarity ↑, Similarity to the reference answer ↑, Right reply language ↑, Input tokens ↓, Answer time (s) ↓ |
 | `pl1` | Fine-tuned FunctionGemma + gpt-oss:20b (the chat today) | How good, faithful and fast is the pipeline we built? | The reference every other pipeline is compared with. | see below |
 | `pl2` | Fine-tuned FunctionGemma + Gemma 4 E4B | Can a small answer model replace the 20B one when the routing stays the same? | A small answer model needs far less hardware and is faster. This shows what that costs in correctness and faithfulness. | see below |
-| `pl3` | gpt-oss:20b routes and answers | Is a separate router needed at all, or can the large model route itself? | If the large model routes as well, the fine-tuned router only pays off in speed. | see below |
-| `pl4` | Gemma 4 E4B routes and answers | How much quality does the cheapest pipeline lose? | The lower bound: what one small model reaches without our router or a large model. | see below |
 
 Groups: `dm` decision model (router), `rt` retrieval, `gn` answer generation, `pl` whole pipelines.
 
-**The whole pipelines** (`pl1`-`pl4`) have one tag each, so you can tick which to run, and are compared together in one table: Which pipeline gives the best trade-off between correct, faithful answers and speed? This tests the design decision of the project end to end. The answers are graded by hand, blind. Their answers are graded by hand. Each is measured on:
+**The whole pipelines** (`pl1`, `pl2`) have one tag each, so you can tick which to run, and are compared together in one table: Which pipeline gives the best trade-off between correct, faithful answers and speed? This tests the design decision of the project end to end. The answers are graded by hand, blind. gpt-oss:20b doing both jobs is not a pl pipeline: it is the same pipeline as dm2's gpt-oss router variant, and its only difference from pl1 is the router, which dm2 measures, answer metrics included. Each pl pipeline is measured on:
 
 - **Routing** Right tool ↑
 - **Retrieval** Pooled nDCG@5 ↑
@@ -250,10 +248,10 @@ Every experiment's tables are also split, not run again:
 | Metric | Better | What it measures |
 |---|---|---|
 | Routing time (s) (`route_seconds`) | ↓ | seconds the router needs |
+| Question to answer (s) (`query_to_answer_seconds`) | ↓ | seconds from the question to the written answer |
 | Input tokens (`input_tokens`) | ↓ | tokens sent to the models per question |
 | Search time (s) (`search_seconds`) | ↓ | seconds of both searches |
 | Fusion time (s) (`fusion_seconds`) | ↓ | seconds of merging the two rankings (RRF) |
-| Question to answer (s) (`query_to_answer_seconds`) | ↓ | seconds from the question to the written answer |
 | Answer time (s) (`answer_seconds`) | ↓ | seconds the answer model writes |
 | First word (s) (`first_token_seconds`) | ↓ | seconds until the user sees the first word |
 
@@ -268,7 +266,7 @@ Every experiment's tables are also split, not run again:
 
 Faithfulness asks whether the answer stays with what it was given; the fact check whether it is true. An answer can be faithful to a wrong catalogue entry, or true without support in its sources, so both are measured. Semantic similarity is automatic and cheap; the hand grades show whether it can stand in for the hand fact check (the ROC AUC in the final results).
 
-A pipeline several experiments share runs once (26 pipelines when all are
+A pipeline several experiments share runs once (25 pipelines when all are
 ticked). `dm1` is not a pipeline: it compares the base and the fine-tuned
 FunctionGemma on the router test set (`finetune/benchmark.py`). "Quick try"
 runs only the first questions. From the terminal:
@@ -278,7 +276,7 @@ python -m eval.benchmark.suite --plan                     # which pipelines ever
 python -m eval.benchmark.suite --experiments dm2,rt1      # only these
 ```
 
-The answers of the ticked whole pipelines (`pl1`-`pl4`, `graded_experiments`)
+The answers of the ticked whole pipelines (`pl1`, `pl2`, `graded_experiments`)
 are graded by hand; with none ticked, there are no answers to grade, only the
 programme pool.
 
@@ -316,6 +314,12 @@ is missing: it is counted apart, never as good or bad. The page shows the full
 text the answer model was given and the language the answer should be in (the
 chosen `response_language`, else the question's). With a 2 or 3, choose where
 it first went wrong.
+
+**Keys.** One row is selected (outlined): ↑ and ↓ move the selection (and
+scroll), 1, 2 or 3 grade it and n is can't assess; then the next row is
+selected. On a yes/no row, 1 is yes and 3 is no. ← and → go to the previous or
+next answer. Clicking a button selects its row too. The same keys work on the
+programme pool.
 
 Everybody grades the same first `overlap` answers (20), so the agreement can
 be measured; the rest is dealt out between the graders. Each grader has a file

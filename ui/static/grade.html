@@ -68,7 +68,7 @@
       <article class="grade-card" id="answer-card"></article>
       <div class="grade-nav">
         <button type="button" data-move="-1" data-task="answers">Previous</button>
-        <span class="grade-keys">Keys: 1 2 3 grade the next open row, n: can't assess, arrows move</span>
+        <span class="grade-keys">Keys: ↑ ↓ choose a row, 1 2 3 grade it, n: can't assess, ← → previous / next answer</span>
         <button type="button" data-open="answers">Next ungraded</button>
         <button type="button" data-move="1" data-task="answers" class="primary">Next</button>
       </div>
@@ -84,7 +84,7 @@
       <article class="grade-card" id="pool-card"></article>
       <div class="grade-nav">
         <button type="button" data-move="-1" data-task="pool">Previous</button>
-        <span class="grade-keys">Keys: 1 2 3 grade the next open programme, n: can't assess, arrows move</span>
+        <span class="grade-keys">Keys: ↑ ↓ choose a programme, 1 2 3 grade it, n: can't assess, ← → previous / next question</span>
         <button type="button" data-open="pool">Next ungraded</button>
         <button type="button" data-move="1" data-task="pool" class="primary">Next</button>
       </div>
@@ -97,6 +97,16 @@
   </main>
 
   <p class="grade-status" id="status" role="status" aria-live="polite"></p>
+  <!-- asks before something that cannot be undone; the browser's own confirm() is not shown in every browser -->
+  <dialog id="ask" class="confirm-box">
+    <form method="dialog">
+      <p id="ask-text"></p>
+      <div class="confirm-buttons">
+        <button value="no">Cancel</button>
+        <button value="yes" class="primary" id="ask-yes">Yes</button>
+      </div>
+    </form>
+  </dialog>
   <script src="/grade.js"></script>
 </body>
 </html>

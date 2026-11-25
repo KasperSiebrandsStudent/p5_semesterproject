@@ -126,14 +126,19 @@ EXPERIMENTS = {
     },
     "dm2": {
         "group": "dm", "title": "Router: fine-tuned FunctionGemma vs gpt-oss:20b vs Gemma 4 E4B",
-        "compares": "three routers on the benchmark questions; the answer is always written by gpt-oss:20b",
+        "compares": "three routers on the benchmark questions; the answer is always written by gpt-oss:20b, "
+                    "so with the gpt-oss router this is also the pipeline where gpt-oss does both jobs",
         "question": "Is the small fine-tuned router as good as a large or a mid-sized general model at routing, "
-                    "and how much faster?",
+                    "how much faster is it, and does a routing difference reach the answer?",
         "why": "Routing decides everything after it: a wrong tool or filter cannot be repaired by the answer. A "
-               "small router is cheap and fast; this shows what it costs in quality against the alternatives.",
+               "small router is cheap and fast; this shows what it costs in quality against the alternatives. "
+               "It also answers whether a separate router is needed at all, or the large model can route itself.",
         "metrics": ["tool_ok", "query_f1", "filters_exact", "filters_f1", "requirements_share", "pooled_ndcg",
-                    "route_seconds", "input_tokens"],
-        "read": "McNemar on right tool and exact filters says whether a difference is more than chance.",
+                    "citations_valid", "answer_programmes_similarity", "question_answer_similarity",
+                    "route_seconds", "query_to_answer_seconds", "input_tokens"],
+        "read": "McNemar on right tool and exact filters says whether a difference is more than chance. The "
+                "answer metrics show whether a routing difference changes the answer; the answers are not graded "
+                "by hand here, as the answer model is the same as pl1's.",
     },
     "dm3": {
         "group": "dm", "title": "Keyword rules after the router: off vs on",
@@ -208,27 +213,13 @@ EXPERIMENTS = {
                "correctness and faithfulness.",
         "metrics": PIPELINE_METRICS, "read": "", "graded": True,
     },
-    "pl3": {
-        "group": "pl", "title": "gpt-oss:20b routes and answers",
-        "compares": "one large model doing both jobs, without the fine-tuned router",
-        "question": "Is a separate router needed at all, or can the large model route itself?",
-        "why": "If the large model routes as well, the fine-tuned router only pays off in speed.",
-        "metrics": PIPELINE_METRICS, "read": "", "graded": True,
-    },
-    "pl4": {
-        "group": "pl", "title": "Gemma 4 E4B routes and answers",
-        "compares": "one small model doing both jobs",
-        "question": "How much quality does the cheapest pipeline lose?",
-        "why": "The lower bound: what one small model reaches without our router or a large model.",
-        "metrics": PIPELINE_METRICS, "read": "", "graded": True,
-    },
 }
 
 # the whole pipelines are compared with each other in one table (final.py); this is that table's description
 PIPELINE_COMPARISON = {
     "tag": "pl", "group": "pl", "title": "Whole pipelines compared",
-    "compares": "every ticked pl pipeline on the same questions: pl1 is the chat, the others change the router, "
-                "the answer model or both",
+    "compares": "the ticked pl pipelines on the same questions: pl1 is the chat, pl2 changes the answer model "
+                "(a router change is dm2)",
     "question": "Which pipeline gives the best trade-off between correct, faithful answers and speed?",
     "why": "This tests the design decision of the project end to end. The answers are graded by hand, blind.",
     "metrics": PIPELINE_METRICS,

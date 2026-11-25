@@ -31,7 +31,7 @@ benchmark:
   # eval/benchmark/experiments.py (same tags).
   suite:
     base_setup: default
-    graded_experiments: [pl1, pl2, pl3, pl4]   # the whole pipelines, whose answers the team grades by hand
+    graded_experiments: [pl1, pl2]   # the whole pipelines, whose answers the team grades by hand
     repeats: 1                  # run every question this many times (steadier times)
     pool_depth: 10              # programmes per answer that go into the pool to grade
     experiments:
@@ -46,8 +46,8 @@ benchmark:
       # whole pipelines, one tag each, compared together and graded by hand
       pl1: {setups: [default]}                                 # fine-tuned FunctionGemma + gpt-oss:20b (the chat)
       pl2: {setups: [fg_gemma]}                                # fine-tuned FunctionGemma + Gemma 4 E4B
-      pl3: {setups: [gpt_oss]}                                 # gpt-oss:20b routes and answers
-      pl4: {setups: [small]}                                   # Gemma 4 E4B routes and answers
+      # gpt-oss:20b doing both is not a pl pipeline: it is dm2's gpt_oss variant, and its only
+      # difference from pl1 is the router, which dm2 measures (with answer metrics too)
 
   # Grading by hand on the benchmark page
   grading:

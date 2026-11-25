@@ -119,3 +119,17 @@ ol.grade-rows > li { position: relative; padding-left: 32px; }
 .cross-cutting { margin-top: 10px; font-size: 13px; }
 .cross-cutting ul { margin: 6px 0; padding-left: 18px; }
 .kind-title { margin: 8px 0 2px; font-weight: 600; font-size: 12px; color: var(--muted); }
+
+/* the row the keys grade */
+.grade-row { scroll-margin: 120px 0; }
+.grade-row.selected { border-color: var(--accent); box-shadow: 0 0 0 2px var(--accent); background: var(--accent-soft); }
+.grade-row.selected > div:first-child::before { content: "Selected: press 1, 2, 3 or n"; display: block; margin-bottom: 2px;
+  font-size: 11px; font-weight: 600; color: var(--accent); }
+
+/* the in-page yes/no question */
+.confirm-box { position: fixed; inset: 0; margin: auto; width: min(440px, calc(100% - 32px)); height: fit-content;
+  max-height: calc(100% - 32px); padding: 20px; border: 1px solid var(--line); border-radius: var(--radius);
+  background: var(--surface); color: var(--text); box-shadow: var(--shadow); }
+.confirm-box::backdrop { background: rgba(23, 59, 90, .35); }
+.confirm-box p { margin: 0 0 16px; }
+.confirm-buttons { display: flex; justify-content: flex-end; gap: 8px; }

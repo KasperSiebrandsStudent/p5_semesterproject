@@ -20,8 +20,6 @@ benchmark.suite.experiments; the reasons and metrics are in experiments.py):
     gn1  one group of metadata at a time left out of what the answer model gets
     pl1  fine-tuned FunctionGemma + gpt-oss:20b, the chat (whole pipeline, graded by hand)
     pl2  fine-tuned FunctionGemma + Gemma 4 E4B
-    pl3  gpt-oss:20b routes and answers
-    pl4  Gemma 4 E4B routes and answers
          the pl pipelines are compared together in the final results
 
 A pipeline that several experiments share (the base setup is in all of them)

@@ -18,6 +18,7 @@ let catalogue = [];     // the experiments to choose from: tag, title, question,
 let work = null;        // the chosen grader's answers, pools and grades for the chosen run
 let view = 'run';
 const position = { answers: 0, pool: 0 };
+const selected = { answers: 0, pool: 0 };  // the row the keys 1 2 3 and n grade, moved with the up and down arrows
 let saving = Promise.resolve();
 let poller = null;
 
@@ -33,6 +34,19 @@ function status(text) {
   $('status').textContent = text;
   clearTimeout(statusTimer);
   statusTimer = setTimeout(() => { $('status').textContent = ''; }, 4000);
+}
+
+// a yes/no question in the page itself; resolves true for yes
+function ask(text, yes = 'Yes') {
+  const dialog = $('ask');
+  $('ask-text').textContent = text;
+  $('ask-yes').textContent = yes;
+  return new Promise((resolve) => {
+    dialog.addEventListener('close', () => resolve(dialog.returnValue === 'yes'), { once: true });
+    dialog.returnValue = '';
+    dialog.showModal();
+    $('ask-yes').focus();
+  });
 }
 
 async function api(path, body) {
@@ -87,6 +101,7 @@ async function loadWork() {
   const first = (task) => Math.max(0, work ? work[task].findIndex((item) => !done(task, item)) : 0);
   position.answers = first('answers');
   position.pool = first('pool');
+  if (work) { selected.answers = firstOpen('answers'); selected.pool = firstOpen('pool'); }
 }
 
 // ---------------------------------------------------------------------------
@@ -213,7 +228,7 @@ async function startRun(event) {
 }
 
 async function stopRun() {
-  if (!confirm('Stop this run? What it answered so far is not saved as results.')) return;
+  if (!await ask('Stop this run? What it answered so far is not saved as results.', 'Stop the run')) return;
   try { await api(`/api/suites/${encodeURIComponent(suiteName())}/stop`, {}); } catch (error) { status(error.message); }
   await loadSuites();
   renderRun();
@@ -324,8 +339,8 @@ function renderAnswer() {
     ${language ? `<p class="grade-language">The answer should be in <b>${escape(language.name)}</b>
       <span class="muted">(${escape(language.why)})</span></p>` : ''}
     <h3>The answer</h3>
-    <ul class="grade-rows">${item.criteria.map((key) => `
-      <li class="grade-row"><div><strong>${escape(criteria[key].label)}</strong><div class="muted">${escape(criteria[key].help)}</div></div>
+    <ul class="grade-rows">${item.criteria.map((key, row) => `
+      <li class="grade-row" data-row="${row}"><div><strong>${escape(criteria[key].label)}</strong><div class="muted">${escape(criteria[key].help)}</div></div>
         ${buttons('criteria', key, grade.criteria[key])}</li>`).join('')}</ul>
     <div class="grade-extra" ${needsFailure || grade.failure ? '' : 'hidden'}>
       <label>Where did it first go wrong?
@@ -352,11 +367,33 @@ function renderPool() {
     <h2 class="grade-question">${escape(item.question)}</h2>
     <p class="muted">${escape(work.programme_help)} The ${item.programmes.length} programmes are every programme any
       pipeline found for this question, in random order.</p>
-    <ul class="grade-rows">${item.programmes.map((p) => `<li class="grade-row">
+    <ul class="grade-rows">${item.programmes.map((p, row) => `<li class="grade-row" data-row="${row}">
       <div><strong>${escape(p.title)}</strong>${sourceHtml(p)}</div>${buttons('pool', p.uid, grade[p.uid])}</li>`).join('')}</ul>`;
 }
 
-function renderTask(task) { if (work) (task === 'answers' ? renderAnswer : renderPool)(); }
+function renderTask(task) {
+  if (!work) return;
+  (task === 'answers' ? renderAnswer : renderPool)();
+  select(task, selected[task], false);
+}
+
+const cardOf = (task) => $(task === 'answers' ? 'answer-card' : 'pool-card');
+
+// mark the selected row; scroll it into view when the keys moved it
+function select(task, row, scroll = true) {
+  const items = cardOf(task).querySelectorAll('li[data-row]');
+  if (!items.length) return;
+  selected[task] = Math.max(0, Math.min(items.length - 1, row));
+  items.forEach((li) => li.classList.toggle('selected', Number(li.dataset.row) === selected[task]));
+  if (scroll) items[selected[task]].scrollIntoView({ block: 'center', behavior: 'smooth' });
+}
+
+// the first row of the answer on screen that has no grade yet
+function firstOpen(task) {
+  const item = work[task][position[task]];
+  const open = item ? rows(task, item).findIndex((row) => !valueOf(task, item, row)) : -1;
+  return open === -1 ? 0 : open;
+}
 
 function save(task) {
   const item = work[task][position[task]];
@@ -368,7 +405,7 @@ function save(task) {
     .catch((error) => status(`Not saved: ${error.message}`));
 }
 
-function setGrade(task, key, value) {
+function setGrade(task, key, value, next = false) {
   const item = work[task][position[task]];
   const kind = task === 'answers' ? 'criteria' : 'pool';
   if (value !== NA && !optionsOf(kind, key).some((o) => o.value === value)) return;  // e.g. 2 on a yes/no row
@@ -376,11 +413,15 @@ function setGrade(task, key, value) {
   const holder = task === 'answers' ? grade.criteria : grade;
   if (holder[key] === value) delete holder[key]; else holder[key] = value;  // a second click removes it
   save(task);
+  const scrollY = window.scrollY;
   renderTask(task);
+  window.scrollTo(0, scrollY);  // grading does not jump the page
+  if (next) select(task, selected[task] + 1);  // a key grades, then the next row is selected
 }
 
 function move(task, to) {
   position[task] = Math.max(0, Math.min(work[task].length - 1, to));
+  selected[task] = firstOpen(task);
   renderTask(task);
   document.querySelector(`#${task === 'answers' ? 'answer' : 'pool'}-card`).scrollIntoView({ block: 'start' });
 }
@@ -493,13 +534,20 @@ function componentTable(table) {
 }
 
 async function makeFinal() {
-  if (!confirm('Make the final results now? They are saved for the report and the scores become visible.')) return;
-  status('Making the final results ...');
+  if (!await ask('Make the final results now? They are saved for the report, and the scores become visible.',
+    'Make the final results')) return;
+  const button = $('make-final');
+  button.disabled = true;
+  button.textContent = 'Making the final results ...';
   try {
     await api(`/api/suites/${encodeURIComponent(suiteName())}/final`, {});
     await loadSuites();
     show('final');
-  } catch (error) { status(error.message); }
+  } catch (error) {
+    status(`The final results could not be made: ${error.message}`);
+    button.disabled = false;
+    button.textContent = 'Make the final results';
+  }
 }
 
 // ---------------------------------------------------------------------------
@@ -540,6 +588,8 @@ document.querySelectorAll('[data-open]').forEach((b) => b.addEventListener('clic
 for (const task of ['answers', 'pool']) {
   const card = $(task === 'answers' ? 'answer-card' : 'pool-card');
   card.addEventListener('click', (event) => {
+    const row = event.target.closest('li[data-row]');
+    if (row) select(task, Number(row.dataset.row), false);  // a click selects its row too
     const button = event.target.closest('button[data-value]');
     if (button) setGrade(task, button.dataset.key, button.dataset.value === NA ? NA : Number(button.dataset.value));
   });
@@ -555,9 +605,18 @@ document.addEventListener('keydown', (event) => {
   if (event.metaKey || event.ctrlKey || event.altKey) return;
   const item = work[view][position[view]];
   if (!item) return;
+  const list = rows(view, item);
   if (['1', '2', '3', 'n'].includes(event.key)) {
-    const open = rows(view, item).find((row) => !valueOf(view, item, row));
-    if (open) setGrade(view, open.key, event.key === 'n' ? NA : Number(event.key));
+    const row = list[selected[view]];
+    if (row) setGrade(view, row.key, event.key === 'n' ? NA : Number(event.key), true);
+  } else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+    const step = event.key === 'ArrowDown' ? 1 : -1;
+    const to = selected[view] + step;
+    // past the first or last row the arrows scroll the page as usual (to the sources below)
+    if (to >= 0 && to < list.length) {
+      event.preventDefault();
+      select(view, to);
+    }
   } else if (event.key === 'ArrowRight') move(view, position[view] + 1);
   else if (event.key === 'ArrowLeft') move(view, position[view] - 1);
 });

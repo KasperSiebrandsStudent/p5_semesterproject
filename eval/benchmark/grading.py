@@ -3,7 +3,7 @@
 The benchmark page (/grade, ui/static/grade.js) works on one suite run
 (suite.py) at a time and has two grading tasks:
 
-    answers      the answers of the whole pipelines (pl1-pl4): is each one correct,
+    answers      the answers of the whole pipelines (pl1, pl2): is each one correct,
                  supported by its sources, relevant, in the right language, clear?
     programmes   per question, every distinct programme any pipeline of any experiment gave
                  to the answer (the pool), graded once: does it fit the question? These grades

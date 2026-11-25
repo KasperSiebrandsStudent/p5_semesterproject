@@ -78,13 +78,13 @@ def test_the_plan_runs_each_pipeline_once():
     assert len(names) == len(set(names))
     # every experiment but the other whole pipelines includes the chat as it runs today, to compare with
     assert all("default" in variants for tag, variants in planned["experiments"].items()
-               if tag not in ("pl2", "pl3", "pl4"))
+               if tag != "pl2")
     assert "default|no-bm25:title" in planned["experiments"]["rt4"]
     assert "default|no-context:description" in planned["experiments"]["gn1"]
     assert planned["experiments"]["dm2"] == ["default", "gpt_oss", "gemma_router"]
-    assert planned["graded_experiments"] == ["pl1", "pl2", "pl3", "pl4"]
-    assert [planned["experiments"][t] for t in ("pl1", "pl2", "pl3", "pl4")] == [
-        ["default"], ["fg_gemma"], ["gpt_oss"], ["small"]]
+    assert planned["graded_experiments"] == ["pl1", "pl2"]
+    assert [planned["experiments"][t] for t in ("pl1", "pl2")] == [["default"], ["fg_gemma"]]
+    assert "pl3" not in planned["experiments"]
     assert planned["finetune"] == {"tag": "dm1", "split": "test"} and "dm1" not in planned["experiments"]
 
 
@@ -170,7 +170,7 @@ def test_final_results_combine_hand_pool_and_automatic_scores(run, tmp_path):
     data = json.loads(path.read_text())
     table = {row["tag"]: row for row in data["experiments"]["pl"]["table"]}
     # default found the best programme first, the others the worst first: pooled nDCG says so
-    assert table["pl1"]["pooled_ndcg"]["mean"] > table["pl4"]["pooled_ndcg"]["mean"]
+    assert table["pl1"]["pooled_ndcg"]["mean"] > table["pl2"]["pooled_ndcg"]["mean"]
     assert table["pl1"]["human_correct"]["mean"] == 1.0
     assert table["pl2"]["label"] == "pl2: Fine-tuned FunctionGemma + Gemma 4 E4B"
     assert "pl1" not in data["experiments"] and data["experiments"]["pl"]["comparisons"]
