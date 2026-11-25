@@ -2,8 +2,40 @@
 {"language": "en", "question": "what is on ARD at 20:00?", "call": {"name": "search_db", "arguments": {"source": "ard", "live": "20:00"}}}
 {"language": "en", "question": "what is on Das Erste tonight?", "call": {"name": "search_db", "arguments": {"channel": "Das Erste", "live": "tonight"}}}
 {"language": "en", "question": "what comes on Das Erste next?", "call": {"name": "search_db", "arguments": {"channel": "Das Erste", "live": "next"}}}
+{"language": "en", "question": "Show me the ARD One schedule for tonight", "call": {"name": "search_db", "arguments": {"channel": "ARD One", "live": "tonight"}}}
+{"language": "en", "question": "Does ard one have comedy on now?", "call": {"name": "search_db", "arguments": {"channel": "ard one", "live": "now", "query": "comedy"}}}
+{"language": "da", "question": "Vis mig aftenens tv-program på ARD One", "call": {"name": "search_db", "arguments": {"channel": "ARD One", "live": "tonight"}}}
+{"language": "da", "question": "Sender ard one dokumentar nu?", "call": {"name": "search_db", "arguments": {"channel": "ard one", "live": "now", "query": "dokumentar"}}}
+{"language": "de", "question": "Zeig mir das Fernsehprogramm von ARD One für heute Abend", "call": {"name": "search_db", "arguments": {"channel": "ARD One", "live": "tonight"}}}
+{"language": "de", "question": "Sendet ard one jetzt eine Komödie?", "call": {"name": "search_db", "arguments": {"channel": "ard one", "live": "now", "query": "Komödie"}}}
+{"language": "ca", "question": "Mostra'm la programació d'ARD One per aquesta nit", "call": {"name": "search_db", "arguments": {"channel": "ARD One", "live": "tonight"}}}
+{"language": "ca", "question": "Fan comèdia a ard one ara?", "call": {"name": "search_db", "arguments": {"channel": "ard one", "live": "now", "query": "comèdia"}}}
 {"language": "en", "question": "what is on 3sat at 20:15?", "call": {"name": "search_db", "arguments": {"channel": "3sat", "live": "20:15"}}}
 {"language": "en", "question": "is there news on TV3 tonight?", "call": {"name": "search_db", "arguments": {"channel": "TV3", "live": "tonight", "query": "news"}}}
+{"language": "en", "question": "Show me the SX3 channel schedule for tonight", "call": {"name": "search_db", "arguments": {"channel": "SX3", "live": "tonight"}}}
+{"language": "en", "question": "Show me the 3CatInfo channel schedule for tonight", "call": {"name": "search_db", "arguments": {"channel": "3CatInfo", "live": "tonight"}}}
+{"language": "en", "question": "Show me the Esport3 channel schedule for tonight", "call": {"name": "search_db", "arguments": {"channel": "Esport3", "live": "tonight"}}}
+{"language": "en", "question": "Show me the 33 channel schedule for tonight", "call": {"name": "search_db", "arguments": {"channel": "33", "live": "tonight"}}}
+{"language": "en", "question": "Show me the tagesschau24 channel schedule for tonight", "call": {"name": "search_db", "arguments": {"channel": "tagesschau24", "live": "tonight"}}}
+{"language": "en", "question": "Show me the ONE channel schedule for tonight", "call": {"name": "search_db", "arguments": {"channel": "ONE", "live": "tonight"}}}
+{"language": "en", "question": "Show me the ARD alpha channel schedule for tonight", "call": {"name": "search_db", "arguments": {"channel": "ARD alpha", "live": "tonight"}}}
+{"language": "en", "question": "Show me the BR channel schedule for tonight", "call": {"name": "search_db", "arguments": {"channel": "BR", "live": "tonight"}}}
+{"language": "en", "question": "Show me the HR channel schedule for tonight", "call": {"name": "search_db", "arguments": {"channel": "HR", "live": "tonight"}}}
+{"language": "en", "question": "Show me the MDR channel schedule for tonight", "call": {"name": "search_db", "arguments": {"channel": "MDR", "live": "tonight"}}}
+{"language": "en", "question": "Show me the NDR channel schedule for tonight", "call": {"name": "search_db", "arguments": {"channel": "NDR", "live": "tonight"}}}
+{"language": "en", "question": "Show me the Radio Bremen channel schedule for tonight", "call": {"name": "search_db", "arguments": {"channel": "Radio Bremen", "live": "tonight"}}}
+{"language": "en", "question": "Show me the RBB channel schedule for tonight", "call": {"name": "search_db", "arguments": {"channel": "RBB", "live": "tonight"}}}
+{"language": "en", "question": "Show me the SR channel schedule for tonight", "call": {"name": "search_db", "arguments": {"channel": "SR", "live": "tonight"}}}
+{"language": "en", "question": "Show me the SWR channel schedule for tonight", "call": {"name": "search_db", "arguments": {"channel": "SWR", "live": "tonight"}}}
+{"language": "en", "question": "Show me the WDR channel schedule for tonight", "call": {"name": "search_db", "arguments": {"channel": "WDR", "live": "tonight"}}}
+{"language": "en", "question": "Show me the ARTE channel schedule for tonight", "call": {"name": "search_db", "arguments": {"channel": "ARTE", "live": "tonight"}}}
+{"language": "en", "question": "Show me the KiKA channel schedule for tonight", "call": {"name": "search_db", "arguments": {"channel": "KiKA", "live": "tonight"}}}
+{"language": "en", "question": "Show me the phoenix channel schedule for tonight", "call": {"name": "search_db", "arguments": {"channel": "phoenix", "live": "tonight"}}}
+{"language": "en", "question": "Show me the ZDF channel schedule for tonight", "call": {"name": "search_db", "arguments": {"channel": "ZDF", "live": "tonight"}}}
+{"language": "en", "question": "Show me the ZDFinfo channel schedule for tonight", "call": {"name": "search_db", "arguments": {"channel": "ZDFinfo", "live": "tonight"}}}
+{"language": "en", "question": "Show me the zdf_neo channel schedule for tonight", "call": {"name": "search_db", "arguments": {"channel": "zdf_neo", "live": "tonight"}}}
+{"language": "en", "question": "Show me the ZDF Event channel schedule for tonight", "call": {"name": "search_db", "arguments": {"channel": "ZDF Event", "live": "tonight"}}}
+{"language": "en", "question": "Show me the ZDF Preroll channel schedule for tonight", "call": {"name": "search_db", "arguments": {"channel": "ZDF Preroll", "live": "tonight"}}}
 {"language": "en", "question": "I want to watch a movie about boats", "call": {"name": "search_db", "arguments": {"query": "boats"}}}
 {"language": "en", "question": "I want to watch Titanic", "call": {"name": "search_db", "arguments": {"title": "Titanic"}}}
 {"language": "en", "question": "a thriller with Tom Cruise from after 2010", "call": {"name": "search_db", "arguments": {"genres": "thriller", "cast": "Tom Cruise", "releaseDate": 2010}}}

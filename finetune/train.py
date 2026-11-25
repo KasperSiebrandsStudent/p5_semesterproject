@@ -100,6 +100,8 @@ def main():
     from tqdm import tqdm
     from transformers import AutoModelForCausalLM, AutoTokenizer, get_linear_schedule_with_warmup
 
+    from finetune.plot_loss import save_loss_plot
+
     config = load_config()
     settings, lora = config["training"], config["lora"]
     epochs = settings["epochs"]
@@ -156,12 +158,15 @@ def main():
     for epoch in range(1, epochs + 1):
         progress.set_description(f"epoch {epoch}/{epochs}")
         running = []
+        epoch_loss_sum = 0.0
         for i, batch in enumerate(batches(train, settings["batch_size"], True, rng), start=1):
             group_start = ((i - 1) // accumulation) * accumulation
             group_size = min(accumulation, per_epoch - group_start)
             loss = loss_of(torch, model, batch, pad_id, device)
             (loss / group_size).backward()
-            running.append(loss.item())
+            batch_loss = loss.item()
+            running.append(batch_loss)
+            epoch_loss_sum += batch_loss * len(batch)  # same weighting as evaluate_loss
             if i % accumulation == 0 or i == per_epoch:
                 torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
                 optimizer.step()
@@ -174,15 +179,17 @@ def main():
                     progress.set_postfix(loss=f"{mean:.4f}", step=f"{step}/{steps}")
                     running = []
             progress.update(1)
+        train_loss = epoch_loss_sum / len(train)
         val_loss = evaluate_loss(torch, model, val, settings["batch_size"], pad_id, device)
-        log["epochs"].append({"epoch": epoch, "val_loss": val_loss})
+        log["epochs"].append({"epoch": epoch, "train_loss": train_loss, "val_loss": val_loss})
         if val_loss < best:
             best = val_loss
+            log["best_epoch"] = epoch
             best_weights = {
                 name: weight.detach().to("cpu", copy=True)
                 for name, weight in get_peft_model_state_dict(model).items()
             }
-        tqdm.write(f"epoch {epoch}: validation loss {val_loss:.4f}")
+        tqdm.write(f"epoch {epoch}: training loss {train_loss:.4f}, validation loss {val_loss:.4f}")
     progress.close()
 
     if best_weights is None:
@@ -194,7 +201,10 @@ def main():
     log["minutes"] = (time.time() - started) / 60
     log["best_val_loss"] = best
     (output_dir / "training_log.json").write_text(json.dumps(log, indent=2), encoding="utf-8")
+    plot_path = output_dir / "loss_by_epoch.png"
+    save_loss_plot(log["epochs"], log["best_epoch"], plot_path)
     print(f"Done in {log['minutes']:.1f} min. Adapter: {adapter_dir}", flush=True)
+    print(f"Loss plot: {plot_path} (best validation at epoch {log['best_epoch']})", flush=True)
 
 
 if __name__ == "__main__":
