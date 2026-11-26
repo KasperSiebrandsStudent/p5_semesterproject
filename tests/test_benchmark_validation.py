@@ -18,6 +18,18 @@ def test_overlap_check_catches_a_known_training_question():
     assert 'leak' in result['matches']['current_generated_train']
 
 
+def test_missing_titles_require_source_catalogue_and_no_title_match():
+    from types import SimpleNamespace
+    case = {'id': 'missing', 'category': 'no_results', 'expected_no_results': True,
+            'expected_filters': {'source': 'ARD'}, 'question': 'Find "The Silent Lagoon" on ARD.'}
+    search = SimpleNamespace(indexes={'ard': SimpleNamespace(movies=[{'title': 'Another Film'}])})
+    assert validation.missing_title_evidence([case], search)['missing']['verified']
+    search.indexes['ard'].movies.append({'uid': 'ard:1', 'title': 'The Silent Lagoon: Episode One'})
+    evidence = validation.missing_title_evidence([case], search)['missing']
+    assert not evidence['verified'] and evidence['matches'][0]['uid'] == 'ard:1'
+    assert not validation.missing_title_evidence([case], SimpleNamespace(indexes={}))['missing']['verified']
+
+
 def test_correct_title_search_is_not_an_extra_constraint():
     case = cases.read_cases(daily_cases.TEMPLATE)[0]
     observation = {'route': {'tool': 'search_db', 'filters': {'source': 'ard', 'title': 'Dream Scenario'}}}
@@ -124,6 +136,10 @@ def test_missing_live_gold_is_recorded_and_suite_continues(tmp_path, monkeypatch
     saved_cases = json.loads((tmp_path / 'v001_missinggold' / 'raw' / 'cases.json').read_text())
     assert all('No matching airing was verified' in case['notes']
                for case in saved_cases if case['category'] == 'live')
+    negatives = [case for case in saved_cases if case['category'] == 'no_results']
+    assert len(negatives) == 10 and all(case['expected_no_results'] is None for case in negatives)
+    title_evidence = json.loads((tmp_path / 'v001_missinggold' / 'raw' / 'missing_title_evidence.json').read_text())
+    assert all(not item['verified'] for item in title_evidence.values())
 
 
 def test_container_revision_is_recorded_without_git(monkeypatch):

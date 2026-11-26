@@ -12,6 +12,12 @@ python -m eval.benchmark --setups default,gpt_oss,small   # three pipelines on t
 
 The suite runs `eval/cases/catalogue_bilingual_200_v3.csv` (configured in
 `config/eval.yaml`). Regenerate it with `python -m eval.catalogue_metrics.dataset_v3`.
+The 200 questions include 50 title lookups and 10 no-results questions, made
+from five invented titles in Danish and English. At suite start the requested
+title is checked against the loaded broadcaster index. The result is saved in
+`raw/missing_title_evidence.json`. If the source index is unavailable or has a
+matching title, the no-results score is disabled for that question. This check
+only covers the titles in the loaded catalogue snapshot.
 It builds bilingual on-demand, dated live, direct and follow-up cases from its
 own source evidence. See `eval/catalogue_metrics/README.md` for its
 coverage and evidence limitations.

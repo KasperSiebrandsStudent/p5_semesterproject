@@ -20,6 +20,14 @@ OUTPUT_FILE = CASES_DIR / "catalogue_bilingual_200_v3.csv"
 SEED = 42
 LANGUAGES = ("da", "en")
 SOURCES = ("ARD", "3CAT", "ZDF")
+MISSING_TITLES = (
+    ("ARD", "The Lantern in the Marble Orchard"),
+    ("ARD", "The Clockmaker of the Silent Lagoon"),
+    ("3CAT", "The Cartographer of the Glass Forest"),
+    ("3CAT", "The Midnight Tram to Silver Harbor"),
+    ("ZDF", "The Gardener of the Distant Moon"),
+)
+REPLACED_TITLE_NUMBERS = {6, 7, 11, 12, 13}
 COLUMNS = (
     "id", "question", "language", "response_language", "category", "conversation",
     "expected_tool", "expected_query", "expected_filter_scope", "expected_filters", "expected_titles",
@@ -78,6 +86,8 @@ def on_demand_questions(targets, source_questions):
     reference = {question["id"]: question for question in source_questions}
     questions = []
     for number, target in enumerate(selected, 1):
+        if number in REPLACED_TITLE_NUMBERS:
+            continue
         title, source = target["record"]["title"], target["source"]
         expected_titles = reference[target["target_id"] + "-en"]["expected_titles"]
         for language in LANGUAGES:
@@ -90,6 +100,23 @@ def on_demand_questions(targets, source_questions):
                 conversation=conversation, expected_tool="search_db", expected_filters=f"source={source}",
                 expected_titles=expected_titles,
                 notes=f"Evidence target={target['target_id']}; catalogue snapshot must match.",
+            ))
+    return questions
+
+
+def missing_title_questions():
+    """Five invented titles, each asked in Danish and English."""
+    questions = []
+    for number, (source, title) in enumerate(MISSING_TITLES, 1):
+        for language in LANGUAGES:
+            question = (f'Jeg vil gerne se "{title}" på {source}.' if language == "da"
+                        else f'I would like to watch "{title}" on {source}.')
+            questions.append(row(
+                id=f"catalogue-v3-missing-{number:02d}-{language}", question=question,
+                language=language, response_language=language, category="no_results",
+                expected_tool="search_db", expected_filters=f"source={source}",
+                expected_no_results="yes",
+                notes="Invented title; verify its absence in the frozen source catalogue before scoring.",
             ))
     return questions
 
@@ -143,7 +170,7 @@ def generate(source):
     original = source["questions"]
     targets = source["targets"]
     questions = ([row(**question) for question in original] + direct_questions()
-                 + on_demand_questions(targets, original) + live_questions(targets, original)
+                 + on_demand_questions(targets, original) + missing_title_questions() + live_questions(targets, original)
                  + followup_questions())
     if len(questions) != 200 or len({q["id"] for q in questions}) != 200:
         raise ValueError("The benchmark must contain 200 questions with unique IDs")

@@ -2,10 +2,35 @@
 
 import hashlib
 import json
+import re
 from datetime import datetime
 from zoneinfo import ZoneInfo
 
 from config import load_yaml
+
+
+def missing_title_evidence(cases, search):
+    """Check invented title cases against the loaded source indexes."""
+    indexes = getattr(search, 'indexes', {}) or {}
+    evidence = {}
+    for case in cases:
+        if case.get('category') != 'no_results' or not case.get('expected_no_results'):
+            continue
+        source = str((case.get('expected_filters') or {}).get('source', ''))
+        quoted = re.search(r'"([^"]+)"', case.get('question') or '')
+        title = quoted.group(1) if quoted else ''
+        index = next((value for key, value in indexes.items() if key.casefold() == source.casefold()), None)
+        if index is None or not title:
+            evidence[case['id']] = {'source': source, 'title': title, 'verified': False, 'matches': []}
+            continue
+        wanted = re.findall(r'\w+', title.casefold())
+        matches = []
+        for movie in index.movies:
+            actual = re.findall(r'\w+', str(movie.get('title') or '').casefold())
+            if wanted and any(actual[i:i + len(wanted)] == wanted for i in range(len(actual) - len(wanted) + 1)):
+                matches.append({'uid': movie.get('uid'), 'title': movie.get('title')})
+        evidence[case['id']] = {'source': source, 'title': title, 'verified': not matches, 'matches': matches}
+    return evidence
 
 
 def training_overlap(cases):

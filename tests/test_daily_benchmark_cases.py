@@ -1,6 +1,7 @@
 """Offline checks for the generated benchmark's date and conversation handling."""
 
 import hashlib
+from collections import Counter
 import shutil
 import subprocess
 import sys
@@ -19,6 +20,10 @@ def test_generator_is_deterministic_and_has_conversations(tmp_path):
     assert hashlib.sha256(generated.read_bytes()).hexdigest() == before
     rows = cases.read_cases(path)
     assert len(rows) == 200
+    assert Counter(row['category'] for row in rows)['title_lookup'] == 50
+    missing = [row for row in rows if row['category'] == 'no_results']
+    assert len(missing) == 10 and all(row['expected_no_results'] for row in missing)
+    assert Counter(row['language'] for row in missing) == {'da': 5, 'en': 5}
     chats = [chat for chat in cases.conversations(rows) if len(chat) > 1]
     assert len(chats) == 10
     assert all([turn["expected_tool"] for turn in chat] == ["search_db", "llm_answer"] for chat in chats)

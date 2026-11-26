@@ -238,6 +238,14 @@ def run_suite(name, limit=None, selected=None, folder=None):
                         print("No verified live airing in the frozen guide for: "
                               + ", ".join(evidence["missing_positive_cases"]) + ". Continuing with unverified cases.",
                               flush=True)
+                missing_titles = validation.missing_title_evidence(cases, search)
+                if missing_titles:
+                    run_files.write_json(run_files.raw_folder(folder) / "missing_title_evidence.json", missing_titles)
+                    for case in cases:
+                        evidence = missing_titles.get(case['id'])
+                        if evidence and not evidence['verified']:
+                            case['expected_no_results'] = None
+                            case['notes'] += ' Absence could not be verified in the frozen catalogue; no-results score disabled.'
                 run_files.write_json(run_files.raw_folder(folder) / "cases.json", cases)
                 separation = validation.training_overlap(cases)
                 run_files.write_json(run_files.raw_folder(folder) / "training_separation.json", separation)
