@@ -225,14 +225,19 @@ def run_suite(name, limit=None, selected=None, folder=None):
         with frozen(search, name, guide_snapshot=guide_path) as freeze:
             if use_daily:
                 cases = daily_cases.for_day(cases, datetime.fromisoformat(freeze["frozen_at"]))
-                run_files.write_json(run_files.raw_folder(folder) / "cases.json", cases)
                 if guide_path:
                     guide_data = json.loads(guide_path.read_text(encoding="utf-8"))
                     evidence = validation.live_evidence(cases, guide_data["guides"])
                     run_files.write_json(run_files.raw_folder(folder) / "live_evidence.json", evidence)
                     if evidence["missing_positive_cases"]:
-                        raise ValueError("No verified live airing in the frozen guide for: "
-                                         + ", ".join(evidence["missing_positive_cases"]))
+                        missing = set(evidence["missing_positive_cases"])
+                        for case in cases:
+                            if case["id"] in missing:
+                                case["notes"] += " No matching airing was verified in the frozen guide."
+                        print("No verified live airing in the frozen guide for: "
+                              + ", ".join(evidence["missing_positive_cases"]) + ". Continuing with unverified cases.",
+                              flush=True)
+                run_files.write_json(run_files.raw_folder(folder) / "cases.json", cases)
             for experiment, names in planned["experiments"].items():
                 todo = [v for v in planned["variants"] if v["name"] in names and experiment_of[v["name"]] == experiment]
                 if not todo:

@@ -509,9 +509,10 @@ silently evaluating the base model twice. The production chat is unchanged.
 Live questions are dated once at run start, then checked against the actual
 frozen guide, including requested subtitles/audio and maximum duration.
 `raw/live_evidence.json` preserves the matching event records, identities,
-channels, times and timezone per question. A positive case without verified
-evidence aborts before questions run; it is not silently converted to a negative.
-A new day may require reviewing/updating live questions before rerunning.
+channels, times and timezone per question. A case without a verified match is
+listed in `missing_positive_cases`, marked in `raw/cases.json`, and reported in
+the log. The run continues with the original question and without treating the
+missing evidence as a negative label. Review those cases when interpreting results.
 All pipelines within a run share those same dated cases and frozen guide.
 
 Empty visible model answers are retained verbatim and counted as errors, even

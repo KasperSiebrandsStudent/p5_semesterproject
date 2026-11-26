@@ -43,7 +43,7 @@ def live_evidence(cases, guides):
 
     Check the recorded facts independently of the retrieval matcher. Missing
     end time, identity or requested metadata is not evidence of a match.
-    No-match cases stop the run; never silently relabel them as negatives.
+    Record cases without a verified match for review; do not relabel them as negatives.
     """
     local = ZoneInfo(load_yaml('psm.yaml').get('epg_timezone', 'Europe/Berlin'))
     def moment(value):

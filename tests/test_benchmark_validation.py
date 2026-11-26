@@ -96,7 +96,7 @@ def test_live_title_gold_cannot_silently_point_to_another_event():
     assert validation.live_evidence([case], {'ard': [airing()]})['missing_positive_cases']
 
 
-def test_missing_live_gold_stops_suite_before_any_question(tmp_path, monkeypatch):
+def test_missing_live_gold_is_recorded_and_suite_continues(tmp_path, monkeypatch):
     from contextlib import contextmanager
     from eval.benchmark import suite, __main__ as cli
     from tests.test_grading import FakeSearch
@@ -108,16 +108,22 @@ def test_missing_live_gold_stops_suite_before_any_question(tmp_path, monkeypatch
         yield {'frozen_at': '2026-11-25T12:00:00+00:00'}
     monkeypatch.setattr(suite, 'frozen', frozen)
     monkeypatch.setattr(cli, 'load_pipeline', lambda: FakeSearch())
-    monkeypatch.setattr(cli, 'run_all', lambda *a, **k: called.append(True))
+    def run_all(*args, **kwargs):
+        called.append(True)
+        raise RuntimeError('questions started')
+    monkeypatch.setattr(cli, 'run_all', run_all)
     monkeypatch.setattr(validation, 'training_overlap', lambda rows: {'matches': {}})
-    with pytest.raises(ValueError, match='No verified live airing'):
+    with pytest.raises(RuntimeError, match='questions started'):
         suite.run_suite('v001_missinggold', selected=['pl1'], folder=tmp_path)
-    assert not called
+    assert called == [True]
     import json
     progress = json.loads((tmp_path / 'v001_missinggold' / 'progress.json').read_text())
     assert progress['status'] == 'failed'
     evidence = json.loads((tmp_path / 'v001_missinggold' / 'raw' / 'live_evidence.json').read_text())
     assert len(evidence['missing_positive_cases']) == 58
+    saved_cases = json.loads((tmp_path / 'v001_missinggold' / 'raw' / 'cases.json').read_text())
+    assert all('No matching airing was verified' in case['notes']
+               for case in saved_cases if case['category'] == 'live')
 
 
 def test_container_revision_is_recorded_without_git(monkeypatch):
