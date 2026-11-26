@@ -35,6 +35,33 @@ def test_live_date_tracks_guide_timezone_without_changing_template():
     assert next(row for row in rows if row["category"] == "live")["expected_filters"]["live"].startswith("2026-11-25T")
 
 
+def test_live_match_uses_nearest_verified_airing_for_both_languages():
+    from eval.benchmark import validation
+    rows = cases.read_cases(ROOT / daily_cases.TEMPLATE)
+    pair = [row for row in rows if row['id'] in ('catalogue-source-47-da', 'catalogue-source-47-en')]
+    dated = daily_cases.for_day(pair, datetime(2026, 11, 26, 7, 32, tzinfo=timezone.utc))
+    guides = {'zdf': [
+        {'id': 'earlier', 'source': 'zdf', 'channel': 'zdf_neo', 'title': 'Bares für Rares',
+         'start_time': '2026-11-26T18:20:00Z', 'end_time': '2026-11-26T19:15:00Z',
+         'subtitle_languages': ['de']},
+        {'id': 'current', 'source': 'zdf', 'channel': 'zdf_neo', 'title': 'The Rookie',
+         'start_time': '2026-11-26T19:15:00Z', 'end_time': '2026-11-26T19:55:00Z',
+         'subtitle_languages': []},
+    ]}
+    matched = daily_cases.match_live_questions(dated, guides)
+    assert all(row['expected_filters']['live'] == '2026-11-26T20:14' for row in matched)
+    assert all('20:14' in row['question'] and '20:30' not in row['question'] for row in matched)
+    assert not validation.live_evidence(matched, guides)['missing_positive_cases']
+    assert all(row['expected_filters']['live'] == '2026-11-26T20:30' for row in dated)
+
+
+def test_live_match_keeps_question_when_no_verified_airing_exists():
+    rows = cases.read_cases(ROOT / daily_cases.TEMPLATE)
+    case = next(row for row in rows if row['id'] == 'catalogue-source-47-en')
+    dated = daily_cases.for_day([case], datetime(2026, 11, 26, tzinfo=timezone.utc))
+    assert daily_cases.match_live_questions(dated, {'zdf': []}) == dated
+
+
 def test_custom_missing_file_is_not_replaced(tmp_path):
     path = tmp_path / "custom.csv"
     assert daily_cases.ensure_template(path) == path

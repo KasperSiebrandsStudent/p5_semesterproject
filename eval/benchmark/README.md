@@ -506,8 +506,9 @@ DM1 uses the same FunctionGemma prompt, call parser, role, output budget and
 rules setting for both weights. A missing trained model fails instead of
 silently evaluating the base model twice. The production chat is unchanged.
 
-Live questions are dated once at run start, then checked against the actual
-frozen guide, including requested subtitles/audio and maximum duration.
+Live questions are dated once at run start. The nearest matching time on that
+date is selected from the frozen guide, including requested subtitles/audio and
+maximum duration, and is written into the question and its expected filters.
 `raw/live_evidence.json` preserves the matching event records, identities,
 channels, times and timezone per question. A case without a verified match is
 listed in `missing_positive_cases`, marked in `raw/cases.json`, and reported in

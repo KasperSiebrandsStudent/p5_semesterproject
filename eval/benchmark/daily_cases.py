@@ -1,7 +1,7 @@
 """Prepare dated live questions without modifying the versioned question template."""
 
 from copy import deepcopy
-from datetime import datetime
+from datetime import datetime, time, timedelta
 from zoneinfo import ZoneInfo
 
 from config import load_yaml, project_path
@@ -46,4 +46,53 @@ def for_day(cases, when):
         case["question"] = case["question"].replace(old_text, new_text)
         filters["live"] = day.isoformat() + stamp[10:]
         case["notes"] = "Live question dated at run start; inspect the saved guide snapshot for event evidence."
+    return result
+
+
+def match_live_questions(cases, guides):
+    """Use the nearest verified airing on the same day for each live question."""
+    from eval.benchmark.validation import live_evidence
+
+    timezone = ZoneInfo(load_yaml("psm.yaml").get("epg_timezone", "Europe/Berlin"))
+    result = deepcopy(cases)
+    for case in result:
+        if case.get("category") != "live" or case.get("expected_no_results"):
+            continue
+        filters = case["expected_filters"]
+        requested = datetime.fromisoformat(filters["live"]).replace(tzinfo=timezone)
+        source = str(filters.get("source", ""))
+        records = next((value for key, value in guides.items() if key.casefold() == source.casefold()), [])
+        candidates = []
+        day_start = datetime.combine(requested.date(), time.min, timezone)
+        day_end = day_start + timedelta(days=1)
+        for record in records:
+            if str(record.get("channel", "")).casefold() != str(filters.get("channel", "")).casefold():
+                continue
+            try:
+                start = datetime.fromisoformat(str(record["start_time"]).replace("Z", "+00:00"))
+                end = datetime.fromisoformat(str(record["end_time"]).replace("Z", "+00:00"))
+                start = start.replace(tzinfo=timezone) if start.tzinfo is None else start.astimezone(timezone)
+                end = end.replace(tzinfo=timezone) if end.tzinfo is None else end.astimezone(timezone)
+            except (KeyError, ValueError, TypeError):
+                continue
+            first = max(start, day_start)
+            first = first.replace(second=0, microsecond=0) + (timedelta(minutes=1) if first.second or first.microsecond else timedelta())
+            last = (min(end, day_end) - timedelta(microseconds=1)).replace(second=0, microsecond=0)
+            if first > last:
+                continue
+            candidate_time = min(max(requested, first), last).replace(second=0, microsecond=0)
+            candidate = deepcopy(case)
+            candidate["expected_filters"]["live"] = candidate_time.strftime("%Y-%m-%dT%H:%M")
+            if not live_evidence([candidate], {source: [record]})["missing_positive_cases"]:
+                candidates.append(candidate_time)
+        if not candidates:
+            continue
+        selected = min(candidates, key=lambda value: (abs((value - requested).total_seconds()), value))
+        old_time, new_time = requested.strftime("%H:%M"), selected.strftime("%H:%M")
+        if old_time not in case["question"]:
+            raise ValueError(f"Live time not found in case {case['id']}")
+        case["question"] = case["question"].replace(old_time, new_time, 1)
+        filters["live"] = selected.strftime("%Y-%m-%dT%H:%M")
+        if selected != requested:
+            case["notes"] += f" Time changed from {old_time} to {new_time} to match the frozen guide."
     return result
