@@ -23,6 +23,15 @@ grader's grades are a file of their own, so nobody overwrites anybody:
 
 Missing information is never forced into a good or bad grade: "can't assess"
 is stored as "na", counted apart and left out of means, shares and agreement.
+
+To judge, the page shows two lookups that are facts, not scores:
+
+    citations    every [id] the answer cites, with the title of the programme it points
+                 to, or that no programme the model was given has that id (invented)
+    reference    what the question set expects (references()): the known relevant titles,
+                 the hard requirements, whether nothing should be found, a reference answer,
+                 and for a live question the airings found in the frozen programme guide.
+                 It names known targets only, so a programme that is not listed can still fit.
 """
 
 import json
@@ -218,9 +227,84 @@ def programme_facts(programme):
                                                 "start_time", "end_time")}
 
 
-def answer_item(runs, run):
+# ---------------------------------------------------------------------------
+# What the grader can check against: the citations and the question set
+# ---------------------------------------------------------------------------
+
+def cited_programmes(answer, found):
+    """Every [id] of the answer, in order: the programme it points to, or that the model was never given it.
+
+    The same reading of a citation as the automatic check (eval/metrics.citations).
+    """
+    from eval.metrics import citations
+
+    given = {str(programme.get("uid")): programme for programme in found or []}
+    return [{"uid": uid, "given": uid in given, "title": (given.get(uid) or {}).get("title")}
+            for uid in citations(answer)]
+
+
+REQUIREMENT_NAMES = {"source": "broadcaster", "channel": "channel", "live": "on air at",
+                     "audio_language": "audio language", "subtitle_language": "subtitles",
+                     "max_duration_minutes": "at most (minutes)", "releaseDate": "released from",
+                     "age_rating": "age rating", "cast": "cast", "director": "director", "genres": "genre",
+                     "title": "title", "description": "about", "keywords": "keywords"}
+
+
+def run_cases(folder, results):
+    """The questions of the run as it asked them: raw/cases.json (dated live questions), else the question file."""
+    from eval.benchmark import cases as case_file
+
+    saved = run_files.read_json(run_files.raw_folder(folder) / "cases.json")
+    if saved:
+        return saved
+    path = ((results.get("meta") or {}).get("cases") or {}).get("file")
+    try:
+        return case_file.read_cases(project_path(path)) if path else []
+    except (OSError, ValueError):
+        return []
+
+
+def references(folder, results):
+    """{question id: what the question set expects}, for the grader; see the module docstring."""
+    raw = run_files.raw_folder(folder)
+    live = (run_files.read_json(raw / "live_evidence.json") or {}).get("cases") or {}
+    absent = run_files.read_json(raw / "missing_title_evidence.json") or {}
+    table = {}
+    for case in run_cases(folder, results):
+        filters = case.get("expected_filters")
+        airings = (live.get(case["id"]) or {}).get("programmes")
+        table[case["id"]] = {
+            "titles": [{"title": title, "grade": grade}
+                       for title, grade in sorted((case.get("expected_titles") or {}).items(), key=lambda t: -t[1])],
+            "requirements": None if filters is None else [
+                {"field": field, "name": REQUIREMENT_NAMES.get(field, field), "value": value}
+                for field, value in filters.items()],
+            # constraints: the search words are not a hard requirement, only the rest is
+            "requirements_scope": case.get("expected_filter_scope") or "all",
+            "no_results": case.get("expected_no_results"),
+            "answer": case.get("expected_answer"),
+            "must_contain": case.get("answer_must_contain") or [],
+            "airings": None if airings is None else [
+                {key: airing.get(key) for key in ("uid", "title", "channel", "start_time", "end_time")}
+                for airing in airings],
+            "timezone": (live.get(case["id"]) or {}).get("timezone"),
+            "absent_title": absent.get(case["id"]),
+            "notes": case.get("notes"),
+        }
+    return table
+
+
+def expected_match(title, reference):
+    """The expected title a programme title matches (part of it, any case), as scores.judged_titles reads it."""
+    title = str(title or "").casefold()
+    matches = [item for item in (reference or {}).get("titles") or [] if item["title"].casefold() in title]
+    return max(matches, key=lambda item: (item["grade"], len(item["title"])), default=None)
+
+
+def answer_item(runs, run, reference=None):
     """One answer as the page shows it: no pipeline name, no automatic score."""
     lead, blocks = split_context(run.get("context"))
+    found = run.get("found") or []
     return {
         "key": run_key(run), "id": run.get("id"), "question": run.get("question"), "language": run.get("language"),
         "category": run.get("category"), "turn": run.get("turn"), "earlier": earlier_turns(runs, run),
@@ -228,7 +312,9 @@ def answer_item(runs, run):
         "reply_language": reply_language(run),
         "context": lead, "has_context": run.get("context") is not None,
         "found": [{"uid": p.get("uid"), "title": p.get("title"), "source_text": blocks.get(str(p.get("uid"))),
-                   **programme_facts(p)} for p in run.get("found") or []],
+                   "expected": expected_match(p.get("title"), reference), **programme_facts(p)} for p in found],
+        "citations": cited_programmes(run.get("answer"), found),
+        "reference": reference,
         "criteria": criteria_for(run),
     }
 
@@ -299,15 +385,18 @@ def work(folder, grader):
     folder, grader = Path(folder), grader_name(grader)
     results = load_results(folder)
     answers, answer_plan, pooled, pool_plan = plans(folder, results)
+    reference = references(folder, results)
     pool_items = []
     for question in pool_plan[grader]:
         entry = pooled[question]
-        programmes = list(entry["programmes"].values())
+        programmes = [dict(p, expected=expected_match(p.get("title"), reference.get(question)))
+                      for p in entry["programmes"].values()]
         random.Random(f"{folder.name}|{grader}|{question}").shuffle(programmes)  # the rank must not show
-        pool_items.append({**entry, "programmes": programmes})
+        pool_items.append({**entry, "programmes": programmes, "reference": reference.get(question)})
     return {
         "suite": folder.name, "grader": grader, "graders": graders(),
-        "answers": [answer_item(results["runs"], answers[key]) for key in answer_plan[grader]],
+        "answers": [answer_item(results["runs"], answers[key], reference.get(answers[key].get("id")))
+                    for key in answer_plan[grader]],
         "pool": pool_items,
         "grades": read_grades(folder, grader),
         "criteria": CRITERIA, "programme_help": PROGRAMME_HELP, "failures": FAILURES,

@@ -44,6 +44,11 @@ def fake_run_all(cases, variants, search, routers, repeats, similarity, progress
                 "components": [{"component": "Route query", "start": 0.0, "end": 0.5, "seconds": 0.5}],
                 "component_seconds": {"Route query": 0.5, "Write answer": 1.0},
             })
+            if not variant.get("answer", True):  # routing and search only, as run_all does it
+                runs[-1].update(answer=None, answer_skipped=True, shown=[], citations_valid=None,
+                                reply_language_ok=None, question_answer_similarity=None,
+                                query_to_answer_seconds=None, total_seconds=0.6,
+                                component_seconds={"Route query": 0.5})
             if done:
                 done(runs[-1])
     return runs
@@ -57,9 +62,9 @@ class FakeSearch:
 def run(tmp_path, monkeypatch):
     """A finished suite run of two questions in tmp_path, without the fine-tuning step."""
     cases = tmp_path / "cases.csv"
-    cases.write_text("id,question,language,category,expected_tool\n"
-                     "usedom,crime from Usedom?,en,topic,search_db\n"
-                     "hello,hi,en,small-talk,llm_answer\n", encoding="utf-8")
+    cases.write_text("id,question,language,category,expected_tool,expected_titles,expected_filters\n"
+                     "usedom,crime from Usedom?,en,topic,search_db,Usedom=3,source=ard\n"
+                     "hello,hi,en,small-talk,llm_answer,,\n", encoding="utf-8")
     monkeypatch.setitem(suite.SETTINGS["benchmark"], "cases", str(cases))
     monkeypatch.setattr(cli, "load_pipeline", lambda: FakeSearch())
     monkeypatch.setattr(cli, "run_all", fake_run_all)
@@ -192,6 +197,14 @@ def test_final_results_combine_hand_pool_and_automatic_scores(run, tmp_path):
     assert "## pl: Whole pipelines compared" in summary and "**Faithfulness: does the answer stay with its sources?**" in summary
     assert [info["tag"] for info in data["overview"]] == suite.tags()
     assert data["phases"] and data["freeze"]["frozen_at"]
+    # the routing/search experiments ran without answers and still have their own numbers
+    rows = {row["variant"]: row for row in data["experiments"]["rt4"]["table"]}
+    silent = rows["default|no-bm25:title"]
+    assert silent["pooled_ndcg"]["mean"] is not None and silent["tool_ok"]["mean"] == 1.0
+    assert silent["citations_valid"]["n"] == 0 and silent["query_to_answer_seconds"]["n"] == 0
+    assert silent["errors"] == 0
+    assert rows["default"]["citations_valid"]["n"] > 0  # the chat itself answered (pl1, dm2 ... need it)
+    assert all(run["answer"] for run in grading.graded_runs(grading.load_results(folder)))
 
 
 def test_pooled_scores_count_missed_programmes():
@@ -350,3 +363,52 @@ def test_final_results_survive_missing_measurements(tmp_path, monkeypatch):
     data = json.loads(path.read_text())
     assert data["experiments"]["rt1"]["table"][0]["pooled_ndcg"]["mean"] is None
     assert (path.parent / "summary.md").is_file()
+
+
+# ---------------------------------------------------------------------------
+# What the grader can check against: the cited ids and the question set
+# ---------------------------------------------------------------------------
+
+def test_every_cited_id_is_looked_up_in_what_the_model_was_given():
+    found = [{"uid": "ard:1", "title": "Usedom-Krimi"}, {"uid": "ard:2", "title": "Tatort"}]
+    cited = grading.cited_programmes("Watch Tatort [ard:1] or Soko [zdf:9], again [ard:1].", found)
+    assert cited == [{"uid": "ard:1", "given": True, "title": "Usedom-Krimi"},  # the title named is not this id's
+                     {"uid": "zdf:9", "given": False, "title": None}]          # invented
+    assert grading.cited_programmes("", found) == [] and grading.cited_programmes(None, found) == []
+
+
+def test_the_grader_sees_citations_and_what_the_question_set_expects(run):
+    folder, _ = run
+    answers = {item["id"]: item for grader in grading.graders() for item in grading.work(folder, grader)["answers"]}
+    usedom = answers["usedom"]
+    assert usedom["citations"] == [{"uid": "ard:1", "given": True, "title": "Usedom-Krimi"}] or \
+        usedom["citations"] == [{"uid": "zdf:3", "given": True, "title": "Soko"}]
+    reference = usedom["reference"]
+    assert reference["titles"] == [{"title": "Usedom", "grade": 3}]
+    assert reference["requirements"] == [{"field": "source", "name": "broadcaster", "value": "ard"}]
+    assert next(p for p in usedom["found"] if p["uid"] == "ard:1")["expected"] == {"title": "Usedom", "grade": 3}
+    assert next(p for p in usedom["found"] if p["uid"] == "ard:2")["expected"] is None
+    assert answers["hello"]["reference"]["titles"] == [] and answers["hello"]["citations"] == []
+    pools = [item for grader in grading.graders() for item in grading.work(folder, grader)["pool"]]
+    pool = next(item for item in pools if item["id"] == "usedom")
+    assert pool["reference"]["titles"] == [{"title": "Usedom", "grade": 3}]
+    assert {p["uid"]: p["expected"] for p in pool["programmes"]}["ard:1"]["grade"] == 3
+
+
+def test_a_live_question_shows_the_airings_of_the_frozen_guide(run):
+    folder, results = run
+    raw = folder / "raw"
+    cases = [{"id": "usedom", "question": "What is on Das Erste at 20:00?", "category": "live",
+              "expected_titles": {}, "expected_filters": {"source": "ard", "channel": "Das Erste", "live": "2026-11-25T20:00"},
+              "expected_no_results": None, "expected_answer": None, "answer_must_contain": None, "notes": "dated"}]
+    (raw / "cases.json").write_text(json.dumps(cases), encoding="utf-8")
+    (raw / "live_evidence.json").write_text(json.dumps({"cases": {"usedom": {
+        "timezone": "Europe/Berlin", "programmes": [{"uid": "ard:live:7", "title": "Tagesschau", "channel": "Das Erste",
+                                                     "start_time": "2026-11-25T20:00:00+01:00",
+                                                     "end_time": "2026-11-25T20:15:00+01:00", "description": "x"}]}},
+        "missing_positive_cases": []}), encoding="utf-8")
+    reference = grading.references(folder, results)["usedom"]
+    assert reference["airings"] == [{"uid": "ard:live:7", "title": "Tagesschau", "channel": "Das Erste",
+                                     "start_time": "2026-11-25T20:00:00+01:00", "end_time": "2026-11-25T20:15:00+01:00"}]
+    assert reference["timezone"] == "Europe/Berlin" and reference["notes"] == "dated"
+    assert reference["requirements"][2] == {"field": "live", "name": "on air at", "value": "2026-11-25T20:00"}

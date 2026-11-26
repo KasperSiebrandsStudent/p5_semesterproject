@@ -24,6 +24,7 @@ class OrchestratorState(TypedDict, total=False):
     viewer_country: str
     response_language: str
     resolved_query: str
+    write_answer: bool    # False: stop before the answer model (benchmark routing/search pipelines)
     trace: Any            # eval.tracing.Trace for this query
 
     # Routing (FunctionGemma / benchmark LLM)

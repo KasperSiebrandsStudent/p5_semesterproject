@@ -79,6 +79,9 @@ def tags(config=None):
 def plan(config=None, selected=None):
     """Which pipelines the selected experiments run (every experiment when selected is None).
 
+    Every pipeline has "answer": False when only experiments marked answer: false
+    (config/eval.yaml) run it; it then stops before the answer model (run_all).
+
     {"experiments": {tag: [variant names]}, "variants": [every pipeline once],
      "finetune": {"tag", "split"} or None, "graded_experiments": [ticked tags graded by hand], "selected": [tags]}
     """
@@ -107,7 +110,11 @@ def plan(config=None, selected=None):
         )
         experiments[name] = [variant["name"] for variant in listed]
         for variant in listed:
-            variants.setdefault(variant["name"], variant)
+            variants.setdefault(variant["name"], dict(variant, answer=False))
+            # answer: false = the experiment is scored on routing and search only. A pipeline
+            # writes answers when any selected experiment that runs it needs them.
+            if options.get("answer", True):
+                variants[variant["name"]]["answer"] = True
     graded = [tag for tag in config.get("graded_experiments") or [] if tag in experiments]  # ticked ones only
     return {"experiments": experiments, "variants": list(variants.values()), "finetune": finetune,
             "graded_experiments": graded,
@@ -194,7 +201,7 @@ def run_suite(name, limit=None, selected=None, folder=None):
                "sha256": case_file.file_hash(cases_path), "questions": len(cases)},
         experiments=planned["selected"], limit=limit, repeats=repeats,
         pipelines=[{key: v[key] for key in ("name", "setup", "router", "answer_model", "retrievers", "search_limit",
-                                            "final_limit", "rules", "bm25_drop", "context_drop")}
+                                            "final_limit", "rules", "bm25_drop", "context_drop", "answer")}
                    for v in planned["variants"]],
         finetune=planned["finetune"], settings=SUITE)
     run_files.update_index(Path(folder).parent)
@@ -350,7 +357,10 @@ def main():
         if planned["finetune"]:
             print(f"{planned['finetune']['tag']} {titles_of(planned['finetune']['tag'])}: "
                   f"router test set ({planned['finetune']['split']})")
-        print(f"{len(planned['variants'])} pipelines")
+        silent = [variant["name"] for variant in planned["variants"] if not variant["answer"]]
+        print(f"{len(planned['variants'])} pipelines, {len(planned['variants']) - len(silent)} with answers")
+        if silent:
+            print(f"routing and search only (no answer model): {', '.join(silent)}")
         return
     path = run_suite(args.name or new_name(quick=args.limit is not None), args.limit, selected)
     print(f"\nResults: {path}")

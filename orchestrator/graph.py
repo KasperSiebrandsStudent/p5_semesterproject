@@ -42,9 +42,10 @@ from orchestrator.state import OrchestratorState
 
 
 # after_route() decides whether to go to the direct answer branch or to the search branch.
+# Without an answer (the benchmark's routing-only pipelines) a direct answer stops here.
 def after_route(state: OrchestratorState) -> str:
     if state["route"]["tool"] == LLM_ANSWER:
-        return "direct_answer"
+        return "direct_answer" if state.get("write_answer", True) else END
     return "prepare_search"
 
 
@@ -53,7 +54,10 @@ def after_prepare(state: OrchestratorState) -> str:
     return "search_plan" if PRINT_SEARCH else "bm25_search"
 
 # after_context() decides whether to write the answer or say nothing was found.
+# Without an answer the search ends here: the programmes and the context are known.
 def after_context(state: OrchestratorState) -> str:
+    if not state.get("write_answer", True):
+        return END
     return "llm_rewrite" if state["entries"] else "no_results"
 
 
@@ -99,7 +103,7 @@ def build_graph(bm25_search, decision_model):
     graph.add_conditional_edges(
         "route",
         after_route,
-        ["direct_answer", "prepare_search"],
+        ["direct_answer", "prepare_search", END],
     )
     graph.add_edge("direct_answer", END)
 
@@ -116,7 +120,7 @@ def build_graph(bm25_search, decision_model):
     graph.add_conditional_edges(
         "format_context",
         after_context,
-        ["llm_rewrite", "no_results"],
+        ["llm_rewrite", "no_results", END],
     )
     graph.add_edge("no_results", END)
 
@@ -133,8 +137,14 @@ def build_graph(bm25_search, decision_model):
 # ---------------------------------------------------------------------------
 
 # Run one query through the graph.
-def answer_query(graph, query, history=None, history_summary="", viewer_country=None, response_language=None):
-    """Run one query through the graph. Returns the finished trace."""
+def answer_query(graph, query, history=None, history_summary="", viewer_country=None, response_language=None,
+                 write_answer=True):
+    """Run one query through the graph. Returns the finished trace.
+
+    write_answer=False stops after the routing (direct answer) or after the
+    context is formatted (search): no answer model, no answer checks. The
+    benchmark uses it for pipelines scored on routing and search only.
+    """
 
     # Create the trace first so total timing includes routing.
     trace = Trace(query)
@@ -146,6 +156,7 @@ def answer_query(graph, query, history=None, history_summary="", viewer_country=
                 "query": query, "trace": trace, "history": history or [],
                 "history_summary": history_summary,
                 "viewer_country": viewer_country, "response_language": response_language,
+                "write_answer": write_answer,
             })
     except Exception as error:
         record_failure(trace, error)

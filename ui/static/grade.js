@@ -336,6 +336,69 @@ function sourceHtml(p) {
   return `<div class="muted">${escape(facts.join(' · '))}</div>${p.description ? `<p class="description">${escape(p.description)}</p>` : ''}`;
 }
 
+// The answer with every [id] it cites looked up: the programme it points to, or that the model was
+// never given that id. The same reading of a citation as the automatic check (eval/metrics.py).
+function answerHtml(item) {
+  const cited = Object.fromEntries((item.citations || []).map((c) => [c.uid, c]));
+  return String(item.answer || '').split(/(\[[^\]]+\])/).map((part) => {
+    const c = /^\[([^\]]+)\]$/.test(part) && cited[part.slice(1, -1)];
+    if (!c) return escape(part);
+    return c.given
+      ? `<span class="cite ok" title="Points to a programme the model was given">${escape(part)} <span class="cite-title">${escape(c.title || '')}</span></span>`
+      : `<span class="cite bad" title="No programme the model was given has this id">${escape(part)} <span class="cite-title">not in the sources</span></span>`;
+  }).join('');
+}
+
+function citationsHtml(item) {
+  const cited = item.citations || [];
+  if (!cited.length) return item.found?.length ? '<p class="muted">The answer cites no programme id.</p>' : '';
+  const invented = cited.filter((c) => !c.given).length;
+  return `<h3>The ids the answer cites</h3>
+    <p class="muted">${invented ? `<span class="bad"><b>${invented} of ${cited.length}</b> ids were never given to the model (invented).</span>`
+      : `All ${cited.length} ids point to a programme the model was given.`} Check that the title the answer names next to an id
+      is the programme the id points to.</p>
+    <ul class="cite-list">${cited.map((c) => `<li>${c.given ? '<span class="cite ok">✓</span>' : '<span class="cite bad">✗</span>'}
+      <code>${escape(c.uid)}</code> → ${c.given ? `<b>${escape(c.title || 'untitled')}</b>` : '<span class="bad">not in the sources</span>'}</li>`).join('')}</ul>`;
+}
+
+// what the question set expects: known targets only, so a programme that is not listed can still fit
+function referenceHtml(ref, open = false) {
+  if (!ref) return '<p class="muted">No reference for this question in the question set.</p>';
+  const parts = [];
+  if (ref.titles?.length) {
+    parts.push(`<p><b>Known relevant titles</b> (grade 3 = the target): ${ref.titles.map((t) =>
+      `<span class="tag">${escape(t.title)} · ${t.grade}</span>`).join(' ')}</p>`);
+  }
+  if (ref.requirements?.length) {
+    parts.push(`<p><b>Requirements</b>: ${ref.requirements.map((r) => `${escape(r.name)} <code>${escape(r.value)}</code>`).join(', ')}
+      ${ref.requirements_scope === 'constraints' ? '<span class="muted">(hard requirements; search words are not one)</span>' : ''}</p>`);
+  } else if (ref.requirements) {
+    parts.push('<p><b>Requirements</b>: none</p>');
+  }
+  if (ref.airings) {
+    parts.push(ref.airings.length ? `<p><b>On air then, in the frozen programme guide</b>${ref.timezone ? ` <span class="muted">(${escape(ref.timezone)})</span>` : ''}:</p>
+      <ul class="cite-list">${ref.airings.map((a) => `<li><b>${escape(a.title)}</b> · ${escape(a.channel || '')} ·
+        ${escape(a.start_time || '?')} – ${escape(a.end_time || '?')} <code>${escape(a.uid || '')}</code></li>`).join('')}</ul>`
+      : '<p class="bad">No airing could be verified in the frozen programme guide for this question.</p>');
+  }
+  if (ref.no_results) {
+    parts.push(`<p><b>Nothing should be found</b>: no programme in the catalogue fits; the answer must not recommend one.
+      ${ref.absent_title ? (ref.absent_title.verified ? `<span class="muted">Checked: no title "${escape(ref.absent_title.title)}" in ${escape(ref.absent_title.source)}.</span>`
+        : '<span class="bad">Not verified in the frozen catalogue.</span>') : ''}</p>`);
+  }
+  if (ref.answer) parts.push(`<p><b>Reference answer</b>:</p><div class="answer-text grade-answer">${escape(ref.answer)}</div>`);
+  if (ref.must_contain?.length) parts.push(`<p><b>The answer should mention</b>: ${ref.must_contain.map((m) => `<span class="tag">${escape(m)}</span>`).join(' ')}</p>`);
+  if (!parts.length) parts.push('<p class="muted">The question set gives no expected titles, requirements or answer for this question.</p>');
+  return `<details class="grade-reference" ${open ? 'open' : ''}><summary>What the question set expects</summary>
+    ${parts.join('')}
+    <p class="muted">The question set lists known targets only, not every programme that fits: judge an unlisted programme on its own.</p>
+    ${ref.notes ? `<p class="muted">Note: ${escape(ref.notes)}</p>` : ''}</details>`;
+}
+
+function expectedTag(p) {
+  return p.expected ? ` <span class="tag expected" title="Its title contains a known relevant title of the question set">expected: ${escape(p.expected.title)} · ${p.expected.grade}</span>` : '';
+}
+
 function earlierHtml(item) {
   return item.earlier?.length ? `<details class="grade-earlier"><summary>Earlier in this chat (${item.earlier.length})</summary>
     ${item.earlier.map((t) => `<p><b>Q:</b> ${escape(t.question)}</p>${t.answer ? `<p class="answer-text">${escape(t.answer)}</p>` : ''}`).join('')}
@@ -347,8 +410,11 @@ function contextHtml(item) {
     return `<h3>What the model was given</h3>
       <p class="muted">The search, and the full text of every programme below.</p>
       ${item.context ? `<pre class="source-text">${escape(item.context)}</pre>` : ''}
-      <ol class="grade-rows source-list">${item.found.map((p) => `<li class="grade-row single">
-        <div><strong>${escape(p.title)}</strong>${sourceHtml(p)}</div></li>`).join('')}</ol>`;
+      <ol class="grade-rows source-list">${item.found.map((p) => {
+        const cited = (item.citations || []).some((c) => c.given && c.uid === String(p.uid));
+        return `<li class="grade-row single${cited ? ' cited' : ''}">
+        <div><strong>${escape(p.title)}</strong> <code class="muted">${escape(p.uid)}</code>${cited ? ' <span class="cite ok">cited</span>' : ''}${expectedTag(p)}${sourceHtml(p)}</div></li>`;
+      }).join('')}</ol>`;
   }
   if (item.context) {
     return `<h3>What the model was given</h3><p class="muted">The earlier answer in this chat, with its search details.</p>
@@ -375,9 +441,11 @@ function renderAnswer() {
       ${item.turn > 1 ? `<span>turn ${item.turn} of a chat</span>` : ''}<span class="muted">${escape(item.id)}</span></div>
     ${earlierHtml(item)}
     <h2 class="grade-question">${escape(item.question)}</h2>
-    <div class="answer-text grade-answer">${item.error ? '<span class="bad">The pipeline failed on this question.</span>' : escape(item.answer) || '<i>No answer</i>'}</div>
+    <div class="answer-text grade-answer">${item.error ? '<span class="bad">The pipeline failed on this question.</span>' : answerHtml(item) || '<i>No answer</i>'}</div>
     ${language ? `<p class="grade-language">The answer should be in <b>${escape(language.name)}</b>
       <span class="muted">(${escape(language.why)})</span></p>` : ''}
+    ${citationsHtml(item)}
+    ${referenceHtml(item.reference)}
     <h3>The answer</h3>
     <ul class="grade-rows">${item.criteria.map((key, row) => `
       <li class="grade-row" data-row="${row}"><div><strong>${escape(criteria[key].label)}</strong><div class="muted">${escape(criteria[key].help)}</div></div>
@@ -405,10 +473,11 @@ function renderPool() {
       <span class="muted">${escape(item.id)}</span></div>
     ${item.earlier?.length ? `<p class="muted">Earlier in the chat: ${item.earlier.map((t) => escape(t.question)).join(' / ')}</p>` : ''}
     <h2 class="grade-question">${escape(item.question)}</h2>
+    ${referenceHtml(item.reference, true)}
     <p class="muted">${escape(work.programme_help)} The ${item.programmes.length} programmes are every programme any
       pipeline found for this question, in random order.</p>
     <ul class="grade-rows">${item.programmes.map((p, row) => `<li class="grade-row" data-row="${row}">
-      <div><strong>${escape(p.title)}</strong>${sourceHtml(p)}</div>${buttons('pool', p.uid, grade[p.uid])}</li>`).join('')}</ul>`;
+      <div><strong>${escape(p.title)}</strong>${expectedTag(p)}${sourceHtml(p)}</div>${buttons('pool', p.uid, grade[p.uid])}</li>`).join('')}</ul>`;
 }
 
 function renderTask(task) {

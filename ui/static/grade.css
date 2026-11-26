@@ -59,6 +59,19 @@ ol.grade-rows > li { position: relative; padding-left: 32px; }
 .source-box { max-height: 320px; overflow-y: auto; }
 .grade-language { margin: 10px 0 0; font-size: 14px; }
 
+/* the ids an answer cites, looked up; and what the question set expects */
+.cite { display: inline; padding: 0 4px; border-radius: 4px; font-weight: 600; }
+.cite.ok { background: color-mix(in srgb, var(--ok) 16%, transparent); color: var(--ok); }
+.cite.bad { background: color-mix(in srgb, var(--bad) 16%, transparent); color: var(--bad); }
+.cite-title { font-weight: 400; font-size: 12px; }
+.cite-list { margin: 4px 0 0; padding-left: 18px; font-size: 14px; display: grid; gap: 3px; }
+.cite-list code, .grade-row code { font-size: 12px; overflow-wrap: anywhere; }
+.grade-row.cited { border-color: var(--ok); }
+.tag.expected { border-color: var(--accent); color: var(--accent); }
+.grade-reference { margin: 12px 0 0; padding: 10px 14px; border: 1px solid var(--line); border-radius: 10px; background: var(--sunken); font-size: 14px; }
+.grade-reference summary { cursor: pointer; font-weight: 600; }
+.grade-reference p { margin: 6px 0; }
+
 .grade-extra, .grade-note { display: grid; gap: 4px; margin-top: 14px; font-size: 13px; font-weight: 600; color: var(--muted); }
 .grade-extra[hidden] { display: none; }
 .grade-extra select { max-width: 280px; }

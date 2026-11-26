@@ -40,13 +40,16 @@ benchmark:
     repeats: 1                  # run every question this many times (steadier times)
     pool_depth: 10              # programmes per answer that go into the pool to grade
     experiments:
-      dm1: {setups: [base_router, default]}                     # same catalogue questions as dm2 and dm3
+      # answer: false = scored on routing and search only, so these pipelines stop before the
+      # answer model (a turn a later turn of the chat builds on is still answered). A pipeline
+      # that an answering experiment also runs (default) still answers.
+      dm1: {setups: [base_router, default], answer: false}      # same catalogue questions as dm2 and dm3
       dm2: {setups: [default, gpt_oss, gemma_router]}          # routers; gpt-oss:20b always answers
-      dm3: {rules: [off, on]}                                  # keyword rules after the router
-      rt1: {retrievers: [hybrid, bm25, dense]}                 # keyword, meaning, both
-      rt2: {search_limits: [5, 10, 20]}                        # programmes per search and broadcaster
+      dm3: {rules: [off, on], answer: false}                   # keyword rules after the router
+      rt1: {retrievers: [hybrid, bm25, dense], answer: false}  # keyword, meaning, both
+      rt2: {search_limits: [5, 10, 20], answer: false}         # programmes per search and broadcaster
       rt3: {final_limits: [5, 10, 20]}                         # programmes given to the answer
-      rt4: {bm25_drops: [none, title, director, cast, genres, keywords, content_type, description]}
+      rt4: {bm25_drops: [none, title, director, cast, genres, keywords, content_type, description], answer: false}
       gn1: {context_drops: [none, description, people, genres, languages, availability, duration, age_rating]}
       # whole pipelines, one tag each, compared together and graded by hand
       pl1: {setups: [default]}                                 # fine-tuned FunctionGemma + gpt-oss:20b (the chat)

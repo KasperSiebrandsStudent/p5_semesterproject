@@ -50,6 +50,8 @@ def summarize(runs, samples=1000):
         row = {"variant": variant, "by": by, "value": value, "runs": len(members),
                "errors": sum(bool(run.get("error")) for run in members),
                "error_rate": round(sum(bool(run.get("error")) for run in members) / len(members), 4),
+               # questions that stopped before the answer model (routing/search only, run_all)
+               "answers_skipped": sum(bool(run.get("answer_skipped")) for run in members),
                "tool_error_rate": (round(sum(run["tool_ok"] is False for run in members if run.get("tool_ok") is not None) /
                                          sum(run.get("tool_ok") is not None for run in members), 4)
                                    if any(run.get("tool_ok") is not None for run in members) else None)}
@@ -120,7 +122,11 @@ def compare(runs):
         for key in BINARY:
             row[key] = mcnemar([(a.get(key), b.get(key)) for a, b in pairs])
         for key in ("found_ndcg", "ranking_ndcg", "expected_answer_similarity", "total_seconds", "output_tokens"):
-            both = [(a[key], b[key]) for a, b in pairs if a.get(key) is not None and b.get(key) is not None]
+            # a time or token count of a run with an answer is not comparable with one without
+            same = [(a, b) for a, b in pairs
+                    if key not in ("total_seconds", "output_tokens")
+                    or bool(a.get("answer_skipped")) == bool(b.get("answer_skipped"))]
+            both = [(a[key], b[key]) for a, b in same if a.get(key) is not None and b.get(key) is not None]
             row[f"{key}_difference"] = (round(sum(b - a for a, b in both) / len(both), 4) if both else None)
         rows.append(row)
     return rows

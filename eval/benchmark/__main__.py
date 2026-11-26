@@ -10,6 +10,7 @@ Each list option takes comma-separated values, and every combination is run:
     --bm25-drops none,title,description metadata fields the keyword search ignores
     --context-drops none,description    metadata groups the answer model does not get
     --repeats 3                         run everything this many times (steadier times)
+    --no-answer                         routing and search only: no answer model (see run_all)
 """
 
 import argparse
@@ -59,6 +60,8 @@ def arguments():
     parser.add_argument("--limit", type=int, help="only the first N questions of the CSV")
     parser.add_argument("--output", default=SETTINGS["results_dir"], help="folder for the results (%(default)s)")
     parser.add_argument("--no-similarity", action="store_true", help="skip the BGE-M3 score of expected_answer")
+    parser.add_argument("--no-answer", action="store_true",
+                        help="stop after the search: score routing and search only, no answer model")
     args = parser.parse_args()
     if args.repeats < 1 or (args.limit is not None and args.limit < 1):
         parser.error("--repeats and --limit must be positive")
@@ -109,6 +112,11 @@ def run_all(cases, variants, search, routers, repeats, similarity, progress=None
     is called with (variant, repeat, case) before each question; done with the
     scored run right after it, so it can be saved at once; graphs is a dict to
     share the built graphs between calls.
+
+    A variant with "answer": False is scored on routing and search only: its
+    questions stop before the answer model. A turn that a later turn of the same
+    chat builds on is still answered, so the follow-up gets the same history as
+    in the chat (the router reads the earlier reply).
     """
     from orchestrator.graph import build_graph
 
@@ -126,12 +134,14 @@ def run_all(cases, variants, search, routers, repeats, similarity, progress=None
                     history = []
                     chat_runs = []
                     for turn, case in enumerate(chat, start=1):
+                        write_answer = variant.get("answer", True) or turn < len(chat)
                         print(f"\n=== {variant['name']} | run {repeat}/{repeats} | {case['id']}: {case['question']}")
                         if progress:
                             with callback_lock:
                                 progress(variant, repeat, case)
                         previous = history[-1][1] if history else None
-                        observation, reply = observe(graph, case["question"], history, case.get("response_language"))
+                        observation, reply = observe(graph, case["question"], history, case.get("response_language"),
+                                                     write_answer=write_answer)
                         if not observation.get("context") and previous and observation.get("path") == "direct_answer":
                             # a direct answer in a chat got the earlier answer and its search details
                             observation["context"] = previous
@@ -191,12 +201,15 @@ def main():
     variants = setups.variants(words(args.setups), words(args.retrievers), numbers(args.search_limits),
                                numbers(args.final_limits), args.rules, optional(args.bm25_drops),
                                optional(args.context_drops))
+    for variant in variants:
+        variant["answer"] = not args.no_answer
     print(f"{len(cases)} questions x {len(variants)} variants x {args.repeats} repeats "
           f"= {len(cases) * len(variants) * args.repeats} runs")
     for variant in variants:
         print(f"  {variant['name']}: router {variant['router']}, answer {variant['answer_model']}, "
               f"{variant['retrievers']}, search {variant['search_limit']}, final {variant['final_limit']}, "
-              f"rules {'on' if variant['rules'] else 'off'}")
+              f"rules {'on' if variant['rules'] else 'off'}"
+              + ("" if variant["answer"] else ", no answer"))
 
     created = report.created_now()
     search = load_pipeline()

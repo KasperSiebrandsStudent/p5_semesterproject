@@ -174,7 +174,7 @@ chat's limits), so a difference comes from that one thing.
 | `dm2` | Router: fine-tuned FunctionGemma vs gpt-oss:20b vs Gemma 4 E4B | Is the small fine-tuned router as good as a large or a mid-sized general model at routing, how much faster is it, and does a routing difference reach the answer? | Routing decides everything after it: a wrong tool or filter cannot be repaired by the answer. A small router is cheap and fast; this shows what it costs in quality against the alternatives. It also answers whether a separate router is needed at all, or the large model can route itself. | Right tool ↑, Search words F1 ↑, Filters exact ↑, Filters F1 ↑, Meets filters ↑, Pooled nDCG@5 ↑, Valid citations ↑, Semantic faithfulness ↑, Question-answer similarity ↑, Routing time (s) ↓, Router time to first token (s) ↓, Question to answer (s) ↓, Input tokens ↓ |
 | `dm3` | Keyword rules after the router: off vs on | Do the hand-written rules still fix router mistakes after fine-tuning, or do they cause new ones? | Rules are brittle and language-specific. If the fine-tuned router no longer needs them, they can go. | Right tool ↑, Filters exact ↑, Filters F1 ↑, Meets filters ↑, Pooled nDCG@5 ↑ |
 | `rt1` | Search: keyword vs meaning vs both | Does each search add something, and is the fused (hybrid) ranking better than either alone? | Hybrid search costs a second index and a fusion step. It is only justified if it finds programmes one search alone misses, e.g. Danish questions about German or Catalan programmes. | Pooled nDCG@5 ↑, Pooled recall ↑, Pooled precision@5 ↑, nDCG@10 (expected titles) ↑, Recall@10 (expected titles) ↑, Meets filters ↑, Search time (s) ↓ |
-| `rt2` | Search depth: 5 vs 10 vs 20 programmes per search and broadcaster | How deep must each search go before the fused top list stops improving? | A deeper search can find more, but costs time. This sets the limit with evidence instead of a guess. | Pooled nDCG@5 ↑, Pooled recall ↑, Recall@10 (expected titles) ↑, Search time (s) ↓, Fusion time (s) ↓, Question to answer (s) ↓ |
+| `rt2` | Search depth: 5 vs 10 vs 20 programmes per search and broadcaster | How deep must each search go before the fused top list stops improving? | A deeper search can find more, but costs time. This sets the limit with evidence instead of a guess. | Pooled nDCG@5 ↑, Pooled recall ↑, Recall@10 (expected titles) ↑, Search time (s) ↓, Fusion time (s) ↓ |
 | `rt3` | Answer context: 5 vs 10 vs 20 programmes given to the answer | Does the answer get better with more programmes, or only longer, slower and less faithful? | More context means more tokens and more chances to cite the wrong programme. | Pooled nDCG@5 ↑, Pooled recall ↑, Valid citations ↑, Semantic faithfulness ↑, Question-answer similarity ↑, Input tokens ↓, Answer time to first token (s) ↓, Answer time (s) ↓, First word (s) ↓ |
 | `rt4` | Metadata for the keyword search: one field left out at a time | Which metadata fields help the keyword search find the right programme? | The field weights (title 3, people and genres 2, keywords 1.5, description 1) were set by hand. A field whose removal changes nothing can be dropped; one whose removal hurts deserves its weight. | Pooled nDCG@5 ↑, Pooled recall ↑, nDCG@10 (expected titles) ↑, Recall@10 (expected titles) ↑, Meets filters ↑ |
 | `gn1` | Metadata for the answer: one group left out at a time | Which metadata does the answer model need, and does it invent facts when a field is missing? | The catalogues of the broadcasters are incomplete. This shows which missing fields hurt the answer most, i.e. which metadata is worth completing. | Valid citations ↑, Semantic faithfulness ↑, Expected facts present ↑, Question-answer similarity ↑, Similarity to the reference answer ↑, Right reply language ↑, Input tokens ↓, Answer time to first token (s) ↓, Answer time (s) ↓ |
@@ -292,6 +292,21 @@ Faithfulness asks whether the answer stays with what it was given; the fact chec
 
 A pipeline several experiments share runs once. `dm1` compares the base and
 fine-tuned FunctionGemma using the same questions as `dm2` and `dm3`.
+
+**Routing and search only.** `dm1`, `dm3`, `rt1`, `rt2` and `rt4` are scored on
+routing and search alone, so they are marked `answer: false` in
+`config/eval.yaml`: their pipelines stop after the context is formatted (or
+after the routing, for a direct answer) and the answer model never runs. That
+is 13 of the 26 pipelines of a full suite. A pipeline that an answering
+experiment also runs (`default` for `dm2`, `rt3`, `gn1`, `pl1`) still answers. A
+turn that a later turn of the same chat builds on is always answered, so the
+follow-up's router reads the same history as in the chat. Such runs have
+`answer_skipped: true`; their answer scores, `titles_shown` and
+`query_to_answer_seconds` are empty (not zero), a missing answer is not an
+error, and the summary counts them in `answers_skipped`. Their
+`total_seconds` is the time until the programmes were ready, so comparisons
+of total time and tokens only pair runs that both answered or both did not.
+The programmes they found still go into the pool graded by hand.
 Missing reference fields are not scored. "Quick try"
 runs only the first questions. From the terminal:
 

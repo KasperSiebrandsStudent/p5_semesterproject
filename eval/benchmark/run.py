@@ -8,8 +8,12 @@ can be tested without any model.
 import time
 
 
-def observe(graph, question, history, response_language=None):
+def observe(graph, question, history, response_language=None, write_answer=True):
     """Run the question and return (observation, history turn for the next question of the chat).
+
+    write_answer=False stops before the answer model (orchestrator answer_query): the
+    observation then has the route, the programmes and the context, no answer, and
+    "answer_skipped" is True. The history turn is None, since there is no reply.
 
     history is a list of (question, reply) pairs, where the reply of a search
     carries its search details, exactly as the chat page sends them.
@@ -19,24 +23,32 @@ def observe(graph, question, history, response_language=None):
 
     started = time.time()
     try:
-        trace = answer_query(graph, question, history=list(history), response_language=response_language)
+        trace = answer_query(graph, question, history=list(history), response_language=response_language,
+                             write_answer=write_answer)
     except Exception as error:  # preserve failures without throwing away the route/evidence
         trace = getattr(error, "trace", None)
         if trace is not None:
-            observation = collect(trace.record, getattr(trace, "state", None) or {})
+            observation = collect(trace.record, getattr(trace, "state", None) or {}, write_answer)
             observation.pop("details", None)
             return observation, None
         return {"error": repr(error), "timing": {"total_seconds": round(time.time() - started, 3)}}, None
 
-    observation = collect(trace.record, getattr(trace, "state", None) or {})
+    observation = collect(trace.record, getattr(trace, "state", None) or {}, write_answer)
+    if not write_answer:
+        observation.pop("details", None)
+        return observation, None
     # the next turn gets this answer with its search details, as the chat page sends it
     answer, details = observation["answer"], observation.pop("details", None)
     reply = f"{answer[:3000]}\n\n{details}" if details else answer[:3000]
     return observation, (question, reply)
 
 
-def collect(record, state):
-    """Everything the scores need, from one finished trace and its final state."""
+def collect(record, state, write_answer=True):
+    """Everything the scores need, from one finished trace and its final state.
+
+    write_answer=False: the answer was not asked for, so a missing answer is no error
+    and the answer's own numbers (citations, similarities, times) are None.
+    """
     from eval.executions import STEP_FIELDS, snapshot
     from ui.pipeline import result as page_result, steps, trace_data
 
@@ -58,7 +70,7 @@ def collect(record, state):
         measured, errors = {}, errors + [f"metrics: {error!r}"]
 
     answer = state.get("answer") or record.get("answer") or ""
-    if not answer.strip() and not failure:
+    if not answer.strip() and not failure and write_answer:
         errors.append("empty answer: the pipeline returned no visible response")
     route = state.get("route") or {}
     entries = state.get("entries") or []
@@ -87,8 +99,10 @@ def collect(record, state):
     else:
         path = "search"
 
+    skipped = not write_answer
     return {
-        "answer": answer,
+        "answer": None if skipped else answer,
+        "answer_skipped": skipped,
         # the exact text the answer model got about the programmes (orchestrator format_context)
         "context": state.get("context") or None,
         "route": {key: route.get(key) for key in ("tool", "query", "filters", "programme_title", "mode")},
@@ -109,16 +123,16 @@ def collect(record, state):
                   for p in page.get("programmes") or []],
         # the fused top list before the final cut, for ranking metrics at a fixed depth
         "ranking": (trace_data(record, "retrieval_rankings") or {}).get("rrf") or [],
-        "citations": metrics.get("citations") or {},
+        "citations": {} if skipped else metrics.get("citations") or {},
         "requirements_share": (metrics.get("requirements") or {}).get("share"),
-        "question_answer_similarity": metrics.get("question_answer"),
-        "answer_programmes_similarity": metrics.get("answer_programmes"),
+        "question_answer_similarity": None if skipped else metrics.get("question_answer"),
+        "answer_programmes_similarity": None if skipped else metrics.get("answer_programmes"),
         "llm_calls": len(calls),
         "searches": measured.get("searches"),
         "input_tokens": measured.get("input_tokens"),
         "output_tokens": measured.get("output_tokens"),
         "token_stages": measured.get("token_stages") or {},
-        "timing": timing(record),
+        "timing": timing(record, write_answer),
         "details": page.get("details"),
         "error": "; ".join(errors) or None,
     }
@@ -165,8 +179,12 @@ def component_totals(parts):
     return totals
 
 
-def timing(record):
-    """Seconds per part of the pipeline, from the finished trace."""
+def timing(record, write_answer=True):
+    """Seconds per part of the pipeline, from the finished trace.
+
+    Without an answer there is no time to the answer: query_to_answer_seconds is None
+    (total_seconds is then the time until the programmes were ready).
+    """
     t = record.get("timing") or {}
     parts = components(record)
     # a step that runs more than once (a second search, a retried answer) is added up, not overwritten
@@ -175,7 +193,7 @@ def timing(record):
     called, writing = marks.get("llm_called"), marks.get("llm_start_writing")
     # from the question until the answer is written, before the checks that follow it
     done = next((marks[name] for name in ("llm_done_writing", "llm_answer_done") if marks.get(name) is not None),
-                t.get("total_seconds"))
+                t.get("total_seconds")) if write_answer else None
     router_ttft, answer_ttft = model_ttft(record)
     return {
         "started_at": record.get("started_at"),

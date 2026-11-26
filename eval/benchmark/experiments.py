@@ -178,8 +178,7 @@ EXPERIMENTS = {
         "compares": "how many candidates each search fetches per broadcaster before the fusion",
         "question": "How deep must each search go before the fused top list stops improving?",
         "why": "A deeper search can find more, but costs time. This sets the limit with evidence instead of a guess.",
-        "metrics": ["pooled_ndcg", "pooled_recall", "ranking_recall", "search_seconds", "fusion_seconds",
-                    "query_to_answer_seconds"],
+        "metrics": ["pooled_ndcg", "pooled_recall", "ranking_recall", "search_seconds", "fusion_seconds"],
         "read": "Choose the smallest depth whose pooled recall is not clearly lower than the deepest.",
     },
     "rt3": {

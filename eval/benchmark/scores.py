@@ -135,7 +135,9 @@ def score_search(case, observation, depth=10):
     relevant = [wanted for wanted, grade in expected.items() if grade > 0]
     _, shown_labels = judged_titles(shown, expected, len(shown))
     _, found_labels = judged_titles(found, expected, len(found))
-    scores["titles_shown"] = (sum(w in shown_labels for w in relevant) / len(relevant)) if relevant else None
+    # the cards are the programmes the answer cited: without an answer there are none to count
+    scores["titles_shown"] = ((sum(w in shown_labels for w in relevant) / len(relevant)) if relevant else None
+                              ) if not observation.get("answer_skipped") else None
     scores["titles_missing"] = [w for w in relevant if w not in found_labels]
     return scores
 
@@ -188,6 +190,11 @@ def explanation_check(answer, details):
     return sum(checks) / len(checks) if checks else None
 
 
+ANSWER_SCORES = ("must_contain", "must_contain_missing", "expected_answer_similarity", "citations_valid", "cited",
+                 "question_answer_similarity", "answer_programmes_similarity", "no_results_ok",
+                 "explanation_grounded", "reply_language", "reply_language_ok")
+
+
 def score_answer(case, observation, history_reply=None, similarity=None):
     """The answer against the row, and two checks that need no reference answer.
 
@@ -201,6 +208,9 @@ def score_answer(case, observation, history_reply=None, similarity=None):
     reply_language_ok    the answer is in the chosen reply language, or the question's language
                          when none was chosen (eval/benchmark/language.py); None when unclear
     """
+    if observation.get("answer_skipped"):
+        # the pipeline was not asked to answer (routing/search only): nothing to score here
+        return {key: None for key in ANSWER_SCORES}
     answer = observation.get("answer") or ""
     text = answer.casefold()
     must = case["answer_must_contain"]
