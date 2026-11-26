@@ -144,7 +144,9 @@ class Handler(BaseHTTPRequestHandler):
                 )
             )
             if identifier is None:
-                return self.send(409, {'error': 'Another question is running. Please wait.'})
+                message = ('Another question is running. Please wait.' if self.server.demo
+                           else 'All chat slots are busy. Please wait.')
+                return self.send(409, {'error': message})
             return self.send(202, {'id': identifier, 'history_window': 0 if self.server.demo else HISTORY_WINDOW})
         if suites:
             from ui import benchmark_api

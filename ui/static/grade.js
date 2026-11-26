@@ -166,6 +166,41 @@ function phaseRows(phases) {
     <td>${p.seconds !== null && p.seconds !== undefined ? seconds(p.seconds) : '-'}</td></tr>`).join('');
 }
 
+function runDuration(ms) {
+  const seconds = Math.max(0, Math.floor(ms / 1000));
+  const minutes = Math.floor(seconds / 60);
+  if (minutes >= 60) return `${Math.floor(minutes / 60)}h ${minutes % 60}m`;
+  return minutes ? `${minutes}m ${seconds % 60}s` : `${seconds}s`;
+}
+
+function runProgress(p, running) {
+  const total = p.total_runs || 0;
+  const done = p.done_runs || 0;
+  const started = Date.parse(p.started_at);
+  const now = Date.now();
+  const pipelineStarted = Date.parse(p.phases?.find((phase) => phase.phase.startsWith('Pipeline '))?.started_at);
+  const elapsed = (running ? now : Date.parse(p.ended_at)) - started;
+  const measuring = now - (Number.isFinite(pipelineStarted) ? pipelineStarted : started);
+  const active = running && Number.isInteger(p.started_runs) ? Math.max(0, p.started_runs - done) : null;
+  const status = [];
+  if (active > 0) status.push(`${active} in progress`);
+  if (Number.isFinite(elapsed)) status.push(`${runDuration(elapsed)} elapsed`);
+  if (running && total) {
+    if (done >= total) status.push('Finalizing results');
+    else if (done > 0 && measuring > 0) status.push(`~${runDuration(measuring / done * (total - done))} remaining`);
+    else status.push('Calculating ETA…');
+  }
+  return `<div class="run-meter">
+    <div class="run-meter-label">
+      ${total ? `<strong>${done} of ${total} questions answered (${Math.floor(done * 100 / total)}%)</strong>` : ''}
+      <span class="muted">${status.join(' &middot; ')}</span>
+    </div>
+    ${total || running ? `<progress class="run-progress" aria-label="Benchmark questions answered"
+      ${total ? `max="${total}" value="${done}"` : ''}></progress>` : ''}
+    ${p.current ? `<p class="muted">Now: ${escape(p.current)}</p>` : ''}
+  </div>`;
+}
+
 async function renderRun() {
   const suite = current();
   if (!suite) {
@@ -174,18 +209,17 @@ async function renderRun() {
     return;
   }
   const p = suite.progress;
-  const total = p.total_runs || 0, doneRuns = p.done_runs || 0;
   const running = ['starting', 'running'].includes(p.status);
+  const revision = suite.git_commit?.replace(/^([0-9a-f]{8})[0-9a-f]+$/, '$1');
   $('run-status').innerHTML = `
     <div class="panel-head"><h2>${escape(suite.name)}</h2>
       <span class="tag state-${escape(p.status)}">${escape(p.status)}</span>
       ${running ? '<button type="button" id="stop-run">Stop the run</button>' : ''}</div>
-    <p class="muted">Version <b>${escape(suite.version ?? '-')}</b>${suite.cases ? ` &middot; questions: <code>${escape(suite.cases.file)}</code>
+    <p class="muted">Version <b>${escape(suite.version ?? '-')}</b>${revision ? ` &middot; Commit <code>${escape(revision)}</code>` : ''}${suite.cases ? ` &middot; questions: <code>${escape(suite.cases.file)}</code>
       (${escape(suite.cases.version || 'no version')}, ${suite.cases.questions} questions)` : ''}${suite.limit ? ' &middot; quick try' : ''}
       &middot; folder <code>eval/benchmark_runs/${escape(suite.name)}/</code></p>
     ${p.experiments?.length ? `<p class="muted">Experiments: ${p.experiments.map((t) => `<span class="tag">${escape(t)}</span>`).join(' ')}</p>` : ''}
-    <p>${total ? `${doneRuns} of ${total} questions answered` : ''}${p.current ? ` &middot; now: ${escape(p.current)}` : ''}</p>
-    ${total ? `<progress max="${total}" value="${doneRuns}" class="run-progress"></progress>` : ''}
+    ${runProgress(p, running)}
     ${p.error ? `<pre class="source-text bad">${escape(p.error)}</pre>` : ''}
     <p class="muted">Started ${p.started_at ? new Date(p.started_at).toLocaleString() : '-'}${p.ended_at
       ? `, ended ${new Date(p.ended_at).toLocaleString()}` : ''}. The answers are graded when the run is done.</p>

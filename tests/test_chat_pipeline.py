@@ -657,8 +657,35 @@ def test_earlier_search_details_become_part_of_that_reply_in_the_history(monkeyp
     from ui.pipeline import Jobs
 
     jobs = Jobs.__new__(Jobs)
-    jobs.jobs, jobs.busy = {}, threading.Lock()
+    jobs.jobs, jobs.busy, jobs.jobs_lock = {}, threading.Lock(), threading.Lock()
     monkeypatch.setattr(threading.Thread, 'start', lambda self: None)  # do not run the graph
     identifier = jobs.start('why is number 2 not first?',
                             history=[['crime from Usedom', 'Here are two.', 'DETAILS'], ['hi', 'Hello!']])
     assert jobs.jobs[identifier]['history'] == [('crime from Usedom', 'Here are two.\n\nDETAILS'), ('hi', 'Hello!')]
+
+
+def test_chat_accepts_two_jobs_and_reuses_a_finished_slot(monkeypatch):
+    from types import SimpleNamespace
+
+    from data.psm.live import GUIDE
+    from ui import pipeline
+
+    scheduled = []
+    monkeypatch.setattr(pipeline.threading.Thread, 'start', lambda thread: scheduled.append(thread))
+    monkeypatch.setattr(pipeline, 'start_llm', lambda: None)
+    monkeypatch.setattr(pipeline, 'BM25Search', lambda: None)
+    monkeypatch.setattr(pipeline, 'load_decision_model', lambda: None)
+    monkeypatch.setattr(pipeline, 'build_graph', lambda *_: SimpleNamespace(invoke=lambda _: {}))
+    monkeypatch.setattr(pipeline, 'save_execution', lambda *_: None)
+    monkeypatch.setattr(GUIDE, 'start', lambda: None)
+
+    jobs = pipeline.Jobs()
+    first = jobs.start('First question')
+    second = jobs.start('Second question')
+    assert first and second and first != second
+    assert jobs.start('Third question') is None
+
+    scheduled[0].run()
+    assert jobs.jobs[first]['finished']
+    assert not jobs.jobs[second].get('finished')
+    assert jobs.start('Third question')

@@ -110,29 +110,31 @@ def test_live_title_gold_cannot_silently_point_to_another_event():
 
 def test_missing_live_gold_is_recorded_and_suite_continues(tmp_path, monkeypatch):
     from contextlib import contextmanager
+    import json
     from eval.benchmark import suite, __main__ as cli
-    from tests.test_grading import FakeSearch
-    called = []
+    from tests.test_grading import FakeSearch, fake_run_all
+
     @contextmanager
     def frozen(search, name, guide_snapshot=None):
         guide_snapshot.parent.mkdir(parents=True, exist_ok=True)
         guide_snapshot.write_text('{"guides": {}}')
         yield {'frozen_at': '2026-11-25T12:00:00+00:00'}
+
     monkeypatch.setattr(suite, 'frozen', frozen)
     monkeypatch.setattr(cli, 'load_pipeline', lambda: FakeSearch())
-    def run_all(*args, **kwargs):
-        called.append(True)
-        raise RuntimeError('questions started')
-    monkeypatch.setattr(cli, 'run_all', run_all)
+    monkeypatch.setattr(cli, 'run_all', fake_run_all)
     monkeypatch.setattr(validation, 'training_overlap', lambda rows: {'matches': {}})
-    with pytest.raises(RuntimeError, match='questions started'):
-        suite.run_suite('v001_missinggold', selected=['pl1'], folder=tmp_path)
-    assert called == [True]
-    import json
+    monkeypatch.setitem(suite.SETTINGS['benchmark'], 'bootstrap_samples', 5)
+
+    path = suite.run_suite('v001_missinggold', selected=['pl1'], folder=tmp_path)
+    results = json.loads(path.read_text())
+    assert len(results['runs']) == 200
     progress = json.loads((tmp_path / 'v001_missinggold' / 'progress.json').read_text())
-    assert progress['status'] == 'failed'
+    assert progress['status'] == 'done'
+    assert progress['done_runs'] == progress['total_runs'] == 200
     evidence = json.loads((tmp_path / 'v001_missinggold' / 'raw' / 'live_evidence.json').read_text())
     assert len(evidence['missing_positive_cases']) == 58
+    assert {'catalogue-source-47-da', 'catalogue-source-47-en'} <= set(evidence['missing_positive_cases'])
     saved_cases = json.loads((tmp_path / 'v001_missinggold' / 'raw' / 'cases.json').read_text())
     assert all('No matching airing was verified' in case['notes']
                for case in saved_cases if case['category'] == 'live')

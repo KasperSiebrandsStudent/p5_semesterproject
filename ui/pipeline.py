@@ -1,7 +1,7 @@
 """Runs the questions from the chat page through the orchestrator graph.
 
-The models and the indexes are loaded once when the server starts. One
-question runs at a time, and the page asks for its state every 400 ms.
+The models and the indexes are loaded once when the server starts. Two
+questions can run concurrently, and each page polls its own question state.
 """
 import sqlite3
 import threading
@@ -33,7 +33,8 @@ class Jobs:
         from data.psm.live import GUIDE
         GUIDE.start()
         self.jobs = {}
-        self.busy = threading.Lock()
+        self.jobs_lock = threading.Lock()
+        self.busy = threading.BoundedSemaphore(2)
         self.evaluation_runs = {}
         self.evaluation_lock = threading.Lock()
 
@@ -93,21 +94,31 @@ class Jobs:
         return {"metrics": row["metrics"], "dashboard": dashboard_data()}
 
     def start(self, question, history=None, history_summary='', viewer_country=None, response_language=None):
-        """Start a question in the background, or return None if one is running."""
+        """Start a question in the background, or return None if all slots are in use."""
         if not self.busy.acquire(blocking=False):
             return None
         identifier = uuid4().hex
-        # an earlier turn may carry the search details of its answer (search_details):
-        # they become part of that reply, so the follow-up step and the LLM see them
-        history = [(turn[0], turn[1] + (f'\n\n{turn[2]}' if len(turn) > 2 and turn[2] else ''))
-                   for turn in history or []]
-        self.jobs[identifier] = {'trace': Trace(question), 'history': history,
-                                 'history_summary': history_summary,
-                                 'viewer_country': viewer_country, 'response_language': response_language,
-                                 'state': None, 'error': None}
-        if len(self.jobs) > 50:
-            self.jobs.pop(next(iter(self.jobs)))
-        threading.Thread(target=self.run, args=(identifier,), daemon=True).start()
+        try:
+            # Search details in the history become part of the corresponding reply.
+            history = [(turn[0], turn[1] + (f'\n\n{turn[2]}' if len(turn) > 2 and turn[2] else ''))
+                       for turn in history or []]
+            job = {'trace': Trace(question), 'history': history, 'history_summary': history_summary,
+                   'viewer_country': viewer_country, 'response_language': response_language,
+                   'state': None, 'error': None}
+            with self.jobs_lock:
+                self.jobs[identifier] = job
+                if len(self.jobs) > 50:
+                    oldest_finished = next((key for key, existing in self.jobs.items() if existing.get('finished')), None)
+                    if oldest_finished is not None:
+                        self.jobs.pop(oldest_finished)
+                try:
+                    threading.Thread(target=self.run, args=(identifier,), daemon=True).start()
+                except Exception:
+                    self.jobs.pop(identifier)
+                    raise
+        except Exception:
+            self.busy.release()
+            raise
         return identifier
 
     def run(self, identifier):

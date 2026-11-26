@@ -76,6 +76,7 @@ on the same questions.
 | RRF limit 5 / 10 / 20 given to the answer | `--final-limits 5,10,20` |
 | Keyword rules after the router off / on | `--rules off,on` |
 | Steadier times (e.g. 100 questions × 3) | `--repeats 3` |
+| Compare throughput with one or more simultaneous conversations | `--workers 1` (default: 2) |
 | A quick try | `--limit 5` |
 
 The suite compares FunctionGemma before and after fine-tuning on these same

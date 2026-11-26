@@ -14,6 +14,7 @@ The router model is selected with DECISION_MODEL in .env.
 
 import os
 import re
+from threading import local
 from xml.etree import ElementTree as ET
 
 from dotenv import load_dotenv
@@ -74,6 +75,7 @@ class DecisionModel:
         self.model = model
         self.num_predict = num_predict
         self.think = think
+        self._last_response = local()
 
         installed_models = [model["model"] for model in client.list()["models"]]
         if self.model in FINETUNED_MODELS and self.model not in installed_models:
@@ -114,15 +116,16 @@ class DecisionModel:
                 options={"temperature": 0, "num_predict": self.num_predict},
             )
             record_usage(event, response)
-            self.last_output = {
+            output = {
                 "done_reason": getattr(response, "done_reason", None),
                 "output_tokens": getattr(response, "eval_count", None),
                 "content_chars": len(response.message.content or ""),
                 "tool_call_count": len(response.message.tool_calls or []),
             }
-            event.update(self.last_output)
+            event.update(output)
         # time to first token etc. of this call, also outside a trace (finetune/evaluate.py, dm1)
-        self.last_timing = ollama_timing(response)
+        self._last_response.output = output
+        self._last_response.timing = ollama_timing(response)
 
         calls = response.message.tool_calls or []
         if not calls:
@@ -133,6 +136,10 @@ class DecisionModel:
         call = calls[0].function
         args = ", ".join(f"{key}:<escape>{value}<escape>" for key, value in (call.arguments or {}).items())
         return f"call:{call.name}{{{args}}}"
+
+    @property
+    def last_timing(self):
+        return getattr(self._last_response, "timing", None)
 
     # ------------------------------------------------------------------
     # Parsing
@@ -198,6 +205,7 @@ class DecisionModel:
             trace.step("Route query")
 
         raw = self._generate(query)
+        router_response = getattr(getattr(self, "_last_response", None), "output", {})
         decision = self._parse(raw, finetuned=self.finetuned)
         parsed_ok = decision is not None
 
@@ -207,10 +215,10 @@ class DecisionModel:
         if decision is None:
             if trace is not None:
                 trace.add(router_raw=raw, parsed=False, overridden=overridden,
-                          router_response=getattr(self, "last_output", {}))
+                          router_response=router_response)
             raise ModelOutputError("invalid_router_output", self.model,
                                    "No valid tool call was returned.",
-                                   **getattr(self, "last_output", {}))
+                                   **router_response)
 
         if MIXED_AVAILABILITY.search(query) and decision["tool"] == SEARCH_DB:
             decision["filters"].pop("live", None)
@@ -237,7 +245,7 @@ class DecisionModel:
         if trace is not None:
             trace.add(
                 router_raw=raw,
-                router_response=getattr(self, "last_output", {}),
+                router_response=router_response,
                 parsed=parsed_ok,
                 overridden=overridden,
                 route=decision["tool"],

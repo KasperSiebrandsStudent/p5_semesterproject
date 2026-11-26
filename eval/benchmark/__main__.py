@@ -54,12 +54,16 @@ def arguments():
     parser.add_argument("--context-drops", default="", help="context groups to leave out one at a time, e.g. none,description")
     parser.add_argument("--rules", default="off", help="off, on, or off,on (%(default)s: as the chat runs)")
     parser.add_argument("--repeats", type=int, default=1, help="run every question this many times")
+    parser.add_argument("--workers", type=int, default=SETTINGS["benchmark"]["suite"]["workers"],
+                        help="concurrent conversations (%(default)s)")
     parser.add_argument("--limit", type=int, help="only the first N questions of the CSV")
     parser.add_argument("--output", default=SETTINGS["results_dir"], help="folder for the results (%(default)s)")
     parser.add_argument("--no-similarity", action="store_true", help="skip the BGE-M3 score of expected_answer")
     args = parser.parse_args()
     if args.repeats < 1 or (args.limit is not None and args.limit < 1):
         parser.error("--repeats and --limit must be positive")
+    if args.workers < 1:
+        parser.error("--workers must be positive")
     rules = {"off": False, "on": True}
     if any(value not in rules for value in words(args.rules)):
         parser.error("--rules takes off, on or off,on")
@@ -202,13 +206,14 @@ def main():
         encoder = OllamaEncoder(DEFAULT_MODEL)
 
     started = time.time()
-    runs = run_all(cases, variants, search, setups.Routers(), args.repeats, similarity_of(encoder))
+    runs = run_all(cases, variants, search, setups.Routers(), args.repeats, similarity_of(encoder),
+                   workers=args.workers)
     tables = summary.summarize(runs, SETTINGS["benchmark"]["bootstrap_samples"])
     print_overview(tables)
 
     results = {
         "meta": dict(report.meta(args, case_file.file_hash(args.cases), variants, search, created),
-                     seconds=round(time.time() - started, 1)),
+                     workers=args.workers, seconds=round(time.time() - started, 1)),
         "summary": tables,
         **summary.broadcasters(runs),
         "comparisons": summary.compare(runs),

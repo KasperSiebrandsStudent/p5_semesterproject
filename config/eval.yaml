@@ -35,7 +35,7 @@ benchmark:
   # eval/benchmark/experiments.py (same tags).
   suite:
     base_setup: default
-    workers: 4                  # independent conversations run concurrently; turns stay in order
+    workers: 2                  # independent conversations run concurrently; turns stay in order
     graded_experiments: [pl1, pl2]   # the whole pipelines, whose answers the team grades by hand
     repeats: 1                  # run every question this many times (steadier times)
     pool_depth: 10              # programmes per answer that go into the pool to grade

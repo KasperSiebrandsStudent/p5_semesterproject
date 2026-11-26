@@ -71,6 +71,41 @@ def invalid_router():
     return router
 
 
+def test_parallel_routes_keep_their_own_response_metadata(monkeypatch):
+    from concurrent.futures import ThreadPoolExecutor
+    from threading import Barrier
+    from types import SimpleNamespace
+
+    monkeypatch.setattr(llm.client, 'list', lambda: {'models': [{'model': 'test-router'}]})
+
+    def chat(messages, **kwargs):
+        tokens = int(messages[-1]['content'])
+        return SimpleNamespace(message=SimpleNamespace(content='call:llm_answer{}', tool_calls=[]),
+                               eval_count=tokens, done_reason='stop', prompt_eval_duration=1_000_000,
+                               eval_duration=tokens * 1_000_000)
+
+    monkeypatch.setattr(llm.client, 'chat', chat)
+    router = DecisionModel(model='test-router')
+    generate = router._generate
+    responses_ready = Barrier(2)
+
+    def generate_together(query):
+        raw = generate(query)
+        responses_ready.wait(timeout=5)
+        return raw
+
+    monkeypatch.setattr(router, '_generate', generate_together)
+
+    def route(query):
+        trace = Trace(query)
+        assert router.route(query, trace)['tool'] == 'llm_answer'
+        data = trace.record['steps'][0]['data']
+        return data['router_response']['output_tokens'], router.last_timing['generate_seconds']
+
+    with ThreadPoolExecutor(2) as executor:
+        assert list(executor.map(route, ['5', '10'])) == [(5, 0.005), (10, 0.01)]
+
+
 def test_invalid_router_output_does_not_fall_through_to_direct_answer(monkeypatch):
     calls=[]
     monkeypatch.setattr('orchestrator.nodes.generate_llm_answer',lambda **kw:calls.append(kw))

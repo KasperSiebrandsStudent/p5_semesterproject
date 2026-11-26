@@ -112,6 +112,7 @@ def suites(folder=None):
         if progress.get("status") in ("starting", "running") and not alive(progress.get("pid")):
             progress["status"] = "stopped"  # the process is gone without finishing
         listed.append({"name": path.name, "version": run_files.version_of(path.name), "progress": progress,
+                       "git_commit": manifest.get("git_commit"),
                        "cases": manifest.get("cases"), "limit": manifest.get("limit"),
                        "results": run_files.results_path(path).is_file(),
                        "final": (run_files.final_folder(path) / "final.json").is_file()})

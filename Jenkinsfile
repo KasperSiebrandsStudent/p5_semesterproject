@@ -11,6 +11,8 @@ pipeline {
     parameters {
         booleanParam(name: 'CODE_TEST', defaultValue: true, description: 'Run the unit tests in the container')
         booleanParam(name: 'LOAD_MODELS', defaultValue: false, description: 'Start Ollama on GPU Worker 3 and pull the models')
+        choice(name: 'OLLAMA_NUM_PARALLEL', choices: ['2', '4'], description: 'Maximum parallel requests per Ollama model')
+        choice(name: 'OLLAMA_CONTEXT_LENGTH', choices: ['16384', '32768', '131072'], description: 'Default Ollama context tokens per request')
         booleanParam(name: 'FREEZE_CATALOGUE', defaultValue: true, description: 'Preserve the catalogue and running UI during benchmarks. Clear to allow database updates and UI replacement for this build.')
         booleanParam(name: 'DATABASE', defaultValue: false, description: 'Update the database with the new programmes of 3Cat and ARD')
         choice(name: 'DATABASE_SOURCE', choices: ['all', '3cat', 'ard', 'zdf'], description: 'Broadcaster to update when DATABASE is selected')
@@ -34,14 +36,14 @@ pipeline {
         stage('Build image') {
             agent { label 'GPU Worker 2' }
             steps {
-                sh 'docker build -f deploy/ui/Dockerfile -t $IMAGE -t ebu-chat-ui:latest .'
+                sh 'docker build --build-arg EBU_GIT_COMMIT="$(git rev-parse HEAD)" -f deploy/ui/Dockerfile -t $IMAGE -t ebu-chat-ui:latest .'
             }
         }
         stage('Code test') {
             when { expression { params.CODE_TEST } }
             agent { label 'GPU Worker 2' }
             steps {
-                sh 'docker run --rm $IMAGE python -m pytest -q tests/test_chat_demo.py tests/test_chat_pipeline.py tests/test_psm_data.py tests/test_finetune.py'
+                sh 'docker run --rm $IMAGE python -m pytest -q tests/test_chat_demo.py tests/test_chat_pipeline.py tests/test_psm_data.py tests/test_finetune.py tests/test_daily_benchmark_cases.py tests/test_benchmark_validation.py tests/test_model_output_errors.py'
             }
         }
         stage('Load models') {
@@ -60,19 +62,23 @@ pipeline {
                             fi
                             echo 'Ollama container cannot access NVIDIA GPU; recreating it.'
                             docker rm -f ebu-ollama
-                        elif ! docker inspect ebu-ollama --format '{{range .Config.Env}}{{println .}}{{end}}' | grep -qx 'OLLAMA_NUM_PARALLEL=4'; then
-                            if [ "$FREEZE_CATALOGUE" = 'true' ]; then
-                                echo 'Ollama concurrency update deferred while FREEZE_CATALOGUE is enabled.'
-                            else
-                                echo 'Recreating Ollama with four parallel requests.'
-                                docker rm -f ebu-ollama
+                        else
+                            ollama_settings=$(docker inspect ebu-ollama --format '{{range .Config.Env}}{{println .}}{{end}}')
+                            if ! printf '%s\\n' "$ollama_settings" | grep -Fxq "OLLAMA_NUM_PARALLEL=$OLLAMA_NUM_PARALLEL" ||
+                               ! printf '%s\\n' "$ollama_settings" | grep -Fxq "OLLAMA_CONTEXT_LENGTH=$OLLAMA_CONTEXT_LENGTH"; then
+                                if [ "$FREEZE_CATALOGUE" = 'true' ]; then
+                                    echo "Ollama settings update deferred while FREEZE_CATALOGUE is enabled (requested parallel=$OLLAMA_NUM_PARALLEL, context=$OLLAMA_CONTEXT_LENGTH)."
+                                else
+                                    echo "Recreating Ollama with parallel=$OLLAMA_NUM_PARALLEL, context=$OLLAMA_CONTEXT_LENGTH."
+                                    docker rm -f ebu-ollama
+                                fi
                             fi
                         fi
                     fi
                     if ! docker inspect ebu-ollama >/dev/null 2>&1; then
                         docker run -d --name ebu-ollama --restart unless-stopped --gpus all \
                             -p 11434:11434 -v ebu-ollama-models:/root/.ollama \
-                            -e OLLAMA_CONTEXT_LENGTH=131072 -e OLLAMA_NUM_PARALLEL=4 ollama/ollama
+                            -e "OLLAMA_CONTEXT_LENGTH=$OLLAMA_CONTEXT_LENGTH" -e "OLLAMA_NUM_PARALLEL=$OLLAMA_NUM_PARALLEL" ollama/ollama
                     fi
                     timeout 60 sh -c 'until curl -sf http://127.0.0.1:11434/api/tags >/dev/null; do sleep 1; done'
                     if [ "$LOAD_MODELS" = 'true' ]; then

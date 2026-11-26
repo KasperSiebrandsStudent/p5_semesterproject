@@ -127,9 +127,14 @@ replaces the UI container. If there is no database yet, Host UI builds a small
 one first. The database and search indexes are kept in the Docker volumes
 `ebu-chat-qdrant` and `ebu-chat-indexes`.
 
-Ollama is configured for four parallel requests per model. An existing Ollama
-container receives this setting when a build runs with `FREEZE_CATALOGUE` cleared
-and `HOST_UI` or `LOAD_MODELS` selected. That build recreates Ollama if needed.
+The chat and the benchmark suite each run up to two questions at a time.
+Ollama defaults to two parallel requests per model and a 16,384-token context
+per request. Both Ollama settings are available under Build with Parameters.
+To apply them and deploy the latest `/grade` page, run a maintenance build
+with `HOST_UI` selected and `FREEZE_CATALOGUE` cleared. An existing Ollama
+container is recreated if its settings differ. Schedule the build between
+benchmark runs. On GPU Worker 3, `docker exec ebu-ollama ollama ps` shows
+whether the active model fits fully on the GPU.
 
 The benchmark page saves its runs, grades, logs and final reports in the
 Docker volume `ebu-chat-benchmarks`, mounted at `/app/eval/benchmark_runs` on
