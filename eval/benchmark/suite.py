@@ -10,7 +10,7 @@ The benchmark page (/grade) starts the same command with the experiments ticked 
 Each experiment has a tag and changes one thing of the base setup (config/eval.yaml,
 benchmark.suite.experiments; the reasons and metrics are in experiments.py):
 
-    dm1  FunctionGemma before and after fine-tuning (its own test set, finetune/benchmark.py)
+    dm1  FunctionGemma before and after fine-tuning (the same catalogue questions as the suite)
     dm2  router: fine-tuned FunctionGemma, gpt-oss:20b, Gemma 4 E4B (gpt-oss always answers)
     dm3  keyword rules after the router off / on
     rt1  keyword search, meaning search, both
@@ -51,6 +51,7 @@ from pathlib import Path
 from config import load_yaml, project_path
 from eval.benchmark import cases as case_file
 from eval.benchmark import report, runs as run_files, setups, summary
+from eval.benchmark import daily_cases, validation
 from eval.benchmark.experiments import EXPERIMENTS
 from eval.benchmark.freeze import frozen
 
@@ -149,8 +150,12 @@ class Progress:
     def question(self, experiment):
         """Called before each question; the page shows the experiment, not the pipeline, to keep grading blind."""
         self.data["current"] = f"Experiment: {experiment}"
-        self.data["done_runs"] = self.data["started_runs"]
         self.data["started_runs"] += 1
+        self.write()
+
+    def completed(self, folder, answer):
+        run_files.append_answer(folder, answer)
+        self.data["done_runs"] += 1
         self.write()
 
     def finish(self, status, error=None):
@@ -174,6 +179,7 @@ def run_suite(name, limit=None, selected=None, folder=None):
         raise ValueError(f"{folder} already holds a run; start a new version instead")
     folder.mkdir(parents=True, exist_ok=True)
     cases_path = SETTINGS["benchmark"]["cases"]
+    daily_cases.ensure_template(cases_path)
     cases = case_file.read_cases(cases_path)[:limit]
     if not cases:
         raise ValueError(f"{cases_path} has no questions")
@@ -198,6 +204,13 @@ def run_suite(name, limit=None, selected=None, folder=None):
             experiment_of.setdefault(variant, experiment)
 
     try:
+        use_daily = project_path(cases_path) == project_path(daily_cases.TEMPLATE)
+        if use_daily:
+            with progress.phase("Validate evaluation/training separation"):
+                separation = validation.training_overlap(cases)
+                run_files.write_json(run_files.raw_folder(folder) / "training_separation.json", separation)
+                if any(separation["matches"].values()):
+                    raise ValueError(f"Benchmark questions overlap training/validation data: {separation['matches']}")
         with progress.phase("Load the pipeline"):
             search = load_pipeline()
             encoder = None
@@ -206,7 +219,38 @@ def run_suite(name, limit=None, selected=None, folder=None):
                 encoder = OllamaEncoder(DEFAULT_MODEL)
 
         runs, graphs, routers = [], {}, setups.Routers()
-        with frozen(search, name) as freeze:
+        use_daily = project_path(cases_path) == project_path(daily_cases.TEMPLATE)
+        guide_path = run_files.raw_folder(folder) / "guides.json" if use_daily and any(
+            case["category"] == "live" for case in cases) else None
+        with frozen(search, name, guide_snapshot=guide_path) as freeze:
+            if use_daily:
+                cases = daily_cases.for_day(cases, datetime.fromisoformat(freeze["frozen_at"]))
+                if guide_path:
+                    guide_data = json.loads(guide_path.read_text(encoding="utf-8"))
+                    cases = daily_cases.match_live_questions(cases, guide_data["guides"])
+                    evidence = validation.live_evidence(cases, guide_data["guides"])
+                    run_files.write_json(run_files.raw_folder(folder) / "live_evidence.json", evidence)
+                    if evidence["missing_positive_cases"]:
+                        missing = set(evidence["missing_positive_cases"])
+                        for case in cases:
+                            if case["id"] in missing:
+                                case["notes"] += " No matching airing was verified in the frozen guide."
+                        print("No verified live airing in the frozen guide for: "
+                              + ", ".join(evidence["missing_positive_cases"]) + ". Continuing with unverified cases.",
+                              flush=True)
+                missing_titles = validation.missing_title_evidence(cases, search)
+                if missing_titles:
+                    run_files.write_json(run_files.raw_folder(folder) / "missing_title_evidence.json", missing_titles)
+                    for case in cases:
+                        evidence = missing_titles.get(case['id'])
+                        if evidence and not evidence['verified']:
+                            case['expected_no_results'] = None
+                            case['notes'] += ' Absence could not be verified in the frozen catalogue; no-results score disabled.'
+                run_files.write_json(run_files.raw_folder(folder) / "cases.json", cases)
+                separation = validation.training_overlap(cases)
+                run_files.write_json(run_files.raw_folder(folder) / "training_separation.json", separation)
+                if any(separation["matches"].values()):
+                    raise ValueError(f"Benchmark questions overlap training/validation data: {separation['matches']}")
             for experiment, names in planned["experiments"].items():
                 todo = [v for v in planned["variants"] if v["name"] in names and experiment_of[v["name"]] == experiment]
                 if not todo:
@@ -218,8 +262,8 @@ def run_suite(name, limit=None, selected=None, folder=None):
                                             variant=variant["name"]):
                             runs += run_all(cases, [variant], search, routers, repeats, similarity_of(encoder),
                                             progress=lambda *_, e=experiment: (progress.question(e)),
-                                            graphs=graphs, done=lambda answer: run_files.append_answer(
-                                                folder, answer))
+                                            graphs=graphs, done=lambda answer: progress.completed(folder, answer),
+                                            workers=SUITE.get("workers", 4))
                             progress.data["done_runs"] = len(runs)
                             progress.write()
 

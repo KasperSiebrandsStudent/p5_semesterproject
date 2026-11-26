@@ -8,10 +8,9 @@ benchmark_router:
 
 # python -m eval.benchmark (eval/benchmark/README.md)
 benchmark:
-  # the questions: Peter's 100 bilingual catalogue questions, version 2 (ZDF and dated live
-  # TV cases; eval/catalogue_metrics/README.md). Version 1 and the small example
-  # set eval/cases/benchmark.csv stay for reference.
-  cases: eval/cases/catalogue_bilingual_100_v2.csv
+  # Generated bilingual 200-question set: catalogue, dated live, direct and follow-up cases.
+  # Regenerate with python -m eval.catalogue_metrics.dataset_v3; see eval/catalogue_metrics/README.md.
+  cases: eval/cases/catalogue_bilingual_200_v3.csv
   # every run of the suite: one versioned folder each, v001_<date>, v002_<date> ... (eval/benchmark/runs.py)
   runs_dir: eval/benchmark_runs
   # The pipelines to compare. router: "functiongemma" is the router of the chat
@@ -21,6 +20,7 @@ benchmark:
   # Check that each model is on the Ollama server (ollama list) before a run.
   setups:
     default:  {router: functiongemma, answer: gpt-oss:20b}                     # the chat as it runs today
+    base_router: {router: functiongemma_base, answer: gpt-oss:20b}             # untrained FunctionGemma
     gpt_oss:  {router: gpt-oss:20b,   answer: gpt-oss:20b, router_think: low}  # the LLM does both jobs
     small:    {router: gemma4:e4b,    answer: gemma4:e4b}                      # a small language model does both jobs
     gemma_router: {router: gemma4:e4b, answer: gpt-oss:20b}                    # the small model only routes (dm2)
@@ -35,11 +35,12 @@ benchmark:
   # eval/benchmark/experiments.py (same tags).
   suite:
     base_setup: default
+    workers: 4                  # independent conversations run concurrently; turns stay in order
     graded_experiments: [pl1, pl2]   # the whole pipelines, whose answers the team grades by hand
     repeats: 1                  # run every question this many times (steadier times)
     pool_depth: 10              # programmes per answer that go into the pool to grade
     experiments:
-      dm1: {finetune: test}                                    # FunctionGemma before/after fine-tuning, on this split
+      dm1: {setups: [base_router, default]}                     # same catalogue questions as dm2 and dm3
       dm2: {setups: [default, gpt_oss, gemma_router]}          # routers; gpt-oss:20b always answers
       dm3: {rules: [off, on]}                                  # keyword rules after the router
       rt1: {retrievers: [hybrid, bm25, dense]}                 # keyword, meaning, both
@@ -56,5 +57,5 @@ benchmark:
   # Grading by hand on the benchmark page
   grading:
     graders: [Jonas, Peter, Katrine, Kasper]
-    overlap: 20       # answers every grader grades, for the agreement; the rest is split between them
-    pool_overlap: 5   # questions whose programme pool every grader grades
+    overlap: 0        # split answers between graders without shared assignments
+    pool_overlap: 0   # split question pools between graders without shared assignments

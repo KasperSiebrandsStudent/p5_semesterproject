@@ -19,6 +19,7 @@ from xml.etree import ElementTree as ET
 from dotenv import load_dotenv
 from eval.tracing import ollama_timing, operation, record_usage
 from models.llm import KEEP_ALIVE, client
+from models.output_errors import ModelOutputError
 from models.query_builder import load_template
 from models.router_rules import ROUTER_SYSTEM_PROMPT, _clean, apply_rules, apply_scope
 from models.tool import FINETUNED_PROMPT, LLM_ANSWER, SEARCH_DB, TOOL_NAMES, TOOLS
@@ -113,6 +114,13 @@ class DecisionModel:
                 options={"temperature": 0, "num_predict": self.num_predict},
             )
             record_usage(event, response)
+            self.last_output = {
+                "done_reason": getattr(response, "done_reason", None),
+                "output_tokens": getattr(response, "eval_count", None),
+                "content_chars": len(response.message.content or ""),
+                "tool_call_count": len(response.message.tool_calls or []),
+            }
+            event.update(self.last_output)
         # time to first token etc. of this call, also outside a trace (finetune/evaluate.py, dm1)
         self.last_timing = ollama_timing(response)
 
@@ -197,7 +205,12 @@ class DecisionModel:
         if self.use_rules:
             decision, parsed_ok, overridden = apply_rules(decision, query)
         if decision is None:
-            decision = {"tool": LLM_ANSWER}
+            if trace is not None:
+                trace.add(router_raw=raw, parsed=False, overridden=overridden,
+                          router_response=getattr(self, "last_output", {}))
+            raise ModelOutputError("invalid_router_output", self.model,
+                                   "No valid tool call was returned.",
+                                   **getattr(self, "last_output", {}))
 
         if MIXED_AVAILABILITY.search(query) and decision["tool"] == SEARCH_DB:
             decision["filters"].pop("live", None)
@@ -224,6 +237,7 @@ class DecisionModel:
         if trace is not None:
             trace.add(
                 router_raw=raw,
+                router_response=getattr(self, "last_output", {}),
                 parsed=parsed_ok,
                 overridden=overridden,
                 route=decision["tool"],

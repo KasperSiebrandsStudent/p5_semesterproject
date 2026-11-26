@@ -56,6 +56,12 @@ def score_route(case, observation):
                       filters_missing=None, filters_extra=None)
     else:
         given = {k: v for k, v in (route.get("filters") or {}).items() if v not in (None, "", [])}
+        if case.get("expected_filter_scope") == "constraints":
+            # This case specifies hard constraints, not mandatory wording of the search.
+            # Cast/director, language, live time etc. still count, including invented constraints.
+            from models.query_builder import load_template
+            search_fields = {key for key, spec in load_template().items() if spec.get("mode") == "search"}
+            given = {k: v for k, v in given.items() if k not in search_fields or k in expected}
         want = {(k, norm(v)) for k, v in expected.items()}
         got = {(k, norm(v)) for k, v in given.items()}
         hit = len(want & got)

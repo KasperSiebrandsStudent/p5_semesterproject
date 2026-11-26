@@ -10,13 +10,23 @@ python -m eval.benchmark --setups default,gpt_oss,small   # three pipelines on t
 
 ## The questions: a CSV
 
-The suite runs `eval/cases/catalogue_bilingual_100_v2.csv` (`benchmark.cases`
-in `config/eval.yaml`): Peter's 100 catalogue-grounded questions, 50 Danish and
-50 English, version 2 with ZDF and dated live TV cases
-(`eval/catalogue_metrics/README.md`). Its version is recorded in every run's
-manifest. Version 1 and the small example set `eval/cases/benchmark.csv` stay
-for reference. All V2 questions should search, so the direct answer, follow-up
-and result-question parts are only tested with the example set.
+The suite runs `eval/cases/catalogue_bilingual_200_v3.csv` (configured in
+`config/eval.yaml`). Regenerate it with `python -m eval.catalogue_metrics.dataset_v3`.
+The 200 questions include 50 title lookups and 10 no-results questions, made
+from five invented titles in Danish and English. At suite start the requested
+title is checked against the loaded broadcaster index. The result is saved in
+`raw/missing_title_evidence.json`. If the source index is unavailable or has a
+matching title, the no-results score is disabled for that question. This check
+only covers the titles in the loaded catalogue snapshot.
+It builds bilingual on-demand, dated live, direct and follow-up cases from its
+own source evidence. See `eval/catalogue_metrics/README.md` for its
+coverage and evidence limitations.
+
+If the standard CSV is missing, starting the suite regenerates it. Each run
+dates its live questions to the start date in the programme-guide timezone,
+refreshes and freezes the guides, and saves the actual questions and guides in
+`raw/cases.json` and `raw/guides.json`. A later run may therefore use different
+live programmes; compare experiments within the same run.
 
 To write your own, start from `eval/cases/benchmark.csv`. Only `question` is
 required; an empty cell is not checked.
@@ -68,8 +78,9 @@ on the same questions.
 | Steadier times (e.g. 100 questions × 3) | `--repeats 3` |
 | A quick try | `--limit 5` |
 
-FunctionGemma before/after fine-tuning is measured on its own test set by
-`python -m finetune.benchmark` (finetune/README.md).
+The suite compares FunctionGemma before and after fine-tuning on these same
+catalogue questions. The standalone `python -m finetune.benchmark` separately
+measures the router on its own test split (finetune/README.md).
 
 ## The results
 
@@ -158,7 +169,7 @@ chat's limits), so a difference comes from that one thing.
 
 | Tag | Experiment | The question | Why | Metrics (↑ higher, ↓ lower is better) |
 |---|---|---|---|---|
-| `dm1` | FunctionGemma before and after fine-tuning | Did fine-tuning make the small router better at our tool calls? | The pipeline relies on a 270M-parameter router. Fine-tuning is only worth its cost if it clearly improves valid calls, the right tool and the right filters on questions it was not trained on. | Valid tool call ↑, Right tool ↑, Exact call ↑, Argument F1 ↑, Router time to first token (s) ↓ |
+| `dm1` | FunctionGemma before and after fine-tuning | Did fine-tuning make the small router better at our tool calls? | The pipeline relies on a 270M-parameter router. Compare the base and fine-tuned model on the same benchmark questions. | Right tool ↑, Search words F1 ↑, Filters exact ↑, Filters F1 ↑, Router time to first token (s) ↓ |
 | `dm2` | Router: fine-tuned FunctionGemma vs gpt-oss:20b vs Gemma 4 E4B | Is the small fine-tuned router as good as a large or a mid-sized general model at routing, how much faster is it, and does a routing difference reach the answer? | Routing decides everything after it: a wrong tool or filter cannot be repaired by the answer. A small router is cheap and fast; this shows what it costs in quality against the alternatives. It also answers whether a separate router is needed at all, or the large model can route itself. | Right tool ↑, Search words F1 ↑, Filters exact ↑, Filters F1 ↑, Meets filters ↑, Pooled nDCG@5 ↑, Valid citations ↑, Semantic faithfulness ↑, Question-answer similarity ↑, Routing time (s) ↓, Router time to first token (s) ↓, Question to answer (s) ↓, Input tokens ↓ |
 | `dm3` | Keyword rules after the router: off vs on | Do the hand-written rules still fix router mistakes after fine-tuning, or do they cause new ones? | Rules are brittle and language-specific. If the fine-tuned router no longer needs them, they can go. | Right tool ↑, Filters exact ↑, Filters F1 ↑, Meets filters ↑, Pooled nDCG@5 ↑ |
 | `rt1` | Search: keyword vs meaning vs both | Does each search add something, and is the fused (hybrid) ranking better than either alone? | Hybrid search costs a second index and a fusion step. It is only justified if it finds programmes one search alone misses, e.g. Danish questions about German or Catalan programmes. | Pooled nDCG@5 ↑, Pooled recall ↑, Pooled precision@5 ↑, nDCG@10 (expected titles) ↑, Recall@10 (expected titles) ↑, Meets filters ↑, Search time (s) ↓ |
@@ -278,9 +289,9 @@ Every experiment's tables are also split, not run again:
 
 Faithfulness asks whether the answer stays with what it was given; the fact check whether it is true. An answer can be faithful to a wrong catalogue entry, or true without support in its sources, so both are measured. Semantic similarity is automatic and cheap; the hand grades show whether it can stand in for the hand fact check (the ROC AUC in the final results).
 
-A pipeline several experiments share runs once (25 pipelines when all are
-ticked). `dm1` is not a pipeline: it compares the base and the fine-tuned
-FunctionGemma on the router test set (`finetune/benchmark.py`). "Quick try"
+A pipeline several experiments share runs once. `dm1` compares the base and
+fine-tuned FunctionGemma using the same questions as `dm2` and `dm3`.
+Missing reference fields are not scored. "Quick try"
 runs only the first questions. From the terminal:
 
 ```sh
@@ -308,7 +319,7 @@ started and ended. The page shows the phases while it runs.
 
 **Time to first token** is measured for both models of a question:
 `router_ttft_seconds` (the decision model) and `answer_ttft_seconds` (the
-model writing the answer), and for dm1 per router on its test set. It is
+model writing the answer), including each router in dm1. It is
 Ollama's own measurement of loading the model and reading the prompt until the
 first output token, so it is the same for a streamed answer and a router's
 tool call, has no network time, and compares models fairly. `first_token_seconds`
@@ -330,7 +341,6 @@ eval/benchmark_runs/
     raw/answers.jsonl           every answer the moment it is scored: kept if the run stops early
     raw/results.json            every question of every pipeline, all scores and timings
     raw/runs.csv                the same, one row per question and pipeline
-    raw/finetune/               dm1: FunctionGemma before and after fine-tuning
     grades/<grader>.json        the hand grades, one file per grader
     final/                      for the report: final.json, summary.md, tables/, heatmaps/
 ```
@@ -339,9 +349,12 @@ A version is never reused or overwritten: the suite refuses a run name that
 already holds a run (its answers would no longer match the grades given to
 it), from the page and from `--name` alike. The final results can be made
 again inside a run after more grading; that only replaces the run's `final/`.
-Everything except `progress.json` and `log.txt` is committed, so the team
-shares runs, grades and results through git: commit your `grades/<name>.json`
-when you have graded. In the report, name the version you cite (e.g. "v003").
+On the Jenkins deployment, this folder is backed by the Docker volume
+`ebu-chat-benchmarks` on GPU Worker 2, including progress and logs. It survives
+container replacement; see the cluster section of the root README for export
+and migration instructions. Local runs can still be shared through git; commit
+your `grades/<name>.json` when you have graded. In the report, name the version
+you cite (e.g. "v003").
 
 **2. Grade answers.** Choose your name (Jonas, Peter, Katrine or Kasper,
 `benchmark.grading.graders`). The answers of the whole pipelines are graded:
@@ -367,9 +380,11 @@ selected. On a yes/no row, 1 is yes and 3 is no. ← and → go to the previous 
 next answer. Clicking a button selects its row too. The same keys work on the
 programme pool.
 
-Everybody grades the same first `overlap` answers (20), so the agreement can
-be measured; the rest is dealt out between the graders. Each grader has a file
-of their own (`grades/<name>.json`), so you can grade at the same time.
+Answers and question pools are split between the four graders without shared
+assignments. Each grader has a file of their own (`grades/<name>.json`), so you
+can grade at the same time. With no shared assignments, agreement between
+graders cannot be measured. Changing the overlap settings also changes
+assignments for existing runs; saved grades remain in their files.
 
 **3. Grade programmes.** Per question, every distinct programme any pipeline
 of any experiment gave to the answer (its top `pool_depth`) is graded once, in
@@ -474,3 +489,66 @@ shares are unavailable without labels; record an unbiased review sample and its
 size. Embedding similarity and valid citations are diagnostics, not correctness
 or faithfulness judgments. The review is answer-level, so one unsupported claim
 makes an answer unsupported; it is not a claim-level faithfulness percentage.
+
+
+## Benchmark validation (25 November 2026)
+
+The 200-question template separates hard constraints from search text with
+`expected_filter_scope=constraints`. A correct optional title/search term is
+not an invented hard filter; unrequested cast, audio, subtitle, duration etc.
+still count as extra constraints. CSVs without the scope column keep strict
+scoring (`all`). This does not certify the topic or title as correct: retrieval
+and manual answer grades still evaluate those.
+
+Four bilingual direct-question pairs were replaced to remove six exact matches
+to the current generated training split. Before standard-suite inference,
+`raw/training_separation.json` records exact normalized overlap against current
+generated training/validation examples and saved `finetune/data/train.jsonl`
+and `val.jsonl`, if available. Any overlap aborts. Missing actual training files
+are explicitly reported; the generated check alone does not prove that a
+deployed model never saw an example, nor does it detect semantic paraphrases.
+
+DM1 uses the same FunctionGemma prompt, call parser, role, output budget and
+rules setting for both weights. A missing trained model fails instead of
+silently evaluating the base model twice. The production chat is unchanged.
+
+Live questions are dated once at run start. The nearest matching time on that
+date is selected from the frozen guide, including requested subtitles/audio and
+maximum duration, and is written into the question and its expected filters.
+`raw/live_evidence.json` preserves the matching event records, identities,
+channels, times and timezone per question. A case without a verified match is
+listed in `missing_positive_cases`, marked in `raw/cases.json`, and reported in
+the log. The run continues with the original question and without treating the
+missing evidence as a negative label. Review those cases when interpreting results.
+All pipelines within a run share those same dated cases and frozen guide.
+
+Empty visible model answers are retained verbatim and counted as errors, even
+when the API returned successfully. There is no silent retry or replacement
+answer. The PSM-only suite loads its existing catalogue/indexes without the
+unrelated legacy Kaggle preparation step.
+
+## Explicit model-output failures
+
+A missing/invalid router call raises `invalid_router_output`; it is not treated
+as a successful `llm_answer` decision. A completed stream with no visible text
+raises `empty_model_response`, and a stream ending without its completion event
+raises `incomplete_model_stream`. Thinking is counted separately and never used
+as a substitute answer. These checks do not change model weights, prompts,
+thinking settings or output budgets, and do not retry requests.
+
+Failed questions remain benchmark rows. They preserve the last successful
+route, source context, retrieved programmes, component timings and token usage.
+`error_code`, `error_details`, `router_raw`, `router_parsed` and `router_response` distinguish a
+router failure from an answer-model failure. No failed response becomes a
+conversation-history turn. The interactive UI reports an error and retains the
+same diagnostic fields in its execution trace.
+
+The diagnostic on 25 November reproduced an empty base FunctionGemma response
+at both 96 and 512 output tokens, ending with `stop`, while the fine-tuned model
+returned a valid search call at both budgets. In six separate GPT-OSS calls
+(three fixed seeds, each with `think=False` and `think=low`), the direct-answer
+prompt for a catalogue request with no source context produced thinking only,
+ending with `stop`. This establishes the failure chain, not a general cause of
+empty output inside the model/server. Keep these failures visible when comparing
+routers; successful parsing or a nonempty answer alone does not establish that
+the selected tool or the answer's facts are correct.

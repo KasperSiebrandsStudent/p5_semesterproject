@@ -19,6 +19,7 @@ STAGE_STEPS = {
 }
 STAGE_FOR_STEP = {label: stage for stage, labels in STAGE_STEPS.items() for label in labels}
 STEP_FIELDS = {
+    "error_code", "error_message", "router_response",
     "route", "response_language", "resolved_query", "router_raw", "parsed", "overridden", "plan",
     "results_per_source", "mode", "fusion_weights", "merged", "entries_count",
     "context_length", "cited", "invalid", "uncited", "semantic_faithfulness",

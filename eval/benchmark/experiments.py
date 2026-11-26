@@ -132,12 +132,12 @@ PIPELINE_METRICS = ["human_correct", "human_supported", "human_relevant", "human
 EXPERIMENTS = {
     "dm1": {
         "group": "dm", "title": "FunctionGemma before and after fine-tuning",
-        "compares": "the base FunctionGemma against our fine-tuned FunctionGemma, on the held-out router test set",
+        "compares": "the base FunctionGemma against the chat's fine-tuned FunctionGemma on the benchmark questions",
         "question": "Did fine-tuning make the small router better at our tool calls?",
         "why": "The pipeline relies on a 270M-parameter router. Fine-tuning is only worth its cost if it clearly "
                "improves valid calls, the right tool and the right filters on questions it was not trained on.",
-        "metrics": ["parsed", "tool", "exact", "f1", "router_ttft_seconds"],
-        "read": "Paired on the same test questions: the table also counts the questions fine-tuning fixed and broke.",
+        "metrics": ["tool_ok", "query_f1", "filters_exact", "filters_f1", "router_ttft_seconds"],
+        "read": "Compare both routers on the same benchmark questions; missing reference fields are not scored.",
     },
     "dm2": {
         "group": "dm", "title": "Router: fine-tuned FunctionGemma vs gpt-oss:20b vs Gemma 4 E4B",

@@ -23,7 +23,7 @@ lora:
   target_modules: [q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj]
 
 training:
-  epochs: 3
+  epochs: 5
   learning_rate: 2.0e-4
   batch_size: 4
   gradient_accumulation: 4

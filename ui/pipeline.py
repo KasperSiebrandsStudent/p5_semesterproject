@@ -19,7 +19,7 @@ from orchestrator.graph import build_graph
 from retrieval.bm25 import BM25Search
 
 # what the flowchart shows from each step of the trace (ui/static/app.js)
-SHOWN = ('route', 'results_per_source', 'merged', 'context_length', 'answer', 'cited', 'invalid', 'filter_funnel',
+SHOWN = ('error_code', 'error_message', 'route', 'results_per_source', 'merged', 'context_length', 'answer', 'cited', 'invalid', 'filter_funnel',
          'filter_view', 'search_results', 'decision_before', 'decision_after', 'live_guide_results',
          'plan', 'below_relevance', 'merge_floor')
 
@@ -125,6 +125,9 @@ class Jobs:
                     job['trace'].add(filter_audit=context_filter_audit(state),
                                      cited_filter_audit=cited_filter_audit(state))
         except Exception as error:
+            from models.output_errors import record_failure
+            record_failure(job['trace'], error)
+            job['state'] = getattr(job['trace'], 'state', None)
             print(f'The question failed: {error!r}', flush=True)
             job['error'] = 'The question could not be answered. See the server log.'
         finally:

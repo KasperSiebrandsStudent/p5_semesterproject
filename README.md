@@ -109,16 +109,44 @@ with logarithmic rank discount; no relevance scores are guessed automatically.
 | --- | --- | --- |
 | Build image | Builds `deploy/ui/Dockerfile` on GPU Worker 2 | always |
 | Code test | Runs the unit tests in the container | yes |
-| Load models | Checks Ollama GPU access on GPU Worker 3, recreates a container with broken GPU access, and pulls the three models when selected | runs with Host UI or when selected |
+| Load models | Checks Ollama GPU access on GPU Worker 3 and pulls the three models when selected | runs with Host UI or when selected |
 | Database | Updates within the configured cap. `RESET_DATABASE` clears and rebuilds at that cap. | no |
 | Host UI | Starts the chat, http://172.24.198.44:8766 | yes |
 | Run test | Asks the chat two questions (`eval/smoke.py`) | yes |
 
 The Jenkins job `general-pipeline` checks GitHub every 5 minutes and runs a new
-commit on `main` with the defaults. It also runs a catalogue update every six
-hours, at Jenkins-selected times (`H H/6 * * *` in the Jenkinsfile). Select
-`DATABASE` under Build with Parameters for an on-demand update, and choose
-`DATABASE_SOURCE` to update one broadcaster or all. Select `RESET_DATABASE` to
-re-fetch and rebuild the selected catalogue at the configured cap. If there is no database yet, Host UI
-builds a small one first. The database and the search indexes are kept in the
-Docker volumes `ebu-chat-qdrant` and `ebu-chat-indexes`.
+commit on `main` with the defaults, and runs every six hours at Jenkins-selected
+times (`H H/6 * * *`). `FREEZE_CATALOGUE` defaults to enabled for every build.
+It skips database updates and keeps the existing UI container, so a benchmark can
+continue through scheduled builds. A benchmark also snapshots the live guides
+and clock for its own run. When maintenance is needed, clear `FREEZE_CATALOGUE`
+under Build with Parameters. Select `DATABASE` and `DATABASE_SOURCE` for an
+on-demand update, or select `RESET_DATABASE` to re-fetch and rebuild the selected
+catalogue at the configured cap. With `HOST_UI` selected, this maintenance build
+replaces the UI container. If there is no database yet, Host UI builds a small
+one first. The database and search indexes are kept in the Docker volumes
+`ebu-chat-qdrant` and `ebu-chat-indexes`.
+
+Ollama is configured for four parallel requests per model. An existing Ollama
+container receives this setting when a build runs with `FREEZE_CATALOGUE` cleared
+and `HOST_UI` or `LOAD_MODELS` selected. That build recreates Ollama if needed.
+
+The benchmark page saves its runs, grades, logs and final reports in the
+Docker volume `ebu-chat-benchmarks`, mounted at `/app/eval/benchmark_runs` on
+GPU Worker 2. The volume persists when Jenkins replaces the UI container. To
+copy the files to a directory on that worker while the UI is running:
+
+```sh
+mkdir -p benchmark-export
+docker cp ebu-chat-ui:/app/eval/benchmark_runs/. ./benchmark-export/
+```
+
+Copy that directory from the worker to your own machine as needed. The volume
+is local to GPU Worker 2, so back it up separately if the worker or its disk
+may be replaced. Do not remove the volume if you want to retain the runs.
+
+Before the first deployment with this volume, export any existing runs from
+the old UI container with the commands above. After the new container starts,
+copy those files into its mounted folder with
+`docker cp benchmark-export/. ebu-chat-ui:/app/eval/benchmark_runs/` before
+starting another benchmark. Take care not to overwrite newer runs.

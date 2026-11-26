@@ -116,13 +116,23 @@ class Routers:
     def get(self, name, think=None):
         key = (name, think)
         if key not in self.loaded:
-            from models.decision import DecisionModel, load_decision_model
+            from models.decision import DecisionModel
 
-            if name == "functiongemma":
-                router = load_decision_model()  # the router of the chat (config/decision.yaml)
+            if name in ("functiongemma", "functiongemma_base"):
+                from models.tool import FINETUNED_PROMPT
+                config = load_yaml("decision.yaml")
+                model = config["model"] if name == "functiongemma" else config["fallback_model"]
+                router = DecisionModel(model=model, num_predict=config.get("num_predict", 96),
+                                       think=config.get("think"), fallback=False)
+                # The comparison changes weights only: same prompt, role and parser.
+                # The flag selects the trained call format, not the model's provenance.
+                router.finetuned = True
+                router.system_prompt = FINETUNED_PROMPT
             else:
                 router = DecisionModel(model=name, num_predict=SETTINGS["llm_router_num_predict"], think=think)
-            router.route("hi")  # load the weights now, so the first question is not slower
+            # Warm inference only: an invalid greeting is not a scored case and
+            # must not prevent later questions from recording their own errors.
+            router._generate("hi")
             self.loaded[key] = router
         return self.loaded[key]
 

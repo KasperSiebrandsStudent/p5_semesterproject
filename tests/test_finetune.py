@@ -220,3 +220,22 @@ def test_dataset_includes_zdf_catalogue_and_live_examples():
         assert any("live" in r["call"]["arguments"] for r in zdf)
         assert any("live" not in r["call"]["arguments"] for r in zdf)
         assert any("audio_language" in r["call"]["arguments"] for r in zdf)
+
+
+def test_ard_one_channel_examples_cover_training_and_unseen_questions():
+    train = [r for r in rows("train") if r["call"]["arguments"].get("channel", "").casefold() == "ard one"]
+    test = [r for r in rows("test") if r["call"]["arguments"].get("channel", "").casefold() == "ard one"]
+    assert {r["language"] for r in train} == {"en", "da", "de", "ca"}
+    assert all("live" in r["call"]["arguments"] for r in train + test)
+    assert test
+    assert not {question_key(r["question"]) for r in train} & {question_key(r["question"]) for r in test}
+
+
+def test_seeds_cover_every_configured_channel():
+    from config import load_yaml
+
+    configured = {name for source in load_yaml("psm.yaml")["sources"].values()
+                  for name in source.get("channels", {})}
+    seeds = [r for r in rows("train") if r["kind"] == "seed"]
+    seeded = {r["call"]["arguments"].get("channel") for r in seeds}
+    assert configured <= seeded

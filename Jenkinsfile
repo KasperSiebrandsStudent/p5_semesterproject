@@ -11,6 +11,7 @@ pipeline {
     parameters {
         booleanParam(name: 'CODE_TEST', defaultValue: true, description: 'Run the unit tests in the container')
         booleanParam(name: 'LOAD_MODELS', defaultValue: false, description: 'Start Ollama on GPU Worker 3 and pull the models')
+        booleanParam(name: 'FREEZE_CATALOGUE', defaultValue: true, description: 'Preserve the catalogue and running UI during benchmarks. Clear to allow database updates and UI replacement for this build.')
         booleanParam(name: 'DATABASE', defaultValue: false, description: 'Update the database with the new programmes of 3Cat and ARD')
         choice(name: 'DATABASE_SOURCE', choices: ['all', '3cat', 'ard', 'zdf'], description: 'Broadcaster to update when DATABASE is selected')
         booleanParam(name: 'RESET_DATABASE', defaultValue: false, description: 'With DATABASE: clear the current catalogue and rebuild using config/psm.yaml limits')
@@ -27,6 +28,7 @@ pipeline {
         IMAGE = "ebu-chat-ui:${env.BUILD_NUMBER}"
         PORT = '8766'
         VOLUMES = '-v ebu-chat-qdrant:/app/data/qdrant -v ebu-chat-indexes:/app/data/indexes'
+        BENCHMARK_VOLUME = '-v ebu-chat-benchmarks:/app/eval/benchmark_runs'
     }
     stages {
         stage('Build image') {
@@ -52,13 +54,25 @@ pipeline {
                     if docker inspect ebu-ollama >/dev/null 2>&1; then
                         docker start ebu-ollama >/dev/null 2>&1 || true
                         if ! docker exec ebu-ollama nvidia-smi >/dev/null 2>&1; then
+                            if [ "$FREEZE_CATALOGUE" = 'true' ]; then
+                                echo 'Ollama has no GPU access. Clear FREEZE_CATALOGUE to allow recreation.'
+                                exit 1
+                            fi
                             echo 'Ollama container cannot access NVIDIA GPU; recreating it.'
                             docker rm -f ebu-ollama
+                        elif ! docker inspect ebu-ollama --format '{{range .Config.Env}}{{println .}}{{end}}' | grep -qx 'OLLAMA_NUM_PARALLEL=4'; then
+                            if [ "$FREEZE_CATALOGUE" = 'true' ]; then
+                                echo 'Ollama concurrency update deferred while FREEZE_CATALOGUE is enabled.'
+                            else
+                                echo 'Recreating Ollama with four parallel requests.'
+                                docker rm -f ebu-ollama
+                            fi
                         fi
                     fi
                     if ! docker inspect ebu-ollama >/dev/null 2>&1; then
                         docker run -d --name ebu-ollama --restart unless-stopped --gpus all \
-                            -p 11434:11434 -v ebu-ollama-models:/root/.ollama -e OLLAMA_CONTEXT_LENGTH=131072 ollama/ollama
+                            -p 11434:11434 -v ebu-ollama-models:/root/.ollama \
+                            -e OLLAMA_CONTEXT_LENGTH=131072 -e OLLAMA_NUM_PARALLEL=4 ollama/ollama
                     fi
                     timeout 60 sh -c 'until curl -sf http://127.0.0.1:11434/api/tags >/dev/null; do sleep 1; done'
                     if [ "$LOAD_MODELS" = 'true' ]; then
@@ -76,7 +90,7 @@ pipeline {
             }
         }
         stage('Database') {
-            when { expression { params.DATABASE || currentBuild.getBuildCauses('hudson.triggers.TimerTrigger$TimerTriggerCause').size() > 0 } }
+            when { expression { !params.FREEZE_CATALOGUE && (params.DATABASE || currentBuild.getBuildCauses('hudson.triggers.TimerTrigger$TimerTriggerCause').size() > 0) } }
             agent { label 'GPU Worker 2' }
             steps {
                 script {
@@ -95,11 +109,15 @@ pipeline {
             agent { label 'GPU Worker 2' }
             steps {
                 sh '''
+                    if [ "$FREEZE_CATALOGUE" = 'true' ] && docker inspect ebu-chat-ui >/dev/null 2>&1; then
+                        echo 'Keeping the existing UI container while FREEZE_CATALOGUE is enabled.'
+                        exit 0
+                    fi
                     # the first time there is no database yet, so a small one is built
                     docker run --rm $VOLUMES $IMAGE test -d data/qdrant/collection/programmes \
                         || docker run --rm --network host $VOLUMES $IMAGE python -m data.psm.build_database
                     docker rm -f ebu-chat-ui 2>/dev/null || true
-                    docker run -d --name ebu-chat-ui --restart unless-stopped --network host $VOLUMES \
+                    docker run -d --name ebu-chat-ui --restart unless-stopped --network host $VOLUMES $BENCHMARK_VOLUME \
                         $IMAGE python -m ui.server --host 0.0.0.0 --port $PORT
                     echo "Chat: http://172.24.198.44:$PORT"
                 '''
