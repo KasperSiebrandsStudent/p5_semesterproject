@@ -439,50 +439,126 @@ function move(task, to) {
 // ---------------------------------------------------------------------------
 
 // a metric's value: shares as percent, seconds and counts with two decimals
-const formatOf = (key) => (/(_ok|_share|_valid|precision|recall)$|^(citations_valid|requirements_share)$/.test(key) ? percent : fixed);
+const isShare = (key) => /(_ok|_share|_valid|precision|recall)$|^(citations_valid|requirements_share)$/.test(key);
+const formatOf = (key) => (isShare(key) ? percent : fixed);
+// a difference to the base: percentage points for shares, else the plain difference
+const changeOf = (key, d) => (isShare(key) ? `${d > 0 ? '+' : ''}${Math.round(d * 100)} pp` : `${d > 0 ? '+' : ''}${fixed(d)}`);
+const meanOf = (entry) => (entry && entry.mean !== null && entry.mean !== undefined ? entry.mean : null);
+const anchor = (name) => `final-${String(name).replace(/[^a-z0-9]+/gi, '-')}`;
 
-// one panel per experiment; the whole pipelines (pl1, pl2 ...) share one comparison panel
-function panels(f, heat) {
-  let pipelines = false;
-  return (f.overview || []).map((info) => {
-    if (info.group !== 'pl') return experimentPanel(info, f, heat);
-    if (pipelines || !f.experiments.pl) return '';
-    pipelines = true;
-    return experimentPanel(f.experiments.pl.about, f, heat);
-  }).join('');
+// a pipeline's short name for a column head: pl1, bm25, no-bm25:title, base_router ...
+function shortName(row) {
+  if (row.tag) return row.tag;
+  const v = String(row.variant);
+  return v === 'default' ? 'default' : v.replace(/^default\|/, '').replace(/^no-[a-z0-9]+:/, 'no ');
+}
+
+// the experiments in the order of the catalogue, grouped by part of the system; the pl pipelines share one panel
+function groupsOf(f) {
+  const groups = [];
+  for (const info of f.overview || []) {
+    let group = groups.find((g) => g.group === info.group);
+    if (!group) groups.push(group = { group: info.group, title: info.group_title, items: [] });
+    if (info.group === 'pl') {
+      if (f.experiments.pl && !group.items.length) group.items.push(f.experiments.pl.about);
+    } else if (f.experiments[info.tag] || info.tag === f.finetune?.tag) group.items.push(info);
+  }
+  return groups.filter((g) => g.items.length);
+}
+
+// metrics as rows, grouped by kind; pipelines as columns, with the change against the base under each value
+function metricTable(metrics, rows, baseIndex) {
+  const head = `<tr><th class="metric-col">Metric</th>${rows.map((row, i) => `<th title="${escape(row.label || row.variant)}">
+    ${escape(shortName(row))}${i === baseIndex ? ' <span class="base-mark">base</span>' : ''}</th>`).join('')}</tr>`;
+  const body = kindsOf(metrics).map((k) => `<tr class="kind-row"><th colspan="${rows.length + 1}">${escape(k.title)}</th></tr>
+    ${k.metrics.map((m) => {
+      const format = formatOf(m.key);
+      const means = rows.map((row) => meanOf(row[m.key]));
+      const known = means.filter((v) => v !== null);
+      const best = known.length > 1 && new Set(known).size > 1
+        ? (m.better === 'lower' ? Math.min(...known) : Math.max(...known)) : null;
+      const base = baseIndex >= 0 ? means[baseIndex] : null;
+      return `<tr><td class="metric-col" title="${escape(m.meaning || '')}">${escape(m.label)} <span class="arrow">${ARROW[m.better] || ''}</span></td>
+        ${rows.map((row, i) => {
+          const v = means[i];
+          if (v === null) return '<td class="num none" title="No data">–</td>';
+          const ci = row[m.key].ci ? `<span class="ci">${format(row[m.key].ci[0])}–${format(row[m.key].ci[1])}</span>` : '';
+          const d = i !== baseIndex && base !== null ? v - base : null;
+          const better = d === null || Math.abs(d) < 1e-9 ? '' : (d > 0) === (m.better !== 'lower') ? 'up' : 'down';
+          const change = d === null || !better ? '' : `<span class="change ${better}">${changeOf(m.key, d)}</span>`;
+          return `<td class="num${v === best ? ' best' : ''}">${format(v)}${ci}${change}</td>`;
+        }).join('')}</tr>`;
+    }).join('')}`).join('');
+  return `<div class="table-wrap"><table class="results"><thead>${head}</thead><tbody>${body}</tbody></table></div>`;
 }
 
 function experimentPanel(info, f, heat) {
-  const intro = `<p><b>Compares:</b> ${escape(info.compares)}.</p><p><b>Question:</b> ${escape(info.question)}</p>
-    <details><summary>Why, and how to read it</summary><p>${escape(info.why)}</p><p>${escape(info.read || '')}</p>
-      ${metricList(info)}</details>`;
+  const intro = `<p class="lead">${escape(info.question)}</p>
+    <p class="muted"><b>Compares:</b> ${escape(info.compares)}.</p>`;
+  const why = `<details><summary>Why, and how to read it</summary><p>${escape(info.why)}</p><p>${escape(info.read || '')}</p>
+    ${metricList(info)}</details>`;
+  const head = `<div class="panel-head"><span class="tag">${escape(info.tag)}</span><h2>${escape(info.title)}</h2></div>`;
   if (info.tag === f.finetune?.tag) {
-    return `<div class="panel"><h2><span class="tag">${escape(info.tag)}</span> ${escape(info.title)}</h2>${intro}
-      ${f.finetune.error ? `<p class="bad">Not run: ${escape(f.finetune.error)}</p>` : `<div class="table-wrap"><table>
-        <thead><tr><th>Metric</th><th>Before</th><th>After</th><th>Change</th></tr></thead>
+    return `<div class="panel" id="${anchor(info.tag)}">${head}${intro}
+      ${f.finetune.error ? `<p class="bad">Not run: ${escape(f.finetune.error)}</p>` : `<div class="table-wrap"><table class="results">
+        <thead><tr><th class="metric-col">Metric</th><th>Before</th><th>After</th><th>Change</th></tr></thead>
         <tbody>${(f.finetune_rows || []).map((r) => {
           const format = r.better === 'lower' ? fixed : percent;  // seconds, or shares
-          return `<tr><td>${escape(r.label)} ${r.better === 'lower' ? '↓' : '↑'}</td><td>${format(r.before)}</td>
-            <td>${format(r.after)}</td><td>${fixed(r.change)}</td></tr>`;
+          return `<tr><td class="metric-col">${escape(r.label)} <span class="arrow">${r.better === 'lower' ? '↓' : '↑'}</span></td>
+            <td class="num">${format(r.before)}</td><td class="num">${format(r.after)}</td><td class="num">${fixed(r.change)}</td></tr>`;
         }).join('')}</tbody></table></div>
-        <p class="muted">Fixed ${f.finetune.outcomes?.fixed ?? '-'} and broke ${f.finetune.outcomes?.broken ?? '-'} of the test questions.</p>`}</div>`;
+        <p class="muted">Fixed ${f.finetune.outcomes?.fixed ?? '-'} and broke ${f.finetune.outcomes?.broken ?? '-'} of the test questions.</p>`}
+      ${why}</div>`;
   }
   const e = f.experiments[info.tag];
   if (!e) return '';
-  const pipelines = info.tag === 'pl' ? `<ul class="metric-list">${f.overview.filter((t) => t.group === 'pl').map((t) =>
-    `<li><span class="tag">${escape(t.tag)}</span> <b>${escape(t.title)}</b> <span class="muted">${escape(t.question)}</span></li>`).join('')}</ul>` : '';
-  return `<div class="panel"><h2><span class="tag">${escape(info.tag)}</span> ${escape(info.title)}</h2>${pipelines}${intro}
-    ${kindsOf(info.metric_details).map((k) => `<h3>${escape(k.title)}</h3>
-    <div class="table-wrap"><table><thead><tr><th>Pipeline</th>${k.metrics.map((m) => `<th>${escape(m.label)} ${ARROW[m.better]}</th>`).join('')}</tr></thead>
-    <tbody>${e.table.map((row) => `<tr><td>${escape(row.label || row.variant)}</td>${k.metrics.map((m) => `<td>${cell(row[m.key], formatOf(m.key))}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`).join('')}
-    ${e.table.length > 1 ? `<img class="heatmap" src="${heat(info.tag)}" alt="Heatmap of ${escape(info.tag)}: each pipeline minus the base pipeline">` : ''}
-    <details><summary>Seconds per component</summary>${componentTable(e.table)}</details></div>`;
+  const base = e.ablation?.base;
+  const baseIndex = e.table.findIndex((row) => row.variant === base || row.tag === base);
+  const legend = `<ul class="legend">${e.table.map((row) => `<li><b>${escape(shortName(row))}</b>
+    <span class="muted">${escape(row.label || row.variant)}${row.errors ? ` · <span class="bad">${row.errors} errors</span>` : ''}
+    · ${row.runs} run${row.runs === 1 ? '' : 's'}</span></li>`).join('')}</ul>`;
+  // the hand grades have their own table at the top; here only the automatic metrics
+  const metrics = info.metric_details.filter((m) => !/^human_/.test(m.key));
+  return `<div class="panel" id="${anchor(info.tag)}">${head}${intro}
+    <h3>Pipelines</h3>${legend}
+    <h3>Results</h3>${metricTable(metrics, e.table, baseIndex)}
+    <p class="muted note">Best value in bold. Under a value: its change against the base, green when better, red when worse (no line: the same as the base).
+      Grey range: 95% interval. Hover a metric for what it measures.</p>
+    ${e.table.length > 1 ? `<details><summary>Heatmap: each pipeline minus the base</summary>
+      <img class="heatmap" src="${heat(info.tag)}" alt="Heatmap of ${escape(info.tag)}: each pipeline minus the base pipeline"></details>` : ''}
+    ${e.comparisons?.length ? `<details><summary>Pairwise tests on the same questions</summary>${comparisonTable(e.comparisons, e.table)}</details>` : ''}
+    <details><summary>Seconds per component</summary>${componentTable(e.table)}</details>
+    ${why}</div>`;
 }
 
-function cell(entry, format) {
-  if (!entry || entry.mean === null || entry.mean === undefined) return '-';
-  const ci = entry.ci ? ` <span class="muted">[${format(entry.ci[0])}-${format(entry.ci[1])}]</span>` : '';
-  return `${format(entry.mean)}${ci}`;
+// McNemar for the right/wrong scores: how often only one of the two pipelines was right
+function comparisonTable(comparisons, table) {
+  const name = (v) => shortName(table.find((row) => row.variant === v) || { variant: v });
+  const rows = comparisons.flatMap((c) => Object.entries(c).filter(([, t]) => t && typeof t === 'object' && 'p_value' in t && t.pairs)
+    .map(([key, t]) => `<tr><td>${escape(name(c.first))} vs ${escape(name(c.second))}</td><td>${escape(key)}</td><td class="num">${t.pairs}</td>
+      <td class="num">${t.only_first_right}</td><td class="num">${t.only_second_right}</td><td class="num">${fixed(t.p_value, 3)}</td></tr>`));
+  if (!rows.length) return '<p class="muted">No pairs to compare yet.</p>';
+  return `<div class="table-wrap"><table><thead><tr><th>Pair</th><th>Score</th><th class="num">Questions</th><th class="num">Only first right</th>
+    <th class="num">Only second right</th><th class="num">p (McNemar)</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>`;
+}
+
+// the hand grades of the whole pipelines: criteria as rows, pipelines as columns
+function handTable(pl, metrics) {
+  const rows = pl.table;
+  const criteria = metrics.filter((m) => /^human_/.test(m.key));
+  const grade = (v) => (v === null ? '' : v <= 1.5 ? 'g-good' : v <= 2.5 ? 'g-partly' : 'g-bad');
+  return `<div class="table-wrap"><table class="results"><thead><tr><th class="metric-col">Criterion</th>
+    ${rows.map((row) => `<th title="${escape(row.label || row.variant)}">${escape(shortName(row))}</th>`).join('')}</tr></thead>
+    <tbody>${criteria.map((m) => `<tr><td class="metric-col" title="${escape(m.meaning || '')}">${escape(m.label.replace(/\s*\(hand[^)]*\)/, ''))}</td>
+      ${rows.map((row) => {
+        const v = meanOf(row[m.key]);
+        const na = row[`${m.key}_cant_assess`] || 0;
+        if (v === null) return `<td class="num none">not graded${na ? `<span class="ci">${na} can't assess</span>` : ''}</td>`;
+        const ci = row[m.key].ci ? `<span class="ci">${fixed(row[m.key].ci[0])}–${fixed(row[m.key].ci[1])}</span>` : '';
+        return `<td class="num"><span class="grade-dot ${grade(v)}"></span>${fixed(v)}${ci}
+          <span class="ci">${percent(row[`${m.key}_share_1`])} good · n = ${row[m.key].n}${na ? ` · ${na} can't assess` : ''}</span></td>`;
+      }).join('')}</tr>`).join('')}</tbody></table></div>
+    <ul class="legend">${rows.map((row) => `<li><b>${escape(shortName(row))}</b> <span class="muted">${escape(row.label || row.variant)}</span></li>`).join('')}</ul>`;
 }
 
 async function renderFinal() {
@@ -495,52 +571,78 @@ async function renderFinal() {
   }
   let f;
   try { f = await api(`/api/suites/${encodeURIComponent(suite.name)}/final`); } catch (error) { return status(error.message); }
-  const graded = f.experiments.pl;
+  const pl = f.experiments.pl;
   const heat = (name) => `/api/suites/${encodeURIComponent(suite.name)}/heatmap/${encodeURIComponent(name)}.svg`;
+  const groups = groupsOf(f);
+  const g = f.grading;
+  const agreement = Object.entries(g.agreement || {});
+  const failures = Object.entries(f.failures || {});
+  const reasons = [...new Set(failures.flatMap(([, counts]) => Object.keys(counts)))]
+    .filter((r) => failures.some(([, counts]) => counts[r]));
+  const similarity = Object.entries(f.similarity || {});
+  const phases = f.phases || [];
+  const stamps = (key) => phases.map((p) => Date.parse(p[key])).filter((t) => !Number.isNaN(t));
+  const total = stamps('started_at').length && stamps('ended_at').length
+    ? (Math.max(...stamps('ended_at')) - Math.min(...stamps('started_at'))) / 1000 : null;
+  const extra = [['hand', 'Hand grades'], ['scores', 'How the scores relate'], ['agreement', 'Agreement'], ['failures', 'Where it went wrong'], ['phases', 'Run timeline']];
   box.innerHTML = `
     <div class="panel">
       <h2>Final results: ${escape(f.suite)}</h2>
-      <p class="muted">Made ${new Date(f.made).toLocaleString()}. ${f.grading.graded_answers} of ${f.grading.answers} answers
-        graded by ${escape(f.grading.graders.join(', ') || 'nobody')}. Catalogue frozen at ${escape(f.freeze.frozen_at || '-')};
-        changed during the run: <b>${f.freeze.changed_during_run ? 'yes' : 'no'}</b>.
-        Saved in <code>eval/benchmark_runs/${escape(f.suite)}/final/</code> (final.json, summary.md, tables, heatmaps).</p>
+      <div class="stats">
+        <div class="stat"><span>Answers graded</span><b>${g.graded_answers} / ${g.answers}</b></div>
+        <div class="stat"><span>Graders</span><b>${escape(g.graders.join(', ') || 'nobody')}</b></div>
+        <div class="stat"><span>Questions</span><b>${f.meta?.cases?.questions ?? '-'} × ${f.meta?.repeats ?? 1}</b></div>
+        <div class="stat"><span>Experiments</span><b>${groups.reduce((n, gr) => n + gr.items.length, 0)}</b></div>
+        <div class="stat"><span>Catalogue</span><b class="${f.freeze.changed_during_run ? 'bad' : 'ok'}">${f.freeze.changed_during_run ? 'changed in run' : 'unchanged'}</b></div>
+        <div class="stat"><span>Run time</span><b>${seconds(total)}</b></div>
+      </div>
+      <p class="muted">Made ${new Date(f.made).toLocaleString()}. Catalogue frozen at ${escape(f.freeze.frozen_at || '-')}.
+        Cases: <code>${escape(f.meta?.cases?.file || '-')}</code>. Saved in <code>eval/benchmark_runs/${escape(f.suite)}/final/</code>
+        (final.json, summary.md, tables, heatmaps).</p>
+      <nav class="toc" aria-label="Contents">
+        ${pl ? `<a href="#${anchor('hand')}">Hand grades</a>` : ''}
+        ${groups.map((gr) => `<span class="toc-group"><span class="toc-title">${escape(gr.title)}</span>
+          ${gr.items.map((i) => `<a href="#${anchor(i.tag)}" title="${escape(i.title)}"><span class="tag">${escape(i.tag)}</span></a>`).join('')}</span>`).join('')}
+        ${extra.slice(1).map(([id, t]) => `<a href="#${anchor(id)}">${t}</a>`).join('')}
+      </nav>
     </div>
-    ${graded ? `<div class="panel"><h2>Hand grades: the whole pipelines</h2>
-      <p class="muted">Mean grade, 1 good to 3 bad, with 95% interval; then the share graded 1 and how many could not be assessed.</p>
-      <div class="table-wrap"><table><thead><tr><th>Pipeline</th>${work?.criteria ? '' : ''}${Object.keys(graded.table[0])
-        .filter((k) => /^human_[a-z]+$/.test(k)).map((k) => `<th>${escape(k.replace('human_', ''))}</th>`).join('')}</tr></thead>
-      <tbody>${graded.table.map((row) => `<tr><td>${escape(row.label || row.variant)}</td>${Object.keys(row)
-        .filter((k) => /^human_[a-z]+$/.test(k)).map((k) => `<td>${cell(row[k], fixed)}<br><span class="muted">${percent(row[`${k}_share_1`])} graded 1, ${row[`${k}_cant_assess`]} n/a</span></td>`).join('')}</tr>`).join('')}</tbody>
-      </table></div></div>` : ''}
-    <div class="panel"><h2>Overview</h2>
-      <div class="table-wrap"><table><thead><tr><th>Tag</th><th>Experiment</th><th>Question</th><th>Metrics</th></tr></thead>
-      <tbody>${(f.overview || []).map((info) => `<tr><td><span class="tag">${escape(info.tag)}</span></td><td>${escape(info.title)}</td>
-        <td>${escape(info.question)}</td><td>${info.metric_details.map((m) => `${escape(m.label)} ${ARROW[m.better]}`).join(', ')}</td></tr>`).join('')}</tbody>
-      </table></div></div>
-    ${panels(f, heat)}
-    <div class="panel"><h2>How the scores relate</h2>
-      <img class="heatmap" src="${heat('correlations')}" alt="Correlation heatmap between scores">
+    ${pl ? `<div class="panel" id="${anchor('hand')}"><h2>Hand grades: the whole pipelines</h2>
+      <p class="muted">Mean grade, 1 good to 3 bad (lower is better), with its 95% interval; under it the share graded 1 and how many answers were graded.</p>
+      ${handTable(pl, pl.about.metric_details)}</div>` : ''}
+    ${groups.map((gr) => `<h2 class="section-title">${escape(gr.title)}</h2>${gr.items.map((info) => experimentPanel(info, f, heat)).join('')}`).join('')}
+    <h2 class="section-title">Across experiments</h2>
+    <div class="panel" id="${anchor('scores')}"><h2>How the scores relate</h2>
+      ${f.correlations?.keys?.length ? `<img class="heatmap" src="${heat('correlations')}" alt="Correlation heatmap between scores">`
+        : '<p class="muted">Not enough graded answers yet for the correlations.</p>'}
       <h3>Can the automatic similarity replace the hand check?</h3>
-      <div class="table-wrap"><table><thead><tr><th>Score</th><th>Answers</th><th>ROC AUC</th></tr></thead>
-        <tbody>${Object.entries(f.similarity).map(([k, a]) => `<tr><td>${escape(k)}</td><td>${a.pairs}</td><td>${fixed(a.roc_auc)}</td></tr>`).join('')}</tbody></table></div></div>
-    <div class="panel"><h2>Agreement between graders</h2>
-      <div class="table-wrap"><table><thead><tr><th>Row</th><th>Pairs</th><th>Same grade</th><th>Kappa</th></tr></thead>
-        <tbody>${Object.entries(f.grading.agreement).map(([k, a]) => `<tr><td>${escape(k)}</td><td>${a.pairs}</td><td>${percent(a.exact)}</td><td>${fixed(a.kappa)}</td></tr>`).join('')}</tbody></table></div></div>
-    <div class="panel"><h2>Where it went wrong</h2>
-      ${Object.entries(f.failures).map(([v, counts]) => `<p><b>${escape(v)}:</b> ${Object.entries(counts).filter(([, n]) => n)
-        .map(([k, n]) => `${escape(k)} ${n}`).join(', ') || 'none chosen'}</p>`).join('')}</div>
-    <div class="panel"><h2>Phases of the run</h2>
-      <div class="table-wrap"><table><thead><tr><th>Phase</th><th>Start</th><th>End</th><th>Duration</th></tr></thead>
-      <tbody>${(f.phases || []).map((p) => `<tr><td>${escape(p.phase)}${p.variant ? ` <span class="muted">${escape(p.variant)}</span>` : ''}</td>
-        <td>${time(p.started_at)}</td><td>${time(p.ended_at)}</td><td>${seconds(p.seconds)}</td></tr>`).join('')}</tbody></table></div></div>`;
+      <div class="table-wrap"><table><thead><tr><th>Automatic score</th><th>Hand grade</th><th class="num">Answers</th><th class="num">ROC AUC</th></tr></thead>
+        <tbody>${similarity.map(([k, a]) => { const [auto, hand] = k.split(' vs ');
+          return `<tr><td>${escape(auto)}</td><td>${escape(hand || '')}</td><td class="num">${a.pairs}</td><td class="num">${fixed(a.roc_auc)}</td></tr>`; }).join('')}</tbody></table></div>
+      <p class="muted note">ROC AUC 0.5 is chance, 1 is a perfect stand-in for the hand grade.</p></div>
+    <div class="panel" id="${anchor('agreement')}"><h2>Agreement between graders</h2>
+      ${agreement.some(([, a]) => a.pairs) ? '' : '<p class="muted">Needs two graders on the same answers; none yet.</p>'}
+      <div class="table-wrap"><table><thead><tr><th>Criterion</th><th class="num">Pairs</th><th class="num">Same grade</th><th class="num">Kappa</th></tr></thead>
+        <tbody>${agreement.map(([k, a]) => `<tr><td>${escape(k)}</td><td class="num">${a.pairs}</td><td class="num">${percent(a.exact)}</td><td class="num">${fixed(a.kappa)}</td></tr>`).join('')}</tbody></table></div>
+      ${g.progress?.length ? `<h3>Grading progress</h3><div class="table-wrap"><table><thead><tr><th>Grader</th><th class="num">Answers</th><th class="num">Programme lists</th></tr></thead>
+        <tbody>${g.progress.map((p) => `<tr><td>${escape(p.grader)}</td><td class="num">${p.answers_done} / ${p.answers}</td><td class="num">${p.pools_done} / ${p.pools}</td></tr>`).join('')}</tbody></table></div>` : ''}</div>
+    <div class="panel" id="${anchor('failures')}"><h2>Where it went wrong</h2>
+      ${reasons.length ? `<div class="table-wrap"><table><thead><tr><th>Reason</th>${failures.map(([v]) => `<th class="num">${escape(v)}</th>`).join('')}</tr></thead>
+        <tbody>${reasons.map((r) => `<tr><td>${escape(r)}</td>${failures.map(([, counts]) => `<td class="num">${counts[r] || '–'}</td>`).join('')}</tr>`).join('')}</tbody></table></div>`
+        : '<p class="muted">No failure reasons chosen in the grading.</p>'}</div>
+    <div class="panel" id="${anchor('phases')}"><h2>Run timeline</h2>
+      <p class="muted">${phases.length} phases, ${seconds(total)} in all.</p>
+      <details><summary>Every phase with start, end and duration</summary>
+      <div class="table-wrap"><table><thead><tr><th>Phase</th><th>Start</th><th>End</th><th class="num">Duration</th></tr></thead>
+      <tbody>${phases.map((p) => `<tr class="${p.variant !== undefined || /^Pipeline \d/.test(p.phase) ? 'sub' : 'phase-row'}"><td>${escape(p.phase)}${p.variant ? ` <span class="muted">${escape(p.variant)}</span>` : ''}</td>
+        <td>${time(p.started_at)}</td><td>${time(p.ended_at)}</td><td class="num">${seconds(p.seconds)}</td></tr>`).join('')}</tbody></table></div></details></div>`;
 }
 
 function componentTable(table) {
   const components = [...new Set(table.flatMap((row) => Object.keys(row.seconds_per_component || {})))];
   if (!components.length) return '<p class="muted">No timings.</p>';
-  return `<div class="table-wrap"><table><thead><tr><th>Pipeline</th>${components.map((c) => `<th>${escape(c)}</th>`).join('')}</tr></thead>
-    <tbody>${table.map((row) => `<tr><td>${escape(row.variant)}</td>${components.map((c) =>
-      `<td>${seconds(row.seconds_per_component?.[c]?.mean)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
+  return `<div class="table-wrap"><table><thead><tr><th>Pipeline</th>${components.map((c) => `<th class="num">${escape(c)}</th>`).join('')}</tr></thead>
+    <tbody>${table.map((row) => `<tr><td>${escape(shortName(row))}</td>${components.map((c) =>
+      `<td class="num">${seconds(row.seconds_per_component?.[c]?.mean)}</td>`).join('')}</tr>`).join('')}</tbody></table></div>
     <p class="muted">Mean seconds per question. Every run also keeps when each component started and ended.</p>`;
 }
 
