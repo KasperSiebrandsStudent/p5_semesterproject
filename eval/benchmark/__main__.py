@@ -14,6 +14,8 @@ Each list option takes comma-separated values, and every combination is run:
 
 import argparse
 import time
+from concurrent.futures import ThreadPoolExecutor
+from threading import Lock
 
 from config import load_yaml, project_path
 from eval.benchmark import cases as case_file
@@ -95,7 +97,7 @@ def similarity_of(encoder):
     return similarity
 
 
-def run_all(cases, variants, search, routers, repeats, similarity, progress=None, graphs=None, done=None):
+def run_all(cases, variants, search, routers, repeats, similarity, progress=None, graphs=None, done=None, workers=1):
     """Every question of every variant, chat by chat. Returns the scored runs.
 
     The variants run one after the other (not interleaved), so each model is
@@ -108,6 +110,7 @@ def run_all(cases, variants, search, routers, repeats, similarity, progress=None
 
     graphs, runs = ({} if graphs is None else graphs), []
     chats = case_file.conversations(cases)
+    callback_lock = Lock()
     for variant in variants:
         router = routers.get(variant["router"], variant["router_think"])
         if id(router) not in graphs:  # one graph per router, shared by its variants
@@ -115,12 +118,14 @@ def run_all(cases, variants, search, routers, repeats, similarity, progress=None
         graph = graphs[id(router)]
         with setups.applied(variant, search, router):
             for repeat in range(1, repeats + 1):
-                for chat in chats:
+                def run_chat(chat):
                     history = []
+                    chat_runs = []
                     for turn, case in enumerate(chat, start=1):
                         print(f"\n=== {variant['name']} | run {repeat}/{repeats} | {case['id']}: {case['question']}")
                         if progress:
-                            progress(variant, repeat, case)
+                            with callback_lock:
+                                progress(variant, repeat, case)
                         previous = history[-1][1] if history else None
                         observation, reply = observe(graph, case["question"], history, case.get("response_language"))
                         if not observation.get("context") and previous and observation.get("path") == "direct_answer":
@@ -130,9 +135,20 @@ def run_all(cases, variants, search, routers, repeats, similarity, progress=None
                             history.append(reply)
                         scores = score(case, observation, previous,
                                        similarity(case["expected_answer"], observation.get("answer")))
-                        runs.append(record(variant, repeat, turn, case, observation, scores))
+                        result = record(variant, repeat, turn, case, observation, scores)
+                        chat_runs.append(result)
                         if done:
-                            done(runs[-1])
+                            with callback_lock:
+                                done(result)
+                    return chat_runs
+
+                if workers == 1:
+                    for chat in chats:
+                        runs.extend(run_chat(chat))
+                else:
+                    with ThreadPoolExecutor(max_workers=workers) as executor:
+                        for chat_runs in executor.map(run_chat, chats):
+                            runs.extend(chat_runs)
     return runs
 
 

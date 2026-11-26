@@ -150,8 +150,12 @@ class Progress:
     def question(self, experiment):
         """Called before each question; the page shows the experiment, not the pipeline, to keep grading blind."""
         self.data["current"] = f"Experiment: {experiment}"
-        self.data["done_runs"] = self.data["started_runs"]
         self.data["started_runs"] += 1
+        self.write()
+
+    def completed(self, folder, answer):
+        run_files.append_answer(folder, answer)
+        self.data["done_runs"] += 1
         self.write()
 
     def finish(self, status, error=None):
@@ -240,8 +244,8 @@ def run_suite(name, limit=None, selected=None, folder=None):
                                             variant=variant["name"]):
                             runs += run_all(cases, [variant], search, routers, repeats, similarity_of(encoder),
                                             progress=lambda *_, e=experiment: (progress.question(e)),
-                                            graphs=graphs, done=lambda answer: run_files.append_answer(
-                                                folder, answer))
+                                            graphs=graphs, done=lambda answer: progress.completed(folder, answer),
+                                            workers=SUITE.get("workers", 4))
                             progress.data["done_runs"] = len(runs)
                             progress.write()
 
