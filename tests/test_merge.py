@@ -72,3 +72,31 @@ def test_channel_name_is_detected_without_language_specific_preposition():
     assert channel_in_question("¿Qué hay esta noche en SX3?") == "SX3"
     assert channel_in_question("SX3 今晚有什么节目？") == "SX3"
     assert channel_in_question("one sport tonight") is None
+
+
+def test_source_only_guide_search_keeps_broadcaster_scope():
+    for question, channel in [
+        ("jeg vil se noget fra ZDF kl. 12", None),
+        ("what is on channel ZDF at 12:00?", "ZDF"),
+        ("from ZDF, what is on ZDFinfo at 12:00?", "ZDFinfo"),
+        ("what is on ZDF HD at 12:00?", "ZDF"),
+    ]:
+        decision = {"tool": "search_db", "query": "", "filters": {"source": "zdf", "live": "12:00"}}
+        apply_scope(decision, question)
+        expected = {"source": "zdf", "live": "12:00"}
+        if channel:
+            expected["channel"] = channel
+        assert decision["filters"] == expected, question
+
+
+def test_guide_timestamp_is_separate_from_a_programmes_release_year():
+    question = "Find i tv-guiden fra ZDF udsendelsen på ZDFinfo kl. 2027-08-17T18:30 med engelske undertekster"
+    expected = {"source": "zdf", "channel": "ZDFinfo", "live": "2027-08-17t18:30", "subtitle_language": "en"}
+    for suffix, proposed, keep in [
+        ("", "2027", False), ("", "1830", False),
+        (" fra 2010 eller senere", "2010", True), (" fra 2027", "2027", True),
+        (" udgivet sidste år", "2026", True),
+    ]:
+        decision = {"tool": "search_db", "query": "", "filters": {**expected, "releaseDate": proposed}}
+        apply_scope(decision, question + suffix)
+        assert decision["filters"] == (dict(expected, releaseDate=proposed) if keep else expected)

@@ -29,11 +29,22 @@ FRAMES = {
            "? Vull la resposta en {language}"),
 }
 LANGUAGE_NAMES = {
-    "en": {"en": "English", "da": "Danish", "de": "German", "ca": "Catalan"},
-    "da": {"en": "engelsk", "da": "dansk", "de": "tysk", "ca": "catalansk"},
-    "de": {"en": "Englisch", "da": "Dänisch", "de": "Deutsch", "ca": "Katalanisch"},
-    "ca": {"en": "anglès", "da": "danès", "de": "alemany", "ca": "català"},
+    "en": {"en": "English", "da": "Danish", "de": "German", "ca": "Catalan", "es": "Spanish"},
+    "da": {"en": "engelsk", "da": "dansk", "de": "tysk", "ca": "catalansk", "es": "spansk"},
+    "de": {"en": "Englisch", "da": "Dänisch", "de": "Deutsch", "ca": "Katalanisch", "es": "Spanisch"},
+    "ca": {"en": "anglès", "da": "danès", "de": "alemany", "ca": "català", "es": "castellà"},
 }
+REPLY_AND_CAPTION_FRAMES = {
+    "en": ('Please tell me in {language} whether {source} carries "{title}".',
+           'Does {source} have "{title}" with {language} captions?'),
+    "da": ('Vil du på {language} fortælle om "{title}" findes hos {source}?',
+           'Har {source} "{title}" med {adjective} undertekster?'),
+    "de": ('Erkläre mir auf {language}, ob es „{title}“ bei {source} gibt.',
+           'Gibt es bei {source} „{title}“ mit Untertiteln in {language}?'),
+    "ca": ('Explica’m en {language} si puc veure «{title}» a {source}.',
+           'Puc veure «{title}» a {source} amb subtítols en {language}?'),
+}
+DANISH_ADJECTIVES = {"en": "engelske", "da": "danske", "de": "tyske", "ca": "catalanske", "es": "spanske"}
 FOCUS = ("title_audio", "title_subtitles", "title_reply_language",
          "plot_language_clue", "live_source_channel_subtitles")
 
@@ -46,24 +57,31 @@ def probe_rows(train, held_out, rng):
     rows = []
     for language in LANGUAGES:
         start, audio, subtitle, reply = FRAMES[language]
-        options = list(product(titles, ("ARD", "ZDF", "3Cat"), LANGUAGE_NAMES[language]))
+        reply_first, captions = REPLY_AND_CAPTION_FRAMES[language]
+        names = LANGUAGE_NAMES[language]
+        options = list(product(titles, ("ARD", "ZDF", "3Cat"), names))
         rng.shuffle(options)
         contrasts = 0
         for title, source, code in options:
             base = start.format(title=title, source=source)
-            variants = [("title", "", None), ("title_audio", audio, "audio_language"),
-                        ("title_subtitles", subtitle, "subtitle_language"),
-                        ("title_reply_language", reply, None)]
-            questions = [base + suffix.format(language=LANGUAGE_NAMES[language][code]) + punctuation
-                         for (_, suffix, _), punctuation in zip(variants, ("?", "?", "?", "."))]
-            keys = {question_key(question) for question in questions}
+            other = rng.choice([k for k in names if k != code])
+            slots = dict(title=title, source=source, language=names[code], adjective=DANISH_ADJECTIVES[code])
+            variants = [
+                ("title", base + "?", {}),
+                ("title_audio", base + audio.format(**slots) + "?", {"audio_language": code}),
+                ("title_subtitles", base + subtitle.format(**slots) + "?", {"subtitle_language": code}),
+                ("title_subtitles", captions.format(**slots), {"subtitle_language": code}),
+                ("title_reply_language", base + reply.format(**slots) + ".", {}),
+                ("title_reply_language", reply_first.format(**slots), {}),
+                ("title_audio_subtitles", base + audio.format(**slots) + subtitle.format(language=names[other]) + "?",
+                 {"audio_language": code, "subtitle_language": other}),
+            ]
+            keys = {question_key(question) for _, question, _ in variants}
             if keys & seen:
                 continue
             seen.update(keys)
-            for (kind, _, field), question in zip(variants, questions):
-                arguments = {"title": title, "source": source.casefold()}
-                if field:
-                    arguments[field] = code
+            for kind, question, filters in variants:
+                arguments = {"title": title, "source": source.casefold(), **filters}
                 call = {"name": SEARCH_DB, "arguments": arguments}
                 rows.append({"question": question, "call": call, "kind": kind, "language": language,
                              "messages": messages(question, call)})
@@ -73,6 +91,11 @@ def probe_rows(train, held_out, rng):
         if contrasts < 18:
             raise ValueError(f"Too few distinct training titles to build filter contrasts in {language}.")
     rows.extend(rng.sample(train, 112))
+    # Rehearse dated guide calls, where the previous probe invented a release year.
+    used = {question_key(row["question"]) for row in rows}
+    live = [row for row in train if row["kind"] == "live_source_channel_subtitles"
+            and question_key(row["question"]) not in used]
+    rows.extend(rng.sample(live, min(96, len(live))))
     return rows
 
 
@@ -105,7 +128,7 @@ def main():
     rng = random.Random(seed)
     train = probe_rows(splits["train"], splits["val"] + splits["test"], rng)
     val = rng.sample(splits["val"], min(len(splits["val"]), 100))
-    test = probe_test(splits["test"], rng)
+    test = probe_test(splits["test"], random.Random(seed))
 
     output.mkdir(parents=True, exist_ok=True)
     folder = path(mkdtemp(prefix="one-epoch-probe-", dir=output))

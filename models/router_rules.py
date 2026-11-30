@@ -270,6 +270,12 @@ ON_DEMAND = re.compile(r"\bon[ -]demand\b", re.I)
 LIVE_ACTION = re.compile(r"\blive[ -]action\b", re.I)
 FOOTBALL_TOPIC = re.compile(r"\b(?:footbal|football|soccer|futbol|fútbol|fußball|fussball|fodbold)\b", re.I)
 GUIDE_DATE = re.compile(r"\b\d{4}-\d{2}-\d{2}(?:T\d{2}:\d{2}(?:Z|[+-]\d{2}:\d{2})?)?\b", re.I)
+# Outside a guide timestamp, keep a separately named year or a release
+# reference such as "released last year" as evidence for a release filter.
+RELEASE_REFERENCE = re.compile(
+    r"(?<!\d)\d{4}(?!\d)|\b(?:years?|år|jahr\w*|anys?|releas\w*|udgiv\w*|udkom\w*|"
+    r"erschien\w*|erscheinungsjahr|veröffentlicht\w*|estren\w*|premier\w*)\b", re.I,
+)
 GUIDE_CLOCK = re.compile(
     r"\b(?:(?:at|klokken|kl\.?|um|a les|à)\s+"
     r"(?:\d{4}(?:\s*(?:hours?|hrs?))?|\d{1,2}(?:[:.]\d{2})?\s*(?:am|pm|uhr|h)?)"
@@ -291,7 +297,7 @@ def apply_scope(decision, question, *, use_guide=True):
 
     filters = decision["filters"]
     channel_value = filters.pop("channel", None)
-    filters.pop("source", None)
+    proposed_source = str(filters.pop("source", "")).casefold()
     if channel_value and channel_mentioned(channel_value, question):
         filters["channel"] = channel_value
     guide_intent = _guide_intent(question) and not ON_DEMAND.search(question)
@@ -311,7 +317,10 @@ def apply_scope(decision, question, *, use_guide=True):
     if not use_guide or ON_DEMAND.search(question):
         return
 
-    channel = channel_in_question(question) or filters.get("channel")
+    # A source-only call for ZDF covers all its channels. A separate channel
+    # name (e.g. ZDFinfo) or an explicit "channel ZDF" can still narrow it.
+    source_only = proposed_source if proposed_source == filters.get("source") and not filters.get("channel") else None
+    channel = channel_in_question(question, source_only=source_only) or filters.get("channel")
     period_match = GUIDE_PERIOD.search(question)
     period = GUIDE_PERIODS[period_match[0].casefold()] if period_match else None
     date = GUIDE_DATE.search(question)
@@ -331,6 +340,8 @@ def apply_scope(decision, question, *, use_guide=True):
         value = date[0]
         if len(value) == 10 and clock:
             value += "T" + normalize_live_time(clock.group().strip())
+        if "releaseDate" in filters and not RELEASE_REFERENCE.search(GUIDE_DATE.sub(" ", question)):
+            filters.pop("releaseDate")
     elif clock:
         value = clock.group().strip()
         if period in {"tonight", "tomorrow", "today"}:

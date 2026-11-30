@@ -249,6 +249,23 @@ def test_filter_benchmark_penalizes_invented_filters_but_ignores_search_text():
     assert filter_score(expected, {"name": LLM_ANSWER, "arguments": {}}, fields)["f1"] == 0.0
 
 
+def test_probe_practises_independent_language_filters_without_using_held_out_questions():
+    from random import Random
+    from finetune.test_train import probe_rows
+
+    held_out = rows("val") + rows("test")
+    probe = probe_rows(rows("train"), held_out, Random(7))
+    questions = {question_key(row["question"]) for row in probe}
+    assert len(questions) == len(probe)
+    assert questions.isdisjoint(question_key(row["question"]) for row in held_out)
+    for lang in ("en", "da", "de", "ca"):
+        dual = [r["call"]["arguments"] for r in probe if r["kind"] == "title_audio_subtitles" and r["language"] == lang]
+        assert dual and all(a["audio_language"] != a["subtitle_language"] for a in dual)
+        replies = [r["call"]["arguments"] for r in probe if r["kind"] == "title_reply_language" and r["language"] == lang]
+        assert replies and all(set(a) == {"title", "source"} for a in replies)
+        assert any(r["kind"] == "live_source_channel_subtitles" and r["language"] == lang for r in probe)
+
+
 def test_dataset_includes_zdf_catalogue_and_live_examples():
     for split in ("train", "test"):
         zdf = [r for r in rows(split) if r["call"]["arguments"].get("source") == "zdf"]

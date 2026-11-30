@@ -18,6 +18,8 @@ The first command rebuilds the seed-7 splits in `finetune/data/filter-v2/`. The 
 
 Training starts from the pinned base revision with a fresh rank-16 LoRA adapter. It trains for six epochs and exports the checkpoint with the lowest validation loss to `finetune/output/filter-v2/adapter/`. Select the checkpoint from this run’s validation curve.
 
+For a short follow-up on the saved adapter, run `python -m finetune.test_train`. It trains one epoch on paired audio, subtitle and reply-language requests, dated live examples and a sample of the original training data. Each run writes its candidate adapter and a before/after report for 160 sampled test questions to a separate `one-epoch-probe-*` directory. The chat keeps using its configured Ollama tag.
+
 At the end of training, open `finetune/output/filter-v2/loss_by_epoch.png` to see both loss curves and the selected epoch. Training loss includes every batch as the model updates. Validation loss is measured after the last update of each epoch. Both average the tool-call losses of the batches weighted by batch size. The values and selected epoch are also saved in `finetune/output/filter-v2/training_log.json`.
 
 Sync merges that adapter with [Ollama's full-precision FunctionGemma GGUF](https://ollama.com/library/functiongemma:270m-it-fp16) and restores the BPE tokenizer used in training. For existing adapters, sync gets the tokenizer from the pinned Hugging Face revision if it is missing from `finetune/output/filter-v2/base_config/`. It checks exact tool calls on a temporary model before publishing to the tag in `config/decision.yaml`. Jenkins serves the model on its existing Ollama instance. The chat selects it at startup.

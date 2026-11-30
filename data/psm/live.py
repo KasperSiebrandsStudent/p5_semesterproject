@@ -94,24 +94,28 @@ def channel_mentioned(value, question):
     )
 
 
-def channel_in_question(question):
+def channel_in_question(question, *, source_only=None):
     """Find a uniquely named channel without relying on the question's language.
 
     Short names and ordinary words still need a channel cue to avoid treating
-    words such as "one" or "sport" as channel requests.
+    words such as "one" or "sport" as channel requests. A name already used
+    solely as a broadcaster needs an explicit channel cue too.
     """
     text = re.sub(r"\s+", " ", question).casefold()
     ambiguous = {"one", "sport", "esport", "alpha", "phoenix", "arte"}
+
+    def mentioned(alias):
+        if alias == source_only:
+            return re.search(rf"(?<!\w)(?:channel|kanal|canal)\s+{re.escape(alias)}(?!\w)", text)
+        if len(alias) > 2 and alias not in ambiguous:
+            return re.search(rf"(?<!\w){re.escape(alias)}(?!\w)", text)
+        return re.search(rf"(?<!\w)(?:on|at|auf|på|sur|en|a|channel|canal)\s+{re.escape(alias)}(?!\w)", text)
+
     named = {
         name
         for source in PSM
         for name, channel in channels(source).items()
-        if any(
-            re.search(rf"(?<!\w){re.escape(alias)}(?!\w)", text)
-            if len(alias) > 2 and alias not in ambiguous
-            else re.search(rf"(?<!\w)(?:on|at|auf|på|sur|en|a|channel|canal)\s+{re.escape(alias)}(?!\w)", text)
-            for alias in _names(name, channel)
-        )
+        if any(mentioned(alias) for alias in _names(name, channel))
     }
     return next(iter(named)) if len(named) == 1 else None
 
