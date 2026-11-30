@@ -5,14 +5,14 @@
 base_model: google/functiongemma-270m-it
 base_revision: 39eccb091651513a5dfb56892d3714c1b5b8276c
 
-data_dir: finetune/data          # train.jsonl, val.jsonl, test.jsonl (build_dataset.py)
-output_dir: finetune/output      # adapter and base config for sync
+data_dir: finetune/data/filter-v2
+output_dir: finetune/output/filter-v2
 
 dataset:
   seed: 7
-  train_size: 4000               # generated examples before splitting train and validation
+  train_size: 9000               # generated examples before splitting train and validation
   val_fraction: 0.1              # of the train examples, for choosing the best epoch
-  test_size: 600                 # examples with held-out values (titles, names, channels)
+  test_size: 1000                # examples with held-out values and new filter phrasings
   heldout_every: 5               # every 5th value of each list is only used in the test set
 
 # The base model is frozen; only LoRA adapters on these layers are trained.
@@ -23,7 +23,7 @@ lora:
   target_modules: [q_proj, k_proj, v_proj, o_proj, gate_proj, up_proj, down_proj]
 
 training:
-  epochs: 5
+  epochs: 6                      # export the best validation-loss checkpoint
   learning_rate: 2.0e-4
   batch_size: 4
   gradient_accumulation: 4

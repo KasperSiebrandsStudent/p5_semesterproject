@@ -1,6 +1,6 @@
 """Build the router dataset: questions and the call FunctionGemma should make.
 
-    python -m finetune.build_dataset          # writes finetune/data/{train,val,test}.jsonl
+    python -m finetune.build_dataset          # writes the configured data directory
 
 Each example is a question in English, Danish, German or Catalan and the call
 the router must make. Templates use finetune/vocab.yaml and the broadcasters
@@ -18,7 +18,7 @@ import yaml
 
 from config import ROOT, load_yaml
 from finetune.common import load_config, messages, path, read_jsonl, write_jsonl
-from finetune.templates import CHAT, ORDINALS, RESULT, SEARCH
+from finetune.templates import CHAT, FILTER_SEARCH, ORDINALS, RESULT, SEARCH
 from models.tool import LLM_ANSWER, SEARCH_DB, TOOLS
 
 LANGUAGES = ("en", "da", "de", "ca")
@@ -32,9 +32,17 @@ WEIGHTS = {
     "keywords": 4, "source": 3, "audio_only": 4, "subtitle_only": 3, "duration": 4,
     "source_audio": 4, "source_audio_duration": 5, "topic_source_audio_duration": 5,
     "title_source_duration": 4, "live_source_duration": 4, "live_source_audio_duration": 4,
+    "title_audio": 5, "title_subtitles": 12, "title_reply_language": 9,
+    "plot_language_clue": 8, "plot_source_duration": 12, "live_source_channel_subtitles": 10,
 }
 
 SOURCE_NAMES = {"3cat": ["3Cat", "3cat", "3 Cat"], "ard": ["ARD", "ard"], "zdf": ["ZDF", "zdf"]}
+LANGUAGE_CLUES = {
+    "en": "a choir rehearsing in {language} before its first concert",
+    "da": "et kor, der øver på {language} før sin første koncert",
+    "de": "einen Chor, der vor dem ersten Konzert auf {language} probt",
+    "ca": "un cor que assaja en {language} abans del primer concert",
+}
 
 
 def split(values, every):
@@ -50,6 +58,7 @@ class Values:
 
     def __init__(self, vocab, side, every):
         pick = (lambda values: split(values, every)[0 if side == "train" else 1])
+        self.test = side == "test"
         self.titles = pick(vocab["titles"])
         self.cast = pick(vocab["cast"])
         self.directors = pick(vocab["directors"])
@@ -74,6 +83,12 @@ class Values:
                     if not alias.lower().startswith(("channel ", "canal ")):  # ambiguous across broadcasters
                         written.append(alias)
         self.channels = pick(sorted(set(written)))
+        self.subtitle_channels = [
+            (source, name)
+            for source in ("3cat", "zdf")
+            for name in pick(sorted(name for name, channel in psm[source]["channels"].items()
+                                    if channel.get("sid")))
+        ]
 
 
 def when_phrase(values, rng, lang):
@@ -109,7 +124,7 @@ def example(kind, lang, values, rng):
         return question, {"name": LLM_ANSWER, "arguments": {}}
 
     slots, args = {}, {}
-    template = rng.choice(SEARCH[kind][lang])
+    template = FILTER_SEARCH[kind][lang][values.test] if kind in FILTER_SEARCH else rng.choice(SEARCH[kind][lang])
     if "{title}" in template:
         slots["title"] = args["title"] = rng.choice(values.titles)
     if "{cast}" in template:
@@ -121,7 +136,7 @@ def example(kind, lang, values, rng):
     if "{keyword}" in template:
         slots["keyword"] = args["keywords"] = rng.choice(values.topics[lang])
     if "{plot}" in template:
-        slots["plot"] = args["description"] = rng.choice(values.plots[lang])
+        slots["plot"] = args["query" if kind == "plot_source_duration" else "description"] = rng.choice(values.plots[lang])
     if "{genre}" in template:
         slots["genre"] = rng.choice(values.genres[lang])
         # on live TV the genre is search text: guide entries have no genres
@@ -131,17 +146,28 @@ def example(kind, lang, values, rng):
     if "{rating}" in template:
         rating = rng.choice([2, 2.5, 3, 3.5, 4])
         slots["rating"], args["rating"] = f"{rating:g}", rating
-    if "{source}" in template:
+    if "{dated}" in template:
+        source, slots["channel"] = rng.choice(values.subtitle_channels)
+        args.update(source=source, channel=slots["channel"])
+        slots["source"] = rng.choice(SOURCE_NAMES[source])
+        day = f"2027-{rng.randint(1, 12):02d}-{rng.randint(1, 28):02d}"
+        clock = f"{rng.choice(values.hours):02d}:{rng.choice(values.minutes)}"
+        slots["dated"] = args["live"] = f"{day}T{clock}"
+    if "{source}" in template and "source" not in args:
         names = SOURCE_NAMES
         # ARD guide entries do not provide audio metadata.
         choices = ["3cat", "zdf"] if kind == "live_source_audio_duration" else list(names)
         source = rng.choice(choices)
         slots["source"], args["source"] = rng.choice(names[source]), source
-    if "{channel}" in template:
+    if "{channel}" in template and "channel" not in args:
         slots["channel"] = args["channel"] = rng.choice(values.channels)
     if "{when}" in template:
         slots["when"], args["live"] = when_phrase(values, rng, lang)
     names = values.languages[lang]
+    if "{reply}" in template:
+        slots["reply"] = rng.choice(list(names))
+    if "{clue}" in template:
+        slots["clue"] = args["query"] = LANGUAGE_CLUES[lang].format(language=rng.choice(list(names)))
     if "{audio}" in template:
         audio = slots["audio"] = rng.choice(list(names))
         args["audio_language"] = names[audio]

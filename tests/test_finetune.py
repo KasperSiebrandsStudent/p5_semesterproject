@@ -69,6 +69,19 @@ def test_dataset_has_live_and_chat_examples():
     assert any(":" in value for value in lives)  # clock times
 
 
+def test_filter_training_distinguishes_reply_language_and_plot_clues():
+    for split in ("train", "test"):
+        calls = {kind: [r["call"]["arguments"] for r in rows(split) if r["kind"] == kind]
+                 for kind in ("title_audio", "title_subtitles", "title_reply_language", "plot_language_clue")}
+        for kind, expected in (
+            ("title_audio", {"title", "source", "audio_language"}),
+            ("title_subtitles", {"title", "source", "subtitle_language"}),
+            ("title_reply_language", {"title", "source"}),
+            ("plot_language_clue", {"query", "source"}),
+        ):
+            assert calls[kind] and all(args.keys() == expected for args in calls[kind])
+
+
 def test_dataset_covers_all_fields_and_combined_duration_requests():
     compound = {"source", "audio_language", "max_duration_minutes"}
     for split in ("train", "test"):
@@ -76,7 +89,9 @@ def test_dataset_covers_all_fields_and_combined_duration_requests():
         assert {field for args in calls for field in args} == FIELDS
         assert any(compound <= args.keys() and "live" not in args for args in calls)
         assert any(compound <= args.keys() and "live" in args for args in calls)
-        assert not any("live" in args and "subtitle_language" in args for args in calls)
+        assert any({"source", "channel", "live", "subtitle_language"} <= args.keys() for args in calls)
+        assert any({"source", "title", "subtitle_language"} <= args.keys() for args in calls)
+        assert any({"source", "query", "max_duration_minutes"} <= args.keys() for args in calls)
         assert not any("live" in args and "audio_language" in args and args.get("source") == "ard"
                        for args in calls)
 
@@ -212,6 +227,26 @@ def test_before_after_report_lays_out_both_models_for_tables():
     question = report["questions"][0]
     assert question["outcome"] == "fixed" and question["base"]["got"]["name"] == "search_db"
     assert report["speed"]["base"]["per_question"] is not None
+    filters = report["filter_summary"][0]
+    assert filters["n"] == 2
+    assert filters["base"]["exact"] == 0.0
+    assert filters["finetuned"]["exact"] == 0.5
+    assert question["base"]["filters"] is None
+
+
+def test_filter_benchmark_penalizes_invented_filters_but_ignores_search_text():
+    from finetune.benchmark import filter_score
+
+    expected = {"name": SEARCH_DB, "arguments": {"query": "crime", "source": "ard"}}
+    got = {"name": SEARCH_DB, "arguments": {"query": "crime series", "source": "ard"}}
+    fields = {"source", "audio_language"}
+    assert filter_score(expected, got, fields)["exact"] is True
+    got["arguments"]["audio_language"] = "de"
+    result = filter_score(expected, got, fields)
+    assert result["exact"] is False
+    assert result["precision"] == 0.5
+    assert result["recall"] == 1.0
+    assert filter_score(expected, {"name": LLM_ANSWER, "arguments": {}}, fields)["f1"] == 0.0
 
 
 def test_dataset_includes_zdf_catalogue_and_live_examples():

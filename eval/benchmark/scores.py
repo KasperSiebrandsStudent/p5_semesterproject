@@ -64,6 +64,15 @@ def score_route(case, observation):
             given = {k: v for k, v in given.items() if k not in search_fields or k in expected}
         want = {(k, norm(v)) for k, v in expected.items()}
         got = {(k, norm(v)) for k, v in given.items()}
+        if expected.get("live") and "live" in given:
+            from data import clock
+            from models.query_builder import live_window
+
+            now = clock.now()
+            expected_window = live_window(expected["live"], now)
+            if expected_window is not None and expected_window == live_window(given["live"], now):
+                got.remove(("live", norm(given["live"])))
+                got.add(("live", norm(expected["live"])))
         hit = len(want & got)
         precision = hit / len(got) if got else float(not want)
         recall = hit / len(want) if want else float(not got)

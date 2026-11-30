@@ -7,6 +7,27 @@ from eval.benchmark import cases, daily_cases, setups, validation
 from eval.benchmark.scores import score_route
 
 
+@pytest.mark.parametrize(("live", "match"), [
+    ("20:30", True),
+    ("2026-11-26T19:30Z", True),
+    ("tomorrow 20:30", False),
+    ("2026-11-27T20:30", False),
+    ("2026-11-26", False),
+    ("26:30", False),
+])
+def test_live_filter_scores_the_search_window(monkeypatch, live, match):
+    from datetime import datetime, timezone
+    from data import clock
+
+    monkeypatch.setattr(clock, "FROZEN", datetime(2026, 11, 26, 10, tzinfo=timezone.utc))
+    case = {"expected_tool": "search_db", "expected_query": None,
+            "expected_filters": {"source": "zdf", "live": "2026-11-26T20:30"}}
+    observation = {"route": {"tool": "search_db", "filters": {"source": "zdf", "live": live}}}
+    scores = score_route(case, observation)
+    assert scores["filters_exact"] is match
+    assert scores["filters_f1"] == (1.0 if match else 0.5)
+
+
 def test_benchmark_has_no_exact_train_or_validation_overlap():
     rows = cases.read_cases(daily_cases.TEMPLATE)
     assert len(rows) == 200
