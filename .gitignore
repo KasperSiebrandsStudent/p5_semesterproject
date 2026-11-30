@@ -27,7 +27,6 @@ rag_experiment/chroma_db/
 
 .DS_Store
 
-CLAUDE.md
 rag_experiment/resultater_eksperiment_1.csv
 rag_experiment/resultater_eksperiment_2.csv
 rag_experiment/resultater_eksperiment_3.csv
