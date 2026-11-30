@@ -94,15 +94,18 @@ def evaluate_loss(torch, model, examples, size, pad_id, device, label="val loss"
 
 def main():
     argparse.ArgumentParser(description=__doc__).parse_args()
+    train_adapter(load_config())
 
+
+def train_adapter(config, initial_adapter=None):
+    """Train a new adapter or continue training a saved adapter with a fresh optimizer."""
     import torch
-    from peft import LoraConfig, get_peft_model, get_peft_model_state_dict, set_peft_model_state_dict
+    from peft import LoraConfig, PeftModel, get_peft_model, get_peft_model_state_dict, set_peft_model_state_dict
     from tqdm import tqdm
     from transformers import AutoModelForCausalLM, AutoTokenizer, get_linear_schedule_with_warmup
 
     from finetune.plot_loss import save_loss_plot
 
-    config = load_config()
     settings, lora = config["training"], config["lora"]
     epochs = settings["epochs"]
     data_dir, output_dir = path(config["data_dir"]), path(config["output_dir"])
@@ -135,10 +138,13 @@ def main():
     model.to(device)
     model.config.use_cache = False
     base_config = model.config
-    model = get_peft_model(model, LoraConfig(
-        r=lora["r"], lora_alpha=lora["alpha"], lora_dropout=lora["dropout"],
-        target_modules=lora["target_modules"], task_type="CAUSAL_LM", revision=revision,
-    ))  # every base weight is frozen; only the LoRA matrices train
+    if initial_adapter is None:
+        model = get_peft_model(model, LoraConfig(
+            r=lora["r"], lora_alpha=lora["alpha"], lora_dropout=lora["dropout"],
+            target_modules=lora["target_modules"], task_type="CAUSAL_LM", revision=revision,
+        ))
+    else:
+        model = PeftModel.from_pretrained(model, initial_adapter, is_trainable=True)
     model.print_trainable_parameters()
 
     optimizer = torch.optim.AdamW(
@@ -152,6 +158,8 @@ def main():
 
     adapter_dir = output_dir / "adapter"
     log = {"config": config, "device": device, "epochs": [], "steps": []}
+    if initial_adapter is not None:
+        log["initial_adapter"] = str(initial_adapter)
     best, best_weights, step, started = math.inf, None, 0, time.time()
     model.train()
     progress = tqdm(total=per_epoch * epochs, unit="batch", dynamic_ncols=True, smoothing=0.05)
