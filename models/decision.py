@@ -41,11 +41,9 @@ FINETUNED_MODELS = set(DECISION_CONFIG.get("finetuned_models", [FUNCTIONGEMMA_MO
 
 # Matches: call:search_db{query:<escape>...<escape>, genres:<escape>...<escape>}
 CALL_RE = re.compile(r"call:(\w+)\s*\{(.*?)\}", re.DOTALL)
-WATCH_TITLE = re.compile(r"\bwatch\s+(.+?\s/\s.+?)\s*[?!.]*$", re.I)
 MIXED_AVAILABILITY = re.compile(r"\b(?:live\s+or\s+on[ -]demand|on[ -]demand\s+or\s+live)\b", re.I)
 PRONOUN_QUERY = re.compile(r"^(?:him|her|them|he|she|they|it|his|hers|their|theirs|its|this|that)$", re.I)
 FAN_OF = re.compile(r"\bfan\s+of\s+([^,?.!;]+)", re.I)
-LIVE_MATCHDAY = re.compile(r"\blive\s+on\s+j(\d+)\s*\??$", re.I)
 # Matches one key:value pair, with the value as <escape>, quoted, or bare.
 ARG_RE = re.compile(
     r'(\w+)\s*:\s*(?:<escape>(.*?)<escape>|"([^"]*)"|([^,}]+))',

@@ -1,7 +1,5 @@
-from pathlib import Path
 from xml.etree import ElementTree as ET
 from tqdm import tqdm
-import yaml
 
 from config import load_yaml, project_path
 from retrieval.bm25_core import has_method
@@ -34,7 +32,7 @@ def load_from_database(name):
     programmes = []
     for point in stored:
         programme = point.payload
-        if programme.get("live"):  # stored by an older build; live TV comes from the guide
+        if programme.get("live"):  # live TV is read from the programme guide
             continue
         genres = " ".join(programme.get("genres") or [])
         programmes.append(dict(programme, id=str(point.id), uid=f"{name}:{point.id}", file="database", castList=programme.get("cast") or programme.get("castList") or [],

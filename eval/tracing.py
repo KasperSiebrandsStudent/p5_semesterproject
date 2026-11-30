@@ -1,13 +1,8 @@
-import json
 import time
 from datetime import datetime, timezone
 from contextlib import contextmanager
 from contextvars import ContextVar
-from pathlib import Path
 
-from config import project_path, load_yaml
-
-TRACE_DIR = project_path(load_yaml("eval.yaml")["trace_dir"])
 _CURRENT_TRACE = ContextVar("execution_trace", default=None)
 
 
@@ -131,49 +126,3 @@ class Trace:
             "total_seconds": total,
         }
 
-    def print_timing_summary(self):
-        """Print the timing stored by finish()."""
-        timing = self.record["timing"]
-        if timing is None:
-            raise RuntimeError("call finish() before print_timing_summary()")
-
-        mark_labels = {
-            "database_search_done": "search done",
-            "llm_called": "LLM called",
-            "llm_start_writing": "start writing",
-            "llm_done_writing": "done writing",
-            "llm_answer_done": "answer done",
-        }
-        marks = [
-            (mark_labels.get(name, name), timestamp)
-            for name, timestamp in timing["marks"].items()
-        ]
-
-        print("\n--- TIMING ---")
-        print("  timestamps")
-        for label, timestamp in marks:
-            print(f"    {label:<26} {timestamp:7.3f} s")
-        print(f"    {'total':<26} {timing['total_seconds']:7.3f} s")
-        print("  milestone durations")
-        previous_label, previous_timestamp = ("start", 0.0)
-        for label, timestamp in marks:
-            print(
-                f"    {previous_label} -> {label}: "
-                f"{timestamp - previous_timestamp:7.3f} s"
-            )
-            previous_label, previous_timestamp = label, timestamp
-        print(
-            f"    {previous_label} -> total: "
-            f"{timing['total_seconds'] - previous_timestamp:7.3f} s"
-        )
-        print("--------------")
-
-    def save(self, suffix=""):
-        # suffix keeps two traces saved in the same second apart (benchmark)
-        TRACE_DIR.mkdir(exist_ok=True)
-        path = TRACE_DIR / f"trace_{time.strftime('%Y%m%d_%H%M%S')}{suffix}.json"
-        path.write_text(
-            json.dumps(self.record, indent=2, default=str, ensure_ascii=False),
-            encoding="utf-8",
-        )
-        print(f"(trace: {path.name})")

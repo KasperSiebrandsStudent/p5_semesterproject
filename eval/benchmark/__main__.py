@@ -75,15 +75,11 @@ def arguments():
 
 
 def load_pipeline():
-    """The same setup as the chat (orchestrator/main.py), without the chat loop."""
-    from data.downloader import download_and_prepare
+    """The same setup as the chat (ui/server.py), without the chat loop."""
     from models.llm import start_llm
     from orchestrator import nodes
     from retrieval.bm25 import BM25Search
 
-    sources = load_yaml("sources.yaml").get("sources", {})
-    if not sources or not all(spec.get("psm") for spec in sources.values()):
-        download_and_prepare()
     search = BM25Search()
     start_llm()
     nodes.PRINT_SEARCH = False  # the printed search plan is not part of the pipeline

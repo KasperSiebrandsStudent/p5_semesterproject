@@ -1,10 +1,6 @@
-trace_dir: traces
 results_dir: eval/results
 dashboard_results: eval/results/retrieval_evaluations.json
 dcg_k: 10
-benchmark_router:
-  num_predict: 512
-  think: low
 
 # python -m eval.benchmark (eval/benchmark/README.md)
 benchmark:
@@ -19,7 +15,7 @@ benchmark:
   # router_think: thinking effort when the router is a thinking model (gpt-oss).
   # Check that each model is on the Ollama server (ollama list) before a run.
   setups:
-    default:  {router: functiongemma, answer: gpt-oss:20b}                     # the chat as it runs today
+    default:  {router: functiongemma, answer: gpt-oss:20b}                     # our router, the large answer model (pl1)
     base_router: {router: functiongemma_base, answer: gpt-oss:20b}             # untrained FunctionGemma
     gpt_oss:  {router: gpt-oss:20b,   answer: gpt-oss:20b, router_think: low}  # the LLM does both jobs
     small:    {router: gemma4:e4b,    answer: gemma4:e4b}                      # a small language model does both jobs

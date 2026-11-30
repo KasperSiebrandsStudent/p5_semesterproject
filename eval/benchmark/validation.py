@@ -1,7 +1,6 @@
 """Preflight evidence checks. Never change the catalogue or call a model."""
 
 import hashlib
-import json
 import re
 from datetime import datetime
 from zoneinfo import ZoneInfo

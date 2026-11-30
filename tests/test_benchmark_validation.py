@@ -187,17 +187,3 @@ def test_empty_model_answer_is_an_observed_failure(monkeypatch):
     result, _ = observe(build_graph(None, Router()), 'Explain what an episode number means.', [], 'en')
     assert result['answer'] == ''
     assert 'empty answer' in result['error']
-
-
-def test_existing_psm_catalogue_does_not_download_legacy_kaggle(monkeypatch):
-    from eval.benchmark import __main__ as cli
-    from retrieval import bm25
-    from models import llm
-    from data import downloader
-    def blocked(*a, **kw):
-        raise AssertionError('Benchmark must not download unrelated Kaggle data')
-    monkeypatch.setattr(downloader, 'download_and_prepare', blocked)
-    monkeypatch.setattr(llm, 'start_llm', lambda: None)
-    search = object()
-    monkeypatch.setattr(bm25, 'BM25Search', lambda: search)
-    assert cli.load_pipeline() is search

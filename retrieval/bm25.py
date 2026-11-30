@@ -7,7 +7,6 @@ imported from other parts of the project without pulling in the full
 ``bm25`` package.
 """
 
-from pathlib import Path
 import pickle
 import re
 import unicodedata
@@ -20,7 +19,7 @@ from .dense import BGERetriever, DEFAULT_MODEL
 from .fusion import DEFAULT_MODE, mode_weights, reciprocal_rank_fusion, title_matches_query
 from eval.sources import SOURCES, load_metadata_mapping, load_source
 from eval.tracing import operation
-from models.query_builder import LOCAL, matches, on_air, parse_filled_query, run_query, to_time
+from models.query_builder import LOCAL, matches, on_air, run_query, to_time
 from models.generation import ask_llm
 from eval.semantics import score_answer
 from config import load_yaml, project_path
@@ -82,10 +81,6 @@ ANSWER_PROMPT = (
     "Do not append guessed years or unknown-year markers to titles."
 )
 
-def year_of(movie):
-    return (movie.get("releaseDate") or "")[:4] or "?"
-
-
 def search_results(event, hits):
     if "kind" not in event:
         return
@@ -123,50 +118,6 @@ def programme_title_variants(title):
         )))
         for value in variants
     }
-
-
-# ---------------------------------------------------------------------------
-# Helper methods for the orchestrator workflow.
-# ---------------------------------------------------------------------------
-
-def understand(query, template, system_prompt, trace):
-    """One LLM call decides: movie request -> filled query, anything else -> direct answer."""
-
-    trace.step("Understand intent")
-    raw = ask_llm(
-        system_prompt=system_prompt,
-        user_input=query,
-        quiet=True
-    )
-
-    if "<movieQuery>" not in raw and raw.strip():
-        trace.add(route="direct", llm_output=raw)
-        return None, raw.strip()
-
-    filled = parse_filled_query(raw, template)
-
-    if not filled:
-        filled = [(template["keywords"], query)]
-
-    parsed = [
-        {
-            "field": spec.tag,
-            "mode": spec.get("mode"),
-            "value": value
-        }
-        for spec, value in filled
-    ]
-
-    print(
-        "Searching: "
-        + ", ".join(
-            f"{p['field']}={p['value']}" for p in parsed
-        )
-    )
-
-    trace.add(route="search", llm_output=raw, parsed=parsed)
-
-    return filled, None
 
 
 def fuse(per_source, trace, query=None, relevance=None):

@@ -65,7 +65,7 @@ const languageName = (code) => {
   catch (_) { return LANGUAGES[code] || code; }
 };
 const requirementText = (item) => window.uiText.requirement(item);
-const BROADCASTERS = { zdf: 'ZDF', ard: 'ARD', '3cat': '3Cat', psm1: 'Movies 1', psm2: 'Movies 2' };
+const BROADCASTERS = { zdf: 'ZDF', ard: 'ARD', '3cat': '3Cat' };
 const broadcaster = (name) => BROADCASTERS[String(name).toLowerCase()] || name;
 const esc = (text) => String(text ?? '').replace(/[&<>"']/g, (c) =>
   ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' })[c]);

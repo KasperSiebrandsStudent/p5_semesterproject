@@ -1,5 +1,5 @@
 """
-Tool definitions for the movie assistant.
+Tool definitions for the router.
 
 FunctionGemma picks one of these tools per query. decision.py imports the
 schemas from here, and the orchestrator runs the matching action.

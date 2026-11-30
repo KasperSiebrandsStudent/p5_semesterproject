@@ -127,23 +127,3 @@ def test_known_id_iterator_is_not_consumed_during_validation():
     out = evaluate_filters(RECORDS, APPLIED, known_match_uids=iter(['ARD:fixture-en']))
     assert out['known_match_recall']['known'] == 1
     assert out['known_match_recall']['value'] == 1
-
-
-def test_report_preserves_all_five_demonstration_states():
-    import json
-    from pathlib import Path
-    from eval.filter_audit_report import markdown, run_report
-
-    document = json.loads((Path(__file__).parents[1] / 'eval/cases/filter_audit_v1.json').read_text())
-    document['reference'] = {'snapshot': 'explicit-fixture-reference'}
-    document['cases'][0]['question'] = 'Find programmes with English subtitles'
-    report = run_report(document)
-    rows = {case['id']: case for case in json.loads(json.dumps(report))['cases']}
-    assert rows['dropped_subtitle_requirement']['expected']['counts'] == {'match': 1, 'violation': 1, 'unknown': 1}
-    assert rows['expected_requirements_not_supplied']['expected']['status'] == 'not_evaluated'
-    assert rows['no_hard_requirements']['expected']['status'] == 'not_applicable'
-    assert rows['invalid_duration_plan']['expected']['status'] == 'invalid_filters'
-    assert rows['empty_results_with_known_matches']['known_match_recall']['value'] == 0
-    assert rows['dropped_subtitle_requirement']['question'] == document['cases'][0]['question']
-    assert report['reference'] == document['reference']
-    assert 'not_evaluated' in markdown(report)

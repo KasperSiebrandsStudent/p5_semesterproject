@@ -285,18 +285,6 @@ def _guide_intent(question):
     )
 
 
-def has_explicit_schedule(question):
-    """Recognize a schedule request strongly enough to override a direct answer."""
-    from data.psm.live import channel_in_question
-
-    return bool(
-        _guide_intent(question)
-        and not ON_DEMAND.search(question)
-        and (GUIDE_PERIOD.search(question) or GUIDE_CLOCK.search(question)
-             or GUIDE_DATE.search(question) or channel_in_question(question))
-    )
-
-
 def apply_scope(decision, question, *, use_guide=True):
     """Ground guide time and scope against the question for either router."""
     from data.psm.live import channel_in_question, channel_mentioned, resolve_channels

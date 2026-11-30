@@ -540,8 +540,7 @@ All pipelines within a run share those same dated cases and frozen guide.
 
 Empty visible model answers are retained verbatim and counted as errors, even
 when the API returned successfully. There is no silent retry or replacement
-answer. The PSM-only suite loads its existing catalogue/indexes without the
-unrelated legacy Kaggle preparation step.
+answer.
 
 ## Explicit model-output failures
 

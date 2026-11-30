@@ -78,7 +78,7 @@ def main():
         (point.payload["source"], point.payload["id"]): point.id
         for point in stored_points if not point.payload.get("live")
     }
-    # live TV comes from the programme guide now, so stored live slots go
+    # live TV is read from the programme guide, so live slots are not kept in the database
     old_live = [point.id for point in stored_points if point.payload.get("live")]
 
     in_catalogue, new = set(), []

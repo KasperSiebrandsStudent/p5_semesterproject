@@ -40,9 +40,8 @@ import math
 import statistics
 from collections import defaultdict
 from datetime import datetime, timezone
-from pathlib import Path
 
-from config import load_yaml, project_path
+from config import load_yaml
 from eval.benchmark import grading
 from eval.benchmark import runs as run_files
 from eval.benchmark import summary

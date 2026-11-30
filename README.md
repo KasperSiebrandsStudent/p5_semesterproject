@@ -1,8 +1,8 @@
 # EBU programme finder
 
 One question goes through five steps: routing with FunctionGemma, search with
-BM25 and BGE-M3, fusion with RRF, an answer from gpt-oss, and a check of the
-citations. The steps are nodes in a LangGraph graph (`orchestrator/graph.py`).
+BM25 and BGE-M3, fusion with RRF, an answer from the language model in
+`config/llm.yaml`, and a check of the citations. The steps are nodes in a LangGraph graph (`orchestrator/graph.py`).
 Every question is searched once; there is no loop back to the search.
 
 ## Folders
@@ -10,14 +10,15 @@ Every question is searched once; there is no loop back to the search.
 | Folder | What is in it |
 | --- | --- |
 | `config/` | All settings as YAML files, one per part |
-| `data/` | The catalogues. `data/psm/` fetches 3Cat and ARD and builds the database |
+| `data/` | The catalogues. `data/psm/` fetches 3Cat, ARD and ZDF and builds the database |
 | `models/` | Routing (FunctionGemma), the LLM and the search template |
 | `retrieval/` | BM25, the embedding search and the fusion |
-| `orchestrator/` | The graph: its nodes, its state and the terminal chat |
-| `eval/` | Tracing, the benchmark, the fact-check and the test of the running chat |
+| `orchestrator/` | The graph: its nodes and its state |
+| `eval/` | Tracing, the benchmark suite and the test of the running chat |
+| `finetune/` | Fine-tuning of the FunctionGemma router (`finetune/README.md`) |
 | `ui/` | The chat page with a live view of the graph |
 | `deploy/` | The container for the chat |
-| `tests/` | Tests, run with `python -m pytest` |
+| `tests/` | Tests, run with `python -m pytest` and `node --test tests/*.cjs` |
 
 ## Run it
 
@@ -25,7 +26,6 @@ The models run on the school cluster, so this needs the school network or VPN.
 
 ```sh
 pip install -r requirements.txt
-python -m orchestrator.main        # chat in the terminal
 python -m ui.server                # chat in the browser, http://127.0.0.1:8765
 python -m eval.benchmark           # the questions in eval/cases/benchmark.csv, scored
 ```
@@ -36,11 +36,12 @@ shown, the answer (words it must contain, meaning similarity to a reference
 answer, valid citations), the time per step and the tokens. Copy
 `eval/cases/benchmark.csv` and fill in your own questions; an empty cell is not
 checked, and rows with the same `conversation` run as one chat. Add
-`--router both` to compare FunctionGemma with the LLM as router, and
-`--repeats 3` for steadier times. The columns are described at the top of
-`eval/benchmark.py`. Results go to `eval/results/` as JSON and CSV.
+`--setups default,gpt_oss,small` to compare pipelines and `--repeats 3` for
+steadier times. Results go to `eval/results/` as JSON and CSV. The full suite
+of experiments, the grading page and the final results are described in
+`eval/benchmark/README.md`.
 
-The programmes of 3Cat and ARD are kept in a Qdrant database in `data/qdrant/`.
+The programmes of 3Cat, ARD and ZDF are kept in a Qdrant database in `data/qdrant/`.
 `config/psm.yaml` says where each broadcaster is fetched from and which of its
 fields becomes which of ours. `config/fields.yaml` defines the shared search
 fields and the EBUCorePlus JSON-LD context. Qdrant stores the mapped metadata
@@ -149,9 +150,3 @@ docker cp ebu-chat-ui:/app/eval/benchmark_runs/. ./benchmark-export/
 Copy that directory from the worker to your own machine as needed. The volume
 is local to GPU Worker 2, so back it up separately if the worker or its disk
 may be replaced. Do not remove the volume if you want to retain the runs.
-
-Before the first deployment with this volume, export any existing runs from
-the old UI container with the commands above. After the new container starts,
-copy those files into its mounted folder with
-`docker cp benchmark-export/. ebu-chat-ui:/app/eval/benchmark_runs/` before
-starting another benchmark. Take care not to overwrite newer runs.

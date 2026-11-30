@@ -42,7 +42,7 @@ const FILTER_NAMES = { source: 'Broadcaster', audio_language: 'Audio', subtitle_
   max_duration_minutes: 'At most', age_rating: 'Age rating', category: 'Category', content_scope: 'Scope', live_kind: 'Live', live: 'Live', channel: 'Channel',
   keywords: 'Keywords', cast: 'Cast', director: 'Director', genres: 'Genre', rating: 'Numeric rating', releaseDate: 'Year' };
 const LANGUAGES = { de: 'German', ca: 'Catalan', en: 'English', da: 'Danish', es: 'Spanish' };
-const BROADCASTERS = { zdf: 'ZDF', ard: 'ARD', '3cat': '3Cat', psm1: 'Movies 1', psm2: 'Movies 2' };
+const BROADCASTERS = { zdf: 'ZDF', ard: 'ARD', '3cat': '3Cat' };
 const broadcaster = (name) => BROADCASTERS[String(name).toLowerCase()] || name;
 
 const $ = (id) => document.getElementById(id);

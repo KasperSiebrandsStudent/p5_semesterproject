@@ -1,5 +1,5 @@
 """
-Field-aware BM25 search for the DVB-I movie catalogue.
+Field-aware BM25 search for the broadcaster catalogue.
 
 Each field in config/index_method_settings.yaml with method including "bm25"
 gets its own BM25 index. A row's score is the weighted sum of its per-field
@@ -11,8 +11,6 @@ filters in models/query_builder.py.
 import math
 import re
 from collections import Counter, defaultdict
-from pathlib import Path
-from xml.etree import ElementTree as ET
 
 import yaml
 
@@ -56,28 +54,6 @@ def field_text(movie, field):
                 return " ".join(str(v) for v in value)
             return str(value)
     return ""
-
-
-def load_movies(xml_file):
-    """Load movie records from a DVB-I XML catalogue."""
-    root = ET.parse(xml_file).getroot()
-    movies = []
-    for movie in root.findall("./serviceList/service/contentGuide/movie"):
-        values = {
-            "id": movie.get("id", ""),
-            "title": movie.findtext("title", ""),
-            "description": movie.findtext("description", ""),
-            "releaseDate": movie.findtext("releaseDate", ""),
-            "rating": movie.findtext("rating", ""),
-            "director": movie.findtext("director", ""),
-            "genres": " ".join(node.text or "" for node in movie.findall("./genres/genre")),
-            "keywords": " ".join(
-                node.text or "" for node in movie.findall("./keywords/keyword")
-            ),
-            "cast": " ".join(node.text or "" for node in movie.findall("./cast/actor")),
-        }
-        movies.append(values)
-    return movies
 
 
 class BM25Field:
@@ -162,9 +138,4 @@ class BM25:
         return {"fields": fields, "rows_with_any_match": len(matched_any)}
 
 
-def create_index(xml_file=None):
-    xml_file = xml_file or project_path("data/movies_dvb-i.xml")
-    return BM25(load_movies(xml_file))
-
-
-__all__ = ["BM25", "create_index", "load_field_config"]
+__all__ = ["BM25", "load_field_config"]

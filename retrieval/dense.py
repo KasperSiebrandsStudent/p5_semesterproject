@@ -13,7 +13,6 @@ from eval.tracing import operation, record_usage
 DENSE_CONFIG = load_yaml("dense.yaml")
 DEFAULT_MODEL = DENSE_CONFIG["model"]
 DEFAULT_OLLAMA_HOST = DENSE_CONFIG["ollama_host"]
-DEFAULT_CACHE_DIR = project_path(DENSE_CONFIG["cache_dir"])
 DEFAULT_BATCH_SIZE = DENSE_CONFIG["batch_size"]
 MAPPING_PATH = project_path("config/index_method_settings.yaml")
 
