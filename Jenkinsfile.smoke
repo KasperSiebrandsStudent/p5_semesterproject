@@ -41,7 +41,7 @@ pipeline {
             stages {
                 stage('Checkout test code on worker') {
                     steps {
-                        checkout([$class: 'GitSCM', branches: [[name: '*/codex/minio-integration']],
+                        checkout([$class: 'GitSCM', branches: [[name: '*/ui-prototype']],
                             userRemoteConfigs: [[url: 'http://172.24.198.42:6969/ksiebr24/EBU-project.git',
                                 credentialsId: 'e56d0333-7073-4bf2-854f-8be74e0c46d1']]])
                         script { env.GIT_COMMIT = sh(script: 'git rev-parse HEAD', returnStdout: true).trim() }
