@@ -71,6 +71,7 @@ def test_completed_job_preserves_the_same_audit_in_execution_history(monkeypatch
         return {'route': {'tool': 'search_db', 'filters': {'subtitle_language': 'en'}},
                 'entries': [{'movie': {'uid': 'ARD:1', 'subtitle_languages': []}}]}
     jobs = Jobs.__new__(Jobs)
+    jobs.models = {}
     jobs.graph = SimpleNamespace(invoke=invoke)
     jobs.busy = threading.Lock()
     jobs.busy.acquire()

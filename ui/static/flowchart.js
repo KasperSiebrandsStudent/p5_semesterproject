@@ -5,11 +5,11 @@ const W = 1260, H = 480, TOP = 90, MID = 290;
 
 const NODES = [
   { id: 'input', name: 'Your question', by: '', icon: 'chat', x: 85, y: MID },
-  { id: 'route', name: 'Understand', by: 'FunctionGemma', icon: 'gemma', model: true, decision: true, x: 260, y: MID },
+  { id: 'route', name: 'Understand', by: '', icon: 'gemma', model: true, decision: true, x: 260, y: MID },
   { id: 'search', name: 'Search', by: 'Words + meaning (BM25, BGE-M3)', icon: 'search', x: 440, y: TOP },
   { id: 'filter', name: 'Filter', by: 'Applied filters', icon: 'filter', x: 620, y: TOP },
   { id: 'rank', name: 'Sort', by: 'Combine the lists (RRF)', icon: 'rank', x: 800, y: TOP },
-  { id: 'answer', name: 'Write', by: 'gpt-oss:20b', icon: 'openai', model: true, x: 990, y: MID },
+  { id: 'answer', name: 'Write', by: '', icon: 'openai', model: true, x: 990, y: MID },
   { id: 'check', name: 'Check', by: 'Cited = found?', icon: 'check', x: 1170, y: MID },
 ];
 
@@ -54,6 +54,7 @@ function icon(name) { const names = {chat: 'question', gemma: 'understand', sear
 function filterValue(key, value) { if (key === 'source') return broadcaster(value); if (key === 'max_duration_minutes') return `${value} min`; if (key.endsWith('language')) { try { return new Intl.DisplayNames([window.uiText.locale()], { type: 'language' }).of(value); } catch (_) { return value; } } return value; }
 function chipKind(key) { return key === 'source' ? 'broadcaster' : key.endsWith('language') ? 'language' : 'limit'; }
 function chips(filters) { const keys = Object.keys(filters || {}); return keys.length ? '<div class="chips">' + keys.map((key) => `<span class="chip ${chipKind(key)}"><em>${esc(tr(FILTER_NAMES[key] || key))}</em>${esc(filterValue(key, filters[key]))}</span>`).join('') + '</div>' : `<span class="dim">${tr("No constraints")}</span>`; }
+function modelLabel(node) { return current?.state?.models?.[node.id] || node.by; }
 function drawChart() {
   const dots = (path) => [0, 0.4, 0.8].map((delay) =>
     `<circle r="4"><animateMotion dur="1.2s" begin="${delay}s" repeatCount="indefinite" path="${path}"/></circle>`).join('');
@@ -62,11 +63,12 @@ function drawChart() {
     `<g id="dots-${i}" class="dots">${dots(edge.path)}</g>` +
     (edge.label ? `<text id="label-${i}" class="edge-label" x="${edge.x}" y="${edge.y}" text-anchor="${edge.anchor || 'start'}">${esc(tr(edge.label))}</text>` : '')).join('');
   const boxes = NODES.map((node) => {
-    const text = `<span class="text"><b>${esc(tr(node.name))}</b><span class="by">${esc(tr(node.by))}</span></span>`;
+    const by = modelLabel(node);
+    const text = `<span class="text"><b>${esc(tr(node.name))}</b><span class="by">${esc(tr(by))}</span></span>`;
     // the routing diamond only holds its icon, its name goes underneath
     return `<div class="node waiting" id="node-${node.id}">
         <div class="box"><span class="icon ${node.icon}">${icon(node.icon)}</span>${node.decision ? '' : text}</div>
-        ${node.decision ? `<div class="caption">${esc(tr('{0} with {1}', tr(node.name), node.by))}</div>` : ''}
+        ${node.decision ? `<div class="caption">${esc(by ? tr('{0} with {1}', tr(node.name), by) : tr(node.name))}</div>` : ''}
         <span class="time"></span>
         <div class="out"></div>
       </div>`;
@@ -206,7 +208,8 @@ function drawState(question, state) {
   });
 
   const active = NODES.find((node) => status[node.id] === 'active' && node.id !== 'filter');
-  const doing = active ? (active.model ? tr('{0} with {1}', tr(active.name), active.by) : tr(active.name)) : tr('Starting');
+  const by = active && modelLabel(active);
+  const doing = active ? (active.model && by ? tr('{0} with {1}', tr(active.name), by) : tr(active.name)) : tr('Starting');
   flowStatus.textContent = state.status === 'complete'
     ? tr('Answered in {0} s', (state.result?.total_seconds ?? state.elapsed ?? 0).toFixed(1))
     : state.status === 'error' ? tr(state.error || 'Execution failed') : doing;
@@ -218,7 +221,14 @@ function drawState(question, state) {
 
 let current = null;
 const flow = $('flow');
-function render(turn) { current = turn; if (!flow.hidden) drawState(turn.question, turn.state); }
+function render(turn) {
+  const previousModels = JSON.stringify(current?.state?.models || {});
+  current = turn;
+  if (!flow.hidden) {
+    if (previousModels !== JSON.stringify(turn.state.models || {})) { const previous = started; drawChart(); started = previous; }
+    drawState(turn.question, turn.state);
+  }
+}
 function open() { flow.hidden = false; drawChart(); if (current) drawState(current.question, current.state); $('close-flow').focus(); }
 function close() { flow.hidden = true; $('open-flow').focus(); }
 $('open-flow').addEventListener('click', open);

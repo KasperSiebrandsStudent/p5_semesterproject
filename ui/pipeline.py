@@ -14,6 +14,7 @@ from eval.metrics import evaluate_rankings
 from eval.tracing import Trace
 from models.decision import load_decision_model
 from models.generation import start_llm
+from models.llm import MODEL as ANSWER_MODEL
 from models.catalogue_presentation import release_year, title_presentation
 from orchestrator.graph import build_graph
 from retrieval.bm25 import BM25Search
@@ -28,7 +29,9 @@ class Jobs:
     def __init__(self):
         start_llm()
         self.retriever = BM25Search()
-        self.graph = build_graph(self.retriever, load_decision_model())
+        decision_model = load_decision_model()
+        self.models = {'route': decision_model.model, 'answer': ANSWER_MODEL}
+        self.graph = build_graph(self.retriever, decision_model)
         # Live TV: keep the programme guides fresh in the background
         from data.psm.live import GUIDE
         GUIDE.start()
@@ -171,7 +174,7 @@ class Jobs:
             return None
         record = job['trace'].record
         elapsed = round(job['trace'].elapsed(), 2)
-        state = {'status': 'running', 'elapsed': elapsed, 'steps': steps(record)}
+        state = {'status': 'running', 'elapsed': elapsed, 'steps': steps(record), 'models': self.models}
         if not record['timing'] and record['steps']:
             state['active_seconds'] = max(0, elapsed - record['steps'][-1]['start'])
         ranking_data = next((step['data'].get('retrieval_rankings') for step in record['steps']

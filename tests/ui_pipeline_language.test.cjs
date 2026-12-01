@@ -57,14 +57,16 @@ test('running inspector retains the original question, keys, source values and s
 });
 test('flowchart redraws labels in a new language and still uses original trace keys', () => {
   const p=pipeline('en');
-  p.window.flowchart.render({question:'Original request',state:{status:'complete',steps:[
+  p.window.flowchart.render({question:'Original request',state:{status:'complete',models:{route:'functiongemma-p5:latest',answer:'gemma4:e4b'},steps:[
     {label:'Route query',seconds:0.1,data:{route:{tool:'search_db',query:'Original query',filters:{source:'ard'}}}},
     {label:'Merge sources',seconds:0.1,data:{merged:[{uid:'ARD:1',title:'Search'}]}},
   ],result:{total_seconds:1.5}}});
   p.element('open-flow').handlers.click();
   p.language('de');
   assert.match(p.element('canvas').innerHTML, /Kataloge durchsuchen/);
-  assert.match(p.element('canvas').innerHTML, /Verstehen mit FunctionGemma/);
+  assert.match(p.element('canvas').innerHTML, /gemma4:e4b/);
+  assert.doesNotMatch(p.element('canvas').innerHTML, /gpt-oss:20b/);
+  assert.match(p.element('canvas').innerHTML, /Verstehen mit functiongemma-p5:latest/);
   assert.equal(p.element('flow-status').textContent,'In 1.5 s beantwortet');
   assert.match(p.element('node-route.out').innerHTML,/Original query/);
   assert.match(p.element('node-rank.out').innerHTML, /<li>Search<\/li>/);

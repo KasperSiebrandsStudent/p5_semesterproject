@@ -118,9 +118,13 @@ with logarithmic rank discount; no relevance scores are guessed automatically.
 The Jenkins job `general-pipeline` checks GitHub every 5 minutes and runs a new
 commit on `main` with the defaults, and runs every six hours at Jenkins-selected
 times (`H H/6 * * *`). `FREEZE_CATALOGUE` defaults to enabled for every build.
-It skips database updates and keeps the existing UI container, so a benchmark can
-continue through scheduled builds. A benchmark also snapshots the live guides
-and clock for its own run. When maintenance is needed, clear `FREEZE_CATALOGUE`
+With this parameter enabled, Jenkins checks for an active benchmark on Worker 2
+before an automatic build. If one is active, Jenkins records the build as
+`NOT_BUILT` before building the image, checking Ollama or sending smoke-test
+questions. Automatic builds can run again on the next trigger after the benchmark
+finishes or is stopped. Database updates and UI replacement are also disabled
+while `FREEZE_CATALOGUE` is enabled. A benchmark snapshots the live guides and
+clock for its own run. When maintenance is needed, clear `FREEZE_CATALOGUE`
 under Build with Parameters. Select `DATABASE` and `DATABASE_SOURCE` for an
 on-demand update, or select `RESET_DATABASE` to re-fetch and rebuild the selected
 catalogue at the configured cap. With `HOST_UI` selected, this maintenance build

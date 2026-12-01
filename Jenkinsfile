@@ -1,5 +1,5 @@
 // The whole pipeline in Docker, one stage per step. Tick the steps to run under "Build with Parameters".
-// A new commit on main (checked every 5 minutes) runs with the defaults: code test, host UI and run test.
+// Automatic builds run with the defaults once there is no active benchmark.
 // The chat is on http://172.24.198.44:8766
 
 pipeline {
@@ -33,21 +33,60 @@ pipeline {
         BENCHMARK_VOLUME = '-v ebu-chat-benchmarks:/app/eval/benchmark_runs'
     }
     stages {
+        stage('Check active benchmark') {
+            when {
+                beforeAgent true
+                allOf {
+                    expression { params.FREEZE_CATALOGUE }
+                    anyOf {
+                        triggeredBy 'SCMTrigger'
+                        triggeredBy 'TimerTrigger'
+                    }
+                }
+            }
+            options { skipDefaultCheckout() }
+            agent { label 'GPU Worker 2' }
+            steps {
+                script {
+                    def benchmark = sh(returnStdout: true, script: '''
+                        running_ui=$(docker ps --filter 'name=^/ebu-chat-ui$' --format '{{.Names}}')
+                        if [ "$running_ui" = 'ebu-chat-ui' ]; then
+                            docker exec ebu-chat-ui python -c "from eval.benchmark.freeze import lock_holder; from ui.benchmark_api import _running; run = lock_holder() or _running() or {}; print(run.get('run') or run.get('name') or '')"
+                        fi
+                    ''').trim()
+                    if (benchmark) {
+                        echo "Skipping automatic build while benchmark ${benchmark} is active."
+                        env.SKIP_AUTOMATIC_BUILD = 'true'
+                        currentBuild.result = 'NOT_BUILT'
+                    }
+                }
+            }
+        }
         stage('Build image') {
+            when {
+                beforeAgent true
+                expression { env.SKIP_AUTOMATIC_BUILD != 'true' }
+            }
             agent { label 'GPU Worker 2' }
             steps {
                 sh 'docker build --build-arg EBU_GIT_COMMIT="$(git rev-parse HEAD)" -f deploy/ui/Dockerfile -t $IMAGE -t ebu-chat-ui:latest .'
             }
         }
         stage('Code test') {
-            when { expression { params.CODE_TEST } }
+            when {
+                beforeAgent true
+                expression { env.SKIP_AUTOMATIC_BUILD != 'true' && params.CODE_TEST }
+            }
             agent { label 'GPU Worker 2' }
             steps {
                 sh 'docker run --rm $IMAGE python -m pytest -q tests/test_chat_demo.py tests/test_chat_pipeline.py tests/test_psm_data.py tests/test_finetune.py tests/test_daily_benchmark_cases.py tests/test_benchmark_validation.py tests/test_model_output_errors.py tests/test_ollama_gpu.py'
             }
         }
         stage('Load models') {
-            when { anyOf { expression { params.LOAD_MODELS }; expression { params.HOST_UI } } }
+            when {
+                beforeAgent true
+                expression { env.SKIP_AUTOMATIC_BUILD != 'true' && (params.LOAD_MODELS || params.HOST_UI) }
+            }
             agent { label 'GPU Worker 3' }
             steps {
                 // Reuse a healthy container so loaded models stay warm. Recreate
@@ -102,7 +141,10 @@ pipeline {
             }
         }
         stage('Database') {
-            when { expression { !params.FREEZE_CATALOGUE && (params.DATABASE || currentBuild.getBuildCauses('hudson.triggers.TimerTrigger$TimerTriggerCause').size() > 0) } }
+            when {
+                beforeAgent true
+                expression { !params.FREEZE_CATALOGUE && (params.DATABASE || currentBuild.getBuildCauses('hudson.triggers.TimerTrigger$TimerTriggerCause').size() > 0) }
+            }
             agent { label 'GPU Worker 2' }
             steps {
                 script {
@@ -117,7 +159,10 @@ pipeline {
             }
         }
         stage('Host UI') {
-            when { expression { params.HOST_UI } }
+            when {
+                beforeAgent true
+                expression { env.SKIP_AUTOMATIC_BUILD != 'true' && params.HOST_UI }
+            }
             agent { label 'GPU Worker 2' }
             steps {
                 sh '''
@@ -136,7 +181,10 @@ pipeline {
             }
         }
         stage('Run test') {
-            when { expression { params.RUN_TEST } }
+            when {
+                beforeAgent true
+                expression { env.SKIP_AUTOMATIC_BUILD != 'true' && params.RUN_TEST }
+            }
             agent { label 'GPU Worker 2' }
             steps {
                 sh 'docker run --rm --network host $IMAGE python -m eval.smoke --url http://127.0.0.1:$PORT'

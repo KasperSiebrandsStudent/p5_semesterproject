@@ -674,12 +674,13 @@ def test_chat_accepts_two_jobs_and_reuses_a_finished_slot(monkeypatch):
     monkeypatch.setattr(pipeline.threading.Thread, 'start', lambda thread: scheduled.append(thread))
     monkeypatch.setattr(pipeline, 'start_llm', lambda: None)
     monkeypatch.setattr(pipeline, 'BM25Search', lambda: None)
-    monkeypatch.setattr(pipeline, 'load_decision_model', lambda: None)
+    monkeypatch.setattr(pipeline, 'load_decision_model', lambda: SimpleNamespace(model='fallback-router'))
     monkeypatch.setattr(pipeline, 'build_graph', lambda *_: SimpleNamespace(invoke=lambda _: {}))
     monkeypatch.setattr(pipeline, 'save_execution', lambda *_: None)
     monkeypatch.setattr(GUIDE, 'start', lambda: None)
 
     jobs = pipeline.Jobs()
+    assert jobs.models == {'route': 'fallback-router', 'answer': pipeline.ANSWER_MODEL}
     first = jobs.start('First question')
     second = jobs.start('Second question')
     assert first and second and first != second

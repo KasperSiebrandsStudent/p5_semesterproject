@@ -165,6 +165,7 @@ def test_ui_marks_bad_router_as_failed_without_calling_answer_model(monkeypatch)
     from ui.pipeline import Jobs
     trace=Trace('Find Dream Scenario')
     jobs=Jobs.__new__(Jobs)
+    jobs.models = {}
     jobs.graph=build_graph(None,invalid_router())
     jobs.jobs={'test':{'trace':trace,'history':[],'history_summary':'','state':None,'error':None}}
     jobs.busy=threading.Lock()
