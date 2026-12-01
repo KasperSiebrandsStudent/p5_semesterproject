@@ -20,7 +20,8 @@ def context(found):
         f"- [{p['uid']}] {p['title']} (2020)\n  Source: {p['source']}\n  A description of {p['title']}" for p in found)
 
 
-def fake_run_all(cases, variants, search, routers, repeats, similarity, progress=None, graphs=None, done=None, workers=1):
+def fake_run_all(cases, variants, search, routers, repeats, similarity, progress=None, graphs=None, done=None, workers=1,
+                 *, require_gpu=False):
     """What run_all returns, without models: the default setup finds the best order, the others a worse one."""
     runs = []
     for variant in variants:

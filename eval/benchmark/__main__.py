@@ -16,13 +16,14 @@ Each list option takes comma-separated values, and every combination is run:
 import argparse
 import time
 from concurrent.futures import ThreadPoolExecutor
-from threading import Lock
+from threading import Event, Lock
 
 from config import load_yaml, project_path
 from eval.benchmark import cases as case_file
 from eval.benchmark import report, setups, summary
 from eval.benchmark.run import observe
 from eval.benchmark.scores import score
+from models.ollama_gpu import OllamaGpuError, check_gpu
 
 SETTINGS = load_yaml("eval.yaml")
 
@@ -100,7 +101,8 @@ def similarity_of(encoder):
     return similarity
 
 
-def run_all(cases, variants, search, routers, repeats, similarity, progress=None, graphs=None, done=None, workers=1):
+def run_all(cases, variants, search, routers, repeats, similarity, progress=None, graphs=None, done=None, workers=1,
+            *, require_gpu=False):
     """Every question of every variant, chat by chat. Returns the scored runs.
 
     The variants run one after the other (not interleaved), so each model is
@@ -113,14 +115,28 @@ def run_all(cases, variants, search, routers, repeats, similarity, progress=None
     questions stop before the answer model. A turn that a later turn of the same
     chat builds on is still answered, so the follow-up gets the same history as
     in the chat (the router reads the earlier reply).
+
+    With require_gpu, a CPU fallback stops the benchmark before saving the
+    affected question and prevents workers from starting further questions.
     """
     from orchestrator.graph import build_graph
 
     graphs, runs = ({} if graphs is None else graphs), []
     chats = case_file.conversations(cases)
     callback_lock = Lock()
+    gpu_failed = Event()
     for variant in variants:
         router = routers.get(variant["router"], variant["router_think"])
+        gpu_models = {}
+        if require_gpu:
+            from models.llm import HOST
+            from retrieval.dense import DEFAULT_MODEL, OllamaEncoder
+
+            embedding = OllamaEncoder(DEFAULT_MODEL)
+            gpu_models[HOST] = {router.model, variant["answer_model"]}
+            gpu_models.setdefault(embedding.host, set()).add(embedding.model)
+            for host, models in gpu_models.items():
+                check_gpu(host, models)
         if id(router) not in graphs:  # one graph per router, shared by its variants
             graphs[id(router)] = build_graph(search, router)
         graph = graphs[id(router)]
@@ -131,9 +147,11 @@ def run_all(cases, variants, search, routers, repeats, similarity, progress=None
                     chat_runs = []
                     for turn, case in enumerate(chat, start=1):
                         write_answer = variant.get("answer", True) or turn < len(chat)
-                        print(f"\n=== {variant['name']} | run {repeat}/{repeats} | {case['id']}: {case['question']}")
-                        if progress:
-                            with callback_lock:
+                        with callback_lock:
+                            if gpu_failed.is_set():
+                                break
+                            print(f"\n=== {variant['name']} | run {repeat}/{repeats} | {case['id']}: {case['question']}")
+                            if progress:
                                 progress(variant, repeat, case)
                         previous = history[-1][1] if history else None
                         observation, reply = observe(graph, case["question"], history, case.get("response_language"),
@@ -146,9 +164,17 @@ def run_all(cases, variants, search, routers, repeats, similarity, progress=None
                         scores = score(case, observation, previous,
                                        similarity(case["expected_answer"], observation.get("answer")))
                         result = record(variant, repeat, turn, case, observation, scores)
-                        chat_runs.append(result)
-                        if done:
-                            with callback_lock:
+                        with callback_lock:
+                            if gpu_failed.is_set():
+                                break
+                            try:
+                                for host, models in gpu_models.items():
+                                    check_gpu(host, models)
+                            except OllamaGpuError:
+                                gpu_failed.set()
+                                raise
+                            chat_runs.append(result)
+                            if done:
                                 done(result)
                     return chat_runs
 

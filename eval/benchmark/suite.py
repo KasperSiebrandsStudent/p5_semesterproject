@@ -270,7 +270,7 @@ def run_suite(name, limit=None, selected=None, folder=None):
                             runs += run_all(cases, [variant], search, routers, repeats, similarity_of(encoder),
                                             progress=lambda *_, e=experiment: (progress.question(e)),
                                             graphs=graphs, done=lambda answer: progress.completed(folder, answer),
-                                            workers=SUITE["workers"])
+                                            workers=SUITE["workers"], require_gpu=True)
                             progress.data["done_runs"] = len(runs)
                             progress.write()
 

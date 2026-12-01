@@ -43,7 +43,7 @@ pipeline {
             when { expression { params.CODE_TEST } }
             agent { label 'GPU Worker 2' }
             steps {
-                sh 'docker run --rm $IMAGE python -m pytest -q tests/test_chat_demo.py tests/test_chat_pipeline.py tests/test_psm_data.py tests/test_finetune.py tests/test_daily_benchmark_cases.py tests/test_benchmark_validation.py tests/test_model_output_errors.py'
+                sh 'docker run --rm $IMAGE python -m pytest -q tests/test_chat_demo.py tests/test_chat_pipeline.py tests/test_psm_data.py tests/test_finetune.py tests/test_daily_benchmark_cases.py tests/test_benchmark_validation.py tests/test_model_output_errors.py tests/test_ollama_gpu.py'
             }
         }
         stage('Load models') {
@@ -84,6 +84,12 @@ pipeline {
                     if [ "$LOAD_MODELS" = 'true' ]; then
                         for model in gpt-oss:20b functiongemma:latest bge-m3; do docker exec ebu-ollama ollama pull $model; done
                         docker exec ebu-ollama ollama list
+                    fi
+                    if [ "$FREEZE_CATALOGUE" = 'true' ]; then
+                        python3 -m models.ollama_gpu http://127.0.0.1:11434 \
+                            gpt-oss:20b gemma4:e4b functiongemma-p5 functiongemma bge-m3
+                    else
+                        python3 -m models.ollama_gpu --probe http://127.0.0.1:11434 gpt-oss:20b
                     fi
                     # the trained router is not pulled: python -m finetune.sync uploads it to
                     # this server, and it stays in the ebu-ollama-models volume

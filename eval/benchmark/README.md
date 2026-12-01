@@ -319,6 +319,11 @@ The answers of the ticked whole pipelines (`pl1`, `pl2`, `graded_experiments`)
 are graded by hand; with none ticked, there are no answers to grade, only the
 programme pool.
 
+The suite checks Ollama's GPU placement before each pipeline and before saving
+each answer. If a loaded model falls back entirely to CPU, the run is marked
+failed with the model and endpoint in its error. Earlier answers are retained
+in `raw/answers.jsonl`.
+
 While it runs, the **catalogue is frozen** (`freeze.py`): the indexes are read
 once, `python -m data.psm.build_database` refuses to change the database, the
 programme guides are fetched once and never again, and the time the pipeline
