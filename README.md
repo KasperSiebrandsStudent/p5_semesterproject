@@ -1,5 +1,40 @@
 # EBU programme finder
 
+A search assistant that finds programmes across the catalogues of several
+public service broadcasters with one question. It is a 5th semester project in
+Applied Artificial Intelligence at Aalborg University, made in collaboration
+with EBU Technology & Innovation on the case "AI Media Assistants and Public
+Service Media".
+
+## The project
+
+Every broadcaster has its own catalogue, its own metadata and its own search,
+and the searches mostly match keywords. A viewer who wants a German crime series
+or a documentary about the sea has to search each service on its own. The
+project starts from this problem statement:
+
+> How can a viewer find programmes that match their request and are available
+> to them across the catalogues of several EBU member broadcasters through a
+> single natural-language request, with a verifiable source for every result,
+> while each broadcaster keeps control of its own content and the results
+> reflect a selected set of PSM values?
+
+The programme finder answers that with a proof of concept for 3Cat, ARD and ZDF.
+A question in plain language searches all three catalogues at once, and the
+answer lists programmes from each of them. Every programme links to the
+broadcaster's own page, so the viewer watches it on the broadcaster's service.
+The catalogues stay with the broadcasters: they are read through their open
+interfaces and mapped to one shared structure. All models are open and run on
+the university's own hardware.
+
+Questions it can answer:
+
+- "Krimiserier på tysk"
+- "A documentary about climate change"
+- "What is on ARD tonight?"
+
+## How it works
+
 One question goes through five steps: routing with FunctionGemma, search with
 BM25 and BGE-M3, fusion with RRF, an answer from the language model in
 `config/llm.yaml`, and a check of the citations. The steps are nodes in a LangGraph graph (`orchestrator/graph.py`).
