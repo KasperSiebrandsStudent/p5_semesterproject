@@ -118,7 +118,11 @@ class Routers:
         if key not in self.loaded:
             from models.decision import DecisionModel
 
-            if name in ("functiongemma", "functiongemma_base"):
+            if name == "gemini-decision-1":
+                from models.gemini_decision import GeminiDecisionModel
+                router = GeminiDecisionModel()
+                router.warm_up()
+            elif name in ("functiongemma", "functiongemma_base"):
                 from models.tool import FINETUNED_PROMPT
                 config = load_yaml("decision.yaml")
                 model = config["model"] if name == "functiongemma" else config["fallback_model"]
@@ -132,7 +136,8 @@ class Routers:
                 router = DecisionModel(model=name, num_predict=SETTINGS["llm_router_num_predict"], think=think)
             # Warm inference only: an invalid greeting is not a scored case and
             # must not prevent later questions from recording their own errors.
-            router._generate("hi")
+            if name != "gemini-decision-1":
+                router._generate("hi")
             self.loaded[key] = router
         return self.loaded[key]
 

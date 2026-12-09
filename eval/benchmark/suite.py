@@ -174,7 +174,7 @@ class Progress:
 # The run
 # ---------------------------------------------------------------------------
 
-def run_suite(name, limit=None, selected=None, folder=None):
+def run_suite(name, limit=None, selected=None, folder=None, *, replay=None):
     """Run the selected experiments (every one when None); returns the path of results.json."""
     from eval.benchmark.__main__ import load_pipeline, run_all, similarity_of
 
@@ -185,25 +185,30 @@ def run_suite(name, limit=None, selected=None, folder=None):
         # a run is never overwritten: its answers would no longer match the grades already given
         raise ValueError(f"{folder} already holds a run; start a new version instead")
     folder.mkdir(parents=True, exist_ok=True)
-    cases_path = SETTINGS["benchmark"]["cases"]
-    daily_cases.ensure_template(cases_path)
-    cases = case_file.read_cases(cases_path)[:limit]
+    if replay and limit is not None:
+        raise ValueError("A Gemini replay must use all saved baseline questions.")
+    if replay:
+        cases = replay.cases
+        case_info = replay.meta["cases"]
+        repeats, suite_settings, planned = replay.repeats, replay.suite, replay.plan
+    else:
+        cases_path = SETTINGS["benchmark"]["cases"]
+        daily_cases.ensure_template(cases_path)
+        cases = case_file.read_cases(cases_path)[:limit]
+        case_info = {"file": cases_path, "version": run_files.cases_version(cases_path),
+                     "sha256": case_file.file_hash(cases_path), "questions": len(cases)}
+        repeats, suite_settings, planned = SUITE.get("repeats", 1), SUITE, plan(selected=selected)
     if not cases:
-        raise ValueError(f"{cases_path} has no questions")
-    planned = plan(selected=selected)
+        raise ValueError(f"{case_info['file']} has no questions")
     titles = {tag: EXPERIMENTS.get(tag, {}).get("title", tag) for tag in planned["selected"]}
-    repeats = SUITE.get("repeats", 1)
+    provenance = {"gemini_baseline": replay.path.name} if replay else {}
     progress = Progress(folder, name, len(cases) * len(planned["variants"]) * repeats)
     progress.data["experiments"] = planned["selected"]
     run_files.write_manifest(
         folder, created=progress.data["started_at"], status="running", git_commit=report.git_commit(),
-        cases={"file": cases_path, "version": run_files.cases_version(cases_path),
-               "sha256": case_file.file_hash(cases_path), "questions": len(cases)},
+        cases=case_info,
         experiments=planned["selected"], limit=limit, repeats=repeats,
-        pipelines=[{key: v[key] for key in ("name", "setup", "router", "answer_model", "retrievers", "search_limit",
-                                            "final_limit", "rules", "bm25_drop", "context_drop", "answer")}
-                   for v in planned["variants"]],
-        finetune=planned["finetune"], settings=SUITE)
+        pipelines=planned["variants"], finetune=planned["finetune"], settings=suite_settings, **provenance)
     run_files.update_index(Path(folder).parent)
     experiment_of = {}
     for experiment, names in planned["experiments"].items():
@@ -211,7 +216,7 @@ def run_suite(name, limit=None, selected=None, folder=None):
             experiment_of.setdefault(variant, experiment)
 
     try:
-        use_daily = project_path(cases_path) == project_path(daily_cases.TEMPLATE)
+        use_daily = not replay and project_path(cases_path) == project_path(daily_cases.TEMPLATE)
         if use_daily:
             with progress.phase("Validate evaluation/training separation"):
                 separation = validation.training_overlap(cases)
@@ -226,10 +231,11 @@ def run_suite(name, limit=None, selected=None, folder=None):
                 encoder = OllamaEncoder(DEFAULT_MODEL)
 
         runs, graphs, routers = [], {}, setups.Routers()
-        use_daily = project_path(cases_path) == project_path(daily_cases.TEMPLATE)
         guide_path = run_files.raw_folder(folder) / "guides.json" if use_daily and any(
             case["category"] == "live" for case in cases) else None
-        with frozen(search, name, guide_snapshot=guide_path) as freeze:
+        freezer = (frozen(search, name, replay=(replay.freeze, replay.guides)) if replay
+                   else frozen(search, name, guide_snapshot=guide_path))
+        with freezer as freeze:
             if use_daily:
                 cases = daily_cases.for_day(cases, datetime.fromisoformat(freeze["frozen_at"]))
                 if guide_path:
@@ -270,7 +276,9 @@ def run_suite(name, limit=None, selected=None, folder=None):
                             runs += run_all(cases, [variant], search, routers, repeats, similarity_of(encoder),
                                             progress=lambda *_, e=experiment: (progress.question(e)),
                                             graphs=graphs, done=lambda answer: progress.completed(folder, answer),
-                                            workers=SUITE["workers"], require_gpu=True)
+                                            workers=suite_settings["workers"], require_gpu=True)
+                            if replay and any(run.get("error_code") == "gemini_api_error" for run in runs):
+                                raise RuntimeError("Gemini API requests failed. See raw/answers.jsonl for details.")
                             progress.data["done_runs"] = len(runs)
                             progress.write()
 
@@ -291,17 +299,24 @@ def run_suite(name, limit=None, selected=None, folder=None):
 
         with progress.phase("Summaries"):
             samples = SETTINGS["benchmark"]["bootstrap_samples"]
+            saved_plan = planned
             experiments = {}
-            for experiment, names in planned["experiments"].items():
+            if replay:
+                replay.copy_artifacts(folder)
+                saved_plan = replay.combined_plan()
+                experiments.update(replay.results["experiments"])
+                runs = replay.results["runs"] + runs
+                finetune = replay.results.get("finetune")
+            for experiment in planned["experiments"]:
+                names = saved_plan["experiments"][experiment]
                 members = [run for run in runs if run["variant"] in names]
                 experiments[experiment] = {"variants": names, "summary": summary.summarize(members, samples),
                                            "comparisons": summary.compare(members)}
             results = {
                 "meta": {
                     "name": name, "created": progress.data["started_at"], "git_commit": report.git_commit(),
-                    "cases": {"file": cases_path, "version": run_files.cases_version(cases_path),
-                              "sha256": case_file.file_hash(cases_path), "questions": len(cases)},
-                    "repeats": repeats, "plan": planned, "suite": SUITE, "freeze": freeze,
+                    "cases": case_info, **provenance,
+                    "repeats": repeats, "plan": saved_plan, "suite": suite_settings, "freeze": freeze,
                     "catalogue": report.catalogue_snapshot(search),
                 },
                 "phases": progress.data["phases"],
@@ -314,7 +329,8 @@ def run_suite(name, limit=None, selected=None, folder=None):
             run_files.write_json(path, results)
             report.write_csv(run_files.raw_folder(folder) / "runs.csv", runs)
         progress.finish("done")
-        run_files.write_manifest(folder, status="done", ended=progress.data["ended_at"], freeze=freeze)
+        run_files.write_manifest(folder, status="done", ended=progress.data["ended_at"], freeze=freeze,
+                                 experiments=saved_plan["selected"], pipelines=saved_plan["variants"])
         run_files.update_index(Path(folder).parent)
         return path
     except Exception as error:
@@ -339,17 +355,25 @@ def main():
     parser.add_argument("--name", help="folder name in eval/benchmark_runs (default: the next version, v<NNN>_<date>)")
     parser.add_argument("--limit", type=int, help="only the first N questions (a quick try)")
     parser.add_argument("--experiments", help=f"comma-separated tags (default: all of {','.join(tags())})")
+    parser.add_argument("--gemini-against", metavar="RUN_FOLDER",
+                        help="add Gemini to a completed suite's DM and RT experiments using its saved data")
     parser.add_argument("--plan", action="store_true", help="print which pipelines would run, and stop")
     args = parser.parse_args()
     if args.limit is not None and args.limit < 1:
         parser.error("--limit must be positive")
+    if args.gemini_against and args.limit is not None:
+        parser.error("--gemini-against uses the full set of saved baseline questions")
     selected = [tag.strip() for tag in args.experiments.split(",") if tag.strip()] if args.experiments else None
     if args.name and (not run_files.RUN_NAME.fullmatch(args.name)
                       or not run_files.fresh(run_files.runs_folder() / args.name)):
         parser.error(f"--name must be a new run name like v004_20261125-1004; {args.name!r} is not, or already exists")
     try:
-        planned = plan(selected=selected)
-    except ValueError as error:
+        replay = None
+        if args.gemini_against:
+            from eval.benchmark.gemini_replay import GeminiReplay
+            replay = GeminiReplay(args.gemini_against, selected)
+        planned = replay.plan if replay else plan(selected=selected)
+    except (ValueError, KeyError) as error:
         parser.error(str(error))
     if args.plan:
         for experiment, names in planned["experiments"].items():
@@ -362,7 +386,7 @@ def main():
         if silent:
             print(f"routing and search only (no answer model): {', '.join(silent)}")
         return
-    path = run_suite(args.name or new_name(quick=args.limit is not None), args.limit, selected)
+    path = run_suite(args.name or new_name(quick=args.limit is not None), args.limit, selected, replay=replay)
     print(f"\nResults: {path}")
 
 

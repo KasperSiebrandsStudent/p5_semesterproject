@@ -19,6 +19,8 @@ pipeline {
         booleanParam(name: 'RESET_DATABASE', defaultValue: false, description: 'With DATABASE: clear the current catalogue and rebuild using config/psm.yaml limits')
         booleanParam(name: 'HOST_UI', defaultValue: true, description: 'Start the chat with this commit')
         booleanParam(name: 'RUN_TEST', defaultValue: true, description: 'Ask the running chat two questions')
+        string(name: 'GEMINI_BASELINE', defaultValue: '', trim: true,
+               description: 'Completed suite folder to extend with Gemini (e.g. v020_20261201-0838). Runs the replay only.')
     }
     options {
         disableConcurrentBuilds()
@@ -79,13 +81,44 @@ pipeline {
             }
             agent { label 'GPU Worker 2' }
             steps {
-                sh 'docker run --rm $IMAGE python -m pytest -q tests/test_chat_demo.py tests/test_chat_pipeline.py tests/test_psm_data.py tests/test_finetune.py tests/test_daily_benchmark_cases.py tests/test_benchmark_validation.py tests/test_model_output_errors.py tests/test_ollama_gpu.py'
+                sh 'docker run --rm $IMAGE python -m pytest -q tests/test_chat_demo.py tests/test_chat_pipeline.py tests/test_psm_data.py tests/test_finetune.py tests/test_daily_benchmark_cases.py tests/test_benchmark_validation.py tests/test_model_output_errors.py tests/test_ollama_gpu.py tests/test_gemini_benchmark.py'
+            }
+        }
+        stage('Gemini benchmark replay') {
+            when {
+                beforeAgent true
+                expression { params.GEMINI_BASELINE }
+            }
+            agent { label 'GPU Worker 2' }
+            steps {
+                script {
+                    if (!(params.GEMINI_BASELINE ==~ /v\d{3,}_[\w.-]{1,60}/)) {
+                        error('Enter a completed benchmark folder name such as v020_20261201-0838.')
+                    }
+                }
+                sh '''
+                    docker exec ebu-chat-ui python -c "from eval.benchmark.freeze import lock_holder; from ui.benchmark_api import _running; assert not (lock_holder() or _running()), 'Another benchmark is running.'"
+                    docker run --rm --volumes-from ebu-chat-ui "$IMAGE" \
+                        python -m eval.benchmark.suite --gemini-against "eval/benchmark_runs/$GEMINI_BASELINE" --plan
+                '''
+                withCredentials([string(credentialsId: 'gemini-api-key', variable: 'GEMINI_API_KEY')]) {
+                    sh '''
+                        set +x
+                        printf '%s\\n' "$GEMINI_API_KEY" | docker run --rm -i \
+                            --pid=container:ebu-chat-ui --network host \
+                            --volumes-from ebu-chat-ui "$IMAGE" \
+                            sh -ec 'IFS= read -r GEMINI_API_KEY
+                                export GEMINI_API_KEY
+                                exec python -m eval.benchmark.suite --gemini-against "$1"' \
+                            sh "eval/benchmark_runs/$GEMINI_BASELINE"
+                    '''
+                }
             }
         }
         stage('Load models') {
             when {
                 beforeAgent true
-                expression { env.SKIP_AUTOMATIC_BUILD != 'true' && (params.LOAD_MODELS || params.HOST_UI) }
+                expression { !params.GEMINI_BASELINE && env.SKIP_AUTOMATIC_BUILD != 'true' && (params.LOAD_MODELS || params.HOST_UI) }
             }
             agent { label 'GPU Worker 3' }
             steps {
@@ -143,7 +176,7 @@ pipeline {
         stage('Database') {
             when {
                 beforeAgent true
-                expression { !params.FREEZE_CATALOGUE && (params.DATABASE || currentBuild.getBuildCauses('hudson.triggers.TimerTrigger$TimerTriggerCause').size() > 0) }
+                expression { !params.GEMINI_BASELINE && !params.FREEZE_CATALOGUE && (params.DATABASE || currentBuild.getBuildCauses('hudson.triggers.TimerTrigger$TimerTriggerCause').size() > 0) }
             }
             agent { label 'GPU Worker 2' }
             steps {
@@ -161,7 +194,7 @@ pipeline {
         stage('Host UI') {
             when {
                 beforeAgent true
-                expression { env.SKIP_AUTOMATIC_BUILD != 'true' && params.HOST_UI }
+                expression { !params.GEMINI_BASELINE && env.SKIP_AUTOMATIC_BUILD != 'true' && params.HOST_UI }
             }
             agent { label 'GPU Worker 2' }
             steps {
@@ -183,7 +216,7 @@ pipeline {
         stage('Run test') {
             when {
                 beforeAgent true
-                expression { env.SKIP_AUTOMATIC_BUILD != 'true' && params.RUN_TEST }
+                expression { !params.GEMINI_BASELINE && env.SKIP_AUTOMATIC_BUILD != 'true' && params.RUN_TEST }
             }
             agent { label 'GPU Worker 2' }
             steps {

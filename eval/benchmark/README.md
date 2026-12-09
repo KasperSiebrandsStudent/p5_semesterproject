@@ -65,6 +65,35 @@ the model names with `ollama list` on the server first.
 
 ## The experiments
 
+### Add Gemini to a completed suite
+
+Set `GEMINI_API_KEY` in the environment or the ignored `.env` file. Run the
+replay where the baseline's catalogue and indexes are mounted, with access to
+the usual Ollama server. On Worker 2 the baseline runs are in the benchmark
+volume mounted at `/app/eval/benchmark_runs` inside the UI container.
+
+```sh
+python -m eval.benchmark.suite --gemini-against eval/benchmark_runs/v020_20261201-0838 --plan
+python -m eval.benchmark.suite --gemini-against eval/benchmark_runs/v020_20261201-0838
+```
+
+The replay adds a Gemini version of each relevant fine-tuned FunctionGemma
+variant in `dm1`–`dm3` and `rt1`–`rt4`. Use `--experiments dm2` to run
+only the router comparison. It takes the full saved question set, live guide,
+clock, and settings from the baseline. A catalogue fingerprint mismatch stops
+the replay before issuing Gemini requests.
+
+Gemini Decision 1 selects the tool. For searches, Gemini 4 Hydrogen fills the
+existing search argument schema. The recorded router time and usage cover both
+calls when both are made. Google receives the text passed to the router. Router
+time to first token is unavailable for this API. The benchmark uses the original
+retrieval and answer models. See the [Google Decisions API documentation](https://aistudio.google.com/docs/decisions-api)
+and [Gemini 4 Hydrogen model documentation](https://aistudio.google.com/docs/models/gemini-4-hydrogen).
+
+The new run folder combines the Gemini results with the existing rows and
+grades. Open that run in `/grade` to judge newly retrieved programmes before
+using pooled relevance scores, then generate the final tables there.
+
 Every list option takes comma-separated values, and every combination is run
 on the same questions.
 

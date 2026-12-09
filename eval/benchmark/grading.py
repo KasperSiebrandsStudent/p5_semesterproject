@@ -376,8 +376,19 @@ def plans(folder, results):
     settings = grading_settings()
     answers = {run_key(run): run for run in graded_runs(results)}
     pooled = pools(results)
-    return (answers, assigned(answers, f"{Path(folder).name}|answers", settings.get("overlap", 20)),
-            pooled, assigned(pooled, f"{Path(folder).name}|pool", settings.get("pool_overlap", 5)))
+    baseline = results["meta"].get("gemini_baseline")
+    seed = baseline or Path(folder).name
+    pool_overlap = settings.get("pool_overlap", 5)
+    if baseline:
+        base_runs = [row for row in results["runs"] if row.get("setup") != "gemini"]
+        base_keys = {row["id"] for row in base_runs if row.get("repeat", 1) == 1 and row.get("found")}
+        pool_plan = assigned(base_keys, f"{seed}|pool", pool_overlap)
+        additions = assigned(pooled.keys() - base_keys, f"{seed}|gemini-pool", pool_overlap)
+        for grader, keys in additions.items():
+            pool_plan[grader].extend(keys)
+    else:
+        pool_plan = assigned(pooled, f"{seed}|pool", pool_overlap)
+    return (answers, assigned(answers, f"{seed}|answers", settings.get("overlap", 20)), pooled, pool_plan)
 
 
 def work(folder, grader):
