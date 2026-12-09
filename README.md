@@ -200,6 +200,12 @@ Then open **Build with Parameters** and set `GEMINI_BASELINE` to
 running UI container's catalogue and benchmark volumes on Worker 2. Worker 2
 needs outbound HTTPS access to `generativelanguage.googleapis.com`.
 
+Jenkins runs **Load models** automatically for a Gemini replay. It loads
+`gpt-oss:20b` and `bge-m3` on Worker 3 and verifies GPU placement before
+starting the replay. If Ollama has lost NVIDIA access, clear
+`FREEZE_CATALOGUE` to allow Jenkins to recreate the Ollama container. A Gemini
+build skips the database rebuild and UI replacement stages.
+
 Jenkins binds the credential only for the replay and supplies it to the process
 over standard input. The Docker image, Git repository, and benchmark results
 contain no key. Keep the replay job restricted to trusted revisions and users.

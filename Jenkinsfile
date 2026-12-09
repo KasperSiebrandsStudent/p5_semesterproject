@@ -84,7 +84,7 @@ pipeline {
                 sh 'docker run --rm $IMAGE python -m pytest -q tests/test_chat_demo.py tests/test_chat_pipeline.py tests/test_psm_data.py tests/test_finetune.py tests/test_daily_benchmark_cases.py tests/test_benchmark_validation.py tests/test_model_output_errors.py tests/test_ollama_gpu.py tests/test_gemini_benchmark.py'
             }
         }
-        stage('Gemini benchmark replay') {
+        stage('Plan Gemini benchmark replay') {
             when {
                 beforeAgent true
                 expression { params.GEMINI_BASELINE }
@@ -101,24 +101,12 @@ pipeline {
                     docker run --rm --volumes-from ebu-chat-ui "$IMAGE" \
                         python -m eval.benchmark.suite --gemini-against "eval/benchmark_runs/$GEMINI_BASELINE" --plan
                 '''
-                withCredentials([string(credentialsId: 'gemini-api-key', variable: 'GEMINI_API_KEY')]) {
-                    sh '''
-                        set +x
-                        printf '%s\\n' "$GEMINI_API_KEY" | docker run --rm -i \
-                            --pid=container:ebu-chat-ui --network host \
-                            --volumes-from ebu-chat-ui "$IMAGE" \
-                            sh -ec 'IFS= read -r GEMINI_API_KEY
-                                export GEMINI_API_KEY
-                                exec python -m eval.benchmark.suite --gemini-against "$1"' \
-                            sh "eval/benchmark_runs/$GEMINI_BASELINE"
-                    '''
-                }
             }
         }
         stage('Load models') {
             when {
                 beforeAgent true
-                expression { !params.GEMINI_BASELINE && env.SKIP_AUTOMATIC_BUILD != 'true' && (params.LOAD_MODELS || params.HOST_UI) }
+                expression { env.SKIP_AUTOMATIC_BUILD != 'true' && (params.GEMINI_BASELINE || params.LOAD_MODELS || params.HOST_UI) }
             }
             agent { label 'GPU Worker 3' }
             steps {
@@ -153,6 +141,14 @@ pipeline {
                             -e "OLLAMA_CONTEXT_LENGTH=$OLLAMA_CONTEXT_LENGTH" -e "OLLAMA_NUM_PARALLEL=$OLLAMA_NUM_PARALLEL" ollama/ollama
                     fi
                     timeout 60 sh -c 'until curl -sf http://127.0.0.1:11434/api/tags >/dev/null; do sleep 1; done'
+                    if [ -n "$GEMINI_BASELINE" ]; then
+                        for model in gpt-oss:20b bge-m3; do
+                            docker exec ebu-ollama ollama show "$model" >/dev/null 2>&1 ||
+                                docker exec ebu-ollama ollama pull "$model"
+                        done
+                        python3 -m models.ollama_gpu --probe --embed bge-m3 http://127.0.0.1:11434 gpt-oss:20b
+                        exit 0
+                    fi
                     if [ "$LOAD_MODELS" = 'true' ]; then
                         for model in gpt-oss:20b functiongemma:latest bge-m3; do docker exec ebu-ollama ollama pull $model; done
                         docker exec ebu-ollama ollama list
@@ -171,6 +167,30 @@ pipeline {
                         echo 'WARNING: functiongemma-p5 is not on the server; the chat routes with the untrained functiongemma. Run python -m finetune.sync.'
                     fi
                 '''
+            }
+        }
+        stage('Gemini benchmark replay') {
+            when {
+                beforeAgent true
+                expression { params.GEMINI_BASELINE }
+            }
+            agent { label 'GPU Worker 2' }
+            steps {
+                sh '''
+                    docker exec ebu-chat-ui python -c "from eval.benchmark.freeze import lock_holder; from ui.benchmark_api import _running; assert not (lock_holder() or _running()), 'Another benchmark is running.'"
+                '''
+                withCredentials([string(credentialsId: 'gemini-api-key', variable: 'GEMINI_API_KEY')]) {
+                    sh '''
+                        set +x
+                        printf '%s\\n' "$GEMINI_API_KEY" | docker run --rm -i \
+                            --pid=container:ebu-chat-ui --network host \
+                            --volumes-from ebu-chat-ui "$IMAGE" \
+                            sh -ec 'IFS= read -r GEMINI_API_KEY
+                                export GEMINI_API_KEY
+                                exec python -m eval.benchmark.suite --gemini-against "$1"' \
+                            sh "eval/benchmark_runs/$GEMINI_BASELINE"
+                    '''
+                }
             }
         }
         stage('Database') {

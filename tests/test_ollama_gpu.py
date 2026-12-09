@@ -40,6 +40,27 @@ def test_jenkins_probe_loads_the_model_and_exits_nonzero_on_cpu(monkeypatch, cap
     assert calls == [("/api/generate", {"model": "gpt-oss:20b", "stream": False}), ("/api/ps", None)]
 
 
+@pytest.mark.parametrize("embedding_vram", [2048, 0])
+def test_gemini_preflight_checks_embedding_gpu_placement(monkeypatch, embedding_vram):
+    models = [{"model": "gpt-oss:20b", "size_vram": 4096}]
+
+    def request(host, path, *, payload=None, timeout=5):
+        assert host == HOST
+        if path == "/api/embed":
+            assert payload == {"model": "bge-m3", "input": "GPU check"}
+            models.append({"model": "bge-m3:latest", "size_vram": embedding_vram})
+        return {"models": models} if path == "/api/ps" else {}
+
+    monkeypatch.setattr(ollama_gpu, "_request", request)
+    monkeypatch.setattr(sys, "argv", ["ollama_gpu", "--probe", "--embed", "bge-m3", HOST, "gpt-oss:20b"])
+    if embedding_vram:
+        ollama_gpu.main()
+    else:
+        with pytest.raises(SystemExit) as result:
+            ollama_gpu.main()
+        assert result.value.code == 1
+
+
 def test_suite_stops_on_cpu_fallback_and_preserves_earlier_answers(tmp_path, monkeypatch):
     from eval.benchmark import __main__ as cli
     from eval.benchmark import freeze, suite
