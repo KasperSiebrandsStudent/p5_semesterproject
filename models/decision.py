@@ -75,12 +75,6 @@ class DecisionModel:
         self.think = think
         self._last_response = local()
 
-        self._ensure_model(fallback)
-        self.finetuned = self.model in FINETUNED_MODELS
-        self.system_prompt = FINETUNED_PROMPT if self.finetuned else ROUTER_SYSTEM_PROMPT
-        print(f"Router prompt: {'the fine-tuned prompt' if self.finetuned else 'ROUTER_SYSTEM_PROMPT'}")
-
-    def _ensure_model(self, fallback):
         installed_models = [model["model"] for model in client.list()["models"]]
         if self.model in FINETUNED_MODELS and self.model not in installed_models:
             # a trained model cannot be downloaded; it comes from finetune/sync.py
@@ -95,6 +89,10 @@ class DecisionModel:
             print(f"Decision model '{self.model}' downloaded.")
         else:
             print(f"Decision model '{self.model}' is available.")
+
+        self.finetuned = self.model in FINETUNED_MODELS
+        self.system_prompt = FINETUNED_PROMPT if self.finetuned else ROUTER_SYSTEM_PROMPT
+        print(f"Router prompt: {'the fine-tuned prompt' if self.finetuned else 'ROUTER_SYSTEM_PROMPT'}")
 
     # ------------------------------------------------------------------
     # FunctionGemma inference
@@ -167,10 +165,8 @@ class DecisionModel:
         if name not in TOOL_NAMES:
             return None
 
-        return cls._route_from_arguments(name, cls._parse_args(args_text), finetuned=finetuned)
+        args = cls._parse_args(args_text)
 
-    @staticmethod
-    def _route_from_arguments(name, args, *, finetuned):
         # The model sometimes picks llm_answer but still passes search
         # arguments (query, cast, director...). Treat that as a search.
         if name == LLM_ANSWER and args and not finetuned:

@@ -133,9 +133,7 @@ def run_all(cases, variants, search, routers, repeats, similarity, progress=None
             from retrieval.dense import DEFAULT_MODEL, OllamaEncoder
 
             embedding = OllamaEncoder(DEFAULT_MODEL)
-            gpu_models[HOST] = {variant["answer_model"]}
-            if variant.get("router_provider") != "google":
-                gpu_models[HOST].add(router.model)
+            gpu_models[HOST] = {router.model, variant["answer_model"]}
             gpu_models.setdefault(embedding.host, set()).add(embedding.model)
             for host, models in gpu_models.items():
                 check_gpu(host, models)

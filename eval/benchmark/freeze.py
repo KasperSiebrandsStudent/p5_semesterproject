@@ -75,7 +75,7 @@ def live_sources():
 
 
 @contextmanager
-def frozen(search, run_name, guide_snapshot=None, *, replay=None):
+def frozen(search, run_name, guide_snapshot=None):
     """Freeze catalogue, guide and clock for the run; yields the freeze record, filled in at the end."""
     from data import clock
     from data.psm import live
@@ -87,25 +87,10 @@ def frozen(search, run_name, guide_snapshot=None, *, replay=None):
     started = datetime.now(timezone.utc).replace(microsecond=0)
     LOCK.parent.mkdir(parents=True, exist_ok=True)
     LOCK.write_text(json.dumps({"pid": os.getpid(), "run": run_name, "since": started.isoformat()}), encoding="utf-8")
-    saved_clock = clock.FROZEN
-    with live.GUIDE.lock:
-        saved_frozen, saved_guides = live.GUIDE.frozen, live.GUIDE.guides
-    record = None
+    record = {"frozen_at": started.isoformat(), "before": fingerprint(search), "guides": {}}
+
+    saved = (clock.FROZEN, live.GUIDE.frozen)
     try:
-        record = {"frozen_at": started.isoformat(), "before": fingerprint(search), "guides": {}}
-        if replay:
-            baseline, guide_data = replay
-            if record["before"] != baseline["before"]:
-                raise ValueError(f"Loaded catalogue differs from the baseline. Loaded fingerprint: {record['before']}")
-            started = datetime.fromisoformat(guide_data["fetched_at"])
-            clock.FROZEN = started
-            snapshots = guide_data["guides"]
-            with live.GUIDE.lock:
-                live.GUIDE.guides = {source: (started, rows) for source, rows in snapshots.items()}
-                live.GUIDE.frozen = True
-            record.update(frozen_at=started.isoformat(), guides={key: len(rows) for key, rows in snapshots.items()})
-            yield record
-            return
         clock.FROZEN = started
         snapshots = {}
         for source in live_sources():
@@ -131,17 +116,8 @@ def frozen(search, run_name, guide_snapshot=None, *, replay=None):
                                        ensure_ascii=False, indent=2), encoding="utf-8")
         yield record
     finally:
-        clock.FROZEN = saved_clock
-        with live.GUIDE.lock:
-            live.GUIDE.frozen = saved_frozen
-            if replay:
-                live.GUIDE.guides = saved_guides
-        try:
-            if record is not None:
-                record["after"] = fingerprint(search)
-                record["released_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
-                record["changed_during_run"] = record["before"] != record["after"]
-                if replay and record["changed_during_run"]:
-                    raise RuntimeError("The catalogue changed during the Gemini replay.")
-        finally:
-            LOCK.unlink(missing_ok=True)
+        clock.FROZEN, live.GUIDE.frozen = saved
+        record["after"] = fingerprint(search)
+        record["released_at"] = datetime.now(timezone.utc).isoformat(timespec="seconds")
+        record["changed_during_run"] = record["before"] != record["after"]
+        LOCK.unlink(missing_ok=True)

@@ -51,20 +51,14 @@ def check_gpu(host, models, *, require_loaded=False):
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--probe", action="store_true", help="load the named models before checking placement")
-    parser.add_argument("--embed", metavar="MODEL", help="also load an embedding model when probing")
     parser.add_argument("host")
     parser.add_argument("models", nargs="+")
     args = parser.parse_args()
-    if args.embed and not args.probe:
-        parser.error("--embed requires --probe")
     try:
         if args.probe:
             for model in args.models:
                 _request(args.host, "/api/generate", payload={"model": model, "stream": False}, timeout=120)
                 check_gpu(args.host, [model], require_loaded=True)
-            if args.embed:
-                _request(args.host, "/api/embed", payload={"model": args.embed, "input": "GPU check"}, timeout=120)
-                check_gpu(args.host, [*args.models, args.embed], require_loaded=True)
         else:
             check_gpu(args.host, args.models)
     except OllamaGpuError as error:

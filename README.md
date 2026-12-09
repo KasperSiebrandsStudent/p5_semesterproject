@@ -145,7 +145,6 @@ with logarithmic rank discount; no relevance scores are guessed automatically.
 | --- | --- | --- |
 | Build image | Builds `deploy/ui/Dockerfile` on GPU Worker 2 | always |
 | Code test | Runs the unit tests in the container | yes |
-| Gemini benchmark replay | Adds the Gemini variant to a completed suite's `dm2` router comparison on GPU Worker 2 | only with `GEMINI_BASELINE` |
 | Load models | Checks Ollama GPU access on GPU Worker 3 and pulls the three models when selected | runs with Host UI or when selected |
 | Database | Updates within the configured cap. `RESET_DATABASE` clears and rebuilds at that cap. | no |
 | Host UI | Starts the chat, http://172.24.198.44:8766 | yes |
@@ -190,24 +189,3 @@ docker cp ebu-chat-ui:/app/eval/benchmark_runs/. ./benchmark-export/
 Copy that directory from the worker to your own machine as needed. The volume
 is local to GPU Worker 2, so back it up separately if the worker or its disk
 may be replaced. Do not remove the volume if you want to retain the runs.
-
-### Gemini benchmark on Jenkins
-
-In the trusted Jenkins job's credentials store, add a **Secret text**
-credential with ID `gemini-api-key` and the Google AI Studio key as its secret.
-Then open **Build with Parameters** and set `GEMINI_BASELINE` to
-`v020_20261201-0838` or another completed benchmark folder. The replay uses the
-running UI container's catalogue and benchmark volumes on Worker 2. Worker 2
-needs outbound HTTPS access to `generativelanguage.googleapis.com`.
-
-Jenkins runs **Load models** automatically for a Gemini replay. It loads
-`gpt-oss:20b` and `bge-m3` on Worker 3 and verifies GPU placement before
-starting the replay. If Ollama has lost NVIDIA access, clear
-`FREEZE_CATALOGUE` to allow Jenkins to recreate the Ollama container. A Gemini
-build skips the database rebuild and UI replacement stages.
-
-Jenkins binds the credential only for the replay and supplies it to the process
-over standard input. The Docker image, Git repository, and benchmark results
-contain no key. Keep the replay job restricted to trusted revisions and users.
-The [benchmark instructions](eval/benchmark/README.md#add-gemini-to-a-completed-suite)
-describe how to score newly retrieved programmes and generate the final tables.
