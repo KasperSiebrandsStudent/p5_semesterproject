@@ -356,7 +356,7 @@ def main():
     parser.add_argument("--limit", type=int, help="only the first N questions (a quick try)")
     parser.add_argument("--experiments", help=f"comma-separated tags (default: all of {','.join(tags())})")
     parser.add_argument("--gemini-against", metavar="RUN_FOLDER",
-                        help="add Gemini to a completed suite's DM and RT experiments using its saved data")
+                        help="add Gemini to a completed suite's dm2 router comparison using its saved data")
     parser.add_argument("--plan", action="store_true", help="print which pipelines would run, and stop")
     args = parser.parse_args()
     if args.limit is not None and args.limit < 1:

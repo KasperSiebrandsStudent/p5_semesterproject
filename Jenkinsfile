@@ -20,7 +20,7 @@ pipeline {
         booleanParam(name: 'HOST_UI', defaultValue: true, description: 'Start the chat with this commit')
         booleanParam(name: 'RUN_TEST', defaultValue: true, description: 'Ask the running chat two questions')
         string(name: 'GEMINI_BASELINE', defaultValue: '', trim: true,
-               description: 'Completed suite folder to extend with Gemini (e.g. v020_20261201-0838). Runs the replay only.')
+               description: 'Completed suite folder to extend with one Gemini variant in dm2 (e.g. v020_20261201-0838).')
     }
     options {
         disableConcurrentBuilds()

@@ -77,11 +77,10 @@ python -m eval.benchmark.suite --gemini-against eval/benchmark_runs/v020_2026120
 python -m eval.benchmark.suite --gemini-against eval/benchmark_runs/v020_20261201-0838
 ```
 
-The replay adds a Gemini version of each relevant fine-tuned FunctionGemma
-variant in `dm1`–`dm3` and `rt1`–`rt4`. Use `--experiments dm2` to run
-only the router comparison. It takes the full saved question set, live guide,
-clock, and settings from the baseline. A catalogue fingerprint mismatch stops
-the replay before issuing Gemini requests.
+The replay runs one new Gemini variant for the `dm2` router comparison.
+It takes the full saved question set, live guide, clock, and settings from the
+baseline. A catalogue fingerprint mismatch stops the replay before issuing
+Gemini requests.
 
 Gemini Decision 1 selects the tool. For searches, Gemini 4 Hydrogen fills the
 existing search argument schema. The recorded router time and usage cover both

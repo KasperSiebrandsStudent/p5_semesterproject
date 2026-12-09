@@ -1,4 +1,4 @@
-"""Extend a completed suite with Gemini variants of the FunctionGemma pipelines."""
+"""Add Gemini to the router comparison in a completed suite."""
 
 from copy import deepcopy
 from pathlib import Path
@@ -7,7 +7,7 @@ from shutil import copy2
 from eval.benchmark import runs as run_files
 from eval.benchmark.freeze import live_sources
 
-EXPERIMENTS = ("dm1", "dm2", "dm3", "rt1", "rt2", "rt3", "rt4")
+EXPERIMENT = "dm2"
 
 
 class GeminiReplay:
@@ -59,37 +59,24 @@ class GeminiReplay:
     def _plan(self, selected):
         from models.gemini_decision import DECISION_MODEL, EXTRACTION_MODEL
 
-        base_experiments = self.base_plan["experiments"]
-        selected = selected or [tag for tag in EXPERIMENTS if tag in base_experiments]
-        if not selected or set(selected) - (set(EXPERIMENTS) & base_experiments.keys()):
-            raise ValueError("Select completed DM or RT experiments from the baseline (dm1–dm3, rt1–rt4).")
+        if selected and set(selected) != {EXPERIMENT}:
+            raise ValueError("The Gemini replay only runs dm2, the router comparison.")
         base = self.suite["base_setup"]
         variants = {variant["name"]: variant for variant in self.base_plan["variants"]}
-        added, experiments = {}, {}
-        for tag in dict.fromkeys(selected):
-            names = []
-            for name in base_experiments[tag]:
-                original = variants[name]
-                if original["setup"] != base or original["router"] != "functiongemma":
-                    continue
-                suffix = name.removeprefix(base)
-                new_name = "gemini" + suffix
-                if new_name in variants:
-                    raise ValueError(f"The baseline already contains {new_name}.")
-                added[new_name] = dict(original, name=new_name, setup="gemini", router=DECISION_MODEL,
-                                       router_think=None, router_provider="google",
-                                       router_extraction_model=EXTRACTION_MODEL)
-                names.append(new_name)
-            if not names:
-                raise ValueError(f"The baseline has no fine-tuned FunctionGemma variant for {tag}.")
-            experiments[tag] = names
-        return {"experiments": experiments, "variants": list(added.values()), "selected": list(experiments),
+        original = variants.get(base)
+        if (base not in self.base_plan["experiments"].get(EXPERIMENT, [])
+                or not original or original["router"] != "functiongemma"):
+            raise ValueError("The baseline has no fine-tuned FunctionGemma variant in dm2.")
+        if "gemini" in variants:
+            raise ValueError("The baseline already contains a Gemini variant.")
+        gemini = dict(original, name="gemini", setup="gemini", router=DECISION_MODEL,
+                      router_think=None, router_provider="google", router_extraction_model=EXTRACTION_MODEL)
+        return {"experiments": {EXPERIMENT: ["gemini"]}, "variants": [gemini], "selected": [EXPERIMENT],
                 "finetune": None, "graded_experiments": []}
 
     def combined_plan(self):
         plan = deepcopy(self.base_plan)
-        for tag, names in self.plan["experiments"].items():
-            plan["experiments"][tag].extend(names)
+        plan["experiments"][EXPERIMENT].extend(self.plan["experiments"][EXPERIMENT])
         plan["variants"].extend(self.plan["variants"])
         return plan
 

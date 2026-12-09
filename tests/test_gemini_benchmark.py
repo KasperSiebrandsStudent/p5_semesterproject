@@ -44,7 +44,8 @@ def test_replay_preserves_baseline_and_runs_only_gemini(tmp_path, monkeypatch):
     original = {
         "meta": {"plan": planned, "suite": suite.SUITE, "cases": {"questions": 1},
                  "freeze": freeze_info, "repeats": 1},
-        "runs": baseline_rows, "experiments": {"pl1": {"original": True}},
+        "runs": baseline_rows,
+        "experiments": {tag: {"original": True} for tag in planned["experiments"]},
     }
     runs.write_json(baseline / "manifest.json", {"status": "done"})
     runs.write_json(raw / "results.json", original)
@@ -54,6 +55,8 @@ def test_replay_preserves_baseline_and_runs_only_gemini(tmp_path, monkeypatch):
     monkeypatch.setattr(freeze, "fingerprint", lambda _: fingerprint)
     monkeypatch.setattr(runner, "load_pipeline", lambda: SimpleNamespace(indexes={}))
     replay = GeminiReplay(baseline)
+    with pytest.raises(ValueError, match="only runs dm2"):
+        GeminiReplay(baseline, selected=["dm1", "dm2"])
     called = []
 
     def run_variant(cases, variants, _search, _routers, _repeats, _similarity, **kwargs):
@@ -62,6 +65,8 @@ def test_replay_preserves_baseline_and_runs_only_gemini(tmp_path, monkeypatch):
         for source, rows in snapshots.items():
             assert live.GUIDE.records(source) == rows
         name = variants[0]["name"]
+        assert variants[0]["answer"]
+        assert variants[0]["answer_model"] == "gpt-oss:20b"
         called.append(name)
         row = dict(case, variant=name, repeat=1)
         kwargs["done"](row)
@@ -69,10 +74,12 @@ def test_replay_preserves_baseline_and_runs_only_gemini(tmp_path, monkeypatch):
 
     monkeypatch.setattr(runner, "run_all", run_variant)
     result = runs.read_json(suite.run_suite("v021_20261209-1000", folder=tmp_path, replay=replay))
-    assert called == [variant["name"] for variant in replay.plan["variants"]]
-    assert len(called) == len(set(called)) and all(name.startswith("gemini") for name in called)
+    assert called == ["gemini"]
+    assert replay.plan["experiments"] == {"dm2": ["gemini"]}
     assert result["meta"]["plan"]["experiments"]["dm2"] == [*planned["experiments"]["dm2"], "gemini"]
-    assert result["experiments"]["pl1"] == original["experiments"]["pl1"]
+    for tag in planned["experiments"].keys() - {"dm2"}:
+        assert result["meta"]["plan"]["experiments"][tag] == planned["experiments"][tag]
+        assert result["experiments"][tag] == original["experiments"][tag]
     assert result["runs"][:len(baseline_rows)] == baseline_rows
     assert runs.read_json(raw / "results.json") == original
     assert clock.FROZEN is None

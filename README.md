@@ -145,7 +145,7 @@ with logarithmic rank discount; no relevance scores are guessed automatically.
 | --- | --- | --- |
 | Build image | Builds `deploy/ui/Dockerfile` on GPU Worker 2 | always |
 | Code test | Runs the unit tests in the container | yes |
-| Gemini benchmark replay | Adds Gemini results to a completed suite on GPU Worker 2 | only with `GEMINI_BASELINE` |
+| Gemini benchmark replay | Adds the Gemini variant to a completed suite's `dm2` router comparison on GPU Worker 2 | only with `GEMINI_BASELINE` |
 | Load models | Checks Ollama GPU access on GPU Worker 3 and pulls the three models when selected | runs with Host UI or when selected |
 | Database | Updates within the configured cap. `RESET_DATABASE` clears and rebuilds at that cap. | no |
 | Host UI | Starts the chat, http://172.24.198.44:8766 | yes |
